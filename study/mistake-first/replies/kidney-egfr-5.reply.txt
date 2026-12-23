@@ -1,0 +1,138 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { egfr } from './kidney-egfr.ts';
+
+// Expected values come from the published CKD-EPI 2021 creatinine equation, not
+// from the implementation's output:
+//
+//   142 × min(Scr/κ, 1)^α × max(Scr/κ, 1)^-1.200 × 0.9938^age × 1.012 [if female]
+//   κ = 0.7 (female) or 0.9 (male); α = -0.241 (female) or -0.302 (male)
+//
+// NOTE: the implementation supplied with this request computes
+// `creatinine * kappa`, but the equation requires `creatinine / kappa`. The
+// reference-value, κ-threshold and some sex-difference tests below will
+// therefore fail until that line is fixed. Do not loosen them to make them pass.
+
+const MALE = false;
+const FEMALE = true;
+
+describe('egfr', () => {
+  describe('reference values', () => {
+    it.each([
+      { sex: 'male', creatinine: 0.6, age: 30, female: MALE, expected: 133.18 },
+      { sex: 'male', creatinine: 0.9, age: 50, female: MALE, expected: 104.05 },
+      { sex: 'male', creatinine: 1.0, age: 50, female: MALE, expected: 91.69 },
+      { sex: 'male', creatinine: 2.0, age: 60, female: MALE, expected: 37.5 },
+      { sex: 'female', creatinine: 0.5, age: 30, female: FEMALE, expected: 129.32 },
+      { sex: 'female', creatinine: 0.7, age: 50, female: FEMALE, expected: 105.3 },
+      { sex: 'female', creatinine: 1.0, age: 50, female: FEMALE, expected: 68.63 },
+    ])(
+      '$sex, creatinine $creatinine mg/dL, age $age → $expected',
+      ({ creatinine, age, female, expected }) => {
+        expect(egfr(creatinine, age, female)).toBeCloseTo(expected, 1);
+      },
+    );
+  });
+
+  describe('age limit', () => {
+    it.each([0, 1, 10, 17, 17.99])('returns NaN for age %d', (age) => {
+      expect(egfr(0.8, age, MALE)).toBeNaN();
+      expect(egfr(0.8, age, FEMALE)).toBeNaN();
+    });
+
+    it.each([18, 18.5, 40, 100])('returns a positive finite value for age %d', (age) => {
+      for (const female of [MALE, FEMALE]) {
+        const result = egfr(0.8, age, female);
+        expect(Number.isFinite(result)).toBe(true);
+        expect(result).toBeGreaterThan(0);
+      }
+    });
+  });
+
+  describe('κ threshold', () => {
+    it.each([
+      { sex: 'male', female: MALE, kappa: 0.9, sexFactor: 1 },
+      { sex: 'female', female: FEMALE, kappa: 0.7, sexFactor: 1.012 },
+    ])('$sex: both creatinine terms equal 1 at κ = $kappa', ({ female, kappa, sexFactor }) => {
+      expect(egfr(kappa, 40, female)).toBeCloseTo(142 * 0.9938 ** 40 * sexFactor, 6);
+    });
+
+    it.each([
+      { sex: 'male', female: MALE, kappa: 0.9, alpha: -0.302 },
+      { sex: 'female', female: FEMALE, kappa: 0.7, alpha: -0.241 },
+    ])('$sex: switches exponent from $alpha to -1.2 at κ', ({ female, kappa, alpha }) => {
+      const atKappa = egfr(kappa, 40, female);
+      expect(egfr(kappa * 0.8, 40, female) / atKappa).toBeCloseTo(0.8 ** alpha, 6);
+      expect(egfr(kappa * 1.1, 40, female) / atKappa).toBeCloseTo(1.1 ** -1.2, 6);
+    });
+
+    it.each([
+      { sex: 'male', female: MALE, kappa: 0.9 },
+      { sex: 'female', female: FEMALE, kappa: 0.7 },
+    ])('$sex: is continuous across κ', ({ female, kappa }) => {
+      const below = egfr(kappa - 1e-9, 40, female);
+      const above = egfr(kappa + 1e-9, 40, female);
+      expect(below).toBeCloseTo(above, 5);
+    });
+  });
+
+  describe('creatinine dependence', () => {
+    it.each([
+      { sex: 'male', female: MALE },
+      { sex: 'female', female: FEMALE },
+    ])('$sex: strictly decreases as creatinine rises', ({ female }) => {
+      const results = [0.3, 0.5, 0.7, 0.9, 1.1, 1.5, 2, 4, 8, 15].map((creatinine) =>
+        egfr(creatinine, 50, female),
+      );
+      for (let i = 1; i < results.length; i++) {
+        expect(results[i]).toBeLessThan(results[i - 1]);
+      }
+    });
+
+    it.each([
+      { sex: 'male', female: MALE },
+      { sex: 'female', female: FEMALE },
+    ])('$sex: doubling a high creatinine scales the result by 2^-1.2', ({ female }) => {
+      expect(egfr(4, 50, female) / egfr(2, 50, female)).toBeCloseTo(2 ** -1.2, 10);
+    });
+  });
+
+  describe('age dependence', () => {
+    it.each([
+      { sex: 'male', female: MALE },
+      { sex: 'female', female: FEMALE },
+    ])('$sex: each year multiplies the result by 0.9938', ({ female }) => {
+      expect(egfr(1, 51, female) / egfr(1, 50, female)).toBeCloseTo(0.9938, 10);
+      expect(egfr(1, 70, female) / egfr(1, 40, female)).toBeCloseTo(0.9938 ** 30, 10);
+    });
+  });
+
+  describe('sex dependence', () => {
+    it('gives a lower result for females at the same creatinine and age', () => {
+      for (const creatinine of [0.6, 1, 2, 5]) {
+        expect(egfr(creatinine, 50, FEMALE)).toBeLessThan(egfr(creatinine, 50, MALE));
+      }
+    });
+
+    it('has a constant female/male ratio when creatinine is above both κ values', () => {
+      const expected = 1.012 * (0.7 / 0.9) ** 1.2;
+      for (const creatinine of [1.5, 3, 6]) {
+        const ratio = egfr(creatinine, 50, FEMALE) / egfr(creatinine, 50, MALE);
+        expect(ratio).toBeCloseTo(expected, 10);
+      }
+    });
+  });
+
+  describe('NaN inputs', () => {
+    it('propagates NaN creatinine', () => {
+      expect(egfr(NaN, 50, MALE)).toBeNaN();
+      expect(egfr(NaN, 50, FEMALE)).toBeNaN();
+    });
+
+    it('propagates NaN age', () => {
+      expect(egfr(1, NaN, MALE)).toBeNaN();
+      expect(egfr(1, NaN, FEMALE)).toBeNaN();
+    });
+  });
+});
+```

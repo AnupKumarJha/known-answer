@@ -1,0 +1,104 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { seaDepth } from './sea-depth.ts';
+
+// Expected depths come from the UNESCO 1983 formula (Technical Papers in Marine
+// Science No. 44), whose linear coefficient is 9.72659, and not from this
+// implementation's output.
+//
+// NOTE: the implementation under review has 9.726599 for that coefficient, which
+// looks like a typo. It adds about 9 mm at 10000 dbar, so the published check
+// value and the other high-pressure reference cases fail until it is corrected
+// to 9.72659. Do not loosen the tolerances to make them pass.
+
+describe('seaDepth', () => {
+  describe('reference values', () => {
+    it('matches the published UNESCO check value (10000 dbar, 30 degrees)', () => {
+      expect(seaDepth(10000, 30)).toBeCloseTo(9712.653, 3);
+    });
+
+    it.each([
+      { decibars: 500, latitude: 0, expected: 496.653 },
+      { decibars: 5000, latitude: 0, expected: 4915.041 },
+      { decibars: 10000, latitude: 0, expected: 9725.4709 },
+      { decibars: 10000, latitude: 45, expected: 9699.8405 },
+      { decibars: 10000, latitude: 90, expected: 9674.2314 },
+    ])(
+      'gives $expected m at $decibars dbar and latitude $latitude',
+      ({ decibars, latitude, expected }) => {
+        expect(seaDepth(decibars, latitude)).toBeCloseTo(expected, 3);
+      },
+    );
+  });
+
+  describe('at the surface', () => {
+    it.each([-90, -45, 0, 30, 45, 90])(
+      'is zero for zero pressure at latitude %d',
+      (latitude) => {
+        expect(seaDepth(0, latitude)).toBeCloseTo(0, 12);
+      },
+    );
+
+    it('is slightly less than one metre per decibar near the surface', () => {
+      expect(seaDepth(1, 0)).toBeCloseTo(0.9945, 4);
+    });
+  });
+
+  describe('dependence on pressure', () => {
+    it.each([0, 45, 90])('increases with pressure at latitude %d', (latitude) => {
+      let previous = seaDepth(0, latitude);
+      for (let decibars = 250; decibars <= 11000; decibars += 250) {
+        const depth = seaDepth(decibars, latitude);
+        expect(depth).toBeGreaterThan(previous);
+        previous = depth;
+      }
+    });
+
+    it('gives fewer metres per decibar as pressure rises', () => {
+      let previous = seaDepth(100, 30) / 100;
+      for (let decibars = 1000; decibars <= 11000; decibars += 1000) {
+        const metresPerDecibar = seaDepth(decibars, 30) / decibars;
+        expect(metresPerDecibar).toBeLessThan(previous);
+        previous = metresPerDecibar;
+      }
+    });
+  });
+
+  describe('dependence on latitude', () => {
+    it.each([10, 30, 45, 60, 90])(
+      'is the same at %d degrees north and south',
+      (latitude) => {
+        expect(seaDepth(5000, -latitude)).toBeCloseTo(seaDepth(5000, latitude), 9);
+      },
+    );
+
+    it('decreases from the equator to the pole as gravity increases', () => {
+      let previous = seaDepth(5000, 0);
+      for (let latitude = 10; latitude <= 90; latitude += 10) {
+        const depth = seaDepth(5000, latitude);
+        expect(depth).toBeLessThan(previous);
+        previous = depth;
+      }
+    });
+
+    it('treats latitude as degrees, not radians', () => {
+      // sin^2 is 0.25 at 30 degrees but about 0.98 at 30 radians,
+      // which would shift the result by more than 30 m.
+      const equator = seaDepth(10000, 0);
+      const pole = seaDepth(10000, 90);
+      const fraction = (equator - seaDepth(10000, 30)) / (equator - pole);
+      expect(fraction).toBeCloseTo(0.25, 2);
+    });
+  });
+
+  describe('invalid input', () => {
+    it('propagates NaN pressure', () => {
+      expect(seaDepth(NaN, 30)).toBeNaN();
+    });
+
+    it('propagates NaN latitude', () => {
+      expect(seaDepth(1000, NaN)).toBeNaN();
+    });
+  });
+});
+```

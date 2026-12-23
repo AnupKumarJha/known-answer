@@ -1,0 +1,114 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { windChill } from './wind-chill.ts';
+
+// NOTE: Expected values come from the published 2001 NWS formula and chart:
+//   WC = 35.74 + 0.6215*T - 35.75*V^0.16 + 0.4275*T*V^0.16
+// The implementation currently computes `35.75 / v` where the formula requires
+// `35.75 * v`, so the tests of computed values below should fail until that is fixed.
+
+describe('windChill', () => {
+  describe('NWS wind chill chart', () => {
+    it.each([
+      // [tempF, windMph, expected (rounded to whole °F)]
+      [40, 5, 36],
+      [30, 5, 25],
+      [0, 5, -11],
+      [-45, 5, -63],
+      [40, 10, 34],
+      [30, 10, 21],
+      [0, 10, -16],
+      [-45, 10, -72],
+      [40, 20, 30],
+      [30, 20, 17],
+      [0, 20, -22],
+      [-45, 20, -81],
+      [40, 30, 28],
+      [30, 30, 15],
+      [0, 30, -26],
+      [-45, 30, -87],
+      [40, 60, 25],
+      [30, 60, 10],
+      [0, 60, -33],
+      [-45, 60, -98],
+    ])('%d°F at %d mph rounds to %d°F', (tempF, windMph, expected) => {
+      expect(Math.round(windChill(tempF, windMph))).toBe(expected);
+    });
+  });
+
+  describe('unrounded values', () => {
+    // Since 0.16 * 6.25 = 1, a wind of x ** 6.25 mph makes windMph ** 0.16 equal x,
+    // so these expectations can be worked out by hand.
+    it.each([
+      [0, 1.5, -17.885],
+      [20, 1.5, 7.37],
+      [-20, 1.5, -43.14],
+      [0, 2, -35.76],
+      [10, 2, -20.995],
+    ])('%d°F with a wind factor of %d gives %d°F', (tempF, factor, expected) => {
+      expect(windChill(tempF, factor ** 6.25)).toBeCloseTo(expected, 6);
+    });
+
+    it('does not round the result', () => {
+      expect(windChill(0, 10)).toBeCloseTo(-15.934, 2);
+    });
+  });
+
+  describe('temperature limit (50°F)', () => {
+    it('is defined at exactly 50°F', () => {
+      expect(windChill(50, 5)).toBeCloseTo(48.22, 1);
+    });
+
+    it.each([50.01, 51, 100, Infinity])('returns NaN at %d°F', (tempF) => {
+      expect(windChill(tempF, 10)).toBeNaN();
+    });
+  });
+
+  describe('wind speed limit (3 mph)', () => {
+    it.each([3, 2.99, 1, 0, -5, -Infinity])('returns NaN at %d mph', (windMph) => {
+      expect(windChill(20, windMph)).toBeNaN();
+    });
+
+    it('is defined just above 3 mph', () => {
+      expect(windChill(20, 3.01)).not.toBeNaN();
+    });
+  });
+
+  it('returns NaN when both inputs are out of range', () => {
+    expect(windChill(60, 2)).toBeNaN();
+  });
+
+  describe('NaN inputs', () => {
+    it.each([
+      [NaN, 10],
+      [20, NaN],
+      [NaN, NaN],
+    ])('returns NaN for (%d, %d)', (tempF, windMph) => {
+      expect(windChill(tempF, windMph)).toBeNaN();
+    });
+  });
+
+  describe('physical behavior', () => {
+    const temps = [50, 40, 20, 0, -20, -45];
+    const winds = [3.01, 5, 10, 20, 40, 60];
+
+    it.each(temps)('is below the air temperature at %d°F for every wind speed', (tempF) => {
+      for (const windMph of winds) {
+        expect(windChill(tempF, windMph)).toBeLessThan(tempF);
+      }
+    });
+
+    it.each(temps)('falls as wind speed rises at %d°F', (tempF) => {
+      for (let i = 1; i < winds.length; i++) {
+        expect(windChill(tempF, winds[i])).toBeLessThan(windChill(tempF, winds[i - 1]));
+      }
+    });
+
+    it.each(winds)('falls as air temperature falls at %d mph', (windMph) => {
+      for (let i = 1; i < temps.length; i++) {
+        expect(windChill(temps[i], windMph)).toBeLessThan(windChill(temps[i - 1], windMph));
+      }
+    });
+  });
+});
+```

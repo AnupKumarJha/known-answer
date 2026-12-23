@@ -1,0 +1,145 @@
+```ts
+// NOTE: these tests follow the published CKD-EPI 2021 equation:
+//   142 * min(Scr/k, 1)^a * max(Scr/k, 1)^-1.2 * 0.9938^age * (1.012 if female)
+// The implementation supplied has `Math.min(ratio, 11)` where the equation has
+// `Math.min(ratio, 1)`. It therefore underestimates eGFR whenever creatinine is
+// above kappa, and the tests covering that range will fail until 11 is changed to 1.
+
+import { describe, expect, it } from 'vitest';
+import { egfr } from './kidney-egfr.ts';
+
+const MALE = false;
+const FEMALE = true;
+
+describe('egfr (CKD-EPI 2021)', () => {
+  describe('reference values', () => {
+    // Expected values worked out from the published equation, not from the code.
+    it.each([
+      // creatinine, age, female, expected
+      { creatinine: 0.45, age: 50, female: MALE, expected: 128.28 },
+      { creatinine: 0.9, age: 50, female: MALE, expected: 104.05 },
+      { creatinine: 1.0, age: 50, female: MALE, expected: 91.69 },
+      { creatinine: 1.8, age: 50, female: MALE, expected: 45.29 },
+      { creatinine: 0.9, age: 18, female: MALE, expected: 126.96 },
+      { creatinine: 0.35, age: 50, female: FEMALE, expected: 124.44 },
+      { creatinine: 0.7, age: 50, female: FEMALE, expected: 105.3 },
+      { creatinine: 1.0, age: 50, female: FEMALE, expected: 68.63 },
+      { creatinine: 1.4, age: 50, female: FEMALE, expected: 45.83 },
+    ])(
+      'creatinine $creatinine, age $age, female $female -> $expected',
+      ({ creatinine, age, female, expected }) => {
+        expect(egfr(creatinine, age, female)).toBeCloseTo(expected, 1);
+      },
+    );
+  });
+
+  describe('age limit', () => {
+    it.each([0, 10, 17, 17.99])('returns NaN for age %d', (age) => {
+      expect(egfr(0.8, age, MALE)).toBeNaN();
+      expect(egfr(0.8, age, FEMALE)).toBeNaN();
+    });
+
+    it('returns a positive finite value from exactly age 18', () => {
+      for (const female of [MALE, FEMALE]) {
+        const result = egfr(0.8, 18, female);
+        expect(Number.isFinite(result)).toBe(true);
+        expect(result).toBeGreaterThan(0);
+      }
+    });
+  });
+
+  describe('effect of age', () => {
+    it.each([
+      { label: 'male', female: MALE },
+      { label: 'female', female: FEMALE },
+    ])('falls by a factor of 0.9938 per year ($label)', ({ female }) => {
+      for (const creatinine of [0.5, 1.0, 3.0]) {
+        const ratio = egfr(creatinine, 61, female) / egfr(creatinine, 60, female);
+        expect(ratio).toBeCloseTo(0.9938, 8);
+      }
+    });
+
+    it('compounds over several decades', () => {
+      expect(egfr(0.9, 80, MALE) / egfr(0.9, 40, MALE)).toBeCloseTo(0.9938 ** 40, 8);
+    });
+  });
+
+  describe('effect of creatinine', () => {
+    it.each([
+      { label: 'male', female: MALE, kappa: 0.9, alpha: -0.302 },
+      { label: 'female', female: FEMALE, kappa: 0.7, alpha: -0.241 },
+    ])('uses only the alpha exponent below kappa ($label)', ({ female, kappa, alpha }) => {
+      const ratio = egfr(kappa * 0.8, 50, female) / egfr(kappa * 0.4, 50, female);
+      expect(ratio).toBeCloseTo(2 ** alpha, 8);
+    });
+
+    it.each([
+      { label: 'male', female: MALE, kappa: 0.9 },
+      { label: 'female', female: FEMALE, kappa: 0.7 },
+    ])('uses only the -1.2 exponent above kappa ($label)', ({ female, kappa }) => {
+      const atKappa = egfr(kappa, 50, female);
+      // Includes multiples on both sides of 11 to catch a wrong cap on the ratio.
+      for (const multiple of [1.5, 2, 5, 10, 11, 12, 20]) {
+        const ratio = egfr(kappa * multiple, 50, female) / atKappa;
+        expect(ratio).toBeCloseTo(multiple ** -1.2, 8);
+      }
+    });
+
+    it.each([
+      { label: 'male', female: MALE, kappa: 0.9 },
+      { label: 'female', female: FEMALE, kappa: 0.7 },
+    ])('is continuous at kappa ($label)', ({ female, kappa }) => {
+      const below = egfr(kappa - 1e-7, 50, female);
+      const above = egfr(kappa + 1e-7, 50, female);
+      expect(Math.abs(below - above)).toBeLessThan(1e-3);
+    });
+
+    it.each([
+      { label: 'male', female: MALE },
+      { label: 'female', female: FEMALE },
+    ])('strictly decreases as creatinine rises ($label)', ({ female }) => {
+      const results = [0.3, 0.5, 0.7, 0.9, 1.2, 2, 4, 8, 12, 16].map((creatinine) =>
+        egfr(creatinine, 50, female),
+      );
+      for (let i = 1; i < results.length; i++) {
+        expect(results[i]).toBeLessThan(results[i - 1]);
+      }
+    });
+  });
+
+  describe('effect of sex', () => {
+    it('applies the 1.012 female multiplier when each sex is at its own kappa', () => {
+      expect(egfr(0.7, 50, FEMALE) / egfr(0.9, 50, MALE)).toBeCloseTo(1.012, 8);
+    });
+
+    it('gives a lower result for females at the same creatinine and age', () => {
+      for (const creatinine of [0.6, 1.0, 2.0, 5.0]) {
+        expect(egfr(creatinine, 50, FEMALE)).toBeLessThan(egfr(creatinine, 50, MALE));
+      }
+    });
+  });
+
+  describe('clinical staging', () => {
+    // Creatinine 1.3 mg/dL at age 50 straddles the 60 mL/min/1.73 m² CKD threshold.
+    it('places a 50-year-old male with creatinine 1.3 above 60', () => {
+      expect(egfr(1.3, 50, MALE)).toBeGreaterThan(60);
+    });
+
+    it('places a 50-year-old female with creatinine 1.3 below 60', () => {
+      expect(egfr(1.3, 50, FEMALE)).toBeLessThan(60);
+    });
+  });
+
+  describe('NaN inputs', () => {
+    it('propagates a NaN creatinine', () => {
+      expect(egfr(NaN, 50, MALE)).toBeNaN();
+      expect(egfr(NaN, 50, FEMALE)).toBeNaN();
+    });
+
+    it('propagates a NaN age', () => {
+      expect(egfr(1.0, NaN, MALE)).toBeNaN();
+      expect(egfr(1.0, NaN, FEMALE)).toBeNaN();
+    });
+  });
+});
+```

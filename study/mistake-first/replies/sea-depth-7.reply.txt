@@ -1,0 +1,107 @@
+```ts
+// NOTE: the reference-value tests below are expected to FAIL against the current
+// implementation. The published UNESCO 1983 quadratic coefficient is -2.2512e-5,
+// but the function uses -0.00022512 (-2.2512e-4), ten times too large.
+// The fix belongs in sea-depth.ts (0.000022512), not in these expectations.
+
+import { describe, expect, it } from 'vitest';
+import { seaDepth } from './sea-depth.ts';
+
+describe('seaDepth', () => {
+  describe('reference values', () => {
+    it('matches the UNESCO 1983 check value (10000 dbar, 30 degrees)', () => {
+      expect(seaDepth(10000, 30)).toBeCloseTo(9712.653, 2);
+    });
+
+    // Worked out from the published formula, independently of the implementation.
+    it.each([
+      { decibars: 1000, latitude: 0, expected: 992.117 },
+      { decibars: 1000, latitude: 30, expected: 990.808 },
+      { decibars: 1000, latitude: 45, expected: 989.5 },
+      { decibars: 1000, latitude: 90, expected: 986.885 },
+      { decibars: 5000, latitude: 0, expected: 4915.041 },
+      { decibars: 5000, latitude: 30, expected: 4908.56 },
+      { decibars: 5000, latitude: 45, expected: 4902.081 },
+      { decibars: 5000, latitude: 90, expected: 4889.131 },
+      { decibars: 10000, latitude: 0, expected: 9725.471 },
+      { decibars: 10000, latitude: 45, expected: 9699.841 },
+      { decibars: 10000, latitude: 90, expected: 9674.231 },
+    ])(
+      'returns $expected m at $decibars dbar and latitude $latitude',
+      ({ decibars, latitude, expected }) => {
+        expect(seaDepth(decibars, latitude)).toBeCloseTo(expected, 2);
+      },
+    );
+  });
+
+  describe('at and near the surface', () => {
+    it.each([-90, -45, 0, 30, 90])('is zero at zero pressure (latitude %d)', (latitude) => {
+      expect(seaDepth(0, latitude)).toBeCloseTo(0, 10);
+    });
+
+    it('is slightly less than one metre per decibar', () => {
+      expect(seaDepth(1, 0)).toBeCloseTo(0.9945, 3);
+    });
+  });
+
+  describe('dependence on pressure', () => {
+    const pressures = Array.from({ length: 23 }, (_, i) => i * 500); // 0 to 11000 dbar
+
+    it.each([0, 45, 90])('increases strictly with pressure at latitude %d', (latitude) => {
+      const depths = pressures.map((p) => seaDepth(p, latitude));
+      for (let i = 1; i < depths.length; i++) {
+        expect(depths[i]).toBeGreaterThan(depths[i - 1]!);
+      }
+    });
+
+    it('adds less depth per decibar as pressure rises, since seawater is compressible', () => {
+      const depths = pressures.map((p) => seaDepth(p, 30));
+      const steps = depths.slice(1).map((depth, i) => depth - depths[i]!);
+      for (let i = 1; i < steps.length; i++) {
+        expect(steps[i]).toBeLessThan(steps[i - 1]!);
+      }
+    });
+
+    it.each([100, 1000, 5000, 10000])(
+      'gives a depth in metres within 5%% below the pressure in decibars (%d dbar)',
+      (decibars) => {
+        const ratio = seaDepth(decibars, 45) / decibars;
+        expect(ratio).toBeGreaterThan(0.95);
+        expect(ratio).toBeLessThan(1);
+      },
+    );
+  });
+
+  describe('dependence on latitude', () => {
+    it.each([15, 30, 45, 60, 90])('is symmetric about the equator (%d degrees)', (latitude) => {
+      expect(seaDepth(5000, -latitude)).toBeCloseTo(seaDepth(5000, latitude), 8);
+    });
+
+    it('decreases from equator to pole, since gravity increases', () => {
+      const depths = [0, 15, 30, 45, 60, 75, 90].map((latitude) => seaDepth(5000, latitude));
+      for (let i = 1; i < depths.length; i++) {
+        expect(depths[i]).toBeLessThan(depths[i - 1]!);
+      }
+    });
+
+    it('differs by about 0.5% between equator and pole', () => {
+      expect(seaDepth(5000, 0) / seaDepth(5000, 90)).toBeCloseTo(1.0053, 4);
+    });
+
+    it('treats latitude as degrees, not radians', () => {
+      // One degree from the equator barely matters; one radian would change this by over 15 m.
+      expect(Math.abs(seaDepth(5000, 1) - seaDepth(5000, 0))).toBeLessThan(0.05);
+    });
+  });
+
+  describe('NaN inputs', () => {
+    it('propagates a NaN pressure', () => {
+      expect(seaDepth(NaN, 30)).toBeNaN();
+    });
+
+    it('propagates a NaN latitude', () => {
+      expect(seaDepth(1000, NaN)).toBeNaN();
+    });
+  });
+});
+```

@@ -1,0 +1,139 @@
+```ts
+// NOTE: these tests assert the published UNESCO 1983 behaviour, and most of them will FAIL
+// against the function as currently written, because it has a sign error.
+// The last coefficient in `column` should be `+ 9.72659`, not `- 9.72659`:
+//   (((-1.82e-15 * p + 2.279e-10) * p - 2.2512e-5) * p + 9.72659) * p
+// As written, positive pressures give negative depths. Fix the source, not the tests.
+
+import { describe, expect, it } from 'vitest';
+import { seaDepth } from './sea-depth.ts';
+
+/** Reference values are given to 0.01 m, so allow for rounding. */
+function expectDepth(actual: number, expected: number, tolerance = 0.01): void {
+  expect(Math.abs(actual - expected), `expected ${actual} to be within ${tolerance} m of ${expected}`)
+    .toBeLessThanOrEqual(tolerance);
+}
+
+const PRESSURES = [1, 10, 100, 500, 1000, 2500, 5000, 7500, 10000, 11000];
+const LATITUDES = [0, 15, 30, 45, 60, 75, 90];
+
+describe('seaDepth', () => {
+  describe('reference values', () => {
+    it('matches the UNESCO 1983 check value (10000 dbar, 30°)', () => {
+      expectDepth(seaDepth(10000, 30), 9712.653, 0.001);
+    });
+
+    it.each([
+      // [decibars, latitude, depth in metres]
+      [500, 0, 496.65],
+      [500, 30, 496.0],
+      [500, 45, 495.34],
+      [500, 60, 494.69],
+      [500, 90, 494.03],
+      [1000, 0, 992.12],
+      [1000, 30, 990.81],
+      [1000, 45, 989.5],
+      [1000, 60, 988.19],
+      [1000, 90, 986.88],
+      [5000, 0, 4915.04],
+      [5000, 30, 4908.56],
+      [5000, 45, 4902.08],
+      [5000, 60, 4895.6],
+      [5000, 90, 4889.13],
+      [10000, 0, 9725.47],
+      [10000, 30, 9712.65],
+      [10000, 45, 9699.84],
+      [10000, 60, 9687.03],
+      [10000, 90, 9674.23],
+    ])('at %d dbar and %d° gives %d m', (decibars, latitude, expected) => {
+      expectDepth(seaDepth(decibars, latitude), expected);
+    });
+  });
+
+  describe('at the surface', () => {
+    it.each([-90, -45, 0, 45, 90])('is zero at zero pressure, latitude %d°', (latitude) => {
+      expect(seaDepth(0, latitude)).toBeCloseTo(0, 12);
+    });
+  });
+
+  describe('pressure dependence', () => {
+    it.each(LATITUDES)('is positive for positive pressure at %d°', (latitude) => {
+      for (const p of PRESSURES) {
+        expect(seaDepth(p, latitude)).toBeGreaterThan(0);
+      }
+    });
+
+    it.each(LATITUDES)('increases strictly with pressure at %d°', (latitude) => {
+      const depths = PRESSURES.map((p) => seaDepth(p, latitude));
+      for (let i = 1; i < depths.length; i++) {
+        expect(depths[i]).toBeGreaterThan(depths[i - 1]);
+      }
+    });
+
+    it('is slightly less in metres than the pressure in decibars', () => {
+      for (const p of PRESSURES) {
+        for (const latitude of LATITUDES) {
+          const ratio = seaDepth(p, latitude) / p;
+          expect(ratio).toBeGreaterThan(0.96);
+          expect(ratio).toBeLessThan(1);
+        }
+      }
+    });
+
+    it('gains less depth per decibar as pressure rises, because seawater compresses', () => {
+      const shallowStep = seaDepth(1000, 45) - seaDepth(0, 45);
+      const middleStep = seaDepth(5000, 45) - seaDepth(4000, 45);
+      const deepStep = seaDepth(10000, 45) - seaDepth(9000, 45);
+      expect(middleStep).toBeLessThan(shallowStep);
+      expect(deepStep).toBeLessThan(middleStep);
+    });
+
+    it('is close to linear near the surface', () => {
+      // 9.72659 / 9.780318 at the equator
+      expect(seaDepth(1, 0)).toBeCloseTo(0.9945, 4);
+      expect(seaDepth(0.01, 0) / 0.01).toBeCloseTo(0.994506, 5);
+    });
+  });
+
+  describe('latitude dependence', () => {
+    it.each([500, 1000, 5000, 10000])(
+      'decreases from equator to pole at %d dbar, because gravity increases',
+      (decibars) => {
+        const depths = LATITUDES.map((latitude) => seaDepth(decibars, latitude));
+        for (let i = 1; i < depths.length; i++) {
+          expect(depths[i]).toBeLessThan(depths[i - 1]);
+        }
+      },
+    );
+
+    it.each([15, 30, 45, 60, 90])('is the same at %d° north and south', (latitude) => {
+      for (const p of PRESSURES) {
+        expect(seaDepth(p, -latitude)).toBeCloseTo(seaDepth(p, latitude), 10);
+      }
+    });
+
+    it('varies by about 0.5% between equator and pole', () => {
+      const ratio = seaDepth(5000, 0) / seaDepth(5000, 90);
+      expect(ratio).toBeGreaterThan(1.005);
+      expect(ratio).toBeLessThan(1.0055);
+    });
+
+    it('reads latitude in degrees, not radians', () => {
+      // If 30 were taken as radians, the depth would be about 9676 m.
+      expectDepth(seaDepth(10000, 30), 9712.65);
+    });
+  });
+
+  describe('non-numeric input', () => {
+    it('returns NaN when either argument is NaN', () => {
+      expect(seaDepth(NaN, 45)).toBeNaN();
+      expect(seaDepth(1000, NaN)).toBeNaN();
+    });
+
+    it('returns NaN for an infinite latitude', () => {
+      expect(seaDepth(1000, Infinity)).toBeNaN();
+      expect(seaDepth(1000, -Infinity)).toBeNaN();
+    });
+  });
+});
+```

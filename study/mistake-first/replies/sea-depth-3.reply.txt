@@ -1,0 +1,117 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { seaDepth } from './sea-depth.ts';
+
+// NOTE: expected values follow the published UNESCO 1983 algorithm, in which the
+// gravity term is `+ 1.092e-6 * decibars`. The implementation these tests were
+// written against has `1.092e-6 / decibars`, which looks like a bug: it gives about
+// 9723.48 m instead of 9712.653 m for the published check value. The reference
+// and near-surface tests will fail until that `/` is changed to `*`.
+
+describe('seaDepth', () => {
+  describe('reference values', () => {
+    it('matches the UNESCO 1983 check value (10000 dbar, 30 degrees)', () => {
+      expect(seaDepth(10000, 30)).toBeCloseTo(9712.653, 2);
+    });
+
+    // Worked out by hand from the published formula.
+    it.each([
+      { decibars: 1000, latitude: 0, expected: 992.117 },
+      { decibars: 1000, latitude: 30, expected: 990.808 },
+      { decibars: 1000, latitude: 90, expected: 986.885 },
+      { decibars: 5000, latitude: 0, expected: 4915.041 },
+      { decibars: 10000, latitude: 0, expected: 9725.471 },
+      { decibars: 10000, latitude: 90, expected: 9674.231 },
+    ])(
+      'returns $expected m at $decibars dbar, latitude $latitude',
+      ({ decibars, latitude, expected }) => {
+        expect(seaDepth(decibars, latitude)).toBeCloseTo(expected, 2);
+      },
+    );
+  });
+
+  describe('near the surface', () => {
+    it.each([0, 30, -45, 90])('returns 0 at zero pressure, latitude %d', (latitude) => {
+      expect(seaDepth(0, latitude)).toBeCloseTo(0, 12);
+    });
+
+    it('returns about 9.945 m at 10 dbar on the equator', () => {
+      expect(seaDepth(10, 0)).toBeCloseTo(9.9448, 3);
+    });
+
+    it.each([1e-6, 1e-3, 1e-1])(
+      'approaches the surface ratio of 0.994507 m per dbar at %d dbar',
+      (decibars) => {
+        expect(seaDepth(decibars, 0) / decibars).toBeCloseTo(0.994507, 5);
+      },
+    );
+  });
+
+  describe('effect of pressure', () => {
+    const pressures = [1, 10, 100, 500, 1000, 2500, 5000, 7500, 10000, 11000];
+
+    it.each([0, 45, 90])('increases with pressure at latitude %d', (latitude) => {
+      const depths = pressures.map((p) => seaDepth(p, latitude));
+      for (let i = 1; i < depths.length; i++) {
+        expect(depths[i]).toBeGreaterThan(depths[i - 1]!);
+      }
+    });
+
+    it.each([0, 45, 90])(
+      'gives fewer metres per decibar as pressure rises at latitude %d',
+      (latitude) => {
+        const ratios = pressures.map((p) => seaDepth(p, latitude) / p);
+        for (let i = 1; i < ratios.length; i++) {
+          expect(ratios[i]).toBeLessThan(ratios[i - 1]!);
+        }
+      },
+    );
+
+    it('is slightly smaller in metres than the pressure in decibars', () => {
+      for (const p of pressures) {
+        const ratio = seaDepth(p, 45) / p;
+        expect(ratio).toBeGreaterThan(0.96);
+        expect(ratio).toBeLessThan(1);
+      }
+    });
+  });
+
+  describe('effect of latitude', () => {
+    it.each([15, 30, 45, 60, 90])(
+      'is symmetric between hemispheres at %d degrees',
+      (latitude) => {
+        expect(seaDepth(5000, -latitude)).toBeCloseTo(seaDepth(5000, latitude), 9);
+      },
+    );
+
+    it('decreases from the equator to the pole', () => {
+      const depths = [0, 15, 30, 45, 60, 75, 90].map((lat) => seaDepth(5000, lat));
+      for (let i = 1; i < depths.length; i++) {
+        expect(depths[i]).toBeLessThan(depths[i - 1]!);
+      }
+    });
+
+    it('treats latitude as degrees, not radians', () => {
+      // sin^2(30 degrees) = 0.25, whereas sin^2(30 radians) is about 0.976.
+      const equator = seaDepth(10000, 0);
+      const pole = seaDepth(10000, 90);
+      const fraction = (equator - seaDepth(10000, 30)) / (equator - pole);
+      expect(fraction).toBeCloseTo(0.25, 2);
+    });
+  });
+
+  describe('invalid input', () => {
+    it('returns NaN when pressure is NaN', () => {
+      expect(seaDepth(NaN, 30)).toBeNaN();
+    });
+
+    it('returns NaN when latitude is NaN', () => {
+      expect(seaDepth(1000, NaN)).toBeNaN();
+    });
+
+    it('returns NaN when latitude is infinite', () => {
+      expect(seaDepth(1000, Infinity)).toBeNaN();
+    });
+  });
+});
+```
