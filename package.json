@@ -1,7 +1,7 @@
 {
   "name": "known-answer",
   "version": "0.1.0",
-  "description": "Check AI-written scientific code against numbers somebody else published, and measure whether your checks would notice a mistake.",
+  "description": "Check code against numbers somebody else published, and measure whether those checks would notice a mistake.",
   "license": "Apache-2.0",
   "author": "Anup Kumar Jha",
   "homepage": "https://github.com/AnupKumarJha/known-answer#readme",
@@ -10,10 +10,17 @@
     "url": "git+https://github.com/AnupKumarJha/known-answer.git"
   },
   "bugs": "https://github.com/AnupKumarJha/known-answer/issues",
-  "keywords": [],
+  "keywords": [
+    "known-answer test",
+    "validation",
+    "mutation testing",
+    "research software",
+    "reproducibility",
+    "scientific computing"
+  ],
   "type": "module",
   "engines": {
-    "node": ">=20"
+    "node": ">=22.18"
   },
   "bin": {
     "known-answer": "./bin/cli.js"
@@ -22,14 +29,21 @@
     ".": {
       "types": "./lib/index.d.ts",
       "default": "./lib/index.js"
-    }
+    },
+    "./plant": {
+      "types": "./lib/plant.d.ts",
+      "default": "./lib/plant.js"
+    },
+    "./python/known_answer.py": "./python/known_answer.py"
   },
   "files": [
     "bin",
     "lib",
     "data",
+    "python",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "THIRD_PARTY.md"
   ],
   "scripts": {
     "dev": "vite",
@@ -45,14 +59,17 @@
     "prepare": "node scripts/build-lib.mjs --quiet"
   },
   "dependencies": {
-    "preact": "^11.3.0"
+    "@babel/parser": "^8.1.9",
+    "esbuild": "^0.28.2"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.12",
+    "@fontsource-variable/stix-two-text": "^5.3.1",
+    "@fontsource/courier-prime": "^5.3.1",
     "@preact/preset-vite": "^2.10.6",
     "@types/node": "^26.6.12",
-    "esbuild": "^0.28.2",
     "fast-check": "^5.0.1",
+    "preact": "^11.3.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.5",
     "vitest": "^5.1.2"

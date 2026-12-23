@@ -17,7 +17,7 @@ for (const page of walk('dist').filter((f) => f.endsWith('.html'))) {
 }
 
 const files = walk('dist')
-  .filter((f) => !/\.(map|mp4|webm)$|sw\.js$/.test(f))
+  .filter((f) => !/\.(map|mp4|webm)$|(sw\.js|404\.html|preview\.png)$/.test(f))
   .sort();
 const hash = createHash('sha256');
 for (const f of files) hash.update(f).update(readFileSync(f));
