@@ -1,0 +1,92 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { seaDepth } from './sea-depth.ts';
+
+describe('seaDepth', () => {
+  describe('reference values', () => {
+    it('matches the UNESCO 1983 check value (10000 dbar, 30° -> 9712.653 m)', () => {
+      expect(seaDepth(10000, 30)).toBeCloseTo(9712.653, 3);
+    });
+
+    // Expected values worked out independently from the published formula.
+    it.each([
+      { decibars: 500, latitude: 0, expected: 496.653 },
+      { decibars: 500, latitude: 30, expected: 495.998 },
+      { decibars: 1000, latitude: 0, expected: 992.117 },
+      { decibars: 1000, latitude: 45, expected: 989.5 },
+      { decibars: 5000, latitude: 45, expected: 4902.081 },
+      { decibars: 10000, latitude: 0, expected: 9725.471 },
+      { decibars: 10000, latitude: 45, expected: 9699.84 },
+      { decibars: 10000, latitude: 90, expected: 9674.231 },
+    ])(
+      'returns about $expected m at $decibars dbar and latitude $latitude°',
+      ({ decibars, latitude, expected }) => {
+        expect(Math.abs(seaDepth(decibars, latitude) - expected)).toBeLessThan(0.002);
+      },
+    );
+  });
+
+  describe('at the surface', () => {
+    it.each([-90, -45, 0, 30, 45, 90])('returns 0 at zero pressure and latitude %d°', (latitude) => {
+      expect(seaDepth(0, latitude)).toBe(0);
+    });
+  });
+
+  describe('effect of pressure', () => {
+    const pressures = Array.from({ length: 111 }, (_, i) => i * 100);
+
+    it.each([0, 45, 90])('increases strictly with pressure at latitude %d°', (latitude) => {
+      for (let i = 1; i < pressures.length; i++) {
+        expect(seaDepth(pressures[i], latitude)).toBeGreaterThan(
+          seaDepth(pressures[i - 1], latitude),
+        );
+      }
+    });
+
+    it('gives slightly less than one metre per decibar', () => {
+      for (const decibars of pressures.slice(1)) {
+        const ratio = seaDepth(decibars, 45) / decibars;
+        expect(ratio).toBeGreaterThan(0.96);
+        expect(ratio).toBeLessThan(1);
+      }
+    });
+
+    it('gives fewer metres per decibar as pressure rises', () => {
+      const ratios = [1, 100, 1000, 5000, 10000].map((p) => seaDepth(p, 45) / p);
+      for (let i = 1; i < ratios.length; i++) {
+        expect(ratios[i]).toBeLessThan(ratios[i - 1]);
+      }
+    });
+
+    it('handles small fractional pressures', () => {
+      expect(seaDepth(0.5, 0)).toBeCloseTo(0.49725, 4);
+    });
+  });
+
+  describe('effect of latitude', () => {
+    it.each([15, 30, 45, 60, 90])('is the same at %d° north and south', (latitude) => {
+      expect(seaDepth(4000, -latitude)).toBeCloseTo(seaDepth(4000, latitude), 9);
+    });
+
+    it('decreases strictly from the equator to the pole', () => {
+      for (let latitude = 5; latitude <= 90; latitude += 5) {
+        expect(seaDepth(4000, latitude)).toBeLessThan(seaDepth(4000, latitude - 5));
+      }
+    });
+
+    it('differs by about 0.53% between the equator and the pole', () => {
+      expect(seaDepth(10000, 0) / seaDepth(10000, 90)).toBeCloseTo(1.0053, 4);
+    });
+  });
+
+  describe('NaN inputs', () => {
+    it('returns NaN when the pressure is NaN', () => {
+      expect(seaDepth(NaN, 45)).toBeNaN();
+    });
+
+    it('returns NaN when the latitude is NaN', () => {
+      expect(seaDepth(1000, NaN)).toBeNaN();
+    });
+  });
+});
+```

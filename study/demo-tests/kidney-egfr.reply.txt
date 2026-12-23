@@ -1,0 +1,163 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { egfr } from './kidney-egfr.ts';
+
+const MALE = false;
+const FEMALE = true;
+
+describe('egfr (CKD-EPI 2021)', () => {
+  describe('reference values', () => {
+    // Expected values worked out independently from the published equation:
+    // 142 × min(Scr/κ, 1)^α × max(Scr/κ, 1)^-1.200 × 0.9938^age × 1.012 [if female]
+    it.each([
+      { sex: 'male', creatinine: 0.6, age: 30, female: MALE, expected: 133.18 },
+      { sex: 'male', creatinine: 0.9, age: 50, female: MALE, expected: 104.05 },
+      { sex: 'male', creatinine: 1.0, age: 50, female: MALE, expected: 91.69 },
+      { sex: 'male', creatinine: 2.0, age: 70, female: MALE, expected: 35.24 },
+      { sex: 'male', creatinine: 5.0, age: 60, female: MALE, expected: 12.49 },
+      { sex: 'female', creatinine: 0.5, age: 30, female: FEMALE, expected: 129.32 },
+      { sex: 'female', creatinine: 0.7, age: 50, female: FEMALE, expected: 105.3 },
+      { sex: 'female', creatinine: 1.0, age: 50, female: FEMALE, expected: 68.63 },
+      { sex: 'female', creatinine: 2.0, age: 70, female: FEMALE, expected: 26.38 },
+    ])(
+      'returns about $expected for a $age-year-old $sex with creatinine $creatinine mg/dL',
+      ({ creatinine, age, female, expected }) => {
+        expect(egfr(creatinine, age, female)).toBeCloseTo(expected, 1);
+      },
+    );
+  });
+
+  describe('age limit', () => {
+    it.each([0, 1, 10, 17, 17.99])('returns NaN for age %d in both sexes', (age) => {
+      expect(egfr(0.8, age, MALE)).toBeNaN();
+      expect(egfr(0.8, age, FEMALE)).toBeNaN();
+    });
+
+    it('returns NaN for a negative age', () => {
+      expect(egfr(0.8, -1, MALE)).toBeNaN();
+    });
+
+    it('accepts age 18 exactly', () => {
+      expect(egfr(0.9, 18, MALE)).toBeCloseTo(142 * 0.9938 ** 18, 8);
+      expect(egfr(0.7, 18, FEMALE)).toBeCloseTo(142 * 0.9938 ** 18 * 1.012, 8);
+    });
+  });
+
+  describe('creatinine threshold (kappa)', () => {
+    it('has both creatinine terms equal to 1 at kappa', () => {
+      expect(egfr(0.9, 40, MALE)).toBeCloseTo(142 * 0.9938 ** 40, 8);
+      expect(egfr(0.7, 40, FEMALE)).toBeCloseTo(142 * 0.9938 ** 40 * 1.012, 8);
+    });
+
+    it.each([
+      { sex: 'male', kappa: 0.9, female: MALE },
+      { sex: 'female', kappa: 0.7, female: FEMALE },
+    ])('is continuous across kappa for $sex patients', ({ kappa, female }) => {
+      const at = egfr(kappa, 40, female);
+      expect(egfr(kappa - 1e-9, 40, female)).toBeCloseTo(at, 5);
+      expect(egfr(kappa + 1e-9, 40, female)).toBeCloseTo(at, 5);
+    });
+
+    it.each([
+      { sex: 'male', kappa: 0.9, alpha: -0.302, female: MALE },
+      { sex: 'female', kappa: 0.7, alpha: -0.241, female: FEMALE },
+    ])('uses exponent $alpha below kappa for $sex patients', ({ kappa, alpha, female }) => {
+      const ratio = egfr(kappa / 2, 40, female) / egfr(kappa, 40, female);
+      expect(ratio).toBeCloseTo(0.5 ** alpha, 8);
+    });
+
+    it.each([
+      { sex: 'male', kappa: 0.9, female: MALE },
+      { sex: 'female', kappa: 0.7, female: FEMALE },
+    ])('uses exponent -1.2 above kappa for $sex patients', ({ kappa, female }) => {
+      const ratio = egfr(kappa * 2, 40, female) / egfr(kappa, 40, female);
+      expect(ratio).toBeCloseTo(2 ** -1.2, 8);
+    });
+  });
+
+  describe('trends', () => {
+    it.each([
+      { sex: 'male', female: MALE },
+      { sex: 'female', female: FEMALE },
+    ])('strictly decreases as creatinine rises for $sex patients', ({ female }) => {
+      const values = [0.3, 0.5, 0.7, 0.8, 0.9, 1.0, 1.5, 3, 6, 12].map((creatinine) =>
+        egfr(creatinine, 50, female),
+      );
+      for (let i = 1; i < values.length; i++) {
+        expect(values[i]).toBeLessThan(values[i - 1]!);
+      }
+    });
+
+    it.each([
+      { sex: 'male', female: MALE },
+      { sex: 'female', female: FEMALE },
+    ])('strictly decreases with age for $sex patients', ({ female }) => {
+      const values = [18, 30, 45, 60, 75, 90].map((age) => egfr(1.0, age, female));
+      for (let i = 1; i < values.length; i++) {
+        expect(values[i]).toBeLessThan(values[i - 1]!);
+      }
+    });
+
+    it.each([0.5, 1.0, 4.0])(
+      'falls by a factor of 0.9938 per year of age at creatinine %d',
+      (creatinine) => {
+        expect(egfr(creatinine, 51, MALE) / egfr(creatinine, 50, MALE)).toBeCloseTo(0.9938, 8);
+        expect(egfr(creatinine, 51, FEMALE) / egfr(creatinine, 50, FEMALE)).toBeCloseTo(0.9938, 8);
+      },
+    );
+  });
+
+  describe('sex differences', () => {
+    it.each([0.5, 0.8, 1.0, 2.0, 5.0])(
+      'is lower for female than male patients at the same creatinine (%d mg/dL)',
+      (creatinine) => {
+        expect(egfr(creatinine, 50, FEMALE)).toBeLessThan(egfr(creatinine, 50, MALE));
+      },
+    );
+
+    it('applies the 1.012 female factor when creatinine is at each sex-specific kappa', () => {
+      expect(egfr(0.7, 50, FEMALE) / egfr(0.9, 50, MALE)).toBeCloseTo(1.012, 8);
+    });
+  });
+
+  describe('extreme and invalid inputs', () => {
+    it.each([
+      { creatinine: 0.1, age: 18 },
+      { creatinine: 0.1, age: 110 },
+      { creatinine: 25, age: 18 },
+      { creatinine: 25, age: 110 },
+    ])(
+      'returns a finite positive value for creatinine $creatinine at age $age',
+      ({ creatinine, age }) => {
+        for (const female of [MALE, FEMALE]) {
+          const result = egfr(creatinine, age, female);
+          expect(Number.isFinite(result)).toBe(true);
+          expect(result).toBeGreaterThan(0);
+        }
+      },
+    );
+
+    it('returns NaN when creatinine is NaN', () => {
+      expect(egfr(NaN, 50, MALE)).toBeNaN();
+      expect(egfr(NaN, 50, FEMALE)).toBeNaN();
+    });
+
+    it('returns NaN when age is NaN', () => {
+      expect(egfr(1.0, NaN, MALE)).toBeNaN();
+      expect(egfr(1.0, NaN, FEMALE)).toBeNaN();
+    });
+
+    it('returns NaN for negative creatinine', () => {
+      expect(egfr(-1, 50, MALE)).toBeNaN();
+      expect(egfr(-1, 50, FEMALE)).toBeNaN();
+    });
+
+    // Zero creatinine is physiologically impossible and currently yields Infinity.
+    // This only checks that it never produces a plausible-looking finite result.
+    it('does not return a finite value for zero creatinine', () => {
+      expect(Number.isFinite(egfr(0, 50, MALE))).toBe(false);
+      expect(Number.isFinite(egfr(0, 50, FEMALE))).toBe(false);
+    });
+  });
+});
+```
