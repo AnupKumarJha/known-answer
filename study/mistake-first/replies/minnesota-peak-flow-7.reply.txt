@@ -1,0 +1,131 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { minnesotaPeakFlow } from './minnesota-peak-flow.ts';
+
+// The regression is linear in log10 space:
+//   log10(Q) = 2.446 + 0.519 * log10(A) + 0.003 * P
+// so the flow in cubic feet per second is Q = 10 ** log10(Q).
+//
+// NOTE: the implementation as supplied returns `10 * logFlow` (multiplication)
+// instead of `10 ** logFlow` (exponentiation). These tests assert the correct
+// behaviour, so many of them fail until that line is fixed.
+// The coefficients are taken from the supplied code and were not checked
+// against SIR 2023-5079.
+
+/** Asserts that actual is within a relative tolerance of expected. */
+function expectRelativelyClose(actual: number, expected: number, tolerance = 1e-4): void {
+  expect(Number.isFinite(actual), `expected a finite number, got ${actual}`).toBe(true);
+  expect(
+    Math.abs(actual - expected) / Math.abs(expected),
+    `expected ${actual} to be close to ${expected}`,
+  ).toBeLessThan(tolerance);
+}
+
+describe('minnesotaPeakFlow', () => {
+  describe('known values', () => {
+    // Expected flows were worked out independently from the equation above.
+    it.each([
+      { area: 0.1, pmpe: 0, expected: 84.528 }, // 10 ** 1.927
+      { area: 1, pmpe: -100, expected: 139.959 }, // 10 ** 2.146
+      { area: 1, pmpe: 0, expected: 279.254 }, // 10 ** 2.446
+      { area: 10, pmpe: 0, expected: 922.571 }, // 10 ** 2.965
+      { area: 10, pmpe: 100, expected: 1840.77 }, // 10 ** 3.265
+      { area: 100, pmpe: 0, expected: 3047.89 }, // 10 ** 3.484
+      { area: 100, pmpe: 200, expected: 12133.9 }, // 10 ** 4.084
+    ])('returns about $expected cfs for $area sq mi and $pmpe mm', ({ area, pmpe, expected }) => {
+      expectRelativelyClose(minnesotaPeakFlow(area, pmpe), expected);
+    });
+  });
+
+  describe('drainage area', () => {
+    it('increases flow as area increases', () => {
+      const flows = [0.1, 0.5, 1, 5, 10, 50, 100].map((area) => minnesotaPeakFlow(area, 50));
+
+      for (let i = 1; i < flows.length; i++) {
+        expect(flows[i]).toBeGreaterThan(flows[i - 1]);
+      }
+    });
+
+    it.each([
+      { area: 0.1, pmpe: 0 },
+      { area: 1, pmpe: 100 },
+      { area: 10, pmpe: -50 },
+    ])(
+      'multiplies flow by 10 ** 0.519 for a tenfold area increase from $area sq mi at $pmpe mm',
+      ({ area, pmpe }) => {
+        const ratio = minnesotaPeakFlow(area * 10, pmpe) / minnesotaPeakFlow(area, pmpe);
+        expectRelativelyClose(ratio, 3.3037);
+      },
+    );
+
+    it('grows less than proportionally with area', () => {
+      const ratio = minnesotaPeakFlow(20, 50) / minnesotaPeakFlow(10, 50);
+
+      expect(ratio).toBeGreaterThan(1);
+      expect(ratio).toBeLessThan(2);
+      expectRelativelyClose(ratio, 2 ** 0.519, 1e-9);
+    });
+  });
+
+  describe('precipitation minus potential evaporation', () => {
+    it('increases flow as the value increases, including through zero', () => {
+      const flows = [-200, -100, -1, 0, 1, 100, 200].map((pmpe) => minnesotaPeakFlow(10, pmpe));
+
+      for (let i = 1; i < flows.length; i++) {
+        expect(flows[i]).toBeGreaterThan(flows[i - 1]);
+      }
+    });
+
+    it.each([
+      { area: 1, pmpe: -100 },
+      { area: 10, pmpe: 0 },
+      { area: 50, pmpe: 100 },
+    ])(
+      'multiplies flow by 10 ** 0.3 for a 100 mm increase from $pmpe mm at $area sq mi',
+      ({ area, pmpe }) => {
+        const ratio = minnesotaPeakFlow(area, pmpe + 100) / minnesotaPeakFlow(area, pmpe);
+        expectRelativelyClose(ratio, 1.99526);
+      },
+    );
+  });
+
+  describe('combined effects', () => {
+    it('combines the area and climate effects multiplicatively', () => {
+      const base = minnesotaPeakFlow(1, 0);
+      const areaOnly = minnesotaPeakFlow(25, 0);
+      const climateOnly = minnesotaPeakFlow(1, 80);
+      const both = minnesotaPeakFlow(25, 80);
+
+      expectRelativelyClose(both / base, (areaOnly / base) * (climateOnly / base), 1e-9);
+    });
+
+    it('returns a positive, finite flow across a wide range of inputs', () => {
+      for (const area of [0.001, 0.01, 0.1, 1, 10, 100]) {
+        for (const pmpe of [-300, -100, 0, 100, 300]) {
+          const flow = minnesotaPeakFlow(area, pmpe);
+          expect(Number.isFinite(flow)).toBe(true);
+          expect(flow).toBeGreaterThan(0);
+        }
+      }
+    });
+  });
+
+  // The function does no input validation, so these follow from the arithmetic.
+  describe('edge cases', () => {
+    it('returns zero flow for zero drainage area', () => {
+      expect(minnesotaPeakFlow(0, 100)).toBe(0);
+    });
+
+    it('returns NaN for a negative drainage area', () => {
+      expect(minnesotaPeakFlow(-1, 100)).toBeNaN();
+    });
+
+    it.each([
+      { name: 'area', area: NaN, pmpe: 100 },
+      { name: 'precipitation minus potential evaporation', area: 10, pmpe: NaN },
+    ])('returns NaN when $name is NaN', ({ area, pmpe }) => {
+      expect(minnesotaPeakFlow(area, pmpe)).toBeNaN();
+    });
+  });
+});
+```

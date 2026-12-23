@@ -1,0 +1,142 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { wisconsinPeakFlow } from './wisconsin-peak-flow.ts';
+
+// Expected values were worked out from the equation as written in the function:
+//   log10(Q) = 2.31 + 0.757 log10(A) - 0.6 log10(W + 1) - 0.0174 S
+// They are not taken from worked examples in SIR 2022-5118, so these tests do
+// not independently confirm the coefficients against the published report.
+
+function expectRelativelyClose(actual: number, expected: number, tolerance = 1e-9): void {
+  expect(Number.isFinite(actual)).toBe(true);
+  expect(Math.abs(actual / expected - 1)).toBeLessThan(tolerance);
+}
+
+describe('wisconsinPeakFlow', () => {
+  describe('reference values', () => {
+    it.each([
+      { area: 1, water: 0, wetland: 0, expected: 204.1738 }, // 10^2.31
+      { area: 10, water: 0, wetland: 0, expected: 1166.8096 }, // 10^3.067
+      { area: 100, water: 0, wetland: 0, expected: 6668.068 }, // 10^3.824
+      { area: 0.1, water: 0, wetland: 0, expected: 35.7273 }, // 10^1.553
+      { area: 1, water: 9, wetland: 0, expected: 51.28614 }, // 10^1.71
+      { area: 1, water: 0, wetland: 10, expected: 136.7729 }, // 10^2.136
+      { area: 100, water: 9, wetland: 10, expected: 1122.0185 }, // 10^3.05
+      { area: 10, water: 9, wetland: 50, expected: 39.5367 }, // 10^1.597
+    ])(
+      'returns about $expected cfs for $area sq mi, $water% open water, $wetland% wetland',
+      ({ area, water, wetland, expected }) => {
+        expectRelativelyClose(wisconsinPeakFlow(area, water, wetland), expected, 1e-5);
+      },
+    );
+  });
+
+  describe('drainage area', () => {
+    it('increases flow as area increases', () => {
+      const flows = [0.5, 1, 5, 25, 100, 1000].map((area) => wisconsinPeakFlow(area, 2, 10));
+
+      for (let i = 1; i < flows.length; i++) {
+        expect(flows[i]).toBeGreaterThan(flows[i - 1]);
+      }
+    });
+
+    it.each([1, 10, 250])('scales flow by 10^0.757 for a tenfold increase from %d sq mi', (area) => {
+      const ratio = wisconsinPeakFlow(area * 10, 3, 15) / wisconsinPeakFlow(area, 3, 15);
+
+      expectRelativelyClose(ratio, 10 ** 0.757);
+    });
+
+    it('less than doubles flow when area doubles', () => {
+      const ratio = wisconsinPeakFlow(100, 3, 15) / wisconsinPeakFlow(50, 3, 15);
+
+      expect(ratio).toBeGreaterThan(1);
+      expect(ratio).toBeLessThan(2);
+    });
+  });
+
+  describe('open water', () => {
+    it('decreases flow as open water increases', () => {
+      const flows = [0, 0.5, 1, 5, 20, 100].map((water) => wisconsinPeakFlow(50, water, 10));
+
+      for (let i = 1; i < flows.length; i++) {
+        expect(flows[i]).toBeLessThan(flows[i - 1]);
+      }
+    });
+
+    it.each([
+      { water: 1, factor: 2 ** -0.6 },
+      { water: 9, factor: 10 ** -0.6 },
+      { water: 99, factor: 100 ** -0.6 },
+    ])('applies the (open water + 1)^-0.6 factor at $water%', ({ water, factor }) => {
+      const ratio = wisconsinPeakFlow(50, water, 10) / wisconsinPeakFlow(50, 0, 10);
+
+      expectRelativelyClose(ratio, factor);
+    });
+  });
+
+  describe('wetland', () => {
+    it('decreases flow as wetland increases', () => {
+      const flows = [0, 0.5, 5, 20, 50, 100].map((wetland) => wisconsinPeakFlow(50, 2, wetland));
+
+      for (let i = 1; i < flows.length; i++) {
+        expect(flows[i]).toBeLessThan(flows[i - 1]);
+      }
+    });
+
+    it.each([0, 10, 60])(
+      'reduces flow by the same factor for each added 10 points, starting at %d%%',
+      (wetland) => {
+        const ratio = wisconsinPeakFlow(50, 2, wetland + 10) / wisconsinPeakFlow(50, 2, wetland);
+
+        expectRelativelyClose(ratio, 10 ** -0.174);
+      },
+    );
+  });
+
+  describe('combined effects', () => {
+    it('multiplies the separate effects of each input', () => {
+      const base = wisconsinPeakFlow(1, 0, 0);
+      const areaFactor = wisconsinPeakFlow(40, 0, 0) / base;
+      const waterFactor = wisconsinPeakFlow(1, 4, 0) / base;
+      const wetlandFactor = wisconsinPeakFlow(1, 0, 25) / base;
+
+      expectRelativelyClose(
+        wisconsinPeakFlow(40, 4, 25),
+        base * areaFactor * waterFactor * wetlandFactor,
+      );
+    });
+
+    it('treats open water and wetland as distinct inputs', () => {
+      expect(wisconsinPeakFlow(50, 5, 20)).not.toBeCloseTo(wisconsinPeakFlow(50, 20, 5), 2);
+    });
+  });
+
+  // The function does not validate its inputs. These tests record what the
+  // formula currently does; update them if validation is added.
+  describe('current behavior for out-of-domain inputs', () => {
+    it('returns 0 for zero area', () => {
+      expect(wisconsinPeakFlow(0, 5, 10)).toBe(0);
+    });
+
+    it('returns NaN for negative area', () => {
+      expect(wisconsinPeakFlow(-1, 5, 10)).toBeNaN();
+    });
+
+    it('returns Infinity when open water is -1%', () => {
+      expect(wisconsinPeakFlow(10, -1, 10)).toBe(Infinity);
+    });
+
+    it('returns NaN when open water is below -1%', () => {
+      expect(wisconsinPeakFlow(10, -2, 10)).toBeNaN();
+    });
+
+    it.each([
+      { name: 'area', args: [NaN, 5, 10] as const },
+      { name: 'open water', args: [10, NaN, 10] as const },
+      { name: 'wetland', args: [10, 5, NaN] as const },
+    ])('returns NaN when $name is NaN', ({ args }) => {
+      expect(wisconsinPeakFlow(args[0], args[1], args[2])).toBeNaN();
+    });
+  });
+});
+```

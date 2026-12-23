@@ -1,0 +1,156 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { newMexicoMeanFlow } from './new-mexico-mean-flow.ts';
+
+// NOTE: SUSPECTED BUG IN THE FUNCTION. Some of these tests fail against the current code.
+//
+// The large-basin equation is written as `areaSqMi * 1.85 * precipIn ** 5.01 * ...`.
+// It almost certainly should be `areaSqMi ** 1.85 * precipIn ** 5.01 * ...`:
+//   - Regional regression equations of this type are power laws, and a separate 1.85
+//     multiplier would be redundant next to the constant Math.exp(-24.05).
+//   - At 250 sq mi, 7,000 ft and 15 in, the small-basin equation gives about 2.9 cfs.
+//     The large-basin equation gives about 0.76 cfs with `**`, but only 0.013 cfs with `*`.
+//
+// These tests assert the `**` form. That is inferred from the code, not checked against
+// the report, so confirm the exponent in SIR 2023-5058. The tests that depend on it are
+// marked [area exponent]. Expected values were worked out independently of the function.
+
+const REL_TOL = 1e-4;
+
+function expectRelativelyClose(actual: number, expected: number, tolerance = REL_TOL): void {
+  expect(Number.isFinite(actual)).toBe(true);
+  expect(Math.abs(actual - expected) / Math.abs(expected)).toBeLessThan(tolerance);
+}
+
+describe('newMexicoMeanFlow', () => {
+  describe('reference values [area exponent]', () => {
+    it.each([
+      { area: 200, elevation: 7500, precip: 20, expected: 3.071901 },
+      { area: 250, elevation: 7000, precip: 15, expected: 1.879914 },
+      { area: 300, elevation: 6000, precip: 12, expected: 0.733284 },
+    ])(
+      'returns about $expected cfs for $area sq mi, $elevation ft, $precip in',
+      ({ area, elevation, precip, expected }) => {
+        expectRelativelyClose(newMexicoMeanFlow(area, elevation, precip), expected);
+      },
+    );
+  });
+
+  // Zero precipitation removes the large-basin term and zero elevation removes the
+  // small-basin term. These inputs are not physical; they isolate each equation.
+  describe('small-basin term (precipitation set to 0)', () => {
+    it('has the expected weighted magnitude', () => {
+      expectRelativelyClose(newMexicoMeanFlow(250, 7000, 0), 1.511613);
+    });
+
+    it('scales with area to the power 0.99', () => {
+      const ratio = newMexicoMeanFlow(300, 7000, 0) / newMexicoMeanFlow(200, 7000, 0);
+      expect(ratio).toBeCloseTo(1.5 ** 0.99, 8);
+    });
+
+    it('scales with elevation to the power 7.56', () => {
+      const ratio = newMexicoMeanFlow(250, 7500, 0) / newMexicoMeanFlow(250, 6000, 0);
+      expect(ratio).toBeCloseTo(1.25 ** 7.56, 8);
+    });
+  });
+
+  describe('large-basin term (elevation set to 0)', () => {
+    it('has the expected weighted magnitude [area exponent]', () => {
+      expectRelativelyClose(newMexicoMeanFlow(250, 0, 15), 0.368301);
+    });
+
+    it('scales with area to the power 1.85 [area exponent]', () => {
+      const ratio = newMexicoMeanFlow(300, 0, 15) / newMexicoMeanFlow(200, 0, 15);
+      expect(ratio).toBeCloseTo(1.5 ** 1.85, 8);
+    });
+
+    it('scales with precipitation to the power 5.01', () => {
+      const ratio = newMexicoMeanFlow(250, 0, 20) / newMexicoMeanFlow(250, 0, 10);
+      expect(ratio).toBeCloseTo(2 ** 5.01, 8);
+    });
+  });
+
+  describe('combination of the two terms', () => {
+    it.each([
+      [200, 5000, 10],
+      [250, 7000, 15],
+      [300, 7900, 25],
+    ])('is the sum of the weighted terms for (%d, %d, %d)', (area, elevation, precip) => {
+      const combined = newMexicoMeanFlow(area, elevation, precip);
+      const smallPart = newMexicoMeanFlow(area, elevation, 0);
+      const largePart = newMexicoMeanFlow(area, 0, precip);
+      expectRelativelyClose(combined, smallPart + largePart, 1e-10);
+    });
+  });
+
+  describe('behavior across the documented range', () => {
+    const areas = [200, 225, 250, 275, 300];
+    const elevations = [4000, 5000, 6000, 7000, 7999];
+    const precips = [8, 12, 16, 20, 30];
+
+    function expectStrictlyIncreasing(values: number[]): void {
+      for (let i = 1; i < values.length; i++) {
+        expect(values[i]).toBeGreaterThan(values[i - 1]);
+      }
+    }
+
+    it('returns a finite, positive flow for every combination', () => {
+      for (const area of areas) {
+        for (const elevation of elevations) {
+          for (const precip of precips) {
+            const flow = newMexicoMeanFlow(area, elevation, precip);
+            expect(Number.isFinite(flow)).toBe(true);
+            expect(flow).toBeGreaterThan(0);
+          }
+        }
+      }
+    });
+
+    it('increases with drainage area', () => {
+      expectStrictlyIncreasing(areas.map((area) => newMexicoMeanFlow(area, 7000, 15)));
+    });
+
+    it('increases with mean elevation', () => {
+      expectStrictlyIncreasing(elevations.map((elevation) => newMexicoMeanFlow(250, elevation, 15)));
+    });
+
+    it('increases with annual precipitation', () => {
+      expectStrictlyIncreasing(precips.map((precip) => newMexicoMeanFlow(250, 7000, precip)));
+    });
+
+    it('accepts non-integer inputs', () => {
+      const flow = newMexicoMeanFlow(250.5, 7000.5, 15.5);
+      expect(flow).toBeGreaterThan(newMexicoMeanFlow(250, 7000, 15));
+      expect(flow).toBeLessThan(newMexicoMeanFlow(251, 7001, 16));
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns 0 when the drainage area is 0', () => {
+      expect(newMexicoMeanFlow(0, 7000, 15)).toBe(0);
+    });
+
+    it('returns 0 when both elevation and precipitation are 0', () => {
+      expect(newMexicoMeanFlow(250, 0, 0)).toBe(0);
+    });
+
+    it.each([
+      ['area', NaN, 7000, 15],
+      ['elevation', 250, NaN, 15],
+      ['precipitation', 250, 7000, NaN],
+    ])('propagates NaN from %s', (_name, area, elevation, precip) => {
+      expect(newMexicoMeanFlow(area, elevation, precip)).toBeNaN();
+    });
+
+    // Current behavior: a negative base with a fractional exponent is NaN in JavaScript.
+    // Update these if explicit input validation is added.
+    it.each([
+      ['area', -250, 7000, 15],
+      ['elevation', 250, -7000, 15],
+      ['precipitation', 250, 7000, -15],
+    ])('returns NaN for negative %s', (_name, area, elevation, precip) => {
+      expect(newMexicoMeanFlow(area, elevation, precip)).toBeNaN();
+    });
+  });
+});
+```

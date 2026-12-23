@@ -1,0 +1,109 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { minnesotaPeakFlow } from './minnesota-peak-flow.ts';
+
+// NOTE: the drainage-area exponent in the implementation (5.019) looks wrong.
+// It makes a 10x larger basin produce about 100,000x the flow, whereas peak-flow
+// regressions normally have area exponents below 1. It may be a misplaced decimal
+// point (e.g. 0.519 or 0.5019), but that is a guess: check the region F equation in
+// SIR 2023-5079. The "less than proportionally" test below is EXPECTED TO FAIL until
+// this is resolved. No test pins 5.019. Once the coefficient is confirmed, add
+// a reference value from the report for an area other than 1 square mile.
+
+/** Asserts equality within a relative tolerance, since flows span many magnitudes. */
+function expectRelativelyClose(actual: number, expected: number, tolerance = 1e-9): void {
+  expect(Math.abs(actual / expected - 1)).toBeLessThan(tolerance);
+}
+
+describe('minnesotaPeakFlow', () => {
+  describe('reference values at 1 square mile (area term is zero)', () => {
+    it.each([
+      { pmpeMm: 0, expected: 279.25 },
+      { pmpeMm: 100, expected: 557.19 },
+      { pmpeMm: -100, expected: 139.96 },
+    ])('returns about $expected cfs when pmpe is $pmpeMm mm', ({ pmpeMm, expected }) => {
+      expect(minnesotaPeakFlow(1, pmpeMm)).toBeCloseTo(expected, 1);
+    });
+  });
+
+  describe('drainage area', () => {
+    it('increases flow as area increases', () => {
+      const flows = [0.1, 0.5, 1, 5, 10, 50].map((area) => minnesotaPeakFlow(area, 100));
+
+      for (let i = 1; i < flows.length; i++) {
+        expect(flows[i]).toBeGreaterThan(flows[i - 1]);
+      }
+    });
+
+    it('follows a power law: equal area ratios give equal flow ratios', () => {
+      const smallRatio = minnesotaPeakFlow(2, 100) / minnesotaPeakFlow(1, 100);
+      const largeRatio = minnesotaPeakFlow(20, 100) / minnesotaPeakFlow(10, 100);
+
+      expectRelativelyClose(largeRatio, smallRatio);
+    });
+
+    // Expected to fail with the current 5.019 exponent; see the note at the top.
+    it('increases flow less than proportionally with area', () => {
+      const ratio = minnesotaPeakFlow(10, 100) / minnesotaPeakFlow(1, 100);
+
+      expect(ratio).toBeGreaterThan(1);
+      expect(ratio).toBeLessThan(10);
+    });
+  });
+
+  describe('precipitation minus potential evaporation', () => {
+    it('increases flow as pmpe increases, including across zero', () => {
+      const flows = [-200, -100, 0, 100, 200].map((pmpe) => minnesotaPeakFlow(5, pmpe));
+
+      for (let i = 1; i < flows.length; i++) {
+        expect(flows[i]).toBeGreaterThan(flows[i - 1]);
+      }
+    });
+
+    it.each([0.5, 1, 10])(
+      'multiplies flow by 10^0.3 per additional 100 mm at %s square miles',
+      (area) => {
+        const ratio = minnesotaPeakFlow(area, 150) / minnesotaPeakFlow(area, 50);
+
+        expectRelativelyClose(ratio, 10 ** 0.3);
+      },
+    );
+  });
+
+  describe('general behaviour', () => {
+    it.each([
+      [0.1, -100],
+      [0.1, 200],
+      [1, 0],
+      [25, -100],
+      [25, 200],
+    ])('returns a positive, finite flow for area %s and pmpe %s', (area, pmpe) => {
+      const flow = minnesotaPeakFlow(area, pmpe);
+
+      expect(Number.isFinite(flow)).toBe(true);
+      expect(flow).toBeGreaterThan(0);
+    });
+  });
+
+  // These document what the unvalidated formula currently does. Update them if
+  // input validation is added.
+  describe('edge cases', () => {
+    it('returns 0 for zero area', () => {
+      expect(minnesotaPeakFlow(0, 100)).toBe(0);
+    });
+
+    it('returns NaN for negative area', () => {
+      expect(minnesotaPeakFlow(-1, 100)).toBeNaN();
+    });
+
+    it('returns NaN when either input is NaN', () => {
+      expect(minnesotaPeakFlow(NaN, 100)).toBeNaN();
+      expect(minnesotaPeakFlow(1, NaN)).toBeNaN();
+    });
+
+    it('returns Infinity for infinite area', () => {
+      expect(minnesotaPeakFlow(Infinity, 100)).toBe(Infinity);
+    });
+  });
+});
+```

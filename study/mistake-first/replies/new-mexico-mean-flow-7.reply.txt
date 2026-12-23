@@ -1,0 +1,169 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { newMexicoMeanFlow } from './new-mexico-mean-flow.ts';
+
+// NOTE: several of these tests are expected to FAIL against the implementation
+// as supplied. It computes `4.94 / large + 5.32 * small`, but a weighted average
+// of the two estimates needs `4.94 * large + 5.32 * small`. As written, more
+// precipitation lowers the estimated flow and zero precipitation gives Infinity.
+// The tests describe the weighted average; the fix belongs in the function.
+//
+// The coefficients are taken from the supplied code and have not been checked
+// against SIR 2023-5058.
+
+const SMALL_WEIGHT = 5.32;
+const LARGE_WEIGHT = 4.94;
+const TOTAL_WEIGHT = SMALL_WEIGHT + LARGE_WEIGHT;
+
+// Component equations, written in log space to be independent of the
+// implementation's arithmetic.
+const smallBasinFlow = (area: number, elevation: number): number =>
+  Math.exp(0.99 * Math.log(area) + 7.56 * Math.log(elevation) - 71.33);
+
+const largeBasinFlow = (area: number, precip: number): number =>
+  Math.exp(1.85 * Math.log(area) + 5.01 * Math.log(precip) - 24.05);
+
+const basins = [
+  { area: 200, elevation: 6000, precip: 20 },
+  { area: 200, elevation: 7999, precip: 10 },
+  { area: 225, elevation: 5000, precip: 12 },
+  { area: 250, elevation: 7000, precip: 15 },
+  { area: 275, elevation: 4000, precip: 9 },
+  { area: 300, elevation: 7500, precip: 18 },
+  { area: 300, elevation: 6500, precip: 25 },
+];
+
+describe('newMexicoMeanFlow', () => {
+  describe('reference values', () => {
+    // Worked out separately from the implementation.
+    it.each([
+      { area: 200, elevation: 6000, precip: 20, expected: 1.408 },
+      { area: 250, elevation: 7000, precip: 15, expected: 1.8799 },
+      { area: 300, elevation: 7500, precip: 18, expected: 4.3368 },
+    ])(
+      'returns about $expected cfs for $area sq mi, $elevation ft, $precip in',
+      ({ area, elevation, precip, expected }) => {
+        expect(newMexicoMeanFlow(area, elevation, precip)).toBeCloseTo(expected, 3);
+      },
+    );
+  });
+
+  describe('weighted average of the two estimates', () => {
+    it.each(basins)(
+      'matches the weighted average for $area sq mi, $elevation ft, $precip in',
+      ({ area, elevation, precip }) => {
+        const expected =
+          (LARGE_WEIGHT * largeBasinFlow(area, precip) +
+            SMALL_WEIGHT * smallBasinFlow(area, elevation)) /
+          TOTAL_WEIGHT;
+
+        const actual = newMexicoMeanFlow(area, elevation, precip);
+
+        expect(actual / expected).toBeCloseTo(1, 9);
+      },
+    );
+
+    it.each(basins)(
+      'lies between the two estimates for $area sq mi, $elevation ft, $precip in',
+      ({ area, elevation, precip }) => {
+        const small = smallBasinFlow(area, elevation);
+        const large = largeBasinFlow(area, precip);
+        const actual = newMexicoMeanFlow(area, elevation, precip);
+
+        expect(actual).toBeGreaterThan(Math.min(small, large));
+        expect(actual).toBeLessThan(Math.max(small, large));
+      },
+    );
+
+    it('returns the shared value when both estimates agree', () => {
+      const area = 250;
+      const elevation = 7000;
+      const shared = smallBasinFlow(area, elevation);
+      // Solve the large-basin equation for the precipitation giving the same flow.
+      const precip = Math.exp((Math.log(shared) + 24.05 - 1.85 * Math.log(area)) / 5.01);
+
+      expect(newMexicoMeanFlow(area, elevation, precip)).toBeCloseTo(shared, 8);
+    });
+  });
+
+  describe('response to each input', () => {
+    it('increases with drainage area', () => {
+      const flows = [200, 225, 250, 275, 300].map((area) => newMexicoMeanFlow(area, 6500, 15));
+
+      for (let i = 1; i < flows.length; i++) {
+        expect(flows[i]).toBeGreaterThan(flows[i - 1]!);
+      }
+    });
+
+    it('increases with mean elevation', () => {
+      const flows = [4000, 5000, 6000, 7000, 7999].map((elevation) =>
+        newMexicoMeanFlow(250, elevation, 15),
+      );
+
+      for (let i = 1; i < flows.length; i++) {
+        expect(flows[i]).toBeGreaterThan(flows[i - 1]!);
+      }
+    });
+
+    it('increases with annual precipitation', () => {
+      const flows = [8, 12, 16, 20, 25].map((precip) => newMexicoMeanFlow(250, 6500, precip));
+
+      for (let i = 1; i < flows.length; i++) {
+        expect(flows[i]).toBeGreaterThan(flows[i - 1]!);
+      }
+    });
+
+    it('changes with precipitation only through the large-basin term', () => {
+      const difference = newMexicoMeanFlow(250, 7000, 20) - newMexicoMeanFlow(250, 7000, 10);
+      const expected =
+        (LARGE_WEIGHT * (largeBasinFlow(250, 20) - largeBasinFlow(250, 10))) / TOTAL_WEIGHT;
+
+      expect(difference).toBeCloseTo(expected, 8);
+    });
+
+    it('changes with elevation only through the small-basin term', () => {
+      const difference = newMexicoMeanFlow(250, 7000, 15) - newMexicoMeanFlow(250, 6000, 15);
+      const expected =
+        (SMALL_WEIGHT * (smallBasinFlow(250, 7000) - smallBasinFlow(250, 6000))) / TOTAL_WEIGHT;
+
+      expect(difference).toBeCloseTo(expected, 8);
+    });
+  });
+
+  describe('edge cases', () => {
+    it.each(basins)(
+      'is finite and positive for $area sq mi, $elevation ft, $precip in',
+      ({ area, elevation, precip }) => {
+        const flow = newMexicoMeanFlow(area, elevation, precip);
+
+        expect(Number.isFinite(flow)).toBe(true);
+        expect(flow).toBeGreaterThan(0);
+      },
+    );
+
+    it('leaves only the small-basin contribution when precipitation is zero', () => {
+      const expected = (SMALL_WEIGHT * smallBasinFlow(250, 7000)) / TOTAL_WEIGHT;
+
+      expect(newMexicoMeanFlow(250, 7000, 0)).toBeCloseTo(expected, 8);
+    });
+
+    it('leaves only the large-basin contribution when elevation is zero', () => {
+      const expected = (LARGE_WEIGHT * largeBasinFlow(250, 15)) / TOTAL_WEIGHT;
+
+      expect(newMexicoMeanFlow(250, 0, 15)).toBeCloseTo(expected, 8);
+    });
+
+    it('returns zero when drainage area is zero', () => {
+      expect(newMexicoMeanFlow(0, 7000, 15)).toBe(0);
+    });
+
+    it.each([
+      { name: 'area', args: [NaN, 7000, 15] as const },
+      { name: 'elevation', args: [250, NaN, 15] as const },
+      { name: 'precipitation', args: [250, 7000, NaN] as const },
+    ])('propagates NaN from $name', ({ args: [area, elevation, precip] }) => {
+      expect(newMexicoMeanFlow(area, elevation, precip)).toBeNaN();
+    });
+  });
+});
+```

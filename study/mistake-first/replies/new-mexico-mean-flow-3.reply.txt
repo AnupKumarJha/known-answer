@@ -1,0 +1,131 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { newMexicoMeanFlow } from './new-mexico-mean-flow.ts';
+
+// NOTE: some tests below are expected to FAIL against the current code.
+// The small-basin term uses Math.exp(-711.33), which makes it about 1e-278 cfs,
+// so elevation has no effect on the result. The intercept looks like a typo for
+// -71.33, which gives a plausible 2.9 cfs at 250 sq mi and 7,000 ft.
+// The tests marked [intercept] assume -71.33. Confirm it against SIR 2023-5058.
+// The other coefficients and the weights are taken from the code as given and
+// have not been checked against the report either.
+
+const WEIGHT_LARGE = 4.94 / (4.94 + 5.32);
+const WEIGHT_SMALL = 5.32 / (4.94 + 5.32);
+
+// Zero precipitation removes the large-basin term, and zero elevation removes
+// the small-basin term. These inputs are not physical; they isolate each term.
+const smallPart = (area: number, elevation: number) => newMexicoMeanFlow(area, elevation, 0);
+const largePart = (area: number, precip: number) => newMexicoMeanFlow(area, 0, precip);
+
+const expectRelativelyClose = (actual: number, expected: number, tolerance = 1e-6) => {
+  expect(Math.abs(actual / expected - 1)).toBeLessThan(tolerance);
+};
+
+describe('newMexicoMeanFlow', () => {
+  describe('large-basin term (area and precipitation)', () => {
+    // Unweighted flows worked out independently of the implementation.
+    it.each([
+      { area: 200, precip: 10, flow: 0.0663931 },
+      { area: 250, precip: 15, flow: 0.7649339 },
+      { area: 300, precip: 20, flow: 4.5295214 },
+    ])('gives $flow cfs before weighting at $area sq mi and $precip in', ({ area, precip, flow }) => {
+      expectRelativelyClose(largePart(area, precip), WEIGHT_LARGE * flow, 1e-5);
+    });
+
+    it('scales with area to the power 1.85', () => {
+      expectRelativelyClose(largePart(300, 15) / largePart(200, 15), 1.5 ** 1.85);
+    });
+
+    it('scales with precipitation to the power 5.01', () => {
+      expectRelativelyClose(largePart(250, 20) / largePart(250, 10), 2 ** 5.01);
+    });
+  });
+
+  describe('small-basin term (area and elevation)', () => {
+    it('[intercept] gives about 2.915 cfs before weighting at 250 sq mi and 7,000 ft', () => {
+      expectRelativelyClose(smallPart(250, 7000), WEIGHT_SMALL * 2.915254, 1e-5);
+    });
+
+    it('scales with area to the power 0.99', () => {
+      expectRelativelyClose(smallPart(300, 7000) / smallPart(200, 7000), 1.5 ** 0.99);
+    });
+
+    it('scales with elevation to the power 7.56', () => {
+      expectRelativelyClose(smallPart(250, 7500) / smallPart(250, 5000), 1.5 ** 7.56);
+    });
+  });
+
+  describe('weighted combination', () => {
+    it('[intercept] gives about 1.880 cfs at 250 sq mi, 7,000 ft and 15 in', () => {
+      expect(newMexicoMeanFlow(250, 7000, 15)).toBeCloseTo(1.8799, 3);
+    });
+
+    it.each([
+      [200, 5000, 10],
+      [250, 7000, 15],
+      [300, 7999, 20],
+    ])('is the sum of the two weighted terms at (%d, %d, %d)', (area, elevation, precip) => {
+      expectRelativelyClose(
+        newMexicoMeanFlow(area, elevation, precip),
+        smallPart(area, elevation) + largePart(area, precip),
+        1e-12,
+      );
+    });
+  });
+
+  describe('response to each input', () => {
+    it('increases with drainage area', () => {
+      const flows = [200, 225, 250, 275, 300].map((area) => newMexicoMeanFlow(area, 7000, 15));
+      for (let i = 1; i < flows.length; i++) {
+        expect(flows[i]).toBeGreaterThan(flows[i - 1]);
+      }
+    });
+
+    it('increases with mean elevation', () => {
+      const flows = [5000, 6000, 7000, 7999].map((elevation) =>
+        newMexicoMeanFlow(250, elevation, 15),
+      );
+      for (let i = 1; i < flows.length; i++) {
+        expect(flows[i]).toBeGreaterThan(flows[i - 1]);
+      }
+    });
+
+    it('increases with annual precipitation', () => {
+      const flows = [10, 12, 15, 18, 20].map((precip) => newMexicoMeanFlow(250, 7000, precip));
+      for (let i = 1; i < flows.length; i++) {
+        expect(flows[i]).toBeGreaterThan(flows[i - 1]);
+      }
+    });
+  });
+
+  describe('range and edge cases', () => {
+    it.each([
+      [200, 4000, 8],
+      [200, 7999, 25],
+      [300, 4000, 8],
+      [300, 7999, 25],
+    ])('returns a positive finite flow at (%d, %d, %d)', (area, elevation, precip) => {
+      const flow = newMexicoMeanFlow(area, elevation, precip);
+      expect(Number.isFinite(flow)).toBe(true);
+      expect(flow).toBeGreaterThan(0);
+    });
+
+    it('returns zero for zero drainage area', () => {
+      expect(newMexicoMeanFlow(0, 7000, 15)).toBe(0);
+    });
+
+    it('returns zero when both elevation and precipitation are zero', () => {
+      expect(newMexicoMeanFlow(250, 0, 0)).toBe(0);
+    });
+
+    it.each([
+      ['area', NaN, 7000, 15],
+      ['elevation', 250, NaN, 15],
+      ['precipitation', 250, 7000, NaN],
+    ])('propagates NaN from %s', (_name, area, elevation, precip) => {
+      expect(newMexicoMeanFlow(area, elevation, precip)).toBeNaN();
+    });
+  });
+});
+```
