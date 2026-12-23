@@ -1,0 +1,20 @@
+# Outside timestamps
+
+Commit dates come from the computer that made the commit, so they prove an order but not a time. For the files listed here a public
+time-stamping authority (DigiCert, RFC 3161) signed the file's SHA-256 fingerprint. It received the fingerprint only, never the file.
+
+| File | Signed at (UTC) | Token |
+|---|---|---|
+| `shared-author/RULE.md` | 23 December 2026, 22:39:35 | `shared-author/RULE.md.tsr` |
+
+Check one yourself. The token holds DigiCert's certificate chain; the root is in every operating system and browser.
+
+```
+openssl ts -reply -in study/shared-author/RULE.md.tsr -text | grep 'Time stamp'
+openssl ts -verify -data study/shared-author/RULE.md -in study/shared-author/RULE.md.tsr -CAfile YOUR-ROOTS.pem
+```
+
+`YOUR-ROOTS.pem` is a file of root certificates: `/etc/ssl/certs/ca-certificates.crt` on most Linux systems; on a Mac make one with
+`security find-certificate -a -p /System/Library/Keychains/SystemRootCertificates.keychain > roots.pem`.
+
+The two mistake-first arms were run before this was set up. For them there is only the order of the commits.
