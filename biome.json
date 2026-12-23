@@ -14,7 +14,10 @@
       "!**/*.html",
       "!**/*.md",
       "!src/formulas",
-      "!study/*/**"
+      "!study/demo-tests",
+      "!study/mistake-first",
+      "!study/shared-author",
+      "study/mistake-first/*.mjs"
     ]
   },
   "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2, "lineWidth": 110 },
