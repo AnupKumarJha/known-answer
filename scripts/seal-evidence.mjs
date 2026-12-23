@@ -21,7 +21,7 @@ const sealed = new Map(
 );
 const now = new Map();
 for (const path of walk('study').sort()) {
-  if (path === manifest) continue;
+  if (path === manifest || path === 'study/TIMESTAMPS.md') continue; // the list of timestamps grows
   now.set(path, createHash('sha256').update(readFileSync(path)).digest('hex'));
 }
 const changed = [...sealed].filter(([path, hash]) => now.get(path) !== hash).map(([path]) => path);

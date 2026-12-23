@@ -14,6 +14,9 @@ openssl ts -reply -in study/shared-author/RULE.md.tsr -text | grep 'Time stamp'
 openssl ts -verify -data study/shared-author/RULE.md -in study/shared-author/RULE.md.tsr -CAfile YOUR-ROOTS.pem
 ```
 
+The answer must be `Verification: OK`; change one letter of the file and it is `FAILED`. (The older openssl that comes with macOS also needs
+the chain from the token: `openssl ts -reply -in FILE.tsr -token_out | openssl pkcs7 -inform DER -print_certs > chain.pem`, then `-untrusted chain.pem`.)
+
 `YOUR-ROOTS.pem` is a file of root certificates: `/etc/ssl/certs/ca-certificates.crt` on most Linux systems; on a Mac make one with
 `security find-certificate -a -p /System/Library/Keychains/SystemRootCertificates.keychain > roots.pem`.
 
