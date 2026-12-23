@@ -1,0 +1,242 @@
+[
+ {
+  "formula": "minnesota-peak-flow",
+  "line": 3,
+  "column": 55,
+  "operator": "arithmetic",
+  "was": "+",
+  "now": "-",
+  "id": "minnesota-peak-flow-1",
+  "wrongLine": "const logFlow = 2.446 + 0.519 * Math.log10(areaSqMi) - 0.003 * pmpeMm;"
+ },
+ {
+  "formula": "minnesota-peak-flow",
+  "line": 3,
+  "column": 24,
+  "operator": "arithmetic",
+  "was": "+",
+  "now": "-",
+  "id": "minnesota-peak-flow-2",
+  "wrongLine": "const logFlow = 2.446 - 0.519 * Math.log10(areaSqMi) + 0.003 * pmpeMm;"
+ },
+ {
+  "formula": "minnesota-peak-flow",
+  "line": 3,
+  "column": 18,
+  "operator": "decimal-slip",
+  "was": "2.446",
+  "now": "24.46",
+  "id": "minnesota-peak-flow-3",
+  "wrongLine": "const logFlow = 24.46 + 0.519 * Math.log10(areaSqMi) + 0.003 * pmpeMm;"
+ },
+ {
+  "formula": "minnesota-peak-flow",
+  "line": 3,
+  "column": 26,
+  "operator": "digit-swap",
+  "was": "0.519",
+  "now": "5.019",
+  "id": "minnesota-peak-flow-4",
+  "wrongLine": "const logFlow = 2.446 + 5.019 * Math.log10(areaSqMi) + 0.003 * pmpeMm;"
+ },
+ {
+  "formula": "minnesota-peak-flow",
+  "line": 3,
+  "column": 63,
+  "operator": "arithmetic",
+  "was": "*",
+  "now": "/",
+  "id": "minnesota-peak-flow-5",
+  "wrongLine": "const logFlow = 2.446 + 0.519 * Math.log10(areaSqMi) + 0.003 / pmpeMm;"
+ },
+ {
+  "formula": "minnesota-peak-flow",
+  "line": 3,
+  "column": 57,
+  "operator": "digit-swap",
+  "was": "0.003",
+  "now": "0.030",
+  "id": "minnesota-peak-flow-6",
+  "wrongLine": "const logFlow = 2.446 + 0.519 * Math.log10(areaSqMi) + 0.030 * pmpeMm;"
+ },
+ {
+  "formula": "minnesota-peak-flow",
+  "line": 4,
+  "column": 12,
+  "operator": "arithmetic",
+  "was": "**",
+  "now": "*",
+  "id": "minnesota-peak-flow-7",
+  "wrongLine": "return 10 * logFlow;"
+ },
+ {
+  "formula": "minnesota-peak-flow",
+  "line": 4,
+  "column": 9,
+  "operator": "off-by-one",
+  "was": "10",
+  "now": "9",
+  "id": "minnesota-peak-flow-8",
+  "wrongLine": "return 9 ** logFlow;"
+ },
+ {
+  "formula": "wisconsin-peak-flow",
+  "line": 3,
+  "column": 18,
+  "operator": "digit-drop",
+  "was": "2.31",
+  "now": "2.1",
+  "id": "wisconsin-peak-flow-1",
+  "wrongLine": "const logFlow = 2.1 + 0.757 * Math.log10(areaSqMi) - 0.63 * Math.log10(openWaterPct + 1) - 0.0174 * wetlandPct;"
+ },
+ {
+  "formula": "wisconsin-peak-flow",
+  "line": 3,
+  "column": 31,
+  "operator": "arithmetic",
+  "was": "*",
+  "now": "/",
+  "id": "wisconsin-peak-flow-2",
+  "wrongLine": "const logFlow = 2.31 + 0.757 / Math.log10(areaSqMi) - 0.63 * Math.log10(openWaterPct + 1) - 0.0174 * wetlandPct;"
+ },
+ {
+  "formula": "wisconsin-peak-flow",
+  "line": 3,
+  "column": 56,
+  "operator": "digit-drop",
+  "was": "0.63",
+  "now": "0.6",
+  "id": "wisconsin-peak-flow-3",
+  "wrongLine": "const logFlow = 2.31 + 0.757 * Math.log10(areaSqMi) - 0.6 * Math.log10(openWaterPct + 1) - 0.0174 * wetlandPct;"
+ },
+ {
+  "formula": "wisconsin-peak-flow",
+  "line": 3,
+  "column": 68,
+  "operator": "log-base",
+  "was": "log10",
+  "now": "log",
+  "id": "wisconsin-peak-flow-4",
+  "wrongLine": "const logFlow = 2.31 + 0.757 * Math.log10(areaSqMi) - 0.63 * Math.log(openWaterPct + 1) - 0.0174 * wetlandPct;"
+ },
+ {
+  "formula": "wisconsin-peak-flow",
+  "line": 3,
+  "column": 87,
+  "operator": "arithmetic",
+  "was": "+",
+  "now": "-",
+  "id": "wisconsin-peak-flow-5",
+  "wrongLine": "const logFlow = 2.31 + 0.757 * Math.log10(areaSqMi) - 0.63 * Math.log10(openWaterPct - 1) - 0.0174 * wetlandPct;"
+ },
+ {
+  "formula": "wisconsin-peak-flow",
+  "line": 3,
+  "column": 101,
+  "operator": "arithmetic",
+  "was": "*",
+  "now": "/",
+  "id": "wisconsin-peak-flow-6",
+  "wrongLine": "const logFlow = 2.31 + 0.757 * Math.log10(areaSqMi) - 0.63 * Math.log10(openWaterPct + 1) - 0.0174 / wetlandPct;"
+ },
+ {
+  "formula": "wisconsin-peak-flow",
+  "line": 4,
+  "column": 12,
+  "operator": "arithmetic",
+  "was": "**",
+  "now": "*",
+  "id": "wisconsin-peak-flow-7",
+  "wrongLine": "return 10 * logFlow;"
+ },
+ {
+  "formula": "wisconsin-peak-flow",
+  "line": 4,
+  "column": 9,
+  "operator": "off-by-one",
+  "was": "10",
+  "now": "11",
+  "id": "wisconsin-peak-flow-8",
+  "wrongLine": "return 11 ** logFlow;"
+ },
+ {
+  "formula": "new-mexico-mean-flow",
+  "line": 3,
+  "column": 33,
+  "operator": "arithmetic",
+  "was": "*",
+  "now": "/",
+  "id": "new-mexico-mean-flow-1",
+  "wrongLine": "const small = areaSqMi ** 0.99 / elevationFt ** 7.56 * Math.exp(-71.33);"
+ },
+ {
+  "formula": "new-mexico-mean-flow",
+  "line": 3,
+  "column": 47,
+  "operator": "arithmetic",
+  "was": "**",
+  "now": "*",
+  "id": "new-mexico-mean-flow-2",
+  "wrongLine": "const small = areaSqMi ** 0.99 * elevationFt * 7.56 * Math.exp(-71.33);"
+ },
+ {
+  "formula": "new-mexico-mean-flow",
+  "line": 3,
+  "column": 67,
+  "operator": "digit-double",
+  "was": "71.33",
+  "now": "711.33",
+  "id": "new-mexico-mean-flow-3",
+  "wrongLine": "const small = areaSqMi ** 0.99 * elevationFt ** 7.56 * Math.exp(-711.33);"
+ },
+ {
+  "formula": "new-mexico-mean-flow",
+  "line": 4,
+  "column": 25,
+  "operator": "arithmetic",
+  "was": "**",
+  "now": "*",
+  "id": "new-mexico-mean-flow-4",
+  "wrongLine": "const large = areaSqMi * 1.85 * precipIn ** 5.01 * Math.exp(-24.05);"
+ },
+ {
+  "formula": "new-mexico-mean-flow",
+  "line": 5,
+  "column": 9,
+  "operator": "brackets",
+  "was": "(4.94 * large + 5.32 * small)",
+  "now": "4.94 * large + 5.32 * small",
+  "id": "new-mexico-mean-flow-5",
+  "wrongLine": "return 4.94 * large + 5.32 * small / (4.94 + 5.32);"
+ },
+ {
+  "formula": "new-mexico-mean-flow",
+  "line": 5,
+  "column": 39,
+  "operator": "arithmetic",
+  "was": "/",
+  "now": "*",
+  "id": "new-mexico-mean-flow-6",
+  "wrongLine": "return (4.94 * large + 5.32 * small) * (4.94 + 5.32);"
+ },
+ {
+  "formula": "new-mexico-mean-flow",
+  "line": 5,
+  "column": 15,
+  "operator": "arithmetic",
+  "was": "*",
+  "now": "/",
+  "id": "new-mexico-mean-flow-7",
+  "wrongLine": "return (4.94 / large + 5.32 * small) / (4.94 + 5.32);"
+ },
+ {
+  "formula": "new-mexico-mean-flow",
+  "line": 5,
+  "column": 47,
+  "operator": "arithmetic",
+  "was": "+",
+  "now": "-",
+  "id": "new-mexico-mean-flow-8",
+  "wrongLine": "return (4.94 * large + 5.32 * small) / (4.94 - 5.32);"
+ }
+]
