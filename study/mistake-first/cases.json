@@ -1,0 +1,242 @@
+[
+ {
+  "formula": "wind-chill",
+  "line": 3,
+  "column": 31,
+  "operator": "digit-double",
+  "was": "3",
+  "now": "33",
+  "id": "wind-chill-1",
+  "wrongLine": "if (tempF > 50 || windMph <= 33) return NaN;"
+ },
+ {
+  "formula": "wind-chill",
+  "line": 4,
+  "column": 20,
+  "operator": "arithmetic",
+  "was": "**",
+  "now": "*",
+  "id": "wind-chill-2",
+  "wrongLine": "const v = windMph * 0.16;"
+ },
+ {
+  "formula": "wind-chill",
+  "line": 5,
+  "column": 32,
+  "operator": "arithmetic",
+  "was": "-",
+  "now": "+",
+  "id": "wind-chill-3",
+  "wrongLine": "return 35.74 + 0.6215 * tempF + 35.75 * v + 0.4275 * tempF * v;"
+ },
+ {
+  "formula": "wind-chill",
+  "line": 5,
+  "column": 15,
+  "operator": "arithmetic",
+  "was": "+",
+  "now": "-",
+  "id": "wind-chill-4",
+  "wrongLine": "return 35.74 - 0.6215 * tempF - 35.75 * v + 0.4275 * tempF * v;"
+ },
+ {
+  "formula": "wind-chill",
+  "line": 5,
+  "column": 9,
+  "operator": "digit-double",
+  "was": "35.74",
+  "now": "355.74",
+  "id": "wind-chill-5",
+  "wrongLine": "return 355.74 + 0.6215 * tempF - 35.75 * v + 0.4275 * tempF * v;"
+ },
+ {
+  "formula": "wind-chill",
+  "line": 5,
+  "column": 40,
+  "operator": "arithmetic",
+  "was": "*",
+  "now": "/",
+  "id": "wind-chill-6",
+  "wrongLine": "return 35.74 + 0.6215 * tempF - 35.75 / v + 0.4275 * tempF * v;"
+ },
+ {
+  "formula": "wind-chill",
+  "line": 5,
+  "column": 34,
+  "operator": "digit-drop",
+  "was": "35.75",
+  "now": "5.75",
+  "id": "wind-chill-7",
+  "wrongLine": "return 35.74 + 0.6215 * tempF - 5.75 * v + 0.4275 * tempF * v;"
+ },
+ {
+  "formula": "wind-chill",
+  "line": 5,
+  "column": 53,
+  "operator": "arithmetic",
+  "was": "*",
+  "now": "/",
+  "id": "wind-chill-8",
+  "wrongLine": "return 35.74 + 0.6215 * tempF - 35.75 * v + 0.4275 / tempF * v;"
+ },
+ {
+  "formula": "sea-depth",
+  "line": 5,
+  "column": 27,
+  "operator": "arithmetic",
+  "was": "*",
+  "now": "/",
+  "id": "sea-depth-1",
+  "wrongLine": "const gravity = 9.780318 / (1 + (5.2788e-3 + 2.36e-5 * x) * x) + 1.092e-6 * decibars;"
+ },
+ {
+  "formula": "sea-depth",
+  "line": 5,
+  "column": 55,
+  "operator": "arithmetic",
+  "was": "*",
+  "now": "/",
+  "id": "sea-depth-2",
+  "wrongLine": "const gravity = 9.780318 * (1 + (5.2788e-3 + 2.36e-5 / x) * x) + 1.092e-6 * decibars;"
+ },
+ {
+  "formula": "sea-depth",
+  "line": 5,
+  "column": 76,
+  "operator": "arithmetic",
+  "was": "*",
+  "now": "/",
+  "id": "sea-depth-3",
+  "wrongLine": "const gravity = 9.780318 * (1 + (5.2788e-3 + 2.36e-5 * x) * x) + 1.092e-6 / decibars;"
+ },
+ {
+  "formula": "sea-depth",
+  "line": 6,
+  "column": 100,
+  "operator": "arithmetic",
+  "was": "*",
+  "now": "/",
+  "id": "sea-depth-4",
+  "wrongLine": "const column = (((-1.82e-15 * decibars + 2.279e-10) * decibars - 2.2512e-5) * decibars + 9.72659) / decibars;"
+ },
+ {
+  "formula": "sea-depth",
+  "line": 6,
+  "column": 89,
+  "operator": "arithmetic",
+  "was": "+",
+  "now": "-",
+  "id": "sea-depth-5",
+  "wrongLine": "const column = (((-1.82e-15 * decibars + 2.279e-10) * decibars - 2.2512e-5) * decibars - 9.72659) * decibars;"
+ },
+ {
+  "formula": "sea-depth",
+  "line": 6,
+  "column": 54,
+  "operator": "arithmetic",
+  "was": "*",
+  "now": "/",
+  "id": "sea-depth-6",
+  "wrongLine": "const column = (((-1.82e-15 * decibars + 2.279e-10) / decibars - 2.2512e-5) * decibars + 9.72659) * decibars;"
+ },
+ {
+  "formula": "sea-depth",
+  "line": 6,
+  "column": 67,
+  "operator": "decimal-slip",
+  "was": "2.2512e-5",
+  "now": "0.00022512",
+  "id": "sea-depth-7",
+  "wrongLine": "const column = (((-1.82e-15 * decibars + 2.279e-10) * decibars - 0.00022512) * decibars + 9.72659) * decibars;"
+ },
+ {
+  "formula": "sea-depth",
+  "line": 6,
+  "column": 91,
+  "operator": "digit-double",
+  "was": "9.72659",
+  "now": "9.726599",
+  "id": "sea-depth-8",
+  "wrongLine": "const column = (((-1.82e-15 * decibars + 2.279e-10) * decibars - 2.2512e-5) * decibars + 9.726599) * decibars;"
+ },
+ {
+  "formula": "kidney-egfr",
+  "line": 3,
+  "column": 12,
+  "operator": "off-by-one",
+  "was": "18",
+  "now": "19",
+  "id": "kidney-egfr-1",
+  "wrongLine": "if (age < 19) return NaN;"
+ },
+ {
+  "formula": "kidney-egfr",
+  "line": 4,
+  "column": 31,
+  "operator": "decimal-slip",
+  "was": "0.9",
+  "now": "0.09",
+  "id": "kidney-egfr-2",
+  "wrongLine": "const kappa = female ? 0.7 : 0.09;"
+ },
+ {
+  "formula": "kidney-egfr",
+  "line": 5,
+  "column": 22,
+  "operator": "cases-swapped",
+  "was": "?",
+  "now": "the two cases swapped",
+  "id": "kidney-egfr-3",
+  "wrongLine": "const alpha = female ? -0.302 : -0.241;"
+ },
+ {
+  "formula": "kidney-egfr",
+  "line": 5,
+  "column": 26,
+  "operator": "digit-swap",
+  "was": "0.241",
+  "now": "0.421",
+  "id": "kidney-egfr-4",
+  "wrongLine": "const alpha = female ? -0.421 : -0.302;"
+ },
+ {
+  "formula": "kidney-egfr",
+  "line": 6,
+  "column": 27,
+  "operator": "arithmetic",
+  "was": "/",
+  "now": "*",
+  "id": "kidney-egfr-5",
+  "wrongLine": "const ratio = creatinine * kappa;"
+ },
+ {
+  "formula": "kidney-egfr",
+  "line": 7,
+  "column": 37,
+  "operator": "digit-double",
+  "was": "1",
+  "now": "11",
+  "id": "kidney-egfr-6",
+  "wrongLine": "const base = 142 * Math.min(ratio, 11) ** alpha * Math.max(ratio, 1) ** -1.2 * 0.9938 ** age;"
+ },
+ {
+  "formula": "kidney-egfr",
+  "line": 7,
+  "column": 56,
+  "operator": "min-max",
+  "was": "max",
+  "now": "min",
+  "id": "kidney-egfr-7",
+  "wrongLine": "const base = 142 * Math.min(ratio, 1) ** alpha * Math.min(ratio, 1) ** -1.2 * 0.9938 ** age;"
+ },
+ {
+  "formula": "kidney-egfr",
+  "line": 8,
+  "column": 23,
+  "operator": "arithmetic",
+  "was": "*",
+  "now": "/",
+  "id": "kidney-egfr-8",
+  "wrongLine": "return female ? base / 1.012 : base;"
+ }
+]
