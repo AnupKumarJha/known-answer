@@ -18,6 +18,15 @@ function git(folder: string, args: string[], input?: string): Buffer {
 }
 const text = (folder: string, args: string[]) => git(folder, args).toString('utf8').trim();
 
+/** The commit a folder is at, or nothing outside a repository. */
+export function commitOf(folder: string): string | undefined {
+  try {
+    return text(folder, ['rev-parse', '--short', 'HEAD']);
+  } catch {
+    return undefined;
+  }
+}
+
 /** Whether a value stands in a text on its own: -19 is not in "-196", nor in "-19.5". */
 export function holdsValue(source: string, check: Pick<Check, 'expected' | 'printed'>): boolean {
   const { expected, printed } = check;

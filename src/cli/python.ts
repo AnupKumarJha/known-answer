@@ -23,7 +23,8 @@ const WORDS: Record<string, number> = {
   '-Infinity': Number.NEGATIVE_INFINITY,
 };
 
-const interpreter = () => process.env.KNOWN_ANSWER_PYTHON || 'python3';
+/** The Python to use: the one a person names, else the usual one. */
+export const interpreter = () => process.env.KNOWN_ANSWER_PYTHON || 'python3';
 
 /** Asks the Python side one question and reads the last line it prints, which is JSON. */
 async function ask(command: string, list: object, folder: string, options: string[] = []): Promise<unknown> {

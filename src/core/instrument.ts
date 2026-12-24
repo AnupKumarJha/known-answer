@@ -287,7 +287,8 @@ class Rewriter {
     const operator = node.operator as string;
     const outer = PRECEDENCE[operator] as number;
     const signInside = (side: Node) => {
-      const inner = side.type === 'ParenthesizedExpression' ? unwrap(side) : undefined;
+      // Doubled brackets are left alone: losing one pair of two changes nothing.
+      const inner = side.type === 'ParenthesizedExpression' ? (side.expression as Node) : undefined;
       return inner?.type === 'BinaryExpression' ? (inner.operator as string) : '';
     };
     const [l, r] = [signInside(node.left as Node), signInside(node.right as Node)];

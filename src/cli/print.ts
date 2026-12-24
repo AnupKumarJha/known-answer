@@ -1,9 +1,14 @@
 /** Turns results into lines for a terminal. No colour, so that nothing depends on it. */
 import type { Finding, LintReport } from '../core/lint.ts';
+import { readList } from '../core/list.ts';
 import { KINDS } from '../core/mistakes.ts';
 import type { Lookup } from '../core/next.ts';
 import { count, listed, percent, type Report, readingSentence, shown } from '../core/say.ts';
+import type { Advice } from './advise.ts';
+import { readJson } from './files.ts';
+import { interpreter } from './python.ts';
 import type { CheckResult } from './results.ts';
+import { Unusable } from './unusable.ts';
 
 /** Lines of code listed at most in the text. The JSON report has them all. */
 const MOST_LINES = 12;
@@ -131,16 +136,8 @@ export function printPlant(report: Report): string {
 }
 
 /** Where to look next. The code's own answers appear only when asked for. */
-export function printNext(next: {
-  before: number;
-  planted: number;
-  lookups: Lookup[];
-  outOfReach: { file: string; line: number }[];
-  answers?: string[];
-  /** False when --limit cut the advice short. */
-  complete: boolean;
-}): string {
-  const { before, planted, lookups, outOfReach, answers, complete } = next;
+export function printNext(advice: Advice): string {
+  const { before, planted, lookups, outOfReach, complete } = advice;
   const cell = (l: Lookup) =>
     Object.entries(l.inputs)
       .map(([k, v]) => `${k} ${v}`)
@@ -165,7 +162,7 @@ export function printNext(next: {
         ? `would notice ${count(l.notices, `${before > 0 ? 'more ' : ''}mistake`)} (${total} of ${planted})`
         : `${String(l.notices).padStart(2)} more (${total})`;
     out.push(
-      `  ${i + 1}. ${pad(cell(l), width)}    ${gain}${answers ? `    the code says ${answers[i]}` : ''}`,
+      `  ${i + 1}. ${pad(cell(l), width)}    ${gain}${l.codeSays === undefined ? '' : `    the code says ${l.codeSays}`}`,
     );
   });
   out.push(
@@ -173,9 +170,65 @@ export function printNext(next: {
       ? `Nothing else in this grid would notice more. ${rest()}`
       : 'More cells would help too. Leave out --limit to see them.',
   );
-  if (!answers)
+  if (lookups[0]?.codeSays === undefined)
     out.push(
       'Read the value in the source before you run the code. Use --show if you want to see what the code says.',
     );
   return out.join('\n');
 }
+
+/** What `run` would start, without starting any of it. */
+export function dryRun(path: string, name: string): string {
+  if (!/\.json$/i.test(path))
+    return `${name} is itself a program. "run" would load it with everything it imports, and call the "run" function of every check in it. Nothing was started.`;
+  const read = readList(readJson(path, name));
+  if (!read.ok)
+    throw new Unusable(`${name} cannot be used yet:\n${read.problems.map((p) => `  ${p}`).join('\n')}`);
+  const calls = read.list.groups.flatMap((g) => g.checks.map((c) => c.run));
+  const lines = calls.map((run) =>
+    'command' in run
+      ? `  starts   ${run.command.map((word) => (/^[\w./:=@%+-]+$/.test(word) ? word : JSON.stringify(word))).join(' ')}`
+      : 'python' in run
+        ? `  calls    ${run.python} in ${interpreter()}`
+        : `  calls    ${run.js}`,
+  );
+  return [`"run" would do this, in the folder of ${name}:`, ...new Set(lines), 'Nothing was started.'].join(
+    '\n',
+  );
+}
+
+export const HELP = `known-answer <command> [list]
+
+Checks code against numbers somebody else published, and measures whether those
+checks would notice a mistake.
+
+  init    write a small example that works: known-answers.json and wind.js
+  run     compare the code with every published value
+  lint    question the evidence: does it come from outside, could it fail at all?
+  plant   plant small mistakes in the code, one at a time, and list the unnoticed
+  next    say which cell of a printed table to look up next
+  say     write the result as a paragraph
+  page    write one HTML file that shows the checks and runs them again
+
+The list is known-answers.json or src/proof/checks.ts, or the file you name.
+
+  --json                every command: print the result as JSON
+  --code "src/**/*.ts"  the files that mistakes are planted in
+  --dry                 run: show what would be started, and start nothing
+  --max 2000            plant, next, say: plant at most this many mistakes
+  --seed 20261224       plant, next, say: seed of the draw when there are more
+  --out FILE            plant: save the report. page: where to write
+  --at-least 0.9        plant: exit with 1 if a smaller share is noticed
+  --inspect 30          plant: write unnoticed mistakes to a file for you to read
+  --inspected FILE      plant, say: count the findings you wrote in that file
+  --grid FILE           next: the table's rows and columns, if not in the list
+  --limit 3             next: suggest at most this many cells
+  --show                next: also show what the code says there
+  --format text|md|json say: how to write it
+  --report FILE         say, page: use a saved report instead of measuring again
+
+Exit codes: 0 done; 1 a check failed, evidence must be repaired, or --at-least
+was not reached; 2 the input could not be used.
+
+A list starts programs on your computer, as a test suite does. Run only lists
+you trust, and look first with "known-answer run --dry".`;

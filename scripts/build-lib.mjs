@@ -16,22 +16,29 @@ const shared = {
   bundle: true,
   platform: 'node',
   format: 'esm',
-  target: 'node20',
+  target: 'node22',
+  // The command line parses and bundles on the user's machine, so both are installed as dependencies.
+  external: ['esbuild', '@babel/parser'],
   logLevel: quiet ? 'error' : 'info',
   loader: { '.csv': 'text', '.txt': 'text' },
 };
 await esbuild.build({
   ...shared,
   platform: 'neutral',
-  entryPoints: { index: 'src/core/index.ts', proof: 'src/proof/checks.ts', harness: 'src/proof/harness.ts' },
+  entryPoints: {
+    index: 'src/core/index.ts',
+    plant: 'src/core/plant.ts',
+    page: 'src/cli/page-script.ts',
+    proof: 'src/proof/checks.ts',
+    harness: 'src/proof/harness.ts',
+  },
   outdir: 'lib',
 });
 if (existsSync('src/cli/main.ts')) {
   await esbuild.build({
     ...shared,
-    entryPoints: ['src/cli/main.ts'],
-    outfile: 'bin/cli.js',
-    banner: { js: '#!/usr/bin/env node' },
+    entryPoints: { cli: 'src/cli/main.ts', worker: 'src/cli/worker.ts' },
+    outdir: 'bin',
   });
   chmodSync('bin/cli.js', 0o755);
 }

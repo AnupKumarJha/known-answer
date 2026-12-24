@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { runCheck, type Value, type Verdict } from '../core/check.ts';
 import { lint } from '../core/lint.ts';
 import type { DeclaredCheck } from '../core/list.ts';
-import { CannotMeasure, type Measurement } from '../core/measure.ts';
+import { CannotMeasure, type Measurement, type Row } from '../core/measure.ts';
 import { makeReport, type Reading, type Report } from '../core/say.ts';
 import { runCommand } from './command.ts';
 import { nameIn } from './files.ts';
@@ -57,6 +57,8 @@ export async function runList(opened: Opened): Promise<CheckResult[]> {
 export interface PlantOptions {
   max: number;
   seed: number;
+  /** Called after each mistake. Python reports only at the end. */
+  onRow?: (row: Row, done: number, of: number) => void;
 }
 
 /** Plants mistakes in the code of a list. */

@@ -340,6 +340,15 @@ export function readList(json: unknown): ReadResult {
   return { ok: true, list: { ...list, code: list.code ?? codeOf(groups), groups } };
 }
 
+/** Validates the grid of a table that is kept in a file of its own. */
+export function readGrid(json: unknown): { ok: true; grid: Grid } | { ok: false; problems: string[] } {
+  const reader = new Reader();
+  reader.grid(json);
+  return reader.problems.length > 0
+    ? { ok: false, problems: reader.problems }
+    : { ok: true, grid: json as Grid };
+}
+
 /** Without "code", mistakes go into the files the checks call. */
 function codeOf(groups: DeclaredGroup[]): string[] {
   const files = groups.flatMap((g) =>
