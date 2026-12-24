@@ -159,7 +159,7 @@ describe('when nothing can be learned', () => {
   it('refuses a list that already fails', () =>
     refuses(
       bench(f, (m) => [check('a', 5, () => m.f?.(1 as never) as number), check('b', 6, () => 7)]),
-      /^2 checks already fail \(a, b\), so nothing can be learned from planting mistakes\. Fix them, or explain them with knownDifference\./,
+      /^2 checks already fail \(a, b\), so nothing can be learned from planting mistakes\. Fix them, or explain them with knownDifference and codeGives\./,
     ));
   it('refuses answers that change from run to run', () => {
     let n = 0;
@@ -212,4 +212,21 @@ it('bundles several files with places numbered in the order of their names', asy
     [2, 'b.ts', '4'],
   ]);
   expect(body).not.toMatch(/\beval\b|\bFunction\(/);
+});
+
+it('allows a mistake twenty times the turns of a long loop before calling it endless', async () => {
+  const turns =
+    'export function f(n: number) {\n  let s = 0;\n  while (n-- > 0) s += 1;\n  return s * 5.25;\n}';
+  const long = bench(turns, (m) => [check('a', 1050, () => m.f?.(200 as never) as number)]);
+  const { rows } = await measure(long, { loopLimit: 10 });
+  const factor = rows.filter((r) => r.mistake.was === '5.25');
+  expect(factor.length).toBeGreaterThan(1);
+  expect(factor.map((r) => r.how)).toEqual(factor.map(() => 'differs'));
+});
+
+it('does not plant anything when an expected value is not the printed one', async () => {
+  const wrong = bench('export const f = () => 0.0975;', (m) => [
+    { ...check('depth', 0.0975, () => m.f?.() as number), printed: '0.0957' },
+  ]);
+  await expect(measure(wrong)).rejects.toThrow(/^depth: "printed" is 0\.0957 and "expected" is 0\.0975/);
 });

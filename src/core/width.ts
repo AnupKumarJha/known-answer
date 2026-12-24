@@ -18,14 +18,24 @@ function plain(printed: string): string {
   return /^[+-]?\d{1,3}(,\d{3})+(\.|\(|e|$)/i.test(powers) ? powers.replaceAll(',', '') : powers;
 }
 
+/** A printed number is short. The limit keeps a pasted page from being searched digit by digit. */
+const parts = (printed: string) => (printed.length <= 200 ? PRINTED.exec(plain(printed)) : null);
+
+/** The number that a printed text stands for, without its uncertainty; undefined if it is not one printed number. */
+export function printedValue(printed: string): number | undefined {
+  const m = parts(printed);
+  if (!m || `${m[1]}${m[2] ?? ''}` === '') return undefined;
+  const sign = plain(printed).startsWith('-') ? '-' : '';
+  return Number(`${sign}${m[1] || 0}.${m[2] || 0}e${m[4] ?? 0}`);
+}
+
 /**
  * Half a unit in the last printed digit, or the uncertainty in brackets if the source states one.
  * "2.50" gives 0.005, "-19" gives 0.5, "6.674 30(15)e-11" gives 1.5e-15.
  * Throws a RangeError for text that is not one printed number.
  */
 export function roundingHalfWidth(printed: string): Width {
-  // A printed number is short. The limit keeps a pasted page from being searched digit by digit.
-  const m = printed.length <= 200 ? PRINTED.exec(plain(printed)) : null;
+  const m = parts(printed);
   const whole = m?.[1] ?? '';
   const decimals = m?.[2] ?? '';
   if (!m || whole + decimals === '')

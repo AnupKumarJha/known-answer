@@ -178,6 +178,10 @@ export const count = (n: number, one: string, many = `${one}s`): string =>
 export const listed = (items: readonly (string | number)[]): string =>
   items.length < 2 ? String(items[0] ?? '') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
 
+/** "1 of 1 published value matches", "0 of 5 published values match". */
+export const matching = (match: number, total: number): string =>
+  `${match} of ${count(total, 'published value')} ${match === 1 || total === 1 ? 'matches' : 'match'}`;
+
 /** The answer to print beside a published value: one digit more than the source gives. */
 export function shown(answer: Value | undefined, printed: string | undefined, expected: Value): string {
   if (typeof answer !== 'number' || !Number.isFinite(answer)) return String(answer ?? 'nothing');

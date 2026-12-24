@@ -81,6 +81,35 @@ export const EXAMPLES: Record<RuleId, { fires: Example; quiet: Example }> = {
     fires: list('an expected value of NaN', [check(Number.NaN)]),
     quiet: list('code that should decline, said in words', [check('refuses')]),
   },
+  'not-the-printed-value': {
+    fires: list('0.0957 typed as 0.0975', [
+      check(0.0975, {
+        printed: '0.0957',
+        tolerance: 0.00005,
+        toleranceReason: 'the source prints 4 decimals',
+      }),
+    ]),
+    quiet: list('0.0957 typed as 0.0957', [
+      check(0.0957, {
+        printed: '0.0957',
+        tolerance: 0.00005,
+        toleranceReason: 'the source prints 4 decimals',
+      }),
+    ]),
+  },
+  'cannot-fail': {
+    fires: list('a reason, and any answer passes', [
+      check(3.23, { printed: '3.23', tolerance: 0.005, knownDifference: 'the source cut its digits off' }),
+    ]),
+    quiet: list('a reason, and the answer it explains', [
+      check(3.23, {
+        printed: '3.23',
+        tolerance: 0.005,
+        knownDifference: 'the source cut its digits off',
+        codeGives: 3.2386,
+      }),
+    ]),
+  },
   'tolerance-without-reason': {
     fires: list('half a degree, no reason', [check(-19, { toleranceReason: undefined })]),
     quiet: list('half a degree, because the chart prints whole degrees', [check(-19)]),

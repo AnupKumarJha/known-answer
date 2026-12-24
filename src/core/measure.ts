@@ -3,7 +3,7 @@
  * The work is split into steps with plain data between them, so a command line can run them in a worker that may have
  * to be stopped halfway: `measureBaseline`, then `plantOne` for each mistake, then `tally`.
  */
-import { type Check, runCheck, type Value } from './check.ts';
+import { type Check, mistyped, runCheck, type Value } from './check.ts';
 import { type Mistake, planMistakes, type Site } from './mistakes.ts';
 import { type Interval, wilson } from './numbers.ts';
 import { draw, Mt19937 } from './random.ts';
@@ -79,8 +79,11 @@ export interface Baseline {
 const allowance = (ticks: number, extra: number) => 20 * ticks + extra;
 const list = (ids: string[]) => ids.slice(0, 5).join(', ') + (ids.length > 5 ? ' and others' : '');
 
-/** Runs the unbroken code twice: all checks together, then each on freshly loaded code. Both must agree. */
-export async function measureBaseline(bench: Bench): Promise<Baseline> {
+/**
+ * Runs the unbroken code twice: all checks together, then each on freshly loaded code. Both must agree.
+ * `onCheck` hears which check is about to run, so that somebody outside can stop one that never ends.
+ */
+export async function measureBaseline(bench: Bench, onCheck?: (check: Check) => void): Promise<Baseline> {
   const size = bench.sites.length;
   const together = new Switch(size);
   let checks: Check[];
@@ -91,13 +94,20 @@ export async function measureBaseline(bench: Bench): Promise<Baseline> {
   }
   if (checks.length === 0)
     throw new CannotMeasure('The list has no checks, so nothing could notice a mistake.');
+  for (const check of checks) {
+    const wrong = mistyped(check);
+    if (wrong) throw new CannotMeasure(`${check.id}: ${wrong}`);
+  }
   const first = [];
-  for (const check of checks) first.push(await runCheck(check));
+  for (const check of checks) {
+    onCheck?.(check);
+    first.push(await runCheck(check));
+  }
 
   const failing = first.filter((r) => r.verdict === 'fail' || r.verdict === 'error');
   if (failing.length > 0)
     throw new CannotMeasure(
-      `${failing.length === 1 ? '1 check already fails' : `${failing.length} checks already fail`} (${list(failing.map((r) => r.check.id))}), so nothing can be learned from planting mistakes. ${failing.length === 1 ? 'Fix it, or explain it' : 'Fix them, or explain them'} with knownDifference.`,
+      `${failing.length === 1 ? '1 check already fails' : `${failing.length} checks already fail`} (${list(failing.map((r) => r.check.id))}), so nothing can be learned from planting mistakes. ${failing.length === 1 ? 'Fix it, or explain it' : 'Fix them, or explain them'} with knownDifference and codeGives.`,
     );
 
   const baseline: Baseline = {
@@ -116,6 +126,7 @@ export async function measureBaseline(bench: Bench): Promise<Baseline> {
     ka.seen.fill(0);
     ka.ticks = 0;
     const before = first[i];
+    if (check) onCheck?.(check);
     const again = check && (await runCheck(check));
     if (!before || !again || again.verdict !== before.verdict || !Object.is(again.actual, before.actual))
       unsteady.push(before?.check.id ?? '?');

@@ -3,6 +3,8 @@
  * Version 1 is the format nine sister projects already use, with two optional fields added (`printed`, `inputs`).
  */
 
+import { printedValue } from './width.ts';
+
 export type Value = number | string | boolean;
 
 export interface Source {
@@ -28,10 +30,19 @@ export interface Check {
   unit?: string;
   /** Known, explained disagreement with the source. Reported as "differs", never hidden, and does not fail the run. */
   knownDifference?: string;
+  /**
+   * What the code answers where it differs, compared with the same tolerance. If the code moves away from it, the reason
+   * no longer explains anything and the check fails. Without it a check with a `knownDifference` can never fail.
+   */
+  codeGives?: Value;
   /** Runs the real library code and returns the value to compare. */
   run: () => Value | Promise<Value>;
   /** The value exactly as printed, for example "2.50" or "6.674 30(15)e-11". Lets the linter see the source's rounding. */
   printed?: string;
+  /** Why `expected` is not the number in `printed`, for example "the table prints percent". Otherwise they must be equal. */
+  conversion?: string;
+  /** Seconds a run may take where something can stop it, 60 unless given. */
+  seconds?: number;
   /** What went in, by name. Lets the linter see checks that all sit at one place. */
   inputs?: Record<string, Value>;
 }
@@ -79,8 +90,40 @@ export function agrees(check: Pick<Check, 'expected' | 'tolerance'>, actual: unk
   );
 }
 
+/** "-19" or "0,141827": a number that was typed as text. */
+const QUOTED = /^\s*[+\-\u2212]?(\d[\d,]*\.?\d*|\.\d+)(e[+-]?\d+)?\s*$/i;
+
+/** What makes a check impossible to compare: a number in quotes, or an expected value that is not the printed one. */
+export function mistyped(check: Pick<Check, 'expected' | 'printed' | 'conversion'>): string | undefined {
+  const { expected, printed, conversion } = check;
+  if (typeof expected === 'string' && QUOTED.test(expected)) {
+    const meant = Number(expected.replace('\u2212', '-'));
+    return `"expected" is ${JSON.stringify(expected)} and must be a number without quotes, for example ${Number.isNaN(meant) ? '-19, with a point as the decimal mark' : meant}.`;
+  }
+  if (
+    typeof expected !== 'number' ||
+    !Number.isFinite(expected) ||
+    printed === undefined ||
+    conversion?.trim()
+  )
+    return undefined;
+  const value = printedValue(printed);
+  if (value === undefined || Math.abs(value - expected) <= 1e-12 * Math.abs(value)) return undefined;
+  return `"printed" is ${printed} and "expected" is ${expected}, which is not the same number. Read the source again and correct the wrong one. If the source uses another unit, say how it was converted in "conversion".`;
+}
+
+/** Whether a check that differs from its source still differs in the way its reason explains. */
+function asExplained(check: Check, actual: unknown): boolean {
+  const { codeGives, tolerance } = check;
+  if (codeGives === undefined) return true;
+  if (codeGives === 'refuses' && Number.isNaN(actual)) return true;
+  return agrees({ expected: codeGives, tolerance }, actual);
+}
+
 /** Runs one check. Pass a clock to have it timed; without one `ms` is 0. */
 export async function runCheck(check: Check, now: () => number = () => 0): Promise<Result> {
+  const wrong = mistyped(check);
+  if (wrong) return { check, verdict: 'error', error: wrong, ms: 0 };
   const start = now();
   try {
     const actual = await check.run();
@@ -89,7 +132,7 @@ export async function runCheck(check: Check, now: () => number = () => 0): Promi
     const numeric = typeof check.expected === 'number' && typeof actual === 'number';
     return {
       check,
-      verdict: ok ? 'match' : check.knownDifference ? 'differs' : 'fail',
+      verdict: ok ? 'match' : check.knownDifference && asExplained(check, actual) ? 'differs' : 'fail',
       actual,
       difference: numeric ? Math.abs((actual as number) - (check.expected as number)) : undefined,
       ms,

@@ -1,5 +1,5 @@
 /** Reads known-answers.json, the list for people who do not write TypeScript, and says how to repair a faulty one. */
-import type { Source, Value } from './check.ts';
+import { mistyped, type Source, type Value } from './check.ts';
 
 export interface JsCall {
   /** `file#export`, relative to the list. */
@@ -7,6 +7,8 @@ export interface JsCall {
   args?: unknown[];
   /** Path into an object or list answer, for example `0.speed`. */
   pick?: string;
+  /** How long to wait before giving up, 60 unless given. */
+  seconds?: number;
 }
 export interface PythonCall {
   /** `file.py:function`, relative to the list. */
@@ -14,6 +16,7 @@ export interface PythonCall {
   args?: unknown[];
   kwargs?: Record<string, unknown>;
   pick?: string;
+  seconds?: number;
 }
 export interface CommandCall {
   /** The program and its arguments, one text each. Never a line for a shell. */
@@ -36,7 +39,11 @@ export interface DeclaredCheck {
   tolerance?: number;
   toleranceReason?: string;
   unit?: string;
+  /** Why the code differs from the source. Needs `codeGives`, the answer that the reason explains. */
   knownDifference?: string;
+  codeGives?: Value;
+  /** Why `expected` is not the number in `printed`. */
+  conversion?: string;
   inputs?: Record<string, Value>;
   run: Call;
 }
@@ -80,14 +87,16 @@ const CHECK = [
   'toleranceReason',
   'unit',
   'knownDifference',
+  'codeGives',
+  'conversion',
   'inputs',
   'run',
 ];
 const SOURCE = ['title', 'where', 'url'];
 const GRID = ['run', 'inputs', 'step'];
 const CALLS = {
-  js: ['js', 'args', 'pick'],
-  python: ['python', 'args', 'kwargs', 'pick'],
+  js: ['js', 'args', 'pick', 'seconds'],
+  python: ['python', 'args', 'kwargs', 'pick', 'seconds'],
   command: ['command', 'find', 'stdin', 'seconds'],
 };
 
@@ -176,8 +185,12 @@ class Reader {
         at,
         `"command" must be a list, one text for each word, for example ["Rscript", "model.R", "0", "15"]. It is never given to a shell.`,
       );
-    if (run.seconds !== undefined && !(Number(run.seconds) > 0))
-      this.fail(at, '"seconds" must be a number above 0.');
+    // A timer cannot wait longer than 24 days, and would then not wait at all.
+    if (
+      run.seconds !== undefined &&
+      !(typeof run.seconds === 'number' && run.seconds > 0 && run.seconds <= 86_400)
+    )
+      this.fail(at, '"seconds" must be a number above 0 and at most 86400, one day.');
     if (isText(run.find)) {
       try {
         const brackets = new RegExp(`${run.find}|`).exec('')?.length ?? 0;
@@ -192,7 +205,14 @@ class Reader {
   check(at: string, check: Fields): void {
     this.known(at, check, CHECK);
     this.text(at, check, 'claim', 'At 0 °F and a 15 mph wind the wind chill is -19 °F');
-    this.optionalText(at, check, ['toleranceReason', 'unit', 'knownDifference']);
+    this.optionalText(at, check, ['toleranceReason', 'unit', 'knownDifference', 'conversion']);
+    if (check.knownDifference !== undefined && !isValue(check.codeGives))
+      this.fail(
+        at,
+        '"knownDifference" needs "codeGives" beside it: the answer your code gives now, for example "codeGives": 3.2386. Without it this check could never fail again, whatever the code answers.',
+      );
+    if (check.codeGives !== undefined && check.knownDifference === undefined)
+      this.fail(at, '"codeGives" belongs to a "knownDifference". Say why the code differs from the source.');
     if (typeof check.printed === 'number')
       this.fail(
         at,
@@ -215,6 +235,11 @@ class Reader {
         at,
         '"expected" is missing. Give the published value, or "refuses" if the code should decline to answer.',
       );
+    // Only the quotes are refused here. An expected value that is not the printed one is for `lint` to report.
+    else if (isText(check.expected)) {
+      const quoted = mistyped({ expected: check.expected });
+      if (quoted) this.fail(at, quoted);
+    }
     const { tolerance } = check;
     if (tolerance !== undefined && !(typeof tolerance === 'number' && tolerance >= 0))
       this.fail(at, '"tolerance" must be a number, 0 or more, without quotes.');

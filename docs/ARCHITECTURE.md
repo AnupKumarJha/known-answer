@@ -16,10 +16,10 @@ known-answers.json  or  src/proof/checks.ts        the list
 
 | file | what it does |
 |---|---|
-| `core/check.ts` | runs one check and says match, differs, fail or error |
+| `core/check.ts` | runs one check and says match, differs, fail or error; refuses an expected value that is not the printed one |
 | `core/list.ts` | reads `known-answers.json`; every refusal names the check and the repair |
 | `core/width.ts` | how much a printed number's own rounding can hide |
-| `core/lint.ts`, `lint-examples.ts` | thirteen questions about the evidence, each with an example that fires and one that does not |
+| `core/lint.ts`, `lint-examples.ts` | fifteen questions about the evidence, each with an example that fires and one that does not |
 | `core/mistakes.ts` | the kinds of mistake, in a fixed order |
 | `core/instrument.ts` | rewrites the source so that every place goes through a switch. The only file that needs a parser |
 | `core/switch.ts` | the switch: one mistake on, all others off; counts loops; records which places a check reaches |
@@ -47,6 +47,9 @@ kept from an earlier check cannot hide a mistake.
 
 **Only checks that reach the place are run.** Which places each check reaches is recorded once, on the code as it is. A place that no check reaches is reported as never
 run, without running anything.
+
+**A reason covers one answer.** A check may differ from its source for a stated reason. The list then also gives the answer of the code, and the check fails when the code
+moves away from it. Otherwise a sentence typed once would excuse everything that comes later.
 
 **Two answers must be the same before anything is planted.** The list runs twice on the unbroken code. If a check fails, or an answer changes from run to run, the tool stops and names
 the check, because a failing check would seem to notice everything.

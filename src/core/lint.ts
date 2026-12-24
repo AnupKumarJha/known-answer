@@ -2,9 +2,9 @@
  * Questions the evidence, not the code: does each published value come from outside, does its tolerance fit the
  * source, and could a program that computes nothing pass? A finding is something to look at, never an accusation.
  */
-import { type Check, type Group, slack, type Value } from './check.ts';
+import { type Check, type Group, mistyped, slack, type Value } from './check.ts';
 import { EXAMPLES, type Example } from './lint-examples.ts';
-import { roundingHalfWidth, type Width } from './width.ts';
+import { printedValue, roundingHalfWidth, type Width } from './width.ts';
 
 export type { Example } from './lint-examples.ts';
 
@@ -14,6 +14,8 @@ export type RuleId =
   | 'ai-is-not-a-source'
   | 'duplicate-id'
   | 'not-a-number'
+  | 'not-the-printed-value'
+  | 'cannot-fail'
   | 'tolerance-without-reason'
   | 'wider-than-the-source'
   | 'too-small-to-tell'
@@ -234,6 +236,16 @@ const duplicateId: Inspect = (groups, _facts, emit) => {
 const notANumber = eachCheck((c, g, emit) => {
   const bad = [c.expected, c.tolerance].find((v) => typeof v === 'number' && !Number.isFinite(v));
   const negative = Number(c.tolerance) < 0;
+  const quoted = typeof c.expected === 'string' ? mistyped(c) : undefined;
+  if (quoted)
+    return emit({
+      level: 'fix',
+      group: g.id,
+      checks: [c.id],
+      saw: `In ${c.id}, ${quoted}`,
+      matters: 'A text never equals a number, so no answer can match it.',
+      todo: 'Take the quotes away.',
+    });
   if (bad === undefined && !negative) return;
   emit({
     level: 'fix',
@@ -244,6 +256,52 @@ const notANumber = eachCheck((c, g, emit) => {
       : `The ${bad === c.expected || Number.isNaN(c.expected) ? 'expected value' : 'tolerance'} of ${c.id} is ${bad}, which is not a number that can be compared.`,
     matters: 'No answer can ever match it.',
     todo: 'Enter the number as the source prints it. If the code should decline to answer, expect "refuses".',
+  });
+});
+
+const notThePrintedValue: Inspect = (groups, _facts, emit, cannot) => {
+  const unread: string[] = [];
+  eachCheck((c, g, report) => {
+    if (!isNumeric(c) || c.printed === undefined) return;
+    const { conversion, ...plain } = c;
+    const value = printedValue(c.printed);
+    if (value === undefined && !conversion?.trim()) unread.push(c.id);
+    if (value === undefined || !mistyped(plain)) return;
+    const saw = `The source of ${c.id} prints ${c.printed}, and the code is compared with ${c.expected}`;
+    if (conversion?.trim())
+      report({
+        level: 'look',
+        group: g.id,
+        checks: [c.id],
+        saw: `${saw}. The list says why: ${conversion.trim().replace(/[.!?]*$/, '.')}`,
+        matters: 'A slip in the conversion would look like a published value.',
+        todo: `Work out ${c.expected} from ${c.printed} yourself, once.`,
+      });
+    else
+      report({
+        level: 'fix',
+        group: g.id,
+        checks: [c.id],
+        saw: `${saw}.`,
+        matters: 'An answer that matches it does not match what was published.',
+        todo: 'Read the source again and correct the wrong one. If the source uses another unit, say how it was converted in "conversion".',
+      });
+  })(groups, {}, emit, cannot);
+  if (unread.length)
+    cannot(
+      `For ${plural(unread.length, 'check')} (${short(unread)}) the printed text is not one number, so it was not compared with the expected value.`,
+    );
+};
+
+const cannotFail = eachCheck((c, g, emit) => {
+  if (c.knownDifference === undefined || c.codeGives !== undefined) return;
+  emit({
+    level: 'fix',
+    group: g.id,
+    checks: [c.id],
+    saw: `${c.id} gives a reason for differing from ${c.printed ?? c.expected}, but not the answer that the reason explains.`,
+    matters: 'It would pass with any answer at all, however far away.',
+    todo: 'Write the answer your code gives beside the reason, as "codeGives". If the code moves away from it, the check fails.',
   });
 });
 
@@ -262,7 +320,8 @@ const toleranceWithoutReason = eachCheck((c, g, emit) => {
 /** The source's own rounding, from the printed text or else from the number itself. */
 function widthOf(c: NumericCheck): Width | undefined {
   try {
-    return roundingHalfWidth(c.printed ?? String(c.expected));
+    // After a conversion the printed digits are in another unit and say nothing about this number.
+    return c.conversion?.trim() ? undefined : roundingHalfWidth(c.printed ?? String(c.expected));
   } catch {
     return undefined;
   }
@@ -542,6 +601,16 @@ const INSPECTIONS: Record<RuleId, { title: string; why: string; inspect: Inspect
     title: 'Expected value cannot be compared',
     why: 'Nothing can match a missing or endless number.',
     inspect: notANumber,
+  },
+  'not-the-printed-value': {
+    title: 'Expected value is not the printed one',
+    why: 'Two digits swapped while typing, and the code is compared with a number nobody published.',
+    inspect: notThePrintedValue,
+  },
+  'cannot-fail': {
+    title: 'A stated difference that hides any answer',
+    why: 'A reason explains one answer, not every answer.',
+    inspect: cannotFail,
   },
   'tolerance-without-reason': {
     title: 'A tolerance with no reason',

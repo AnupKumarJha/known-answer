@@ -23,7 +23,8 @@ Then **open the source** and copy the number exactly as it is printed, with its 
 - If you cannot open the source, say so in your answer and leave the check out. Do not put an address you have not opened.
 - Do not run the code and paste its output as the expected value. That compares the code with itself.
 - If the code disagrees with the source, do not change the expected value and do not widen the tolerance. Find out why. If the
-  source is at fault, keep the check and state the reason in `knownDifference`.
+  source is at fault, keep the check, state the reason in `knownDifference` and write the answer your code gives beside it as
+  `codeGives`. The reason then covers that one answer: if the code moves away from it, the check fails.
 
 ## 2. Write the list
 
@@ -49,10 +50,12 @@ In a TypeScript project the list can be `src/proof/checks.ts`. For everything el
 }
 ```
 
-- `printed` is the text on the page and `expected` the same value as a number.
+- `printed` is the text on the page and `expected` the same value as a number. The tool compares the two, so a digit swapped while
+  typing is an error. If you had to convert a unit, say how in `conversion`, for example "the table prints percent".
 - `tolerance` is half a unit of the last printed digit, unless you can say why not in `toleranceReason`.
 - `run` is `{"js": "file#function", "args": []}`, `{"python": "file.py:function", "args": []}` or, for any other language,
   `{"command": ["Rscript", "model.R", "0", "15"]}`, a program that prints one number.
+  Code that runs for more than 60 seconds is stopped; add `"seconds": 300` to `run` to allow more.
 - `"expected": "refuses"` means that the code must decline this input.
 
 Keep these checks apart from your own unit tests, in separate files. Your unit tests are useful, but they are your reading of the code.

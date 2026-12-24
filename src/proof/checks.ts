@@ -228,6 +228,7 @@ const paired: Group = {
     pair([36, 12, 2, 0], 'high', '0.3404', 'they disagree on 14'),
     {
       ...pair([1, 97, 1, 1], 'low', '0.8736', 'one list alone notices 97'),
+      codeGives: 0.87367,
       knownDifference:
         "We get 0.87367. The paper defines method 10 to be the same as its method 8 whenever e times h is below f times g, as it is here, and in this same row it prints 0.8737 for method 8, which is our answer. So the printed 0.8736 is one unit in the last digit away from the paper's own definition.",
     },
@@ -723,8 +724,9 @@ const rivers: Group = {
         { areaSqMi: 23.7, openWaterPct: 0, wetlandPct: 6.44 },
         () => Math.log10(wisconsinPeakFlow(23.7, 0, 6.44)),
       ),
+      codeGives: 3.2386,
       knownDifference:
-        "The report's equation gives 3.2386, and 23.7 square miles has a logarithm of 1.375. The report prints 3.23 and 1,698 cubic feet per second, which is what follows if 1.375 is cut to 1.37 before multiplying. Unrounded, the equation gives about 1,732.",
+        "The report's own equation gives 3.2386, which rounds to 3.24. The report prints 3.23, as if the last digits were cut off and not rounded. Its 1,698 cubic feet per second is 10 to the power 3.23; the equation gives about 1,732.",
     },
     {
       ...river(

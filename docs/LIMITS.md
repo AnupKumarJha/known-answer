@@ -27,12 +27,23 @@
 8. **Very small numbers.** Beside the stated tolerance the harness allows 1e-12, or 1e-12 of the value if it is above 1. A published value near 1e-12 or below would match almost anything. `lint`
    demands another unit, such as "in units of 1e-31 kg".
 
+9. **A stated difference is checked against your own code.** Where the code differs from the source, the list gives a reason (`knownDifference`) and the answer the code gives
+   (`codeGives`). Such a check fails when the code moves away from that answer, but it no longer compares the code with anything published. So it is reported as a difference, never as a
+   match, and it is not counted as noticing planted mistakes. In a TypeScript list `codeGives` can be left out. Then **no answer at all can fail the check**, 9999 as little as 4, and
+   `lint` says that this must be repaired.
+
+10. **The typed value is compared with the printed text, not with the publication.** `expected` must be the number in `printed`, or the list must say how it was converted. The tool cannot
+   see that both were copied wrongly, and it does not work the conversion out. `lint` asks you to.
+
 ## Practical limits
 
 - Only JavaScript, TypeScript and Python can have mistakes planted. Any other language can be checked and questioned.
 - `known-answer page` cannot run Python or commands in the browser. It shows the values from the last run and says so.
 - Lists that need a server, a database or a browser are outside what a thread can hold. Pass the data in.
+- A check that is still running after 60 seconds is stopped and named; `"seconds"` allows more. The exception is a TypeScript list whose own files never finish loading: it is
+  read before anything can stop it, and hangs until you press Ctrl+C.
 - In Python the child process has a time limit and no memory limit, and a loop written as a comprehension has no counter; if it never ends, the time limit stops it.
+  Compiled code, such as a call into NumPy, cannot be interrupted: then the whole run ends ten seconds later, with a message, and the other checks give no result.
 - Python packages that are partly compiled, such as NumPy, are used as installed and not changed. The program must be able to load more than once in one process.
 - More than 2,000 possible mistakes are sampled, unless you raise `--max`. The report says when.
 - `same-commit` needs the history: a shallow clone, or files not yet committed, give "cannot tell".
