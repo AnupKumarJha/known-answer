@@ -83,7 +83,7 @@ to be compared with. That part was checked against a list written by hand, and b
 file: every answer was the same.
 
 We also asked the tool its own question. Of 3,748 mistakes planted in its core, the published values notice 26% (95% interval 24% to 27%). They
-watch the statistics; most of the rest stands on unit tests by the same AI, which noticed 68% of a random 400. Details, commands and the known gaps are in
+watch the statistics; most of the rest stands on unit tests by the same AI, which noticed 65% of a random 400. Details, commands and the known gaps are in
 [docs/VALIDATION.md](docs/VALIDATION.md).
 
 ## Do an AI's own tests notice its mistakes?

@@ -123,15 +123,16 @@ So most of this tool stands on its unit tests and on part 3, and not on publishe
 the later terms of Stirling's series, which matter only in digits that no table prints; mistakes in the limits that end a loop; and the branches
 for empty input. Nobody has read all 2,786 one by one.
 
-**The AI's unit tests on the same code.** With the runner of the study in `study/PLAN.md`, 400 mistakes were drawn from `src/core` twice, with two seeds:
+**The AI's unit tests on the same code.** With the runner of the study in `study/PLAN.md`, 400 mistakes were drawn from `src/core` three times:
 
 | draw | unit tests noticed | published values noticed | only the published values |
 |---|--:|--:|--:|
 | before we knew what was missed (seed 20261224) | 217 of 400, 54% | 113, 28% | 15 |
 | after adding tests for what the first draw showed (seed 7) | 270 of 400, 68% | 112, 28% | 11 |
+| after the repairs of 25 December, on the larger core (seed 7) | 259 of 400, 65% | 111, 28% | 12 |
 
-The second draw uses another seed, so that the new tests were not written for the mistakes they are measured on. Both figures leave out the test files that
-start other programs. Some of the 130 still unnoticed can never change an answer; we have not counted how many. Reproduce the second row:
+The second draw uses another seed, so that the new tests were not written for the mistakes they are measured on. All figures leave out the test files that
+start other programs. Some of the 129 that neither list noticed can never change an answer; we have not counted how many. Reproduce the last row:
 `node scripts/study/run.ts --no-real-runs --seed 7 --out FOLDER .`
 
 ## 5. Do an AI's own tests notice its mistakes? A pilot
