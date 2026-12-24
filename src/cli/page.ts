@@ -1,9 +1,10 @@
 /** `known-answer page`: one HTML file that shows every check and, for JavaScript, runs them again when it is opened. */
 import { createHash } from 'node:crypto';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Check } from '../core/check.ts';
 import type { DeclaredCheck, JsCall } from '../core/list.ts';
-import { count, paragraph, type Report, shown } from '../core/say.ts';
+import { count, matching, paragraph, type Report, shown } from '../core/say.ts';
 import { version } from '../core/version.ts';
 import { buildSwitched } from './bundle.ts';
 import { commitOf } from './git.ts';
@@ -32,6 +33,10 @@ a{color:var(--link)}button{font:inherit;min-height:44px;padding:.4rem 1rem;color
 .wide{overflow-x:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
 th,td{text-align:left;vertical-align:top;padding:.4rem .8rem .4rem 0;border-bottom:1px solid var(--line)}
 td:nth-child(2),td:nth-child(3){white-space:nowrap}td small{display:block}.fail,.error{color:var(--bad);font-weight:bold}
+@media (max-width:640px){table,tbody{display:block}thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+tr{display:flex;flex-wrap:wrap;gap:.1rem 1.5rem;padding:.8rem 0;border-bottom:1px solid var(--line)}
+td,td:nth-child(2),td:nth-child(3){border:0;padding:0;white-space:normal;overflow-wrap:anywhere}td:first-child{flex:0 0 100%}
+td[data-is]::before{content:attr(data-is) " "}td:last-child{font-weight:bold}}
 :focus-visible{outline:3px solid var(--link);outline-offset:2px}`;
 
 const link = ({ title, where, url }: Check['source']) => {
@@ -40,21 +45,30 @@ const link = ({ title, where, url }: Check['source']) => {
 };
 
 function rowOf(r: CheckResult, i: number): string {
-  const answer = r.verdict === 'error' ? r.error : shown(r.actual, r.printed, r.expected);
+  const answer =
+    r.verdict === 'error' ? r.error : shown(r.actual, r.conversion ? undefined : r.printed, r.expected);
   const notes = [
+    r.conversion ? `Compared with ${r.expected}: ${r.conversion}` : '',
     r.tolerance ? `Allowed: ${r.tolerance}${r.unit ? ` ${r.unit}` : ''}, because ${r.toleranceReason}.` : '',
     r.verdict === 'differs' ? `Why it differs: ${r.knownDifference}` : '',
   ].filter(Boolean);
-  return `<tr id="row-${i}"><td>${safe(r.claim)}<small>${link(r.source)}</small>${notes.map((n) => `<small>${safe(n)}</small>`).join('')}</td><td>${safe(r.printed ?? r.expected)}</td><td>${safe(answer)}</td><td class="${r.verdict}">${r.verdict}</td></tr>`;
+  return `<tr id="row-${i}"><td>${safe(r.claim)}<small>${link(r.source)}</small>${notes.map((n) => `<small>${safe(n)}</small>`).join('')}</td><td data-is="printed">${safe(r.printed ?? r.expected)}</td><td data-is="the code says">${safe(answer)}</td><td class="${r.verdict}">${r.verdict}</td></tr>`;
 }
 
 /** The part of the list that a browser can run, bundled; or why there is none. */
-async function browserScript(opened: Opened): Promise<{ code: string; checks: number } | { whyNot: string }> {
+async function browserScript(
+  opened: Opened,
+  results: readonly CheckResult[],
+): Promise<{ code: string; checks: number } | { whyNot: string }> {
   const { declared, folder, path } = opened;
   const all = declared?.groups.flatMap((g) => g.checks);
   const js = (all ?? []).flatMap((c, i): [number, DeclaredCheck & { run: JsCall }][] =>
-    'js' in c.run ? [[i, { ...c, run: c.run }]] : [],
+    // Nothing can stop a check that never ends in the reader's browser, so it is not started there.
+    'js' in c.run && !results[i]?.neverEnded ? [[i, { ...c, run: c.run }]] : [],
   );
+  const endless = results.find((r) => r.neverEnded);
+  if (endless && (!all || js.length === 0))
+    return { whyNot: `This page does not run the checks, because ${endless.id} never ended.` };
   if (all && js.length === 0)
     return {
       whyNot: `This page cannot run ${all.some((c) => 'python' in c.run) ? 'Python' : 'other programs'}.`,
@@ -80,15 +94,37 @@ async function browserScript(opened: Opened): Promise<{ code: string; checks: nu
 
 const hash = (text: string) => `'sha256-${createHash('sha256').update(text).digest('base64')}'`;
 
+/** Every file that the answers came from, as far as it can be known. */
+async function filesOf({ path, declared, folder, code, evidence }: Opened): Promise<string[]> {
+  const calls = declared?.groups.flatMap((g) => g.checks.map((c) => c.run)) ?? [];
+  const js = calls.filter((run) => 'js' in run);
+  const python = calls.flatMap((run) =>
+    'python' in run ? [join(folder, run.python.slice(0, run.python.lastIndexOf(':')))] : [],
+  );
+  const { inputs } = js.length > 0 ? await buildSwitched({ entry: entryFor(js), folder }) : { inputs: [] };
+  return [...new Set([path, ...evidence, ...(declared ? [] : code), ...inputs, ...python])];
+}
+
+/** " at commit abc1234", or how the files differ from it, or nothing when no commit holds them. */
+async function commitText(opened: Opened, out: string): Promise<string> {
+  const programs = opened.declared?.groups.some((g) => g.checks.some((c) => !('js' in c.run)));
+  const at = commitOf(await filesOf(opened), programs ? resolve(out) : undefined);
+  if (!at) return '';
+  return at.changed ? ` with uncommitted changes since commit ${at.commit}` : ` at commit ${at.commit}`;
+}
+
 /** The whole page as text, and one sentence about it for the person who asked for it. */
-export async function page(opened: Opened, report?: Report): Promise<{ html: string; summary: string }> {
+export async function page(
+  opened: Opened,
+  out: string,
+  report?: Report,
+): Promise<{ html: string; summary: string }> {
   const results = await runList(opened);
-  const script = await browserScript(opened);
+  const script = await browserScript(opened, results);
   const live = 'code' in script;
   const n = (v: string) => results.filter((r) => r.verdict === v).length;
-  const commit = commitOf(opened.folder);
   const today = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
-  const recorded = `Recorded on ${today}${commit ? ` at commit ${commit}` : ''} by known-answer run: ${n('match')} of ${count(results.length, 'published value')} ${n('match') === 1 ? 'matches' : 'match'}${n('differs') ? `, ${n('differs')} ${n('differs') === 1 ? 'differs' : 'differ'} for a stated reason` : ''}${n('fail') + n('error') ? `, ${n('fail') + n('error')} do not agree` : ''}.`;
+  const recorded = `Recorded on ${today}${await commitText(opened, out)} by known-answer run: ${matching(n('match'), results.length)}${n('differs') ? `, ${n('differs')} ${n('differs') === 1 ? 'differs' : 'differ'} for a stated reason` : ''}${n('fail') + n('error') ? `, ${n('fail') + n('error')} ${n('fail') + n('error') === 1 ? 'does' : 'do'} not agree` : ''}.`;
   const some =
     live && script.checks < results.length
       ? ` ${count(results.length - script.checks, 'check')} of these cannot run in a browser and show the recorded answer.`

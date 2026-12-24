@@ -3,7 +3,7 @@ import type { Finding, LintReport } from '../core/lint.ts';
 import { readList } from '../core/list.ts';
 import { KINDS } from '../core/mistakes.ts';
 import type { Lookup } from '../core/next.ts';
-import { count, listed, percent, type Report, readingSentence, shown } from '../core/say.ts';
+import { count, listed, matching, percent, type Report, readingSentence, shown } from '../core/say.ts';
 import type { Advice } from './advise.ts';
 import { readJson } from './files.ts';
 import { interpreter } from './python.ts';
@@ -16,6 +16,13 @@ const MOST_LINES = 12;
 const pad = (text: string, width: number) => text + ' '.repeat(Math.max(0, width - [...text].length));
 const cut = (text: string, width: number) =>
   [...text].length > width ? `${[...text].slice(0, width - 3).join('')}...` : text;
+
+/** One more than the longest verdict, "differs". */
+const VERDICT = 8;
+
+/** How far a differing answer is from the source, and how far it may be. */
+const gap = (r: CheckResult) =>
+  `off by ${Number((r.difference as number).toPrecision(3))}${r.unit ? ` ${r.unit}` : ''}, and ${r.tolerance ?? 0} is allowed.`;
 
 /** The result of every check, group by group. */
 export function printRun(groups: { title: string; results: CheckResult[] }[]): string {
@@ -30,20 +37,27 @@ export function printRun(groups: { title: string; results: CheckResult[] }[]): s
       const says =
         r.verdict === 'error'
           ? r.error
-          : `printed ${printed}, code ${shown(r.actual, r.printed, r.expected)}`;
-      out.push(`  ${pad(word, 7)}${pad(r.claim, width)}  ${says}`);
-      if (r.verdict === 'fail')
-        out.push(
-          typeof r.difference === 'number'
-            ? `         off by ${Number(r.difference.toPrecision(3))}${r.unit ? ` ${r.unit}` : ''}, and ${r.tolerance ?? 0} is allowed. Source: ${r.source.title}, ${r.source.where}`
-            : `         Source: ${r.source.title}, ${r.source.where}`,
-        );
-      if (r.verdict === 'differs') out.push(`         ${r.knownDifference}`);
+          : `printed ${printed}, code ${shown(r.actual, r.conversion ? undefined : r.printed, r.expected)}`;
+      out.push(`  ${pad(word, VERDICT)}${pad(r.claim, width)}  ${says}`);
+      const notes = [
+        ...(r.conversion && r.verdict !== 'error' ? [`compared with ${r.expected}: ${r.conversion}`] : []),
+        ...(r.verdict === 'fail'
+          ? [
+              `${typeof r.difference === 'number' ? `${gap(r)} ` : ''}Source: ${r.source.title}, ${r.source.where}`,
+              ...(r.codeGives === undefined
+                ? []
+                : [`The stated reason explains an answer of ${r.codeGives}, not this one.`]),
+            ]
+          : []),
+        ...(r.verdict === 'differs'
+          ? [...(typeof r.difference === 'number' ? [gap(r)] : []), r.knownDifference]
+          : []),
+      ];
+      for (const note of notes) out.push(`          ${note}`);
     }
   }
   const n = (v: string) => all.filter((r) => r.verdict === v).length;
-  const total = all.length;
-  out.push(`${n('match')} of ${count(total, 'published value')} ${n('match') === 1 ? 'matches' : 'match'}.`);
+  out.push(`${matching(n('match'), all.length)}.`);
   if (n('differs'))
     out.push(`${n('differs')} ${n('differs') === 1 ? 'differs' : 'differ'} for a stated reason.`);
   if (n('fail')) out.push(`${n('fail')} ${n('fail') === 1 ? 'does' : 'do'} not agree.`);

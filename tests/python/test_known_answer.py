@@ -6,6 +6,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -100,6 +101,26 @@ class Survival(unittest.TestCase):
         hung = [r['mistake']['was'] for r in found['rows'] if r.get('how') == 'hung']
         self.assertIn('+=', hung)
 
+    def test_the_loop_counter_stops_it_before_the_clock(self):
+        begun = time.perf_counter()
+        found = plant([check('a', 'trouble.py:steps', 15, [5])], ['trouble.py'], patience=60)
+        self.assertLess(time.perf_counter() - begun, 30)
+        # Only the counter can say which check it was: when the clock runs out, the whole process has to go.
+        self.assertIn(['a'], [r['noticedBy'] for r in found['rows'] if r.get('how') == 'hung'])
+
+    def test_unbroken_code_that_never_ends(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with open(os.path.join(folder, 'e.py'), 'w') as f:
+                f.write('def f():\n    while True:\n        try:\n            while True:\n                pass\n'
+                        '        except Exception:\n            pass\n')
+            endless = check('a', 'e.py:f', 5)
+            endless['run']['seconds'] = 0.3
+            result = ka.run_check(endless, ka.Program(folder).load([endless], None)[0], limited=True)
+            self.assertEqual(result['verdict'], 'error')
+            self.assertRegex(result['error'], 'still running after 0.3 seconds.*"seconds"')
+            with self.assertRaisesRegex(ka.Unusable, '1 check already fails'):
+                ka.plant([endless], ['e.py'], folder, 2000, 1)
+
     def test_a_mistake_that_hangs_or_ends_python(self):
         checks = [check('sleep', 'trouble.py:asleep_at_500', 5), check('gone', 'trouble.py:gone_at_500', 5)]
         found = plant(checks, ['trouble.py'])
@@ -125,6 +146,20 @@ class Survival(unittest.TestCase):
 
 
 class Answers(unittest.TestCase):
+    def test_an_expected_value_that_is_not_the_printed_one(self):
+        for printed, expected in (('-19', -19), ('\u221219', -19), ('1,059.254', 1059.254), ('0.8500', 0.85), ('.5', 0.5),
+                                  ('6.674 30(15) x 10^-11', 6.6743e-11), ('about 5', 7)):
+            self.assertIsNone(ka.mistyped({'printed': printed, 'expected': expected}), printed)
+        for printed, expected in (('0.0957', 0.0975), ('-19', 19), ('9.109e-31', 9.19e-31), ('5', 0)):
+            self.assertRegex(ka.mistyped({'printed': printed, 'expected': expected}), 'not the same number')
+            self.assertIsNone(ka.mistyped({'printed': printed, 'expected': expected, 'conversion': 'a unit'}))
+        self.assertRegex(ka.mistyped({'expected': '-19'}), 'without quotes')
+        self.assertIsNone(ka.mistyped({'expected': 'refuses'}))
+
+    def test_a_stated_difference_covers_one_answer(self):
+        stated = check('a', 'x.py:f', 4, knownDifference='rounding', codeGives=3)
+        self.assertEqual([ka.run_check(stated, lambda v=v: v)['verdict'] for v in (3, 4, 9999)], ['differs', 'match', 'fail'])
+
     def test_values(self):
         import decimal
         import fractions

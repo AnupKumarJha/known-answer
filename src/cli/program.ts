@@ -70,6 +70,7 @@ export function benchOf(program: Program): Bench {
     const own = declared
       ? declared.map(({ run, ...check }) => ({
           ...check,
+          seconds: run.seconds,
           // A copy, because the code may sort or fill the list it is given.
           run: () => {
             // Outside `answerFor`: a misspelt name must not pass for code that declines to answer.
@@ -95,13 +96,22 @@ export function groupsOf(loaded: Exports): Group[] {
 }
 
 /** What the unbroken code answers at each point of a grid. */
-export async function answersAt(program: Program, ka: Switch): Promise<Value[]> {
+export async function answersAt(
+  program: Program,
+  ka: Switch,
+  onPoint?: (name: string) => void,
+): Promise<Value[]> {
   const { grid } = program;
   if (!grid) return [];
   const make = compile<Exports>(program.body);
   const run = caller(make(ka, createRequire(join(program.folder, 'known-answers.js'))).functions, grid.run);
   const out: Value[] = [];
   for (const point of grid.points) {
+    onPoint?.(
+      Object.entries(point)
+        .map(([name, value]) => `${name} ${value}`)
+        .join(', '),
+    );
     try {
       const answer = await run(Object.values(point));
       out.push(answer === null || answer === undefined ? Number.NaN : (answer as Value));

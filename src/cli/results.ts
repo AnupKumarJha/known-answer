@@ -21,6 +21,7 @@ export interface CheckResult extends Omit<DeclaredCheck, 'run' | 'inputs'> {
   actual?: Value;
   difference?: number;
   error?: string;
+  neverEnded?: true;
   ms: number;
 }
 

@@ -41,7 +41,7 @@ export function start(checks: Placed[]): void {
       (cells[2] as HTMLElement).textContent =
         result.verdict === 'error'
           ? (result.error ?? 'error')
-          : shown(result.actual, check.printed, check.expected);
+          : shown(result.actual, check.conversion ? undefined : check.printed, check.expected);
       (cells[3] as HTMLElement).textContent = result.verdict;
       (cells[3] as HTMLElement).className = result.verdict;
     }

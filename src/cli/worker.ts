@@ -3,20 +3,26 @@
  * not the tool. It announces each mistake before planting it: if it dies, the other side knows which one did it.
  */
 import { parentPort, workerData } from 'node:worker_threads';
-import { type Result, runCheck, type Value } from '../core/check.ts';
+import { type Check, type Result, runCheck, type Value } from '../core/check.ts';
 import { type Baseline, CannotMeasure, measureBaseline, plantOne, type Row } from '../core/measure.ts';
 import type { Mistake } from '../core/mistakes.ts';
 import { Switch } from '../core/switch.ts';
 import { answersAt, benchOf, type Program } from './program.ts';
 
 export type Task =
-  | { do: 'run' }
+  | { do: 'run'; from: number }
   | { do: 'answers' }
   | { do: 'baseline' }
   | { do: 'plant'; baseline: Baseline; mistakes: Mistake[]; from: number };
 
-export type PlainResult = Omit<Result, 'check'> & { id: string };
+export type PlainResult = Omit<Result, 'check'> & {
+  id: string;
+  /** It was stopped for taking too long, so it must not be started where nothing can stop it. */
+  neverEnded?: true;
+};
 export type Message =
+  /** About to run: if nothing follows within the time allowed, this is what did not end. */
+  | { is: 'checking'; id: string; seconds?: number }
   | { is: 'result'; result: PlainResult }
   | { is: 'answers'; answers: Value[] }
   | { is: 'baseline'; baseline: Baseline; ms: number }
@@ -28,13 +34,20 @@ export type Message =
 const { program, task } = workerData as { program: Program; task: Task };
 const say = (message: Message) => parentPort?.postMessage(message);
 const now = () => performance.now();
+const checking = ({ id, seconds }: Check) => say({ is: 'checking', id, seconds });
 
 async function work(): Promise<void> {
   if (task.do === 'answers')
-    return say({ is: 'answers', answers: await answersAt(program, new Switch(program.sites.length)) });
+    return say({
+      is: 'answers',
+      answers: await answersAt(program, new Switch(program.sites.length), (id) =>
+        say({ is: 'checking', id }),
+      ),
+    });
   const bench = benchOf(program);
   if (task.do === 'run') {
-    for (const check of await bench.load(new Switch(program.sites.length))) {
+    for (const check of (await bench.load(new Switch(program.sites.length))).slice(task.from)) {
+      checking(check);
       const { check: _, actual, ...rest } = await runCheck(check, now);
       // Only plain values travel between threads.
       const plain = ['number', 'string', 'boolean'].includes(typeof actual) ? actual : String(actual);
@@ -45,7 +58,7 @@ async function work(): Promise<void> {
     }
   } else if (task.do === 'baseline') {
     const start = now();
-    say({ is: 'baseline', baseline: await measureBaseline(bench), ms: now() - start });
+    say({ is: 'baseline', baseline: await measureBaseline(bench, checking), ms: now() - start });
   } else {
     for (let index = task.from; index < task.mistakes.length; index++) {
       say({ is: 'start', index });

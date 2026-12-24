@@ -168,7 +168,7 @@ async function main(argv: readonly string[]): Promise<number> {
     default: {
       const report = options.report ? savedReport(options.report) : undefined;
       const out = options.out ?? 'proof.html';
-      const { html, summary } = await page(await theList(options), report);
+      const { html, summary } = await page(await theList(options), out, report);
       writeFileSync(out, html);
       print(options.json ? JSON.stringify({ wrote: out }) : `Wrote ${out}. ${summary}`);
       return 0;

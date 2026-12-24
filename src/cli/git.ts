@@ -18,10 +18,31 @@ function git(folder: string, args: string[], input?: string): Buffer {
 }
 const text = (folder: string, args: string[]) => git(folder, args).toString('utf8').trim();
 
-/** The commit a folder is at, or nothing outside a repository. */
-export function commitOf(folder: string): string | undefined {
+// Windows and macOS may name one folder in two ways.
+const within = (root: string, path: string) =>
+  relative(realpathSync(root), realpathSync(path)).replaceAll('\\', '/');
+
+/**
+ * The commit a reader can look these files up in. `changed` is true when one of them is no longer what the commit holds.
+ * Nothing outside a repository, or when the commit does not have one of the files.
+ * `besides` is given when the list starts programs, whose own files are not known: then a change to any file of the
+ * repository counts, except to the page that is about to be written.
+ */
+export function commitOf(
+  files: readonly string[],
+  besides?: string,
+): { commit: string; changed: boolean } | undefined {
   try {
-    return text(folder, ['rev-parse', '--short', 'HEAD']);
+    const root = text(dirname(files[0] as string), ['rev-parse', '--show-toplevel']);
+    const names = files.map((f) => within(root, f));
+    const held = new Set(text(root, ['ls-tree', '-r', '--name-only', 'HEAD']).split('\n'));
+    if (!names.every((name) => held.has(name))) return undefined;
+    const changed = text(root, ['diff', '--name-only', 'HEAD']).split('\n').filter(Boolean);
+    const page = besides && existsSync(besides) ? within(root, besides) : undefined;
+    return {
+      commit: text(root, ['rev-parse', '--short', 'HEAD']),
+      changed: changed.some((name) => (besides ? name !== page : names.includes(name))),
+    };
   } catch {
     return undefined;
   }
@@ -116,8 +137,7 @@ export function readHistory(
       return none(
         'This is a shallow clone, so older commits are missing. Run "git fetch --unshallow" and try again.',
       );
-    // Windows and macOS may name one folder in two ways.
-    const inside = (path: string) => relative(realpathSync(root), realpathSync(path)).replaceAll('\\', '/');
+    const inside = (path: string) => within(root, path);
     const files = evidence.map(inside).filter((f) => !f.startsWith('..'));
     const order = new Map(
       text(root, ['rev-list', '--reverse', 'HEAD'])

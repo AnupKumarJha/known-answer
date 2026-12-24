@@ -14,6 +14,7 @@ src/core/mistakes.ts, so that both languages plant the same mistakes in the same
 
 Copyright 2026 Anup Kumar Jha. Apache License 2.0.
 """
+import _thread
 import argparse
 import ast
 import builtins
@@ -40,6 +41,7 @@ import tokenize
 VERSION = '0.1.0'
 SEED = 20261224
 MAX_MISTAKES = 2000
+SECONDS = 60  # longest wait for one check on the unbroken code, unless it says "seconds"
 PATIENCE = 10.0  # seconds, on top of twenty times what the whole unbroken list takes
 LOOP_LIMIT = 100_000
 SWITCH = '__ka__'
@@ -768,6 +770,81 @@ def agrees(check, actual):
     return math.isfinite(actual) and abs(actual - expected) <= (check.get('tolerance') or 0) + 1e-12 * max(1, abs(expected))
 
 
+PRINTED = re.compile(r'([+-]?)(\d*)(?:\.(\d*))?(?:\((\d+)\))?(?:e([+-]?\d+))?', re.I | re.ASCII)
+QUOTED = re.compile(r'\s*[+\-\u2212]?(\d[\d,]*\.?\d*|\.\d+)(e[+-]?\d+)?\s*', re.I | re.ASCII)
+
+
+def printed_value(text):
+    """The number that a printed text stands for, or None. The same reading as src/core/width.ts."""
+    text = re.sub('[\u2212\u2012\u2013]', '-', re.sub(r'[\s\ufeff]', '', text))
+    text = re.sub(r'[\u00d7x*\u00b7]10\^?([+-]?\d+)$', r'e\1', text, flags=re.I)
+    if re.match(r'[+-]?\d{1,3}(,\d{3})+(\.|\(|e|$)', text, re.I):
+        text = text.replace(',', '')
+    m = PRINTED.fullmatch(text) if len(text) <= 200 else None
+    if not m or not (m[2] or m[3]):
+        return None
+    return float('%s%s.%se%s' % (m[1], m[2] or 0, m[3] or 0, m[5] or 0))
+
+
+def mistyped(check):
+    """Why a check cannot be compared: a number in quotes, or an expected value that is not the printed one."""
+    expected, printed = check['expected'], check.get('printed')
+    if isinstance(expected, str) and QUOTED.fullmatch(expected):
+        return '"expected" is "%s" and must be a number without quotes.' % expected
+    if not is_number(expected) or not isinstance(printed, str) or (check.get('conversion') or '').strip():
+        return None
+    value = printed_value(printed)
+    if value is None or abs(value - expected) <= 1e-12 * abs(value):
+        return None
+    return ('"printed" is %s and "expected" is %s, which is not the same number. Read the source again and correct the wrong '
+            'one. If the source uses another unit, say how it was converted in "conversion".' % (printed, expected))
+
+
+def as_explained(check, actual):
+    """Whether a check that differs from its source still differs in the way its reason explains."""
+    if 'codeGives' not in check or (check['codeGives'] == 'refuses' and is_nan(actual)):
+        return True
+    return agrees({'expected': check['codeGives'], 'tolerance': check.get('tolerance')}, actual)
+
+
+class StillRunning(ValueError):
+    pass
+
+
+class TimeLimit:
+    """Stops what runs inside `with` after some seconds. Code written in C cannot be interrupted: then Python itself ends."""
+
+    def __init__(self, seconds, what, advice=''):
+        self.seconds, self.what, self.advice = seconds, what, advice
+        self.over, self.rang = threading.Event(), False
+
+    def message(self):
+        return '%s was still running after %g seconds, so it was stopped.%s' % (self.what, self.seconds, self.advice)
+
+    def watch(self):
+        if self.over.wait(self.seconds):
+            return
+        self.rang = True
+        for _ in range(20):  # the code may catch the first ones
+            _thread.interrupt_main()
+            if self.over.wait(0.5):
+                return
+        os.write(2, (self.message() + '\n').encode('utf-8'))
+        os._exit(2)
+
+    def __enter__(self):
+        threading.Thread(target=self.watch, daemon=True).start()
+
+    def __exit__(self, *_):
+        self.over.set()
+        if self.rang:
+            try:
+                time.sleep(0.05)  # an interrupt may still be on its way
+            except KeyboardInterrupt:
+                pass
+            raise StillRunning(self.message()) from None
+
+
 def answer_of(check, function):
     if isinstance(function, Exception):
         raise function
@@ -788,12 +865,21 @@ def answer_of(check, function):
     return 'refuses' if is_nan(answer) else answer
 
 
-def run_check(check, function):
+def run_check(check, function, limited=False):
+    """Runs one check. `limited` is for the unbroken code: with a mistake planted, the parent process keeps the time."""
+    wrong = mistyped(check)
+    if wrong:
+        return {'id': check['id'], 'verdict': 'error', 'error': wrong, 'ms': 0}
     begun = time.perf_counter()
     result = {'id': check['id']}
     try:
-        actual = answer_of(check, function)
-        result['verdict'] = 'match' if agrees(check, actual) else 'differs' if check.get('knownDifference') else 'fail'
+        if limited:
+            with TimeLimit(check['run'].get('seconds') or SECONDS, 'The code', ' Allow it more with "seconds".'):
+                actual = answer_of(check, function)
+        else:
+            actual = answer_of(check, function)
+        explained = check.get('knownDifference') and as_explained(check, actual)
+        result['verdict'] = 'match' if agrees(check, actual) else 'differs' if explained else 'fail'
         result['actual'] = actual
         if is_number(actual) and is_number(check['expected']):
             result['difference'] = abs(actual - check['expected'])
@@ -821,17 +907,21 @@ def baseline_of(program, checks):
     """How the unbroken code behaves: all checks together, then each on freshly loaded code. Both must agree."""
     size = len(program.sites)
     together = Switch(size)
+    for check in checks:
+        if mistyped(check):
+            raise Unusable('%s: %s' % (check['id'], mistyped(check)))
     try:
-        functions = program.load(checks, together)
+        with TimeLimit(SECONDS, 'The loading code'):
+            functions = program.load(checks, together)
     except Unusable:
         raise
     except BaseException as e:
         raise Unusable('The unbroken code does not load: %s: %s' % (type(e).__name__, e))
-    first = [run_check(c, f) for c, f in zip(checks, functions)]
+    first = [run_check(c, f, limited=True) for c, f in zip(checks, functions)]
     failing = [r['id'] for r in first if r['verdict'] in ('fail', 'error')]
     if failing:
         one = len(failing) == 1
-        raise Unusable('%s (%s), so nothing can be learned from planting mistakes. %s with knownDifference.' % (
+        raise Unusable('%s (%s), so nothing can be learned from planting mistakes. %s with knownDifference and codeGives.' % (
             '1 check already fails' if one else '%d checks already fail' % len(failing), few(failing),
             'Fix it, or explain it' if one else 'Fix them, or explain them'))
     text, unsteady, out = bytearray(together.text), [], []
@@ -841,7 +931,7 @@ def baseline_of(program, checks):
         function = program.load([check], switch)[0]
         load_ticks = max(load_ticks, switch.ticks)
         loaded, switch.seen[:], switch.ticks = switch.seen[:], bytearray(size), 0
-        again = run_check(check, function)
+        again = run_check(check, function, limited=True)
         if again['verdict'] != before['verdict'] or not same(again.get('actual'), before.get('actual')):
             unsteady.append(check['id'])
         for i, t in enumerate(switch.text):
@@ -1076,6 +1166,8 @@ def read_list(text, name):
             raise Unusable('%s: "source" needs a "title", a "where" and a "url".' % at)
         if c.get('tolerance') and not c.get('toleranceReason'):
             raise Unusable('%s: "tolerance" is %s but there is no "toleranceReason".' % (at, c['tolerance']))
+        if 'knownDifference' in c and 'codeGives' not in c:
+            raise Unusable('%s: "knownDifference" needs "codeGives" beside it: the answer your code gives now.' % at)
     ours = [c for c in checks if 'python' in c['run']]
     for c in ours:
         if not re.search(r'\.py:[^:]+$', c['run']['python']):
@@ -1099,11 +1191,11 @@ def print_run(checks, results):
     for c, r in zip(checks, results):
         printed = c.get('printed', c['expected'])
         says = r['error'] if r['verdict'] == 'error' else 'printed %s, code %s' % (printed, r['actual'])
-        print('  %-7s%s  %s' % ({'fail': 'FAIL', 'error': 'ERROR'}.get(r['verdict'], r['verdict']), c['claim'], says))
+        print('  %-8s%s  %s' % ({'fail': 'FAIL', 'error': 'ERROR'}.get(r['verdict'], r['verdict']), c['claim'], says))
         if r['verdict'] == 'differs':
-            print('         ' + c['knownDifference'])
+            print('          ' + c['knownDifference'])
     match = sum(r['verdict'] == 'match' for r in results)
-    print('%d of %d published values match.' % (match, len(results)))
+    print('%d of %d published value%s.' % (match, len(results), ' matches' if len(results) == 1 else 's match'))
 
 
 def print_plant(report):
@@ -1161,12 +1253,13 @@ def main(argv):
     if options.command == 'run':
         out = quiet_stdout()
         try:
-            functions = Program(folder).load(checks, None)
+            with TimeLimit(SECONDS, 'The loading code'):
+                functions = Program(folder).load(checks, None)
         except Unusable:
             raise
         except BaseException as e:
             functions = [RuntimeError('The code does not load: %s: %s' % (type(e).__name__, e))] * len(checks)
-        results = [run_check(c, f) for c, f in zip(checks, functions)]
+        results = [run_check(c, f, limited=True) for c, f in zip(checks, functions)]
         sys.stdout = out
         if options.rows or options.json:
             print(json.dumps(plain({'results': results})))

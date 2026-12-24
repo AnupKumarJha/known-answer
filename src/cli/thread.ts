@@ -18,15 +18,24 @@ const WORKER = new URL(import.meta.url.endsWith('.ts') ? './worker.ts' : './work
 const MEMORY_MB = 512;
 /** Longest wait for one mistake, on top of twenty times what the whole unbroken list takes. */
 export const PATIENCE_MS = 10_000;
+/** Longest wait for one check on the unbroken code, unless it says "seconds". Also for loading the code. */
+export const SECONDS = 60;
 
-/** Starts the thread. Resolves to true when it finished by itself, false when it died or was stopped. */
+interface End {
+  finished: boolean;
+  why: string;
+  /** What was running when it was stopped for taking too long. */
+  stopped?: { id?: string; seconds: number };
+}
+
+/** Starts the thread. `finished` is true when it ended by itself, false when it died or was stopped. */
 function start(
   program: Program,
   task: Task,
   onMessage: (m: Message) => void | Promise<void>,
-  patience = Number.POSITIVE_INFINITY,
-): Promise<{ finished: boolean; why: string }> {
-  const { promise, resolve, reject } = Promise.withResolvers<{ finished: boolean; why: string }>();
+  patience = SECONDS * 1000,
+): Promise<End> {
+  const { promise, resolve, reject } = Promise.withResolvers<End>();
   // Whatever the code under test prints goes nowhere: it would end up in the middle of a report.
   const worker = new Worker(WORKER, {
     workerData: { program, task },
@@ -38,18 +47,20 @@ function start(
   worker.stderr.resume();
   let timer: NodeJS.Timeout | undefined;
   let why = '';
-  const wait = () => {
+  let stopped: End['stopped'];
+  const wait = (id?: string, limit = patience) => {
     clearTimeout(timer);
-    if (Number.isFinite(patience))
-      timer = setTimeout(() => {
-        why = 'hung';
-        void worker.terminate();
-      }, patience);
+    timer = setTimeout(() => {
+      why = 'hung';
+      stopped = { id, seconds: limit / 1000 };
+      void worker.terminate();
+    }, limit);
   };
   let finished = false;
   wait();
   worker.on('message', async (m: Message) => {
-    wait();
+    if (m.is === 'checking') wait(m.id, (m.seconds ?? SECONDS) * 1000);
+    else wait();
     if (m.is === 'done' || m.is === 'answers') finished = true;
     if (m.is === 'refused') {
       clearTimeout(timer);
@@ -69,24 +80,38 @@ function start(
   });
   worker.on('exit', () => {
     clearTimeout(timer);
-    resolve({ finished, why });
+    resolve({ finished, why, stopped });
   });
   return promise;
 }
 
-const died = (why: string) =>
+const stillRunning = (seconds: number) => `still running after ${seconds} seconds, so it was stopped.`;
+
+const died = ({ why, stopped }: End) =>
   new Unusable(
-    `The code stopped the thread it runs in${why ? ` (${why})` : ''}, without any mistake planted. It may have run out of memory (the limit is ${MEMORY_MB} MB) or called process.exit.`,
+    stopped
+      ? `${stopped.id ? `The code of ${stopped.id} was` : 'The code did not finish loading: it was'} ${stillRunning(stopped.seconds)}`
+      : `The code stopped the thread it runs in${why ? ` (${why})` : ''}, without any mistake planted. It may have run out of memory (the limit is ${MEMORY_MB} MB) or called process.exit.`,
   );
 
-/** Runs every check once. */
+/** Runs every check once. One that never ends is stopped and named, and the others still run. */
 export async function runProgram(program: Program): Promise<PlainResult[]> {
   const results: PlainResult[] = [];
-  const end = await start(program, { do: 'run' }, (m) => {
-    if (m.is === 'result') results.push(m.result);
-  });
-  if (!end.finished) throw died(end.why);
-  return results;
+  for (;;) {
+    const end = await start(program, { do: 'run', from: results.length }, (m) => {
+      if (m.is === 'result') results.push(m.result);
+    });
+    if (end.finished) return results;
+    if (end.stopped?.id === undefined) throw died(end);
+    const { id, seconds } = end.stopped;
+    results.push({
+      id,
+      verdict: 'error',
+      error: `The code was ${stillRunning(seconds)} Allow it more with "seconds".`,
+      neverEnded: true,
+      ms: seconds * 1000,
+    });
+  }
 }
 
 /** What the unbroken code answers at every point of the grid. */
@@ -95,7 +120,7 @@ export async function gridAnswers(program: Program): Promise<Value[]> {
   const end = await start(program, { do: 'answers' }, (m) => {
     if (m.is === 'answers') answers = m.answers;
   });
-  if (!end.finished) throw died(end.why);
+  if (!end.finished) throw died(end);
   return answers;
 }
 
@@ -109,7 +134,7 @@ export async function measureProgram(
   const first = await start(program, { do: 'baseline' }, (m) => {
     if (m.is === 'baseline') [baseline, usual] = [m.baseline, m.ms];
   });
-  if (!first.finished || !baseline) throw died(first.why);
+  if (!first.finished || !baseline) throw died(first);
   const { chosen, planned, setAsideAsText } = chooseMistakes(
     program.sites,
     baseline.text,
@@ -136,7 +161,7 @@ export async function measureProgram(
     );
     if (end.finished) break;
     const mistake = chosen[rows.length];
-    if (current !== rows.length || !mistake) throw died(end.why);
+    if (current !== rows.length || !mistake) throw died(end);
     await add({ mistake, outcome: 'noticed', how: end.why === 'hung' ? 'hung' : 'crashed', noticedBy: [] });
   }
   return { measurement: tally(rows, planned, setAsideAsText), baseline };

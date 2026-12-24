@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
-import { holdsValue, readHistory, readRepository } from '../src/cli/git.ts';
+import { commitOf, holdsValue, readHistory, readRepository } from '../src/cli/git.ts';
 import type { Check } from '../src/core/check.ts';
 import { lint } from '../src/core/lint.ts';
 import { source } from './exercises.ts';
@@ -122,5 +122,39 @@ describe('the history of a list', () => {
       'https://tool.example',
       'https://www.npmjs.com/package/tool',
     ]);
+  });
+});
+
+describe('the commit that a page names', () => {
+  it('is named only when it holds the files, and says when they have changed since', () => {
+    const at = folder();
+    const files = ['list.json', 'code.js'].map((f) => join(at, f));
+    writeFileSync(join(at, 'list.json'), '1');
+    writeFileSync(join(at, 'code.js'), '1');
+    expect(commitOf(files)).toBeUndefined();
+    git(at, 'init', '-q');
+    const first = commit(at, { 'readme.md': '1', 'page.html': '1' });
+    expect(commitOf(files)).toEqual({ commit: first, changed: false });
+
+    writeFileSync(join(at, 'readme.md'), '2');
+    writeFileSync(join(at, 'page.html'), '2');
+    expect(commitOf(files)?.changed).toBe(false);
+    // A list that starts programs: any file may be one of them, but not the page itself.
+    expect(commitOf(files, join(at, 'page.html'))?.changed).toBe(true);
+    git(at, 'checkout', '-q', 'readme.md');
+    expect(commitOf(files, join(at, 'page.html'))?.changed).toBe(false);
+
+    writeFileSync(join(at, 'code.js'), '2');
+    expect(commitOf(files)).toEqual({ commit: first, changed: true });
+    git(at, 'add', '-A');
+    expect(commitOf(files)?.changed).toBe(true);
+  });
+  it('is left out for files that a repository around them does not hold', () => {
+    const at = folder();
+    git(at, 'init', '-q');
+    commit(at, { 'other.txt': '1' });
+    mkdirSync(join(at, 'mine'));
+    writeFileSync(join(at, 'mine', 'list.json'), '1');
+    expect(commitOf([join(at, 'mine', 'list.json')])).toBeUndefined();
   });
 });

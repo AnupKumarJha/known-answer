@@ -209,3 +209,156 @@ it('runs this project’s own list, and a page of it', { timeout: 60_000 }, () =
   const out = join(base, 'own.html');
   expect(call(root, 'page', 'src/proof/checks.ts', '--out', out).out).toMatch(/84 checks will run again/);
 });
+
+describe('a list that would mislead', { timeout: 60_000 }, () => {
+  const js = { run: { js: 'm.js#f' } };
+  const code = (answer: string) => ({ 'm.js': `export const f = () => ${answer};` });
+  const small = { tolerance: 0.00005, toleranceReason: 'four decimals' };
+
+  it('with two digits swapped while typing is never called a match', () => {
+    const at = project([{ ...js, ...small, printed: '0.0957', expected: 0.0975 }], code('0.0975'));
+    const run = call(at, 'run');
+    expect(run.code).toBe(1);
+    expect(run.out).toMatch(/ERROR .*"printed" is 0\.0957 and "expected" is 0\.0975/);
+    expect(run.out).toMatch(/0 of 1 published value matches/);
+    expect(call(at, 'lint')).toMatchObject({ code: 1, out: expect.stringMatching(/not-the-printed-value/) });
+    for (const command of ['plant', 'say'])
+      expect(call(at, command)).toMatchObject({ code: 2, err: expect.stringMatching(/not the same number/) });
+  });
+  it('may compare in another unit when it says how, and is asked about it', () => {
+    const converted = { printed: '9.57', expected: 0.0957, conversion: 'the table prints percent' };
+    const at = project([{ ...js, ...small, ...converted }], code('0.0957'));
+    expect(call(at, 'run')).toMatchObject({
+      code: 0,
+      out: expect.stringMatching(/printed 9\.57, code 0\.09570\n +compared with 0\.0957: the table/),
+    });
+    expect(call(at, 'lint').out).toMatch(/look {3}not-the-printed-value/);
+  });
+  it('with a stated difference still fails when the code moves', () => {
+    const stated = { ...js, expected: 4, knownDifference: 'the source rounds up' };
+    const run = (answer: string, changes: object) =>
+      call(project([{ ...stated, ...changes }], code(answer)), 'run');
+    expect(run('3', {})).toMatchObject({ code: 2, err: expect.stringMatching(/needs "codeGives"/) });
+    expect(run('3', { codeGives: 3 })).toMatchObject({
+      code: 0,
+      out: expect.stringMatching(
+        /differs claim 0 .*\n +off by 1, and 0 is allowed\.\n +the source rounds up/,
+      ),
+    });
+    expect(run('9999', { codeGives: 3 })).toMatchObject({
+      code: 1,
+      out: expect.stringMatching(/off by 10000, .*\n +The stated reason explains an answer of 3,/),
+    });
+  });
+  it.each(['-19', '0,141827'])('with the number %s in quotes is refused with the reason', (expected) => {
+    const at = project([{ ...js, expected }], code('-19'));
+    for (const command of ['run', 'lint'])
+      expect(call(at, command)).toMatchObject({
+        code: 2,
+        err: expect.stringMatching(/must be a number without quotes/),
+      });
+  });
+});
+
+describe('code that never ends', { timeout: 60_000 }, () => {
+  const files = {
+    'm.js': 'export function f(x) { while (x) {} return 5; }',
+    'loads.js': 'while (true) {}\nexport const f = () => 5;',
+  };
+  const endless = { js: 'm.js#f', args: [1], seconds: 0.5 };
+  it('is named by run, which still runs the other checks', () => {
+    const at = project(
+      [{ run: { js: 'm.js#f', args: [0] } }, { run: endless }, { run: { js: 'm.js#f', args: [0] } }],
+      files,
+    );
+    const { out, code } = call(at, 'run', '--json');
+    const { results } = JSON.parse(out);
+    expect(code).toBe(1);
+    expect(results.map((r: { verdict: string }) => r.verdict)).toEqual(['match', 'error', 'match']);
+    expect(results[1].error).toBe(
+      'The code was still running after 0.5 seconds, so it was stopped. Allow it more with "seconds".',
+    );
+  });
+  it('is named by plant, and is not started in the page', () => {
+    const at = project([{ run: { js: 'm.js#f', args: [0] } }, { run: endless }], files);
+    expect(call(at, 'plant')).toMatchObject({
+      code: 2,
+      err: expect.stringMatching(/The code of c1 was still running after 0\.5 seconds/),
+    });
+    expect(call(at, 'page').out).toMatch(/1 check will run again .*1 check of these cannot run/);
+  });
+});
+
+describe('the page', { timeout: 60_000 }, () => {
+  it('shows every text of the list as text', () => {
+    const nasty = `<script>alert(1)</script><img src=x onerror="alert(2)">'"&`;
+    const at = project(
+      [
+        {
+          run: { js: 'm.js#f' },
+          claim: nasty,
+          source: { title: nasty, where: nasty, url: `https://example.org/"><script>alert(3)</script>` },
+          unit: nasty,
+          printed: nasty,
+          tolerance: 1,
+          toleranceReason: nasty,
+          conversion: nasty,
+          expected: 7,
+          knownDifference: nasty,
+          codeGives: 5,
+        },
+        {
+          run: { js: 'm.js#g' },
+          expected: 'low',
+          claim: nasty,
+          source: { title: nasty, where: nasty, url: 'javascript:alert(4)' },
+        },
+      ],
+      { 'm.js': `export const f = () => 5; export const g = () => ${JSON.stringify(nasty)};` },
+    );
+    const list = JSON.parse(readFileSync(join(at, 'known-answers.json'), 'utf8'));
+    Object.assign(list.groups[0], { title: nasty, about: nasty });
+    writeFileSync(join(at, 'known-answers.json'), JSON.stringify(list));
+    expect(call(at, 'page').code).toBe(0);
+    const html = readFileSync(join(at, 'proof.html'), 'utf8');
+    const outside = html.replace(/<script>\(\(\)=>\{[\s\S]*<\/script>(?=<\/body>)/, '');
+    expect(outside).toContain('&lt;script&gt;alert(1)&lt;/script&gt;&lt;img src=x onerror=&quot;');
+    expect(outside).not.toMatch(/<script|<img|href="javascript/i);
+    expect(html.match(/<\/script/gi)).toHaveLength(1);
+  });
+  it('names a commit only when the commit holds the code that ran', () => {
+    const at = project([{ run: { js: 'm.js#f' } }], {
+      'm.js': "import { five } from './five.js'; export const f = () => five;",
+      'five.js': 'export const five = 5;',
+    });
+    const git = (...args: string[]) =>
+      spawnSync(
+        'git',
+        ['-c', 'user.name=T', '-c', 'user.email=t@example.org', '-c', 'commit.gpgsign=false', ...args],
+        { cwd: at },
+      );
+    const recorded = () => {
+      call(at, 'page');
+      return /Recorded on [^<]*? by known-answer/.exec(readFileSync(join(at, 'proof.html'), 'utf8'))?.[0];
+    };
+    git('init', '-q');
+    git('commit', '-qm', 'nothing', '--allow-empty');
+    expect(recorded()).not.toMatch(/commit/);
+    git('add', '-A');
+    git('commit', '-qm', 'all');
+    expect(recorded()).toMatch(/ at commit [0-9a-f]{7,} by/);
+    writeFileSync(join(at, 'five.js'), 'export const five = 5.0;');
+    expect(recorded()).toMatch(/ with uncommitted changes since commit [0-9a-f]{7,} by/);
+  });
+});
+
+it('--at-least accepts exactly the share that was asked for', { timeout: 60_000 }, () => {
+  const at = project([{ run: { js: 'm.js#f', args: [2] } }], {
+    'm.js': 'export const f = (x) => (x > 50 ? 0 : x * 2.5);',
+  });
+  const { noticed, planted } = JSON.parse(call(at, 'plant', '--json').out).mistakes;
+  expect(noticed).toBeGreaterThan(0);
+  expect(noticed).toBeLessThan(planted);
+  expect(call(at, 'plant', '--at-least', String(noticed / planted)).code).toBe(0);
+  expect(call(at, 'plant', '--at-least', String((noticed + 0.5) / planted)).code).toBe(1);
+});
