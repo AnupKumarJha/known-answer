@@ -5,8 +5,7 @@ Thank you for looking. The most useful contributions, in order:
 1. **A case where the tool is wrong.** Open an issue with the input, what you expected and where the right answer is
    published. If it is right, it becomes a permanent check on the Proof page.
 2. **Domain review.** If you work in this field, read `docs/VALIDATION.md` and `docs/LIMITS.md` and tell us what we missed.
-3. **Language review.** Hindi text was drafted by machine and needs native readers.
-4. Code. Pick an item from `ROADMAP.md` or an open issue and say you are taking it.
+3. Code. Pick an item from `ROADMAP.md` or an open issue and say you are taking it.
 
 ## Set up
 
@@ -16,7 +15,7 @@ npm run dev      # the site, with live reload
 npm run verify   # lint, types, tests, build and proof: what a pull request must pass
 ```
 
-Node 20 or newer. There is no server, database or API key.
+Node 22.18 or newer. There is no server, database or API key.
 
 ## Rules for changes
 

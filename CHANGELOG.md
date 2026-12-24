@@ -1,0 +1,12 @@
+# Changelog
+
+## 0.1.0, 24 December 2026
+
+First release.
+
+- Command line: `init`, `run`, `lint`, `plant`, `next`, `say` and `page`, for JavaScript, TypeScript and Python, and `run` and `lint` for any
+  command that prints a number.
+- The same functions as a library, and the Python half as one file without dependencies.
+- The site: five exercises, a Proof page that works through 84 published values in the reader's browser, a page that runs other tools' lists, and
+  the study with every reply.
+- The study so far: two sets of 24 runs in which the mistake was there before the tests, with their rules, and the plan for nine whole projects.
