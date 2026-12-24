@@ -266,7 +266,7 @@ export function paragraph(report: Report): string {
   );
   if (places.reached * 2 < places.planted)
     out.push(
-      `The checks reach fewer than half of the places where a mistake could be planted: ${places.reached} of ${places.planted}.`,
+      `The checks reach fewer than half of the places where a mistake could be planted: ${places.reached.toLocaleString('en-GB')} of ${places.planted.toLocaleString('en-GB')}.`,
     );
   if (outside > 0 && without > 0)
     out.push(`${count(without, 'more check has', 'more checks have')} no outside source.`);

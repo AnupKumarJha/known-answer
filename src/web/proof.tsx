@@ -5,10 +5,10 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { type Check, type Group, type Result, runAll, summarise } from '../core/check.ts';
 import { instrument } from '../core/instrument.ts';
 import { type Mistake, planMistakes } from '../core/mistakes.ts';
-import { paragraph, shown } from '../core/say.ts';
+import { paragraph, percent, type Report, shown } from '../core/say.ts';
 import { BY_HAND, PROGRAM } from '../proof/by-hand.ts';
 import { groups } from '../proof/checks.ts';
-import { inRepository, minus, mount, Printed } from './shell.tsx';
+import { inRepository, minus, mount, Printed, plural, wholePercent } from './shell.tsx';
 
 /** Long enough to see each answer turn, short enough that nobody waits. */
 const PAUSE = 26;
@@ -145,6 +145,64 @@ function ByHand() {
   );
 }
 
+/** What the tool says about itself: `npm run measure-self` writes the report, and the page only reads it. */
+function OwnQuestion({ report: r }: { report: Report }) {
+  const { noticed, planted, interval } = r.mistakes;
+  const reached = r.files.filter((f) => f.noticed > 0).sort((a, b) => b.noticed - a.noticed);
+  const others = r.files.filter((f) => f.noticed === 0);
+  const inOthers = others.reduce((sum, f) => sum + f.planted, 0);
+  return (
+    <section class="group">
+      <h2>Would these checks notice a mistake in this tool?</h2>
+      <p>
+        Mostly not. We planted {planted.toLocaleString('en-GB')} mistakes in the tool’s own core. The
+        published values notice {noticed.toLocaleString('en-GB')} of them, {percent(noticed, planted)} (95%
+        interval {wholePercent(interval[0])} to {wholePercent(interval[1])}).
+      </p>
+      <p>
+        They watch the statistics. For most of the rest, such as planting a mistake or questioning a source,
+        there is nothing published to compare with, and it stands on unit tests that the same AI wrote.
+      </p>
+      <table class="ruled">
+        <thead>
+          <tr>
+            <th scope="col">Part of the tool</th>
+            <th scope="col">Planted</th>
+            <th scope="col">Noticed</th>
+          </tr>
+        </thead>
+        <tbody>
+          {reached.map((f) => (
+            <tr key={f.file}>
+              <th scope="row">
+                <code>{f.file.replace(/^.*\//, '')}</code>
+              </th>
+              <td>{f.planted.toLocaleString('en-GB')}</td>
+              <td>{f.noticed.toLocaleString('en-GB')}</td>
+            </tr>
+          ))}
+          {others.length > 0 && (
+            <tr>
+              <th scope="row">{plural(others.length, 'other file')}</th>
+              <td>{inOthers.toLocaleString('en-GB')}</td>
+              <td>0</td>
+            </tr>
+          )}
+        </tbody>
+      </table>
+      <details>
+        <summary>The paragraph that the tool writes about this</summary>
+        <blockquote>
+          <p>{paragraph(r)}</p>
+        </blockquote>
+      </details>
+      <p>
+        <a href={inRepository('docs/self-report.json')}>The full report</a>
+      </p>
+    </section>
+  );
+}
+
 function Proof() {
   const [results, setResults] = useState<ReadonlyMap<string, Result>>(new Map());
   const [working, setWorking] = useState(false);
@@ -240,18 +298,7 @@ function Proof() {
         );
       })}
       <ByHand />
-      {report && (
-        <section class="group">
-          <h2>Would these checks notice a mistake in this tool?</h2>
-          <p>The same question that the tool asks of your code, asked of its own. In the tool’s own words:</p>
-          <blockquote>
-            <p>{paragraph(report)}</p>
-          </blockquote>
-          <p>
-            <a href={inRepository('docs/self-report.json')}>The full report</a>
-          </p>
-        </section>
-      )}
+      {report && <OwnQuestion report={report} />}
       <section class="group">
         <h2>Run them yourself</h2>
         <p>

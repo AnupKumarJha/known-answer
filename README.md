@@ -79,7 +79,12 @@ This tool is held to its own rule. `npm run proof` compares it with 84 values th
 | **Total** | **84** | **82** | **2** |
 
 Both differences come from the way a source rounded, and each is explained where it stands. How the mistakes are planted has no publication
-to be compared with; that part is checked against a list written by hand. All of it is in [docs/VALIDATION.md](docs/VALIDATION.md).
+to be compared with. That part was checked against a list written by hand, and by making 452,206 mistakes both with the switch and by editing the
+file: every answer was the same.
+
+We also asked the tool its own question. Of 3,585 mistakes planted in its core, the published values notice 27% (95% interval 25% to 28%). They
+watch the statistics; most of the rest stands on unit tests by the same AI, which noticed 68% of a random 400. Details, commands and the known gaps are in
+[docs/VALIDATION.md](docs/VALIDATION.md).
 
 ## Do an AI's own tests notice its mistakes?
 

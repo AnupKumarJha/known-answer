@@ -3,7 +3,8 @@
 **Who.** The code, the tests, the site and these documents were written by Claude (Anthropic), working as several agents, under the direction of
 Anup Kumar Jha, in December 2026. He chose the problem, set the rules and is responsible for the project.
 
-**What was checked by machine.** Every command below runs again on your computer with `npm run verify`.
+**What was checked by machine.** `npm run verify` repeats all of this on your computer. [VALIDATION.md](VALIDATION.md) has more, such as the comparison
+with SciPy.
 
 - 84 values that other people published, compared with the code that ships: 82 match and 2 differ, each with its reason (`npm run proof`).
 - A list of 38 mistakes for one small program, written out before the engine had seen it, equals what the engine finds.
