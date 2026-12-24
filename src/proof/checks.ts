@@ -724,7 +724,7 @@ const rivers: Group = {
         () => Math.log10(wisconsinPeakFlow(23.7, 0, 6.44)),
       ),
       knownDifference:
-        "The report's equation gives 3.2385, and 23.7 square miles has a logarithm of 1.375. The report prints 3.23 and 1,698 cubic feet per second, which is what follows if 1.375 is cut to 1.37 before multiplying. Unrounded, the equation gives about 1,732.",
+        "The report's equation gives 3.2386, and 23.7 square miles has a logarithm of 1.375. The report prints 3.23 and 1,698 cubic feet per second, which is what follows if 1.375 is cut to 1.37 before multiplying. Unrounded, the equation gives about 1,732.",
     },
     {
       ...river(

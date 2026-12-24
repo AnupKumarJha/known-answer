@@ -9,12 +9,12 @@ const byGroup = new Map(
 );
 const line = (a, b, c, d, e) =>
   console.log(
-    `${a.padEnd(46)}${String(b).padStart(8)}${String(c).padStart(8)}${String(d).padStart(9)}${String(e).padStart(8)}`,
+    `${a.padEnd(52)}${String(b).padStart(8)}${String(c).padStart(8)}${String(d).padStart(9)}${String(e).padStart(8)}`,
   );
 line('Compared with published values', 'checks', 'match', 'differs', 'fail');
 for (const g of groups) {
   const s = byGroup.get(g.id);
-  line(g.title.slice(0, 45), s.total, s.match, s.differs, s.fail + s.error);
+  line(g.title, s.total, s.match, s.differs, s.fail + s.error);
 }
 const s = summarise(results);
 line('Total', s.total, s.match, s.differs, s.fail + s.error);
