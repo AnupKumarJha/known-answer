@@ -2,7 +2,15 @@
 // Every test file runs twice: on the code it was written for, which is wrong, and on the correct code.
 // node scripts/study/score.mjs
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { ARMS, correct, FIRST, reply, root, wrong } from './files.mjs';

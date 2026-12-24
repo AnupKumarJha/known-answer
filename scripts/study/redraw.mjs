@@ -3,9 +3,9 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { transformSync } from 'esbuild';
+import { kidneyEgfr, seaDepth, windChill } from '../../data/printed.ts';
 import { agrees, planMistakes } from '../../lib/index.js';
 import { instrument, Switch } from '../../lib/plant.js';
-import { kidneyEgfr, seaDepth, windChill } from '../../data/printed.ts';
 import { ARMS, correct } from './files.mjs';
 
 const table = (printed) =>
