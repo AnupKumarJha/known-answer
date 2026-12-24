@@ -1184,8 +1184,22 @@ blockquote footer {
   .actions,
   .contents,
   .skip,
-  .editor {
+  .editor,
+  .command button {
     display: none;
+  }
+  h2,
+  h3,
+  .ex .title,
+  .ex .about {
+    break-after: avoid;
+  }
+  .ex {
+    display: block;
+  }
+  .ex .chart,
+  .ex .listing {
+    break-inside: avoid;
   }
   .answer.down > span {
     transform: none;
