@@ -83,6 +83,7 @@ const sea: ExerciseText = {
     'Depth of the sea from pressure in decibars and latitude, UNESCO 1983. A longer formula, with numbers as small as 0.00000000000000182. Its minus sign is missing.',
   listing: {
     breaks: [
+      { before: '/ 57.29578', on: 'phone' },
       { before: '* (1 + (5.2788e-3', on: 'always' },
       { before: '+ 1.092e-6', on: 'always' },
       { before: '(((-1.82e-15', on: 'phone' },

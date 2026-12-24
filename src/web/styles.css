@@ -366,11 +366,14 @@ h3 {
 }
 .results {
   list-style: none;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 12px;
 }
 .results li {
   display: grid;
-  grid-template-columns: 6.9rem 1fr;
-  gap: 0 12px;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: baseline;
   padding: 9px 0;
   border-top: 1px solid var(--pencil);
@@ -575,13 +578,15 @@ h3 {
 .chart.w1 tbody th {
   color: var(--ink);
   font-weight: 400;
+  font-size: 16px;
 }
 .chart.w1 tbody tr {
   border-top: 1px solid var(--pencil);
 }
 .chart.w1 td {
   text-align: right;
-  width: 9em;
+  width: 118px;
+  white-space: nowrap;
 }
 .chart.w1 thead th:last-child {
   text-align: right;
@@ -795,15 +800,16 @@ blockquote footer {
   margin-top: 6px;
 }
 .typed code {
-  overflow-x: auto;
-  white-space: nowrap;
   padding: 10px 0;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
 }
 .typed .plain {
   flex: none;
 }
 .command pre {
   max-height: none;
+  white-space: pre-wrap;
 }
 
 @media (min-width: 480px) {
@@ -906,7 +912,9 @@ blockquote footer {
     gap: 34px;
   }
   .results li {
+    grid-column: auto;
     grid-template-columns: auto 1fr;
+    column-gap: 12px;
   }
   .results strong {
     font-size: 28px;

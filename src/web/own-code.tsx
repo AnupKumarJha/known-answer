@@ -12,8 +12,7 @@ function Command(props: { args: string; output: string; children: preact.Compone
     <div class="command">
       <p>{props.children}</p>
       <div class="typed">
-        {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region has to be reachable by keyboard. */}
-        <code tabIndex={0}>{text}</code>
+        <code>{text}</code>
         <button
           type="button"
           class="plain"
@@ -28,8 +27,7 @@ function Command(props: { args: string; output: string; children: preact.Compone
           {copied ? 'Copied' : copied === false ? 'Select it by hand' : 'Copy'}
         </button>
       </div>
-      {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region has to be reachable by keyboard. */}
-      <pre tabIndex={0}>{props.output.trim()}</pre>
+      <pre>{props.output.trim()}</pre>
     </div>
   );
 }
