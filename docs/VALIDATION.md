@@ -96,7 +96,7 @@ and four such points, worked out with mpmath, are in the tests.
 
 **The random draw** gives the same order as Python's `random.Random(seed).shuffle` for 200 saved seeds (`tests/random.test.ts`).
 
-**Python versions.** The tests of the Python part passed on Python 3.9, 3.10, 3.12 and 3.14. A program that uses NumPy was tried once, on 3.13.
+**Versions.** All tests passed on Node 22.18.0, the oldest version that is supported, and on 24.16. The tests of the Python part passed on Python 3.9, 3.10, 3.12 and 3.14. A program that uses NumPy was tried once, on 3.13.
 
 ## 4. The tool, asked its own question
 
