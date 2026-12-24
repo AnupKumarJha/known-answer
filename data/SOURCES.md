@@ -10,7 +10,7 @@ tell whether a file you download today is the one the numbers were read from.
 |---|---|---|---|---|
 | `strd.json` | nine data sets with certified mean and standard deviation | NIST Statistical Reference Datasets, univariate summary statistics | US government work, public domain | the numbers only, as JSON; certified values kept as printed. Made by `node scripts/make-strd.mjs` |
 | `printed.ts`, wind chill | 216 cells | US National Weather Service, [Wind Chill Chart](https://www.weather.gov/media/safety/windchillchart3.pdf) (2001) | US government work, public domain | turned: temperature runs down, wind across |
-| `printed.ts`, sea depth | 55 cells and the check value | Fofonoff and Millard 1983, [UNESCO Technical Papers in Marine Science 44](https://raw.github.com/ocefpaf/python-seawater/master/docs/UNESCO-TechPaper44_eo.pdf), pp. 27-28 | no open licence stated; numbers cited as facts | read from a scan |
+| `printed.ts`, sea depth | 55 cells and the check value | Fofonoff and Millard 1983, [UNESCO Technical Papers in Marine Science 44](https://doi.org/10.25607/OBP-1450), pp. 27-28 | no open licence stated; numbers cited as facts | read from a scan |
 | `printed.ts`, kidney | eight examples | National Kidney Foundation, [Example request or ticket to the IT team](https://kidney.org/sites/default/files/example_it_ticket-implement_2021_ckd-epi_equation_to_calculate_egfr_from_creatinine_1.pdf), p. 2 | copyright NKF; numbers cited as facts | serum creatinine in mg/dL as printed |
 
 The three formulas in `src/formulas/` are those printed in the same publications: below the chart, on the page before the table, and in the
@@ -21,9 +21,9 @@ ticket itself.
 | file | SHA-256 |
 |---|---|
 | [windchillchart3.pdf](https://www.weather.gov/media/safety/windchillchart3.pdf) | `3d8816c3d0bc696abd019412676d20ec04cd5bdfce4dd7b07b3fd54b82ee3dcb` |
-| UNESCO-TechPaper44_eo.pdf (address above) | `f0d0c19f4604612250e579a727e74def9de0890b0c4dfabbe1848db7a13624b8` |
+| [UNESCO-TechPaper44_eo.pdf](https://raw.github.com/ocefpaf/python-seawater/master/docs/UNESCO-TechPaper44_eo.pdf), a copy; the record is [here](https://doi.org/10.25607/OBP-1450) | `f0d0c19f4604612250e579a727e74def9de0890b0c4dfabbe1848db7a13624b8` |
 | NKF example ticket (address above) | `3b1db0547878f1fbd7ece0d6d71c195e92d431355300fe5a90b5ebbd18e72234` |
-| [Newcombe.1998.pdf](https://www.site.uottawa.ca/~nat/Courses/csi5388/Newcombe.1998.pdf) | `90a3a04944c41bebde4d92d4b9cce9c77f3b67f407433b7a103bebc35e0d0f87` |
+| [Newcombe.1998.pdf](https://www.site.uottawa.ca/~nat/Courses/csi5388/Newcombe.1998.pdf), a copy in a course folder; the paper is [here](https://doi.org/10.1002/(SICI)1097-0258(19981130)17:22%3C2635::AID-SIM954%3E3.0.CO;2-C) | `90a3a04944c41bebde4d92d4b9cce9c77f3b67f407433b7a103bebc35e0d0f87` |
 | [sir20235079.pdf](https://pubs.usgs.gov/sir/2023/5079/sir20235079.pdf) | `90f956a09af8a1d32e0f18a04d6a75587b2c8b7c06f423c6cc4eede1a5333ea9` |
 | [sir20225118.pdf](https://pubs.usgs.gov/sir/2022/5118/sir20225118.pdf) | `c9ea8d2fa94c0ac618b874e294edef4a6c4ced4e0f4a843396edc6e6865e2a0f` |
 | [sir20235058.pdf](https://pubs.usgs.gov/sir/2023/5058/sir20235058.pdf) | `6b165c9c54df9556485246db7d4798af5787bcf61ffb11bbccecc92e5ff717ff` |
@@ -44,7 +44,7 @@ Read as web pages or long scans, so no fingerprint was kept. The numbers stand i
 - NIST Dataplot, [Proportion Confidence Limits](https://itl.nist.gov/div898/software/dataplot/refman1/auxillar/propconf.htm)
 - NIST/SEMATECH e-Handbook, [7.2.4.1](https://www.itl.nist.gov/div898/handbook/prc/section2/prc241.htm) and [1.3.6.7.2](https://www.itl.nist.gov/div898/handbook/eda/section3/eda3672.htm)
 - CAMIS, [Confidence intervals for a proportion in R](https://psiaims.github.io/CAMIS/R/ci_for_prop.html)
-- Fisher, [The Design of Experiments](https://gwern.net/doc/statistics/decision/1937-fisher-thedesignofexperiments.pdf) (1937 edition), section 21
+- Fisher, [The Design of Experiments](https://openlibrary.org/works/OL1153859W) (1937 edition), section 21, read in [this scan](https://gwern.net/doc/statistics/decision/1937-fisher-thedesignofexperiments.pdf)
 - Matsumoto and Nishimura, [output of mt19937ar.c](http://www.math.sci.hiroshima-u.ac.jp/m-mat/MT/MT2002/CODES/mt19937ar.out), and the C++20 draft, [rand.predef](https://timsong-cpp.github.io/cppwp/n4861/rand.predef)
 - NIST Fundamental Constants, [the rule](https://physics.nist.gov/cuu/Constants/definitions.html) and five values
 - NIST Special Publication 811, [Appendix B.8](https://www.nist.gov/pml/special-publication-811/nist-guide-si-appendix-b-conversion-factors/nist-guide-si-appendix-b8)

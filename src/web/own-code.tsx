@@ -4,6 +4,7 @@ import session from './session.json';
 import { inRepository, REPOSITORY } from './shell.tsx';
 
 const FIRST = 'npx github:AnupKumarJha/known-answer';
+const SLASH = FIRST.indexOf('/') + 1;
 
 function Command(props: { args: string; output: string; children: preact.ComponentChildren }) {
   const [copied, setCopied] = useState<boolean>();
@@ -12,7 +13,14 @@ function Command(props: { args: string; output: string; children: preact.Compone
     <div class="command">
       <p>{props.children}</p>
       <div class="typed">
-        <code>{text}</code>
+        <code>
+          {/* On a phone the line ends after the slash, not at the hyphen inside the name. */}
+          {FIRST.slice(0, SLASH)}
+          <wbr />
+          <span class="whole">
+            {FIRST.slice(SLASH)} {props.args}
+          </span>
+        </code>
         <button
           type="button"
           class="plain"

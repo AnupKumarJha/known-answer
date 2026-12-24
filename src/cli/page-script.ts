@@ -46,7 +46,7 @@ export function start(checks: Placed[]): void {
       (cells[3] as HTMLElement).className = result.verdict;
     }
     const bad = counts.fail + counts.error;
-    status.textContent = `Run again in this browser at ${new Date().toLocaleTimeString()}: ${counts.match} of ${checks.length} match${counts.differs ? `, ${counts.differs} for a stated reason do not` : ''}${bad ? `, ${bad} do not agree` : ''}. ${recorded}`;
+    status.textContent = `Run again in this browser at ${new Date().toLocaleTimeString()}: ${counts.match} of ${checks.length} ${counts.match === 1 || checks.length === 1 ? 'matches' : 'match'}${counts.differs ? `, ${counts.differs} for a stated reason do not` : ''}${bad ? `, ${bad} do not agree` : ''}. ${recorded}`;
     button.disabled = false;
   };
   button.hidden = false;

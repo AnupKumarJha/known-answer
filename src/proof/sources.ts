@@ -23,11 +23,12 @@ export const handbookT = source(
 );
 export const newcombe = source(
   'Newcombe 1998, Improved confidence intervals for the difference between binomial proportions based on paired data, Statistics in Medicine 17:2635-2650',
-  'https://www.site.uottawa.ca/~nat/Courses/csi5388/Newcombe.1998.pdf',
+  'https://doi.org/10.1002/(SICI)1097-0258(19981130)17:22%3C2635::AID-SIM954%3E3.0.CO;2-C',
 );
 export const fisher = source(
   'Fisher, The Design of Experiments (1937 edition)',
-  'https://gwern.net/doc/statistics/decision/1937-fisher-thedesignofexperiments.pdf',
+  // The publisher, Oliver and Boyd, no longer exists. This is the library record; data/SOURCES.md names the copy that was read.
+  'https://openlibrary.org/works/OL1153859W',
 );
 export const strd = (name: string): Source => ({
   title: `NIST Statistical Reference Datasets, ${name}`,
@@ -69,7 +70,8 @@ export const windText = source(
 );
 export const unesco = source(
   'Fofonoff and Millard 1983, UNESCO Technical Papers in Marine Science 44',
-  'https://raw.github.com/ocefpaf/python-seawater/master/docs/UNESCO-TechPaper44_eo.pdf',
+  // The repository of UNESCO's ocean commission.
+  'https://doi.org/10.25607/OBP-1450',
 );
 export const kidneyTicket = source(
   'National Kidney Foundation, Example request or ticket to the IT team',

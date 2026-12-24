@@ -149,11 +149,14 @@ export function Listing(props: {
     if (to === undefined || order[to] === undefined) return;
     e.preventDefault();
     setCurrent(order[to]);
-    box.current?.querySelector<HTMLElement>(`[data-site="${order[to]}"]`)?.focus();
+    box.current?.querySelector<HTMLElement>(`button[data-site="${order[to]}"]`)?.focus();
   };
 
   const nearest = (e: MouseEvent) => {
-    if ((e.target as HTMLElement).closest('button')) return;
+    const on = e.target as HTMLElement;
+    if (on.closest('button')) return;
+    const closing = on.closest<HTMLElement>('.closing');
+    if (closing) return props.onOpen(Number(closing.dataset.site));
     let best: { site: number; far: number } | undefined;
     for (const b of box.current?.querySelectorAll<HTMLElement>('button') ?? []) {
       const r = b.getBoundingClientRect();
@@ -175,7 +178,7 @@ export function Listing(props: {
     const cls = `place${change ? ' wrong' : ''}${look.gone ? ' gone' : ''}${site.place === 'brackets' || site.place === 'minus' ? ' hugs' : ''}${props.open === site.id ? ' open' : ''}`;
     if (p.closes)
       return (
-        <span key={i} class={`${cls} closing`}>
+        <span key={i} class={`${cls} closing`} data-site={site.id}>
           )
         </span>
       );

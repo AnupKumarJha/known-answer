@@ -34,6 +34,7 @@ const wind: ExerciseText = {
   about: 'Wind chill, US National Weather Service, 2001. Tap a marked number or sign.',
   listing: {
     breaks: [
+      { before: 'windMph <= 3', on: 'phone' },
       { before: 'return NaN', on: 'phone' },
       { before: '- 35.75', on: 'always' },
       { before: '+ 0.4275', on: 'phone' },
@@ -85,6 +86,7 @@ const sea: ExerciseText = {
     breaks: [
       { before: '/ 57.29578', on: 'phone' },
       { before: '* (1 + (5.2788e-3', on: 'always' },
+      { before: '+ 2.36e-5', on: 'phone' },
       { before: '+ 1.092e-6', on: 'always' },
       { before: '(((-1.82e-15', on: 'phone' },
       { before: '+ 2.279e-10', on: 'phone' },
@@ -136,8 +138,11 @@ const kidney: ExerciseText = {
     breaks: [
       { before: '? 0.7', on: 'phone' },
       { before: '? -0.241', on: 'phone' },
+      { before: '/ kappa', on: 'phone' },
       { before: '* Math.min', on: 'phone' },
+      { before: '** alpha', on: 'phone' },
       { before: '* Math.max', on: 'always' },
+      { before: '** -1.2', on: 'phone' },
       { before: '* 0.9938', on: 'phone' },
       { before: '? base', on: 'phone' },
     ],

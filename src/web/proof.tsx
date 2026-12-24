@@ -9,6 +9,7 @@ import { percent, shown } from '../core/say.ts';
 import { BY_HAND, PROGRAM } from '../proof/by-hand.ts';
 import { groups } from '../proof/checks.ts';
 import { inRepository, minus, mount, Printed, plural, wholePercent } from './shell.tsx';
+import { announce } from './totals.ts';
 
 /** Long enough to see each answer turn, short enough that nobody waits. */
 const PAUSE = 26;
@@ -42,7 +43,9 @@ const plain = (n: number) => (n < 1e-12 ? String(n) : n.toFixed(14).replace(/\.?
 function Row(props: { check: Check; result?: Result }) {
   const { check, result } = props;
   const printed = check.printed ?? String(check.expected);
-  const ours = result && (result.error ?? shown(result.actual, check.printed, check.expected));
+  const ours =
+    result &&
+    (result.error ?? shown(result.actual, check.conversion ? undefined : check.printed, check.expected));
   const good = result?.verdict === 'match';
   return (
     <li class={`check ${result && !good ? 'differs' : ''}`} id={check.id}>
@@ -213,6 +216,7 @@ function Proof() {
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const landed = new Map<string, Result>();
     setResults(landed);
+    announce(document.documentElement);
     setWorking(true);
     const clock = () => performance.now();
     await runAll(
@@ -226,7 +230,9 @@ function Proof() {
       },
       clock,
     );
-    if (mine === run.current) setWorking(false);
+    if (mine !== run.current) return;
+    announce(document.documentElement, [...landed.values()]);
+    setWorking(false);
   };
   useEffect(() => void work(), []);
 

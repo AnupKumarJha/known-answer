@@ -5,8 +5,10 @@ import { describe, expect, it } from 'vitest';
 import { kidneyEgfr, seaDepth, windChill } from '../data/printed.ts';
 import { afterCorrectCode, csv, mistakeFirst, siteData, studyPapers } from '../scripts/exercise-plugin.ts';
 import { toHtml } from '../scripts/markdown.ts';
+import { runCheck } from '../src/core/check.ts';
 import { address, Exercise, fromAddress, typed } from '../src/web/bench.ts';
 import { score } from '../src/web/first.ts';
+import { announce } from '../src/web/totals.ts';
 import { root } from './exercises.ts';
 
 const plugin = siteData() as unknown as {
@@ -105,6 +107,24 @@ describe('the numbers the documents quote', () => {
     expect(read('docs/VALIDATION.md')).toContain(`${said(noticed)} of ${said(planted)} mistakes`);
     expect(read('ROADMAP.md')).toContain(said(planted - noticed));
   });
+});
+
+it('leaves the totals of a finished run where a script can read them', async () => {
+  const source = { title: 'T', where: 'p. 1', url: 'https://example.org/' };
+  const check = (answer: number, changes = {}) =>
+    runCheck({ id: 'c', claim: 'c', source, expected: 5, run: () => answer, ...changes });
+  const results = await Promise.all([
+    check(5),
+    check(5),
+    check(6, { knownDifference: 'x', codeGives: 6 }),
+    check(7),
+    check(5, { printed: '6' }),
+  ]);
+  const html: { dataset: DOMStringMap } = { dataset: {} };
+  announce(html, results);
+  expect(JSON.parse(html.dataset.proof ?? '')).toEqual({ total: 5, match: 2, differs: 1, fail: 2 });
+  announce(html);
+  expect('proof' in html.dataset).toBe(false);
 });
 
 describe('papers and cases', () => {

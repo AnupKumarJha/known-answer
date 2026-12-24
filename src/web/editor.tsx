@@ -24,7 +24,7 @@ export function Editor(props: {
 }) {
   const { site, change } = props;
   const [text, setText] = useState(change?.now ?? site.text);
-  const [problem, setProblem] = useState(false);
+  const [problem, setProblem] = useState<string>();
   const box = useRef<HTMLDivElement>(null);
   const slips = props.mistakes.filter((m) => m.site === site.id);
 
@@ -33,7 +33,7 @@ export function Editor(props: {
       box.current?.querySelector<HTMLElement>('.slip[aria-pressed="true"]') ??
       box.current?.querySelector<HTMLElement>('.slip');
     slip?.focus({ preventScroll: true });
-    // On a phone the slips stand in one row that scrolls sideways.
+    // On a phone the slips stand in one row that scrolls sideways. The field stands above it and stays in sight.
     slip?.scrollIntoView({ block: 'nearest', inline: 'center' });
   }, [site.id]);
 
@@ -41,7 +41,13 @@ export function Editor(props: {
     setText(value);
     const same = value.trim() !== '' && Number(value.trim().replaceAll('−', '-')) === Number(site.text);
     const next = typed(site, value);
-    setProblem(!same && !next);
+    setProblem(
+      same || next
+        ? undefined
+        : value.includes(',')
+          ? 'Write the decimal with a point, not a comma.'
+          : `That is not a number the code could hold. Try ${site.text}.`,
+    );
     if (same) props.onChange(undefined);
     else if (next) props.onChange(slips.find((m) => m.now === next.now) ?? next);
   };
@@ -70,21 +76,21 @@ export function Editor(props: {
         </button>
       </div>
       {props.movedFrom && <p class="note">One mistake at a time, so {props.movedFrom} is back as it was.</p>}
+      {site.place === 'number' && (
+        <label class="field">
+          <span class="unseen">The number in line {site.line}</span>
+          <input
+            value={text}
+            inputMode="decimal"
+            autocomplete="off"
+            spellcheck={false}
+            aria-invalid={problem !== undefined}
+            aria-describedby={problem ? 'no-number' : undefined}
+            onInput={(e) => type(e.currentTarget.value)}
+          />
+        </label>
+      )}
       <div class="slips">
-        {site.place === 'number' && (
-          <label class="field">
-            <span class="unseen">The number in line {site.line}</span>
-            <input
-              value={text}
-              inputMode="decimal"
-              autocomplete="off"
-              spellcheck={false}
-              aria-invalid={problem}
-              aria-describedby={problem ? 'no-number' : undefined}
-              onInput={(e) => type(e.currentTarget.value)}
-            />
-          </label>
-        )}
         {slips.map((m) => (
           <button
             key={m.key}
@@ -94,7 +100,7 @@ export function Editor(props: {
             title={KINDS[m.kind].title}
             onClick={() => {
               setText(m.now);
-              setProblem(false);
+              setProblem(undefined);
               props.onChange(m);
             }}
           >
@@ -105,7 +111,7 @@ export function Editor(props: {
       </div>
       {problem && (
         <p class="note" id="no-number" role="alert">
-          That is not a number the code could hold. Try {site.text}.
+          {problem}
         </p>
       )}
       <p class="counts">{props.counts}</p>

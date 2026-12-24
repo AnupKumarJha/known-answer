@@ -301,13 +301,37 @@ h3 {
 .place.hugs {
   text-align: right;
 }
+/* A button is a box of its own, so the bracket that belongs to one must be too, or it stands lower. */
 .place.closing {
-  border-bottom-color: transparent;
-  cursor: default;
+  display: inline-block;
+  min-width: 0;
 }
-.place:hover:not(.closing),
+.place:hover,
 .place.open {
   background: var(--pressed);
+}
+@media (pointer: coarse) {
+  /* Fingers: the whole height of the line belongs to the place, and a sign is as wide as a fingertip needs. */
+  .listing {
+    line-height: 46px;
+  }
+  .place:not(.closing) {
+    position: relative;
+  }
+  .place:not(.closing)::before {
+    content: "";
+    position: absolute;
+    inset: -9px -3px -10px;
+  }
+  /* Twelve columns leave no room for wider cells on a phone, only for taller ones. */
+  .chart td {
+    height: 34px;
+  }
+}
+@media (pointer: coarse) and (max-width: 699px) {
+  .place:not(.closing) {
+    min-width: 24px;
+  }
 }
 .place.wrong {
   background: none;
@@ -435,6 +459,10 @@ h3 {
 .slips > * {
   flex: none;
 }
+.field {
+  display: block;
+  margin: 8px 0 4px;
+}
 .field input {
   font: 400 18px var(--typed);
   width: 11ch;
@@ -508,6 +536,11 @@ h3 {
 }
 .answer.struck::after {
   opacity: 1;
+}
+/* A cell of the chart is narrow: the stroke must not touch the answer beside it. */
+.chart .answer::after {
+  left: -1px;
+  right: -1px;
 }
 @media (prefers-reduced-motion: reduce) {
   .answer > span,
@@ -799,9 +832,11 @@ blockquote footer {
   border-top: 1px solid var(--spot);
   margin-top: 6px;
 }
+.typed .whole {
+  white-space: nowrap;
+}
 .typed code {
   padding: 10px 0;
-  overflow-wrap: anywhere;
   line-height: 1.35;
 }
 .typed .plain {
@@ -885,9 +920,6 @@ blockquote footer {
     line-height: 28px;
     padding: 2px 3px 0;
     min-width: 22px;
-  }
-  .place.closing {
-    min-width: 0;
   }
   .seg.phone {
     display: inline;
