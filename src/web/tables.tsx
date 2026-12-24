@@ -66,9 +66,10 @@ export function PrintedTable(props: {
     const c = cells[i] as CellAnswer;
     const p = entries[i] as Entry;
     return (
+      // biome-ignore lint/a11y/useKeyWithClickEvents: moving to a cell with the keyboard already chooses it.
       <td
         key={i}
-        // biome-ignore lint/a11y/useSemanticElements: a cell of a table that arrow keys move through.
+        // biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: a grid that arrow keys move through, as ARIA describes it.
         role="gridcell"
         data-cell={i}
         tabIndex={i === at ? 0 : -1}
@@ -85,6 +86,7 @@ export function PrintedTable(props: {
 
   return (
     <div class="printed">
+      {/* biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: as for its cells. */}
       <table role="grid" ref={table} class={`chart w${wide}`} onKeyDown={key}>
         <caption>{layout.caption}</caption>
         <thead>

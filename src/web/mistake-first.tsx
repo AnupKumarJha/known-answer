@@ -4,11 +4,12 @@ import { cases } from 'virtual:mistake-first';
 import { useState } from 'preact/hooks';
 import { wilson } from '../core/numbers.ts';
 import { type Score, score } from './first.ts';
+import { spoken } from './listing.tsx';
 import { inRepository, Printed, plural, wholePercent } from './shell.tsx';
 
 type Case = (typeof cases)[number];
 
-const FORMULAS: Record<string, string> = {
+export const FORMULAS: Record<string, string> = {
   'wind-chill': 'Wind chill',
   'sea-depth': 'Depth of the sea',
   'kidney-egfr': 'Kidney filtration',
@@ -81,7 +82,8 @@ export function InWords() {
         <blockquote key={c.id}>
           <p>“{c.quote}”</p>
           <footer>
-            {FORMULAS[c.formula]}, where {c.was} had become {c.now}; {c.defends} tests hold it in place
+            {FORMULAS[c.formula]}, where {spoken(c.was)} had become {spoken(c.now)}; {c.defends} tests hold it
+            in place
           </footer>
         </blockquote>
       ))}

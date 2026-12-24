@@ -21,6 +21,8 @@ for (const page of walk('dist').filter((f) => f.endsWith('.html'))) {
 
 const files = walk('dist')
   .filter((f) => !/\.(map|mp4|webm)$|(sw\.js|404\.html|preview\.png)$/.test(f))
+  // Other tools' lists may be large, and a visitor may never run them. Each is stored when it is first used.
+  .filter((f) => !f.includes('case-files'))
   .sort();
 const hash = createHash('sha256');
 for (const f of files) hash.update(f).update(readFileSync(f));
@@ -55,6 +57,13 @@ const page = async (request, url) => {
   ]);
 };
 
+// Another tool's list of known answers: fetched when somebody runs it, and kept from then on.
+const kept = async (request) => {
+  const r = await fetch(request);
+  if (r.ok) (await caches.open(VERSION)).put(request.url, r.clone());
+  return r;
+};
+
 self.addEventListener('install', (e) => e.waitUntil((async () => {
   const cache = await caches.open(VERSION);
   await Promise.all(FILES.map(async (f) => cache.put(f, await download(f))));
@@ -67,7 +76,7 @@ self.addEventListener('activate', (e) => e.waitUntil((async () => {
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
-  e.respondWith(e.request.mode === 'navigate' ? page(e.request, url) : stored(url).then((hit) => hit ?? fetch(e.request)));
+  e.respondWith(e.request.mode === 'navigate' ? page(e.request, url) : stored(url).then((hit) => hit ?? (url.pathname.includes('/case-files/') ? kept(e.request) : fetch(e.request))));
 });
 `;
 writeFileSync('dist/sw.js', worker);

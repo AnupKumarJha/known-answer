@@ -1,0 +1,29 @@
+<!doctype html>
+<!-- The picture that stands beside a link to the site. Made into public/preview.png at 1200 by 630. The answers that hang
+     upside down are the ones that really disagree when 0.6215 becomes 0.6125: rows 40 to 20 °F, columns 5 to 30 mph. -->
+<html lang="en">
+<meta charset="utf-8">
+<title>Preview</title>
+<style>
+@font-face{font-family:S;src:url(../node_modules/@fontsource-variable/stix-two-text/files/stix-two-text-latin-wght-normal.woff2);font-weight:400 700}
+@font-face{font-family:C;src:url(../node_modules/@fontsource/courier-prime/files/courier-prime-latin-700-normal.woff2)}
+*{box-sizing:border-box}
+body{margin:0;width:1200px;height:630px;background:#fff;color:#141414;font-family:S;display:grid;grid-template-columns:560px 1fr;overflow:hidden}
+.l{padding:44px 0 0 56px}
+h1{font-size:112px;line-height:.9;letter-spacing:-.02em;margin:0}
+p{font-size:42px;line-height:1.16;margin:34px 0 0}
+code{font:700 46px C;display:inline-block;margin-top:40px;color:#c4122f;border-bottom:5px solid #c4122f}
+table{border-collapse:collapse;margin:40px 0 0 34px;font-size:54px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums lining-nums}
+td{width:94px;height:109px;text-align:center;position:relative;padding:0}
+.x span{display:inline-block;transform:rotate(180deg);color:#c4122f}
+.x::after{content:"";position:absolute;left:4px;right:4px;top:50%;border-top:5px solid #c4122f;transform:rotate(-20deg)}
+</style>
+<div class="l"><h1>Known Answer</h1><p>Change one number in the formula. See which published answers stop matching.</p><code>0.6125</code></div>
+<table>
+<tr><td>36<td class="x"><span>34</span><td class="x"><span>32</span><td>30<td>29<td>28
+<tr><td class="x"><span>31</span><td>27<td>25<td>24<td class="x"><span>23</span><td class="x"><span>22</span>
+<tr><td class="x"><span>25</span><td>21<td>19<td>17<td>16<td>15
+<tr><td>19<td>15<td class="x"><span>13</span><td>11<td>9<td>8
+<tr><td>13<td>9<td>6<td>4<td class="x"><span>3</span><td>1
+</table>
+</html>

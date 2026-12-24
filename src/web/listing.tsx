@@ -197,7 +197,7 @@ export function Listing(props: {
   };
 
   return (
-    // biome-ignore lint/a11y/useKeyWithClickEvents: the places inside are buttons; this only widens them for fingers.
+    // biome-ignore lint/a11y/useSemanticElements: a fieldset is for a form; this is a line of text with places in it.
     <div class="listing" ref={box} role="group" aria-label={props.name} onKeyDown={move} onClick={nearest}>
       {lines.map((line) => (
         <div class="line" key={line.number}>

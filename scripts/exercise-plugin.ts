@@ -7,7 +7,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { transform } from 'esbuild';
 import type { Plugin } from 'vite';
-import { asModule, buildSwitched } from '../src/cli/bundle.ts';
+import { kidneyEgfr, type Printed, seaDepth, windChill } from '../data/printed.ts';
+import { asModule, buildSwitched, compile } from '../src/cli/bundle.ts';
+import { Exercise, type Program } from '../src/web/bench.ts';
 import { KNOWN, testFileIn } from '../src/web/mini-vitest.ts';
 import { toHtml } from './markdown.ts';
 
@@ -25,7 +27,7 @@ function refuseUnknown(tests: string, name: string) {
       throw new Error(`${name} uses ${matcher}, which src/web/mini-vitest.ts does not have.`);
 }
 
-async function exercise(name: keyof typeof TARGETS): Promise<string> {
+async function built(name: keyof typeof TARGETS) {
   const tests = testFileIn(read(`study/demo-tests/${name}.reply.txt`));
   refuseUnknown(tests, name);
   const folder = resolve(root, 'src/formulas');
@@ -36,7 +38,37 @@ async function exercise(name: keyof typeof TARGETS): Promise<string> {
     external: ['vitest'],
     platform: 'browser',
   });
-  return `${asModule(body)}export const sites = ${json(sites)};\nexport const source = ${json(read(`src/formulas/${name}.ts`))};\n`;
+  return { body, sites, source: read(`src/formulas/${name}.ts`) };
+}
+
+async function exercise(name: keyof typeof TARGETS): Promise<string> {
+  const { body, sites, source } = await built(name);
+  return `${asModule(body)}export const sites = ${json(sites)};\nexport const source = ${json(source)};\n`;
+}
+
+export interface AfterCorrectCode {
+  slug: string;
+  planted: number;
+  tests: number;
+  printed: number;
+}
+
+/** Exercises 1 to 3 in three lines: tests written for correct code, every mistake planted afterwards. */
+export async function afterCorrectCode(): Promise<AfterCorrectCode[]> {
+  const tables: Record<keyof typeof TARGETS, readonly Printed[]> = {
+    'wind-chill': windChill,
+    'sea-depth': seaDepth,
+    'kidney-egfr': kidneyEgfr,
+  };
+  const rows: AfterCorrectCode[] = [];
+  for (const slug of Object.keys(TARGETS) as (keyof typeof TARGETS)[]) {
+    const { body, sites, source } = await built(slug);
+    const program: Program = { make: compile(body, slug), sites, source };
+    const { printed, tests } = await new Exercise(program, tables[slug]).all();
+    const noticed = (m: typeof tests) => m.rows.filter((r) => r.outcome === 'noticed').length;
+    rows.push({ slug, planted: tests.planted, tests: noticed(tests), printed: noticed(printed) });
+  }
+  return rows;
 }
 
 /** A comma-separated file with quoted fields, as rows of named values. */
@@ -187,7 +219,8 @@ export function siteData(): Plugin {
     'reply/kidney-egfr': () => `export default ${json(read('study/demo-tests/kidney-egfr.reply.txt'))};`,
     'mistake-first': () => `export const cases = ${json(mistakeFirst())};`,
     'mistake-first/run': mistakeFirstRun,
-    study: () => `export const papers = ${json(studyPapers(process.env.KNOWN_ANSWER_STUDY))};`,
+    study: async () =>
+      `export const papers = ${json(studyPapers(process.env.KNOWN_ANSWER_STUDY))};\nexport const afterCorrect = ${json(await afterCorrectCode())};`,
     'self-report': () => `export const report = ${readIf('docs/self-report.json') ?? 'undefined'};`,
     cases: () => `export const cases = ${json(readCases(list).cases)};`,
   };

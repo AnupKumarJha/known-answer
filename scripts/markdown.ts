@@ -3,13 +3,13 @@
  * Everything is escaped first, so a paper can hold any text. Not a general Markdown reader.
  */
 
-const escape = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const escaped = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /** Code, bold, italics and links inside a line. `base` is put before relative addresses. */
 function inline(text: string, base: string): string {
   const code: string[] = [];
-  return escape(text)
-    .replace(/`([^`]+)`/g, (_, c: string) => `\u0000${code.push(c) - 1}\u0000`)
+  return escaped(text)
+    .replace(/`([^`]+)`/g, (_, c: string) => `\uE000${code.push(c) - 1}\uE000`)
     .replace(/\\([*_|])/g, (_, c: string) => `&#${c.charCodeAt(0)};`)
     .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label: string, to: string) => {
       const href = /^https?:/.test(to) ? to : base + to;
@@ -17,7 +17,7 @@ function inline(text: string, base: string): string {
     })
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
     .replace(/(^|[\s(])\*(\S(?:.*?\S)?)\*(?=[\s.,;:)]|$)/g, '$1<em>$2</em>')
-    .replace(/\u0000(\d+)\u0000/g, (_, i: string) => `<code>${code[Number(i)]}</code>`);
+    .replace(/\uE000(\d+)\uE000/g, (_, i: string) => `<code>${code[Number(i)]}</code>`);
 }
 
 const cells = (row: string) =>
@@ -44,12 +44,12 @@ export function toHtml(markdown: string, { under = 2, base = '' } = {}): string 
       const body: string[] = [];
       for (i++; i < lines.length && !at().startsWith('```'); i++) body.push(at());
       i++;
-      out.push(`<pre tabindex="0">${escape(body.join('\n'))}</pre>`);
+      out.push(`<pre tabindex="0">${escaped(body.join('\n'))}</pre>`);
     } else if (/^ {4}\S/.test(line)) {
       const body: string[] = [];
       for (; /^ {4}/.test(at()) || (!at().trim() && /^ {4}/.test(lines[i + 1] ?? '')); i++)
         body.push(at().slice(4));
-      out.push(`<pre tabindex="0">${escape(body.join('\n'))}</pre>`);
+      out.push(`<pre tabindex="0">${escaped(body.join('\n'))}</pre>`);
     } else if (/^#{1,6} /.test(line)) {
       const level = Math.min(6, line.indexOf(' ') - 1 + under);
       out.push(`<h${level}>${inline(line.replace(/^#+ /, ''), base)}</h${level}>`);

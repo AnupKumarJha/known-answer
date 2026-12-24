@@ -36,6 +36,9 @@ function line(results: readonly Result[]): string {
   return `${s.total} of ${total} worked: ${s.match} match${rest.length ? `, ${rest.join(', ')}` : ''}.`;
 }
 
+/** 0.0000005, not 5e-7: not every reader of this page knows the short form. */
+const plain = (n: number) => (n < 1e-12 ? String(n) : n.toFixed(14).replace(/\.?0+$/, ''));
+
 function Row(props: { check: Check; result?: Result }) {
   const { check, result } = props;
   const printed = check.printed ?? String(check.expected);
@@ -63,7 +66,7 @@ function Row(props: { check: Check; result?: Result }) {
       <p class="where">
         <a href={check.source.url}>{check.source.title}</a>, {check.source.where}.{' '}
         {check.tolerance
-          ? `May be off by ${check.tolerance}: ${check.toleranceReason}.`
+          ? `May be off by ${plain(check.tolerance)} (${check.toleranceReason}).`
           : 'Must be exactly the same.'}
       </p>
     </li>
@@ -112,7 +115,7 @@ function ByHand() {
         {PROGRAM.trim()}
       </pre>
       {/* biome-ignore lint/a11y/noNoninteractiveTabindex: as above. */}
-      <div class="wide" tabIndex={0} role="region" aria-label="The two lists beside each other">
+      <section class="wide" tabIndex={0} aria-label="The two lists beside each other">
         <table class="ruled">
           <thead>
             <tr>
@@ -137,7 +140,7 @@ function ByHand() {
             ))}
           </tbody>
         </table>
-      </div>
+      </section>
     </section>
   );
 }
@@ -171,6 +174,7 @@ function Proof() {
 
   const done = [...results.values()];
   const finished = done.length === total;
+  const odd = done.filter((r) => r.verdict !== 'match');
   return (
     <div class="page">
       <h1 class="page-title">Does this tool get its own sums right?</h1>
@@ -184,6 +188,19 @@ function Proof() {
           {working ? 'Working' : 'Work them all again'}
         </button>
       </div>
+      {finished && odd.length > 0 && (
+        <p>
+          Why{' '}
+          {odd.map((r, i) => (
+            <span key={r.check.id}>
+              {i > 0 && (i === odd.length - 1 ? ' and ' : ', ')}
+              <a href={`#${r.check.id}`}>number {numbers.get(r.check.id)}</a>
+            </span>
+          ))}{' '}
+          {odd.length === 1 ? 'differs' : 'differ'} is explained where{' '}
+          {odd.length === 1 ? 'it stands' : 'they stand'}.
+        </p>
+      )}
       <p class="unseen" role="status">
         {finished ? line(done) : ''}
       </p>
@@ -214,7 +231,7 @@ function Proof() {
               </p>
             </div>
             <p>{g.about}</p>
-            <ol class="cases48">
+            <ol class="rows">
               {g.checks.map((c) => (
                 <Row key={c.id} check={c} result={results.get(c.id)} />
               ))}

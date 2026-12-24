@@ -1,3 +1,4 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: the rules stand in the order of the page. */
 /* A mathematics textbook of the 1970s in two inks, black and petrol. Red is somebody's pencil: only on misses and
    planted mistakes, never on a button, link or heading. Tints are flat screens of the petrol ink. */
 
@@ -729,10 +730,12 @@ blockquote footer {
 .actions p {
   flex: 1 1 260px;
 }
+.rows,
 .cases48 {
   list-style: none;
   border-bottom: 1px solid var(--pencil);
 }
+.rows > li,
 .cases48 > li {
   border-top: 1px solid var(--pencil);
 }
@@ -1035,10 +1038,6 @@ blockquote footer {
   line-height: 1.4;
   color: var(--pencil);
 }
-.check .where a {
-  display: inline-block;
-  padding: 3px 0;
-}
 .check.differs dd:last-child,
 .outcome {
   color: var(--red);
@@ -1055,7 +1054,7 @@ blockquote footer {
   align-items: baseline;
   gap: 20px;
 }
-.page .group-head h2 {
+.page .group h2 {
   margin-top: 0;
 }
 .group {
@@ -1099,6 +1098,42 @@ blockquote footer {
   }
   .contents {
     grid-template-columns: repeat(21, 1fr);
+  }
+  .with-margin {
+    display: grid;
+    grid-template-columns: 210px minmax(0, 1fr);
+    column-gap: 34px;
+  }
+  .with-margin > * {
+    grid-column: 2;
+  }
+  .with-margin > .margin {
+    grid-column: 1;
+    grid-row: 2 / span 2;
+    margin-top: 16px;
+  }
+  .case {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 24px;
+  }
+  .case > * {
+    grid-column: 1 / -1;
+  }
+  .case > h2,
+  .case > p {
+    grid-column: 1;
+  }
+  .case .actions {
+    display: contents;
+  }
+  .case .actions button {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
+  .case .actions p {
+    grid-column: 1 / -1;
   }
   .check {
     grid-template-columns: 56px minmax(0, 1fr) 150px 150px;
@@ -1144,8 +1179,8 @@ blockquote footer {
   .editor {
     display: none;
   }
-  .answer > span {
-    transform: none !important;
+  .answer.down > span {
+    transform: none;
   }
   .check,
   .ex .chart tr {
@@ -1155,4 +1190,79 @@ blockquote footer {
     content: " " attr(href);
     overflow-wrap: anywhere;
   }
+}
+
+/* Cases */
+.case {
+  border-top: 1px solid var(--pencil);
+  padding: 14px 0;
+}
+.case h2 {
+  font-size: 22px;
+  margin: 0;
+}
+.case .actions {
+  margin: 4px 0 8px;
+}
+.case .actions p:empty {
+  display: none;
+}
+.case .links a {
+  display: inline-block;
+  line-height: 44px;
+  margin-right: 20px;
+}
+.case li {
+  padding: 6px 0;
+  border-top: 1px solid var(--pencil);
+}
+.empty {
+  border-top: 1px solid var(--spot);
+  border-bottom: 1px solid var(--spot);
+  padding: 22px 0;
+  margin-top: 26px;
+  font-size: 22px;
+  line-height: 1.35;
+}
+.empty p {
+  max-width: 40em;
+}
+.format {
+  margin-top: 14px;
+}
+
+/* A paper of the study, set as text */
+.paper {
+  max-width: 68ch;
+}
+.paper h3 {
+  margin: 26px 0 4px;
+}
+.paper h4 {
+  margin: 20px 0 2px;
+  font-size: 18px;
+}
+.paper p,
+.paper ul,
+.paper ol,
+.paper pre {
+  margin: 10px 0;
+}
+.paper ul,
+.paper ol {
+  padding-left: 24px;
+}
+.paper li {
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+}
+.paper code {
+  overflow-wrap: anywhere;
+}
+.plain-list {
+  padding-left: 24px;
+  max-width: 68ch;
+}
+.plain-list li {
+  margin: 8px 0;
 }

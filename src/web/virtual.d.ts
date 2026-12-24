@@ -25,6 +25,7 @@ declare module 'virtual:mistake-first/run' {
 }
 declare module 'virtual:study' {
   export const papers: ReturnType<typeof import('../../scripts/exercise-plugin.ts').studyPapers>;
+  export const afterCorrect: import('../../scripts/exercise-plugin.ts').AfterCorrectCode[];
 }
 declare module 'virtual:self-report' {
   export const report: import('../core/say.ts').Report | undefined;
