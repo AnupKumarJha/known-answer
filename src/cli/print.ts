@@ -43,11 +43,11 @@ export function printRun(groups: { title: string; results: CheckResult[] }[]): s
   }
   const n = (v: string) => all.filter((r) => r.verdict === v).length;
   const total = all.length;
-  const bad = n('fail') + n('error');
   out.push(`${n('match')} of ${count(total, 'published value')} ${n('match') === 1 ? 'matches' : 'match'}.`);
   if (n('differs'))
     out.push(`${n('differs')} ${n('differs') === 1 ? 'differs' : 'differ'} for a stated reason.`);
-  if (bad) out.push(`${bad} ${bad === 1 ? 'does' : 'do'} not agree.`);
+  if (n('fail')) out.push(`${n('fail')} ${n('fail') === 1 ? 'does' : 'do'} not agree.`);
+  if (n('error')) out.push(`${n('error')} could not be worked out.`);
   return out.join('\n');
 }
 
