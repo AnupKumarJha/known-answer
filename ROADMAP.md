@@ -17,7 +17,7 @@ What was left out of the first release, and why. Nothing here is promised for a 
   place to run it. The command line does this today.
 - **Planting in R, Julia, Fortran and C.** These can already be checked with `run` and questioned with `lint`, as commands. Planting needs a parser for each.
 - **Missing and extra lines.** The planted mistakes change one thing on a line. Forgetting a step altogether is a real mistake that is not imitated.
-- **The mistakes that our own checks miss.** 2,623 planted in the tool's core go unnoticed by published values. Nobody has read them one by one, so we
+- **The mistakes that our own checks miss.** 2,786 planted in the tool's core go unnoticed by published values. Nobody has read them one by one, so we
   cannot say how many could never matter.
 - **Inside Python's f-strings.** Nothing is planted there. A Python comprehension has no loop counter either, so only the time limit stops one that never ends.
 - **Two mistakes at once.** Rarely tells more than two single ones, and there are very many pairs.

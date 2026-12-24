@@ -106,22 +106,22 @@ and four such points, worked out with mpmath, are in the tests.
 `npm run measure-self` plants every possible mistake in `src/core`, one at a time, and counts what the 84 published values notice. The engine at work is the
 built one, not the one being broken. The result is in [self-report.json](self-report.json).
 
-**The published values notice 962 of 3,585 mistakes: 27% (25% to 28%).** Another 91 moved an answer that stayed within its tolerance, 391 changed no
-answer, and 2,141 are on lines that no published value reaches.
+**The published values notice 962 of 3,748 mistakes: 26% (24% to 27%).** Another 91 moved an answer that stayed within its tolerance, 391 changed no
+answer, and 2,304 are on lines that no published value reaches.
 
 | file | noticed | planted | |
 |---|--:|--:|---|
 | `numbers.ts` | 581 | 829 | the statistics |
 | `random.ts` | 267 | 361 | the generator; shuffling and drawing have no published value |
-| `width.ts` | 20 | 65 | reading a printed number |
+| `width.ts` | 20 | 87 | reading a printed number |
 | `mistakes.ts` | 69 | 366 | the kinds of mistake |
 | `instrument.ts` | 21 | 180 | putting the switch in |
-| `check.ts` | 4 | 37 | comparing |
-| `lint.ts`, `lint-examples.ts`, `list.ts`, `say.ts`, `measure.ts`, `switch.ts`, `next.ts` | 0 | 1,747 | no publication exists for what these do |
+| `check.ts` | 4 | 60 | comparing |
+| `lint.ts`, `lint-examples.ts`, `list.ts`, `say.ts`, `measure.ts`, `switch.ts`, `next.ts` | 0 | 1,865 | no publication exists for what these do |
 
 So most of this tool stands on its unit tests and on part 3, and not on published values. In `numbers.ts`, the largest groups that go unnoticed are 51 mistakes in
 the later terms of Stirling's series, which matter only in digits that no table prints; mistakes in the limits that end a loop; and the branches
-for empty input. Nobody has read all 2,623 one by one.
+for empty input. Nobody has read all 2,786 one by one.
 
 **The AI's unit tests on the same code.** With the runner of the study in `study/PLAN.md`, 400 mistakes were drawn from `src/core` twice, with two seeds:
 
