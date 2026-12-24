@@ -190,9 +190,9 @@ mount(
       <BothRows />
       <InWords />
       <p>
-        The published worked examples notice all 48, because only mistakes that they notice were drawn.
-        Checking the code against the report is the part that a person, or a tool that opens the report, has
-        to do.
+        The published worked examples notice all 48, by construction: only mistakes that they notice were
+        drawn. Checking the code against the report is the part that a person, or a tool that opens the
+        report, has to do.
       </p>
       <AllCases />
     </Numbered>
