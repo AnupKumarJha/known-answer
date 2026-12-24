@@ -154,3 +154,27 @@ it('meanInterval centres on the mean and narrows with less confidence', () => {
   expect(narrow.interval[0]).toBeGreaterThan(wide.interval[0]);
   expect(() => meanInterval([1])).toThrow(/two values/);
 });
+
+describe('against other programs', () => {
+  // Worked out to 40 digits with mpmath's incomplete beta function.
+  it.each([
+    [0.975, 300_000, 1.9599718921421827],
+    [0.999, 1_234_567, 3.090238907790054],
+    [1e-9, 40, -7.704012082026669],
+    [0.6, 2.5, 0.2814595127485476],
+  ])('tQuantile(%d, %d)', (p, df, wanted) => expect(relative(tQuantile(p, df), wanted)).toBeLessThan(1e-11));
+
+  it('gives the t interval of a small sample', () => {
+    // 1 to 5: mean 3, standard error 0.70711, t(0.975, 4) = 2.776445 as in every printed table.
+    const r = meanInterval([1, 2, 3, 4, 5]);
+    expect(r.mean).toBe(3);
+    expect(r.t).toBeCloseTo(3 / Math.sqrt(0.5), 12);
+    expect(r.interval[1] - 3).toBeCloseTo(2.776445 * Math.sqrt(0.5), 6);
+    expect(3 - r.interval[0]).toBeCloseTo(2.776445 * Math.sqrt(0.5), 6);
+    expect(meanInterval([1, 2, 3, 4, 5], 0.9).interval[1] - 3).toBeCloseTo(2.131847 * Math.sqrt(0.5), 6);
+    expect(() => meanInterval([1, 2], 95)).toThrow(/for example 0.95/);
+    expect(() => meanInterval([1])).toThrow(/at least two values/);
+    expect(() => mean([])).toThrow(/at least one value/);
+    expect([mean([7]), standardDeviation([4, 4])]).toEqual([7, 0]);
+  });
+});

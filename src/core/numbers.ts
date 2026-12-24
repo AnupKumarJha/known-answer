@@ -74,14 +74,35 @@ export function normalQuantile(p: number): number {
   return p < 0.5 ? -z : z;
 }
 
-/** Natural logarithm of the gamma function: the Stirling series, DLMF 5.11.1, after shifting x above 15. */
+/** What the Stirling series adds to its leading terms, DLMF 5.11.1. Good to the last bit from x = 15 on. */
+function stirling(x: number): number {
+  const s = 1 / (x * x);
+  return (1 / 12 - s * (1 / 360 - s * (1 / 1260 - s * (1 / 1680 - s / 1188)))) / x;
+}
+
+/** Natural logarithm of the gamma function: the Stirling series after shifting x above 15. */
 function logGamma(x: number): number {
   let shift = 0;
   let y = x;
   while (y < 15) shift += Math.log(y++);
-  const s = 1 / (y * y);
-  const series = (1 / 12 - s * (1 / 360 - s * (1 / 1260 - s * (1 / 1680 - s / 1188)))) / y;
-  return (y - 0.5) * Math.log(y) - y + Math.log(2 * Math.PI) / 2 + series - shift;
+  return (y - 0.5) * Math.log(y) - y + Math.log(2 * Math.PI) / 2 + stirling(y) - shift;
+}
+
+/**
+ * Minus the logarithm of the beta function. For large arguments the logarithms of the gamma function nearly cancel and
+ * take digits with them (six at 300,000 degrees of freedom), so their difference is written out by hand.
+ */
+function minusLogBeta(a: number, b: number): number {
+  const [small, large] = a < b ? [a, b] : [b, a];
+  const difference =
+    large < 15
+      ? logGamma(a + b) - logGamma(large)
+      : small * Math.log(large) +
+        (large + small - 0.5) * Math.log1p(small / large) -
+        small +
+        stirling(large + small) -
+        stirling(large);
+  return difference - logGamma(small);
 }
 
 /** Regularised incomplete beta function I_x(a, b), with `rest` = 1 - x. Continued fraction DLMF 8.17.22. */
@@ -90,7 +111,9 @@ function incompleteBeta(x: number, rest: number, a: number, b: number): number {
   if (rest <= 0) return 1;
   // The fraction converges fast only below the mean, so use I_x(a, b) = 1 - I_{1-x}(b, a) above it.
   if (x > (a + 1) / (a + b + 2)) return 1 - incompleteBeta(rest, x, b, a);
-  const front = Math.exp(logGamma(a + b) - logGamma(a) - logGamma(b) + a * Math.log(x) + b * Math.log(rest));
+  // Of x and `rest` only the smaller one has all its digits.
+  const [logX, logRest] = x < rest ? [Math.log(x), Math.log1p(-x)] : [Math.log1p(-rest), Math.log(rest)];
+  const front = Math.exp(minusLogBeta(a, b) + a * logX + b * logRest);
   const safe = (v: number) => (Math.abs(v) < TINY ? TINY : v);
   let c = 1;
   let d = 1 / safe(1 - ((a + b) * x) / (a + 1));
