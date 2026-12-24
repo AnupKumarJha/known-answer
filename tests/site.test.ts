@@ -93,6 +93,20 @@ describe('the 48 mistake-first cases', () => {
   });
 });
 
+describe('the numbers the documents quote', () => {
+  it('are those of the report about the tool itself', () => {
+    const { planted, noticed } = JSON.parse(
+      readFileSync(resolve(root, 'docs/self-report.json'), 'utf8'),
+    ).mistakes;
+    const said = (n: number) => n.toLocaleString('en-GB');
+    const read = (file: string) => readFileSync(resolve(root, file), 'utf8');
+    expect(read('README.md')).toContain(`Of ${said(planted)} mistakes planted in its core`);
+    expect(read('README.md')).toContain(`notice ${Math.round((100 * noticed) / planted)}%`);
+    expect(read('docs/VALIDATION.md')).toContain(`${said(noticed)} of ${said(planted)} mistakes`);
+    expect(read('ROADMAP.md')).toContain(said(planted - noticed));
+  });
+});
+
 describe('papers and cases', () => {
   it('shows the third arm only when its numbers and its report are both there', () => {
     const real = existsSync(resolve(root, 'study/shared-author/RESULTS.json'));
