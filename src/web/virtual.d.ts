@@ -28,7 +28,7 @@ declare module 'virtual:study' {
   export const afterCorrect: import('../../scripts/exercise-plugin.ts').AfterCorrectCode[];
 }
 declare module 'virtual:self-report' {
-  export const report: import('../core/say.ts').Report | undefined;
+  export const report: ReturnType<typeof import('../../scripts/exercise-plugin.ts').selfReport>;
 }
 declare module 'virtual:cases' {
   export const cases: import('../../scripts/exercise-plugin.ts').CaseEntry[];

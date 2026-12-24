@@ -9,6 +9,7 @@ import { transform } from 'esbuild';
 import type { Plugin } from 'vite';
 import { kidneyEgfr, type Printed, seaDepth, windChill } from '../data/printed.ts';
 import { asModule, buildSwitched, compile } from '../src/cli/bundle.ts';
+import { paragraph, type Report } from '../src/core/say.ts';
 import { Exercise, type Program } from '../src/web/bench.ts';
 import { KNOWN, testFileIn } from '../src/web/mini-vitest.ts';
 import { toHtml } from './markdown.ts';
@@ -208,6 +209,14 @@ function readCases(list: string): { cases: CaseEntry[]; file: (c: CaseEntry) => 
   return { cases, file: (c) => readFileSync(resolve(list, '../..', c.module)) };
 }
 
+/** What the Proof page needs of docs/self-report.json. The whole report lists every unnoticed line and is far larger. */
+export function selfReport() {
+  const text = readIf('docs/self-report.json');
+  if (!text) return undefined;
+  const report: Report = JSON.parse(text);
+  return { mistakes: report.mistakes, files: report.files, paragraph: paragraph(report) };
+}
+
 export function siteData(): Plugin {
   const list = resolve(root, process.env.KNOWN_ANSWER_CASES ?? 'cases/cases.json');
   const make: Record<string, () => string | Promise<string>> = {
@@ -221,7 +230,7 @@ export function siteData(): Plugin {
     'mistake-first/run': mistakeFirstRun,
     study: async () =>
       `export const papers = ${json(studyPapers(process.env.KNOWN_ANSWER_STUDY))};\nexport const afterCorrect = ${json(await afterCorrectCode())};`,
-    'self-report': () => `export const report = ${readIf('docs/self-report.json') ?? 'undefined'};`,
+    'self-report': () => `export const report = ${json(selfReport())};`,
     cases: () => `export const cases = ${json(readCases(list).cases)};`,
   };
   const PREFIX = 'virtual:';

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { type Check, type Group, type Result, runAll, summarise } from '../core/check.ts';
 import { instrument } from '../core/instrument.ts';
 import { type Mistake, planMistakes } from '../core/mistakes.ts';
-import { paragraph, percent, type Report, shown } from '../core/say.ts';
+import { percent, shown } from '../core/say.ts';
 import { BY_HAND, PROGRAM } from '../proof/by-hand.ts';
 import { groups } from '../proof/checks.ts';
 import { inRepository, minus, mount, Printed, plural, wholePercent } from './shell.tsx';
@@ -146,7 +146,7 @@ function ByHand() {
 }
 
 /** What the tool says about itself: `npm run measure-self` writes the report, and the page only reads it. */
-function OwnQuestion({ report: r }: { report: Report }) {
+function OwnQuestion({ report: r }: { report: NonNullable<typeof report> }) {
   const { noticed, planted, interval } = r.mistakes;
   const reached = r.files.filter((f) => f.noticed > 0).sort((a, b) => b.noticed - a.noticed);
   const others = r.files.filter((f) => f.noticed === 0);
@@ -193,7 +193,7 @@ function OwnQuestion({ report: r }: { report: Report }) {
       <details>
         <summary>The paragraph that the tool writes about this</summary>
         <blockquote>
-          <p>{paragraph(r)}</p>
+          <p>{r.paragraph}</p>
         </blockquote>
       </details>
       <p>
