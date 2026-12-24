@@ -363,12 +363,16 @@ function codeOf(groups: DeclaredGroup[]): string[] {
   return [...new Set(files)];
 }
 
-/** Walks into an answer: `pick(answer, "0.speed")` is `answer[0].speed`. */
+/** `pick` names something the answer does not have. A mistake in the list, never a refusal by the code. */
+export class NothingToPick extends Error {}
+
+/** Walks into an answer: `pick(answer, "0.speed")` is `answer[0].speed`. Where there is no answer it stops. */
 export function pick(answer: unknown, path: string | undefined): unknown {
   if (!path) return answer;
   return path.split('.').reduce<unknown>((value, step) => {
-    if (value === null || typeof value !== 'object' || !(step in value))
-      throw new Error(`The answer has no "${step}" to pick (looking for "${path}").`);
+    if (isRefusal(value)) return value;
+    if (typeof value !== 'object' || !(step in (value as object)))
+      throw new NothingToPick(`The answer has no "${step}" to pick (looking for "${path}").`);
     return (value as Record<string, unknown>)[step];
   }, answer);
 }
@@ -396,7 +400,8 @@ export async function answerFor(expected: Value, call: () => unknown): Promise<V
   let answer: unknown;
   try {
     answer = await call();
-  } catch {
+  } catch (e) {
+    if (e instanceof NothingToPick) throw e;
     return 'refuses';
   }
   return isRefusal(answer) ? 'refuses' : asValue(answer);

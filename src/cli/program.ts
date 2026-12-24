@@ -71,8 +71,11 @@ export function benchOf(program: Program): Bench {
       ? declared.map(({ run, ...check }) => ({
           ...check,
           // A copy, because the code may sort or fill the list it is given.
-          run: () =>
-            answerFor(check.expected, () => caller(loaded.functions, run)(structuredClone(run.args ?? []))),
+          run: () => {
+            // Outside `answerFor`: a misspelt name must not pass for code that declines to answer.
+            const ask = caller(loaded.functions, run);
+            return answerFor(check.expected, () => ask(structuredClone(run.args ?? [])));
+          },
         }))
       : groupsOf(loaded).flatMap((g) => g.checks);
     if (!grid) return own;

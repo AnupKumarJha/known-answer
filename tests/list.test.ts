@@ -113,3 +113,11 @@ describe('what counts as declining to answer', () => {
     expect(pick(5, undefined)).toBe(5);
   });
 });
+
+describe('an answer that is not there', () => {
+  it('is a refusal, but a misspelt "pick" is not', async () => {
+    expect(await answerFor('refuses', () => pick(null, 'speed'))).toBe('refuses');
+    expect(await answerFor('refuses', () => pick({ speed: undefined }, 'speed.value'))).toBe('refuses');
+    await expect(answerFor('refuses', () => pick({ speed: 5 }, 'sped'))).rejects.toThrow(/no "sped" to pick/);
+  });
+});

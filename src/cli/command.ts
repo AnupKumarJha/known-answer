@@ -6,6 +6,9 @@ import { parseNumber } from '../core/width.ts';
 
 const MOST_OUTPUT = 10_000_000;
 
+/** The program ran and said no. Not being there, or never ending, is something else. */
+class Declined extends Error {}
+
 function output(call: CommandCall, folder: string): Promise<string> {
   const { promise, resolve, reject } = Promise.withResolvers<string>();
   const [program = '', ...args] = call.command;
@@ -47,7 +50,7 @@ function output(call: CommandCall, folder: string): Promise<string> {
     if (code === 0) resolve(out);
     else {
       const last = complaint.trim().split(/\r?\n/).at(-1);
-      reject(new Error(`${program} ended with exit code ${code}${last ? `: ${last}` : ''}.`));
+      reject(new Declined(`${program} ended with exit code ${code}${last ? `: ${last}` : ''}.`));
     }
   });
   // A program that does not read its input closes the pipe, which is no fault of the check.
@@ -84,10 +87,25 @@ const excerpt = (text: string) => {
   return t ? `"${t.slice(0, 80)}${t.length > 80 ? '...' : ''}"` : 'it was empty.';
 };
 
+/** A command declines by ending with an exit code other than 0, by printing NaN or NA, or by printing no number. */
+async function declines(call: CommandCall, folder: string): Promise<Value> {
+  let text: string;
+  try {
+    text = (await output(call, folder)).replace(/^\uFEFF/, '');
+  } catch (e) {
+    if (e instanceof Declined) return 'refuses';
+    throw e;
+  }
+  if (!call.find && text.trim() && !text.match(NUMBER)) return 'refuses';
+  const answer = numberIn(text, call.find);
+  return Number.isNaN(answer) ? 'refuses' : answer;
+}
+
 /** The answer a command prints. When the list expects text, the captured or whole output is the answer. */
 export async function runCommand(call: CommandCall, expected: Value, folder: string): Promise<Value> {
+  if (expected === 'refuses') return declines(call, folder);
   const text = (await output(call, folder)).replace(/^\uFEFF/, '');
-  if (typeof expected === 'number' || expected === 'refuses') return numberIn(text, call.find);
+  if (typeof expected === 'number') return numberIn(text, call.find);
   const m = call.find ? new RegExp(call.find, 'mu').exec(text) : null;
   if (call.find && !m) throw new Error(`"find" matched nothing in the output: ${excerpt(text)}`);
   const answer = (m ? (m[1] ?? '') : text).trim();
