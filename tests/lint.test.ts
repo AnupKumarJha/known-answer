@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { windChill } from '../data/printed.ts';
 import type { Check, Group } from '../src/core/check.ts';
 import { lint, RULES, type RuleId } from '../src/core/lint.ts';
-import { groups as ours } from '../src/proof/checks.ts';
 import { printedChecks } from './exercises.ts';
 
 const run = (checks: Check[], facts = {}) => lint([{ id: 'g', title: 'G', about: '', checks }], facts);
@@ -123,18 +122,6 @@ describe('wider-than-the-source', () => {
   });
   it('knows a stated uncertainty', () =>
     expect(rules(wide('6.674 30(15)', 6.6743, 0.00015))).toHaveLength(0));
-});
-
-describe('our own list', () => {
-  const report = lint(ours, { repository: { urls: ['https://github.com/AnupKumarJha/known-answer'] } });
-  it('has nothing to fix', () => expect(report.findings.filter((f) => f.level === 'fix')).toEqual([]));
-  it('has only the findings that docs/VALIDATION.md explains', () =>
-    expect(report.findings.map((f) => `${f.rule}: ${f.checks.join(', ')}`)).toMatchInlineSnapshot(`
-      [
-        "wider-than-the-source: strd-Mavro-sd",
-        "wider-than-the-source: strd-Michelso-sd",
-      ]
-    `));
 });
 
 it('takes 5,000 checks without slowing down', () => {

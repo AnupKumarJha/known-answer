@@ -4,7 +4,16 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { Group } from '../src/core/check.ts';
 import { measure, type Row, SEED, tally } from '../src/core/measure.ts';
 import { KINDS, type Kind } from '../src/core/mistakes.ts';
-import { listed, makeReport, markdown, paragraph, percent, type Report, shown } from '../src/core/say.ts';
+import {
+  listed,
+  makeReport,
+  markdown,
+  paragraph,
+  percent,
+  type Report,
+  readingSentence,
+  shown,
+} from '../src/core/say.ts';
 import { version } from '../src/core/version.ts';
 import { EXERCISES, exercise, root } from './exercises.ts';
 
@@ -168,4 +177,74 @@ describe('small words', () => {
     expect(shown(Number.NaN, '5', 5)).toBe('NaN');
     expect(shown(undefined, '5', 5)).toBe('nothing');
   });
+});
+
+describe('a report on several files', () => {
+  const made = (outcomes: [file: string, line: number, outcome: Row['outcome'], noticedBy?: string[]][]) => {
+    const rows = outcomes.map(([file, line, outcome, noticedBy = []], i): Row => {
+      const mistake = { key: `${i}`, site: i, kind: 'digit-swap' as Kind, to: 1, was: '12', now: '21' };
+      return { mistake: { ...mistake, file, line, column: 1 }, outcome, noticedBy };
+    });
+    const check = (id: string) => ({
+      id,
+      claim: id,
+      source: { title: 'T', where: 'w', url: 'https://x.org' },
+    });
+    return makeReport({
+      groups: [{ checks: ['a', 'b'].map((id) => ({ ...check(id), expected: 1 })) }],
+      measurement: tally(rows, rows.length, 0),
+      language: 'typescript',
+      seed: SEED,
+      sources: { 'a.ts': 'one\r\n  two  \r\nthree', 'b.ts': 'x' },
+    });
+  };
+
+  it('lists lines in the order of files and lines, with their text', () => {
+    const r = made([
+      ['b.ts', 1, 'no-change'],
+      ['a.ts', 3, 'never-run'],
+      ['a.ts', 2, 'within-tolerance'],
+      ['a.ts', 2, 'noticed', ['b']],
+      ['a.ts', 1, 'noticed'],
+    ]);
+    expect(r.lines).toEqual([
+      { file: 'a.ts', line: 2, text: 'two', planted: 2, noticed: 1 },
+      { file: 'a.ts', line: 3, text: 'three', planted: 1, noticed: 0 },
+      { file: 'b.ts', line: 1, text: 'x', planted: 1, noticed: 0 },
+    ]);
+    // Code that no longer loads is noticed by whichever check runs.
+    expect(r.power).toEqual([
+      { check: 'a', notices: 1 },
+      { check: 'b', notices: 2 },
+    ]);
+    expect(r.places).toEqual({ planted: 5, reached: 4 });
+    expect(r.outcomes).toEqual({ noticed: 2, 'within-tolerance': 1, 'no-change': 1, 'never-run': 1 });
+    expect(paragraph(r)).toContain('The 3 mistakes that went unnoticed are on 3 lines of 2 files');
+  });
+  it('names no line when nothing went unnoticed', () => {
+    const text = paragraph(made([['a.ts', 1, 'noticed', ['a']]]));
+    expect(text).toContain('noticed 1 of 1 (100%');
+    expect(text).not.toMatch(/unnoticed|the report lists/);
+  });
+  it('counts what a reader found', () => {
+    const read = { drawn: 6, cannotMatter: 1, needsACheck: 2, outOfScope: 1 };
+    expect(readingSentence(read, 9)).toBe(
+      '6 of the 9 unnoticed mistakes were read: 1 can never change an answer, 2 need another check, 1 is out of scope, 2 have no finding yet.',
+    );
+    expect(readingSentence({ ...read, drawn: 0 }, 9)).toBe('None of the unnoticed mistakes were read.');
+    expect(readingSentence(read, 0)).toBe('');
+  });
+});
+
+it('shows answers of any size beside the printed value', () => {
+  expect(shown(1234.5678, '1,234.6', 1234.6)).toBe('1234.57');
+  expect(shown(0.0000123, '0.00', 0)).toBe('0.0000123');
+  expect(shown(0, '0.00', 0)).toBe('0.000');
+  expect(shown(-2.5e17, undefined, 1)).toBe('-250000000000000000');
+  expect(shown(6.67430001e-11, '6.674e-11', 6.674e-11)).toBe('6.6743e-11');
+  expect([shown(Number.NaN, '1', 1), shown(undefined, '1', 1), shown(true, undefined, true)]).toEqual([
+    'NaN',
+    'nothing',
+    'true',
+  ]);
 });

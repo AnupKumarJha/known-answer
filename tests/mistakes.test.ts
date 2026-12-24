@@ -39,6 +39,30 @@ describe('numbers', () => {
     expect(now('1001', 'off-by-one')).toEqual([]);
     expect(now('0')).toEqual(['1']);
   });
+  it('knows which unit factors people reach for instead', () => {
+    const slips = (text: string) =>
+      numberMistakes(text).flatMap((m) => (m.kind === 'unit-factor' ? [m.now] : []));
+    // A slip that another kind gives first, such as 60 losing its 6, is counted there and not here.
+    expect(
+      ['3.6', '60', '3600', '24', '1440', '86400', '273.15', '10', '100', '1000', '0.1', '0.01', '0.001'].map(
+        (t) => [t, ...slips(t)],
+      ),
+    ).toEqual([
+      ['3.6', '1', '0.2777777777777778'],
+      ['60', '1', '3600'],
+      ['3600', '1', '60'],
+      ['24', '1'],
+      ['1440', '1', '60'],
+      ['86400', '1', '3600'],
+      ['273.15', '0'],
+      ['10'],
+      ['100', '1'],
+      ['1000', '1'],
+      ['0.1'],
+      ['0.01', '1'],
+      ['0.001', '1'],
+    ]);
+  });
   it('leaves hexadecimal, octal, binary and big whole numbers alone', () => {
     for (const text of ['0xff', '0b101', '0o17', '10n']) expect(numberMistakes(text)).toEqual([]);
   });
