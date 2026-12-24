@@ -26,7 +26,11 @@ export interface Built {
   /** The body of `function make($ka, require)`, which returns the entry's exports. Call it afresh for every mistake. */
   body: string;
   sites: Site[];
+  /** Absolute paths of every bundled file outside node_modules. */
+  inputs: string[];
 }
+
+const ENTRY = 'known-answers-entry.ts';
 
 const LOADERS: Record<string, Loader> = {
   '.ts': 'ts',
@@ -65,10 +69,11 @@ export async function buildSwitched(job: Job): Promise<Built> {
       contents: job.entry,
       loader: 'ts',
       resolveDir: job.folder,
-      sourcefile: 'known-answers-entry.ts',
+      sourcefile: ENTRY,
     },
     bundle: true,
     write: false,
+    metafile: true,
     format: 'cjs',
     platform: job.platform ?? 'node',
     target: 'es2022',
@@ -101,6 +106,10 @@ export async function buildSwitched(job: Job): Promise<Built> {
   return {
     body: `${strict}const module={exports:{}},exports=module.exports;\n${code}\nreturn module.exports;`,
     sites,
+    inputs: Object.keys(result.metafile.inputs)
+      .filter((f) => !f.includes('node_modules') && !f.endsWith(ENTRY))
+      .map((f) => resolve(f))
+      .sort(),
   };
 }
 

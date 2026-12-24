@@ -45,6 +45,8 @@ export interface History {
   valueFirstSeen: Record<string, string>;
   /** Code file to the commit that added it. */
   codeAdded: Record<string, string>;
+  /** Checks whose value is worked out by the list and written nowhere, so git cannot date it. */
+  notWritten?: string[];
 }
 
 export interface Facts {
@@ -488,7 +490,12 @@ const sameCommit: Inspect = (groups, { history }, emit, cannot) => {
     return;
   }
   const ids = groups.flatMap((g) => g.checks.map((c) => c.id));
-  const fresh = ids.filter((id) => !history.valueFirstSeen[id]);
+  const unwritten = history.notWritten ?? [];
+  if (unwritten.length)
+    cannot(
+      `${plural(unwritten.length, 'value')} (${short(unwritten)}) ${unwritten.length === 1 ? 'is' : 'are'} worked out by the list and not written in it, so git cannot say when ${unwritten.length === 1 ? 'it' : 'they'} arrived.`,
+    );
+  const fresh = ids.filter((id) => !history.valueFirstSeen[id] && !unwritten.includes(id));
   if (fresh.length)
     cannot(
       `${plural(fresh.length, 'value')} (${short(fresh)}) ${fresh.length === 1 ? 'is' : 'are'} not committed yet.`,
