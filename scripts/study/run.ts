@@ -94,13 +94,19 @@ async function bodies(project: string, folder: string) {
     if (why) leftOut.push({ item: name, why });
     else {
       const body = `unit-${unit.length}.js`;
-      const built = await buildSwitched({
-        ...job,
-        entry: `import ${JSON.stringify(file)};`,
-        external: ['vitest'],
-      });
-      writeFileSync(join(folder, body), built.body);
-      unit.push({ name, body });
+      const entry = `import ${JSON.stringify(file)};`;
+      try {
+        writeFileSync(
+          join(folder, body),
+          (await buildSwitched({ ...job, entry, external: ['vitest'] })).body,
+        );
+        unit.push({ name, body });
+      } catch (e) {
+        leftOut.push({
+          item: name,
+          why: `cannot be loaded afresh for every mistake: ${(e as Error).message}`,
+        });
+      }
     }
   }
   return {
@@ -134,7 +140,7 @@ async function measure(
     rmSync(out, { force: true });
     writeFileSync(
       join(folder, 'job.json'),
-      JSON.stringify({ project, seed: SEED, places, from: rows.length, stopped, ...job }),
+      JSON.stringify({ project, seed, places, from: rows.length, stopped, ...job }),
     );
     const end = await watch(folder, out);
     const messages = end.lines.map((l) => JSON.parse(l));
@@ -230,7 +236,7 @@ $ka.limit = 5e8;
     const chosen = draw(
       sampled.map((_, i) => i),
       REAL_RUNS,
-      new Mt19937(SEED),
+      new Mt19937(seed),
     );
     for (const i of chosen.sort((a, b) => a - b)) results.set(i, test(sampled[i] as Sampled));
     return results;
@@ -240,13 +246,20 @@ $ka.limit = 5e8;
 }
 
 const { values, positionals } = parseArgs({
-  options: { out: { type: 'string' }, places: { type: 'string' }, 'no-real-runs': { type: 'boolean' } },
+  options: {
+    out: { type: 'string' },
+    places: { type: 'string' },
+    'no-real-runs': { type: 'boolean' },
+    seed: { type: 'string' },
+  },
   allowPositionals: true,
 });
 if (!values.out || positionals.length === 0) {
   console.error('node scripts/study/run.ts --out FOLDER PROJECT [PROJECT ...]');
   process.exit(2);
 }
+// The plan fixes the seed. Another one is for trying the runner without looking at the draw that the study will use.
+const seed = values.seed ? Number(values.seed) : SEED;
 const git = (project: string, ...args: string[]) =>
   spawnSync('git', args, { cwd: project, encoding: 'utf8' }).stdout.trim();
 
