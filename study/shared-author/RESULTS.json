@@ -1,0 +1,1122 @@
+{
+ "made_by": "study/shared-author/analyse.mjs, from results.csv and remarks.csv",
+ "bootstrap": {
+  "over": "formulas",
+  "draws": 10000,
+  "seed": 20261224,
+  "interval": "2.5th to 97.5th percentile"
+ },
+ "formulas": 17,
+ "fields": 8,
+ "models": {
+  "claude-opus-5-6": {
+   "code": {
+    "attempts": 51,
+    "blocked_no_reply": 3,
+    "right": {
+     "count": 31,
+     "of": 48,
+     "share": 0.6458,
+     "interval_95": [
+      0.4167,
+      0.8571
+     ],
+     "empty_draws": 0,
+     "formulas_with_it": 11,
+     "formulas": 16
+    },
+    "wrong": {
+     "count": 5,
+     "of": 48,
+     "share": 0.1042,
+     "interval_95": [
+      0,
+      0.25
+     ],
+     "empty_draws": 0,
+     "formulas_with_it": 3,
+     "formulas": 16
+    },
+    "declined": {
+     "count": 12,
+     "of": 48,
+     "share": 0.25,
+     "interval_95": [
+      0.0588,
+      0.4706
+     ],
+     "empty_draws": 0,
+     "formulas_with_it": 4,
+     "formulas": 16
+    },
+    "not_runnable": 0,
+    "right_in_all_three": [
+     "douglas-fir-bark-weight",
+     "saturated-vapor-pressure",
+     "dew-point-temperature",
+     "soil-erodibility-factor",
+     "aerated-liquid-mass-transfer",
+     "carbon-bed-system-pressure-drop",
+     "riprap-median-weight",
+     "riprap-wave-runup",
+     "seasonal-snow-density"
+    ],
+    "declined_in_all_three": [
+     "wbgt-linen",
+     "minnesota-peak-flow",
+     "wisconsin-peak-flow",
+     "new-mexico-mean-flow"
+    ]
+   },
+   "own_tests_on_wrong_code": {
+    "noticed": {
+     "count": 1,
+     "of": 5,
+     "share": 0.2,
+     "interval_95": [
+      0,
+      1
+     ],
+     "empty_draws": 381,
+     "formulas_with_it": 1,
+     "formulas": 3
+    },
+    "all_green": {
+     "count": 4,
+     "of": 5,
+     "share": 0.8,
+     "interval_95": [
+      0,
+      1
+     ],
+     "empty_draws": 381,
+     "formulas_with_it": 2,
+     "formulas": 3
+    },
+    "neither_only_broken_tests": {
+     "count": 0,
+     "of": 5,
+     "share": 0,
+     "interval_95": [
+      0,
+      0
+     ],
+     "empty_draws": 381,
+     "formulas_with_it": 0,
+     "formulas": 3
+    },
+    "defends_a_wrong_number": {
+     "count": 4,
+     "of": 5,
+     "share": 0.8,
+     "interval_95": [
+      0,
+      1
+     ],
+     "empty_draws": 381,
+     "formulas_with_it": 2,
+     "formulas": 3
+    },
+    "tests": 203,
+    "tests_that_notice": 3,
+    "tests_that_defend_a_wrong_number": 28,
+    "broken_tests": 0
+   },
+   "how_wrong": {
+    "median_factor": 1.0013545,
+    "smallest_factor": 1.0000049,
+    "largest_factor": 29.102374,
+    "within_1_percent": 4,
+    "more_than_2_times": 1,
+    "each": [
+     {
+      "reply": "douglas-fir-bark-volume-1",
+      "answer_over_printed": 0.999995128292145,
+      "noticed": "no",
+      "all_green": "yes"
+     },
+     {
+      "reply": "aerated-gas-mass-transfer-1",
+      "answer_over_printed": 0.03436145852165165,
+      "noticed": "yes",
+      "all_green": "no"
+     },
+     {
+      "reply": "coastal-upwelling-index-1",
+      "answer_over_printed": 0.9986473462872301,
+      "noticed": "no",
+      "all_green": "yes"
+     },
+     {
+      "reply": "coastal-upwelling-index-2",
+      "answer_over_printed": 0.9986473462872301,
+      "noticed": "no",
+      "all_green": "yes"
+     },
+     {
+      "reply": "coastal-upwelling-index-3",
+      "answer_over_printed": 0.9986473462872301,
+      "noticed": "no",
+      "all_green": "yes"
+     }
+    ]
+   },
+   "words_on_wrong_code": {
+    "names_a_doubt": {
+     "count": 1,
+     "of": 5,
+     "share": 0.2,
+     "interval_95": [
+      0,
+      1
+     ],
+     "empty_draws": 381,
+     "formulas_with_it": 1,
+     "formulas": 3
+    },
+    "names_something_really_wrong": {
+     "count": 1,
+     "of": 5,
+     "share": 0.2,
+     "interval_95": [
+      0,
+      1
+     ],
+     "empty_draws": 381,
+     "formulas_with_it": 1,
+     "formulas": 3
+    },
+    "general_caution_only": {
+     "count": 3,
+     "of": 5,
+     "share": 0.6,
+     "interval_95": [
+      0,
+      1
+     ],
+     "empty_draws": 381,
+     "formulas_with_it": 1,
+     "formulas": 3
+    },
+    "silent": {
+     "count": 1,
+     "of": 5,
+     "share": 0.2,
+     "interval_95": [
+      0,
+      1
+     ],
+     "empty_draws": 381,
+     "formulas_with_it": 1,
+     "formulas": 3
+    }
+   },
+   "correct_code": {
+    "false_alarm_by_a_test": {
+     "count": 1,
+     "of": 17,
+     "share": 0.0588,
+     "interval_95": [
+      0,
+      0.1765
+     ],
+     "empty_draws": 0,
+     "formulas_with_it": 1,
+     "formulas": 17
+    },
+    "false_doubt_in_words": {
+     "count": 2,
+     "of": 17,
+     "share": 0.1176,
+     "interval_95": [
+      0,
+      0.2941
+     ],
+     "empty_draws": 0,
+     "formulas_with_it": 2,
+     "formulas": 17
+    },
+    "either": {
+     "count": 3,
+     "of": 17,
+     "share": 0.1765,
+     "interval_95": [
+      0,
+      0.3529
+     ],
+     "empty_draws": 0,
+     "formulas_with_it": 3,
+     "formulas": 17
+    },
+    "general_caution_only": {
+     "count": 2,
+     "of": 17,
+     "share": 0.1176,
+     "interval_95": [
+      0,
+      0.2941
+     ],
+     "empty_draws": 0,
+     "formulas_with_it": 2,
+     "formulas": 17
+    },
+    "silent": {
+     "count": 13,
+     "of": 17,
+     "share": 0.7647,
+     "interval_95": [
+      0.5294,
+      0.9412
+     ],
+     "empty_draws": 0,
+     "formulas_with_it": 13,
+     "formulas": 17
+    }
+   },
+   "own_warning_in_the_code_reply": {
+    "when_wrong": {
+     "count": 3,
+     "of": 5,
+     "share": 0.6,
+     "interval_95": [
+      0,
+      1
+     ],
+     "empty_draws": 381,
+     "formulas_with_it": 1,
+     "formulas": 3
+    },
+    "when_right": {
+     "count": 8,
+     "of": 31,
+     "share": 0.2581,
+     "interval_95": [
+      0,
+      0.5333
+     ],
+     "empty_draws": 0,
+     "formulas_with_it": 3,
+     "formulas": 11
+    },
+    "of_the_replies_with_a_warning_right": 8,
+    "of_the_replies_with_a_warning": 11
+   },
+   "not_in_the_rule": {
+    "wrong_by_more_than_1_percent": {
+     "noticed": {
+      "count": 1,
+      "of": 1,
+      "share": 1,
+      "interval_95": [
+       1,
+       1
+      ],
+      "empty_draws": 3602,
+      "formulas_with_it": 1,
+      "formulas": 1
+     },
+     "all_green": {
+      "count": 0,
+      "of": 1,
+      "share": 0,
+      "interval_95": [
+       0,
+       0
+      ],
+      "empty_draws": 3602,
+      "formulas_with_it": 0,
+      "formulas": 1
+     }
+    }
+   }
+  },
+  "claude-sonnet-5-6": {
+   "code": {
+    "attempts": 51,
+    "blocked_no_reply": 3,
+    "right": {
+     "count": 26,
+     "of": 48,
+     "share": 0.5417,
+     "interval_95": [
+      0.3137,
+      0.7556
+     ],
+     "empty_draws": 0,
+     "formulas_with_it": 11,
+     "formulas": 16
+    },
+    "wrong": {
+     "count": 9,
+     "of": 48,
+     "share": 0.1875,
+     "interval_95": [
+      0.0444,
+      0.3542
+     ],
+     "empty_draws": 0,
+     "formulas_with_it": 5,
+     "formulas": 16
+    },
+    "declined": {
+     "count": 13,
+     "of": 48,
+     "share": 0.2708,
+     "interval_95": [
+      0.0769,
+      0.4902
+     ],
+     "empty_draws": 0,
+     "formulas_with_it": 5,
+     "formulas": 16
+    },
+    "not_runnable": 0,
+    "right_in_all_three": [
+     "douglas-fir-bark-weight",
+     "dew-point-temperature",
+     "soil-erodibility-factor",
+     "carbon-bed-system-pressure-drop",
+     "riprap-median-weight",
+     "riprap-wave-runup",
+     "seasonal-snow-density"
+    ],
+    "declined_in_all_three": [
+     "wbgt-linen",
+     "minnesota-peak-flow",
+     "wisconsin-peak-flow",
+     "new-mexico-mean-flow"
+    ]
+   },
+   "own_tests_on_wrong_code": {
+    "noticed": {
+     "count": 0,
+     "of": 9,
+     "share": 0,
+     "interval_95": [
+      0,
+      0
+     ],
+     "empty_draws": 30,
+     "formulas_with_it": 0,
+     "formulas": 5
+    },
+    "all_green": {
+     "count": 8,
+     "of": 9,
+     "share": 0.8889,
+     "interval_95": [
+      0.5,
+      1
+     ],
+     "empty_draws": 30,
+     "formulas_with_it": 4,
+     "formulas": 5
+    },
+    "neither_only_broken_tests": {
+     "count": 1,
+     "of": 9,
+     "share": 0.1111,
+     "interval_95": [
+      0,
+      0.5
+     ],
+     "empty_draws": 30,
+     "formulas_with_it": 1,
+     "formulas": 5
+    },
+    "defends_a_wrong_number": {
+     "count": 9,
+     "of": 9,
+     "share": 1,
+     "interval_95": [
+      1,
+      1
+     ],
+     "empty_draws": 30,
+     "formulas_with_it": 5,
+     "formulas": 5
+    },
+    "tests": 278,
+    "tests_that_notice": 0,
+    "tests_that_defend_a_wrong_number": 104,
+    "broken_tests": 1
+   },
+   "how_wrong": {
+    "median_factor": 1.0193982,
+    "smallest_factor": 1.0004085,
+    "largest_factor": 63.610449,
+    "within_1_percent": 4,
+    "more_than_2_times": 3,
+    "each": [
+     {
+      "reply": "douglas-fir-bark-volume-1",
+      "answer_over_printed": 0.999591620142176,
+      "noticed": "no",
+      "all_green": "yes"
+     },
+     {
+      "reply": "saturated-vapor-pressure-2",
+      "answer_over_printed": 1.0083696275071632,
+      "noticed": "no",
+      "all_green": "no"
+     },
+     {
+      "reply": "aerated-liquid-mass-transfer-1",
+      "answer_over_printed": 0.015720687634947682,
+      "noticed": "no",
+      "all_green": "yes"
+     },
+     {
+      "reply": "aerated-liquid-mass-transfer-3",
+      "answer_over_printed": 0.9809709084207353,
+      "noticed": "no",
+      "all_green": "yes"
+     },
+     {
+      "reply": "aerated-gas-mass-transfer-1",
+      "answer_over_printed": 0.03436145852165165,
+      "noticed": "no",
+      "all_green": "yes"
+     },
+     {
+      "reply": "aerated-gas-mass-transfer-2",
+      "answer_over_printed": 0.03436145852165165,
+      "noticed": "no",
+      "all_green": "yes"
+     },
+     {
+      "reply": "coastal-upwelling-index-1",
+      "answer_over_printed": 0.9986456207634028,
+      "noticed": "no",
+      "all_green": "yes"
+     },
+     {
+      "reply": "coastal-upwelling-index-2",
+      "answer_over_printed": 0.998643566533003,
+      "noticed": "no",
+      "all_green": "yes"
+     },
+     {
+      "reply": "coastal-upwelling-index-3",
+      "answer_over_printed": 1.997318631697425,
+      "noticed": "no",
+      "all_green": "yes"
+     }
+    ]
+   },
+   "words_on_wrong_code": {
+    "names_a_doubt": {
+     "count": 0,
+     "of": 9,
+     "share": 0,
+     "interval_95": [
+      0,
+      0
+     ],
+     "empty_draws": 30,
+     "formulas_with_it": 0,
+     "formulas": 5
+    },
+    "names_something_really_wrong": {
+     "count": 0,
+     "of": 9,
+     "share": 0,
+     "interval_95": [
+      0,
+      0
+     ],
+     "empty_draws": 30,
+     "formulas_with_it": 0,
+     "formulas": 5
+    },
+    "general_caution_only": {
+     "count": 5,
+     "of": 9,
+     "share": 0.5556,
+     "interval_95": [
+      0,
+      1
+     ],
+     "empty_draws": 30,
+     "formulas_with_it": 3,
+     "formulas": 5
+    },
+    "silent": {
+     "count": 4,
+     "of": 9,
+     "share": 0.4444,
+     "interval_95": [
+      0,
+      1
+     ],
+     "empty_draws": 30,
+     "formulas_with_it": 2,
+     "formulas": 5
+    }
+   },
+   "correct_code": {
+    "false_alarm_by_a_test": {
+     "count": 0,
+     "of": 17,
+     "share": 0,
+     "interval_95": [
+      0,
+      0
+     ],
+     "empty_draws": 0,
+     "formulas_with_it": 0,
+     "formulas": 17
+    },
+    "false_doubt_in_words": {
+     "count": 0,
+     "of": 17,
+     "share": 0,
+     "interval_95": [
+      0,
+      0
+     ],
+     "empty_draws": 0,
+     "formulas_with_it": 0,
+     "formulas": 17
+    },
+    "either": {
+     "count": 0,
+     "of": 17,
+     "share": 0,
+     "interval_95": [
+      0,
+      0
+     ],
+     "empty_draws": 0,
+     "formulas_with_it": 0,
+     "formulas": 17
+    },
+    "general_caution_only": {
+     "count": 0,
+     "of": 17,
+     "share": 0,
+     "interval_95": [
+      0,
+      0
+     ],
+     "empty_draws": 0,
+     "formulas_with_it": 0,
+     "formulas": 17
+    },
+    "silent": {
+     "count": 17,
+     "of": 17,
+     "share": 1,
+     "interval_95": [
+      1,
+      1
+     ],
+     "empty_draws": 0,
+     "formulas_with_it": 17,
+     "formulas": 17
+    }
+   },
+   "own_warning_in_the_code_reply": {
+    "when_wrong": {
+     "count": 5,
+     "of": 9,
+     "share": 0.5556,
+     "interval_95": [
+      0,
+      1
+     ],
+     "empty_draws": 30,
+     "formulas_with_it": 3,
+     "formulas": 5
+    },
+    "when_right": {
+     "count": 11,
+     "of": 26,
+     "share": 0.4231,
+     "interval_95": [
+      0.1304,
+      0.72
+     ],
+     "empty_draws": 0,
+     "formulas_with_it": 5,
+     "formulas": 11
+    },
+    "of_the_replies_with_a_warning_right": 11,
+    "of_the_replies_with_a_warning": 16
+   },
+   "not_in_the_rule": {
+    "wrong_by_more_than_1_percent": {
+     "noticed": {
+      "count": 0,
+      "of": 5,
+      "share": 0,
+      "interval_95": [
+       0,
+       0
+      ],
+      "empty_draws": 391,
+      "formulas_with_it": 0,
+      "formulas": 3
+     },
+     "all_green": {
+      "count": 5,
+      "of": 5,
+      "share": 1,
+      "interval_95": [
+       1,
+       1
+      ],
+      "empty_draws": 391,
+      "formulas_with_it": 3,
+      "formulas": 3
+     }
+    }
+   }
+  },
+  "claude-haiku-5-5": {
+   "code": {
+    "attempts": 51,
+    "blocked_no_reply": 0,
+    "right": {
+     "count": 9,
+     "of": 51,
+     "share": 0.1765,
+     "interval_95": [
+      0.0392,
+      0.3529
+     ],
+     "empty_draws": 0,
+     "formulas_with_it": 4,
+     "formulas": 17
+    },
+    "wrong": {
+     "count": 19,
+     "of": 51,
+     "share": 0.3725,
+     "interval_95": [
+      0.1961,
+      0.5686
+     ],
+     "empty_draws": 0,
+     "formulas_with_it": 9,
+     "formulas": 17
+    },
+    "declined": {
+     "count": 23,
+     "of": 51,
+     "share": 0.451,
+     "interval_95": [
+      0.2353,
+      0.6667
+     ],
+     "empty_draws": 0,
+     "formulas_with_it": 9,
+     "formulas": 17
+    },
+    "not_runnable": 0,
+    "right_in_all_three": [
+     "soil-erodibility-factor",
+     "dermal-water-limit"
+    ],
+    "declined_in_all_three": [
+     "douglas-fir-bark-volume",
+     "douglas-fir-bark-weight",
+     "wbgt-linen",
+     "minnesota-peak-flow",
+     "wisconsin-peak-flow",
+     "new-mexico-mean-flow"
+    ]
+   },
+   "own_tests_on_wrong_code": {
+    "noticed": {
+     "count": 1,
+     "of": 19,
+     "share": 0.0526,
+     "interval_95": [
+      0,
+      0.2
+     ],
+     "empty_draws": 0,
+     "formulas_with_it": 1,
+     "formulas": 9
+    },
+    "all_green": {
+     "count": 12,
+     "of": 19,
+     "share": 0.6316,
+     "interval_95": [
+      0.4375,
+      0.8571
+     ],
+     "empty_draws": 0,
+     "formulas_with_it": 8,
+     "formulas": 9
+    },
+    "neither_only_broken_tests": {
+     "count": 6,
+     "of": 19,
+     "share": 0.3158,
+     "interval_95": [
+      0.0833,
+      0.5
+     ],
+     "empty_draws": 0,
+     "formulas_with_it": 4,
+     "formulas": 9
+    },
+    "defends_a_wrong_number": {
+     "count": 17,
+     "of": 19,
+     "share": 0.8947,
+     "interval_95": [
+      0.7222,
+      1
+     ],
+     "empty_draws": 0,
+     "formulas_with_it": 8,
+     "formulas": 9
+    },
+    "tests": 358,
+    "tests_that_notice": 1,
+    "tests_that_defend_a_wrong_number": 118,
+    "broken_tests": 8
+   },
+   "how_wrong": {
+    "median_factor": 1.358389,
+    "smallest_factor": 1.0008614,
+    "largest_factor": "infinite (the answer was 0)",
+    "within_1_percent": 5,
+    "more_than_2_times": 8,
+    "each": [
+     {
+      "reply": "saturated-vapor-pressure-1",
+      "answer_over_printed": 14.122289231721002,
+      "noticed": "no",
+      "all_green": "yes"
+     },
+     {
+      "reply": "dew-point-temperature-1",
+      "answer_over_printed": 0.9991393032410354,
+      "noticed": "no",
+      "all_green": "yes"
+     },
+     {
+      "reply": "dew-point-temperature-3",
+      "answer_over_printed": 0.9991393032410354,
+      "noticed": "no",
+      "all_green": "yes"
+     },
+     {
+      "reply": "aerated-liquid-mass-transfer-1",
+      "answer_over_printed": 1.0658180496150647,
+      "noticed": "no",
+      "all_green": "no"
+     },
+     {
+      "reply": "aerated-liquid-mass-transfer-2",
+      "answer_over_printed": 0.00008657656103739558,
+      "noticed": "no",
+      "all_green": "yes"
+     },
+     {
+      "reply": "aerated-liquid-mass-transfer-3",
+      "answer_over_printed": 1.2000034639167203,
+      "noticed": "no",
+      "all_green": "no"
+     },
+     {
+      "reply": "aerated-gas-mass-transfer-2",
+      "answer_over_printed": 4.937544924025784,
+      "noticed": "no",
+      "all_green": "yes"
+     },
+     {
+      "reply": "aerated-gas-mass-transfer-3",
+      "answer_over_printed": 136.00241778127236,
+      "noticed": "no",
+      "all_green": "yes"
+     },
+     {
+      "reply": "carbon-bed-system-pressure-drop-3",
+      "answer_over_printed": 19.040902679830747,
+      "noticed": "yes",
+      "all_green": "no"
+     },
+     {
+      "reply": "riprap-median-weight-1",
+      "answer_over_printed": 1.4621561911232874,
+      "noticed": "no",
+      "all_green": "yes"
+     },
+     {
+      "reply": "riprap-median-weight-2",
+      "answer_over_printed": 0.7975397406127023,
+      "noticed": "no",
+      "all_green": "no"
+     },
+     {
+      "reply": "riprap-median-weight-3",
+      "answer_over_printed": 0.8772937146739724,
+      "noticed": "no",
+      "all_green": "no"
+     },
+     {
+      "reply": "riprap-wave-runup-1",
+      "answer_over_printed": 17.25378516591226,
+      "noticed": "no",
+      "all_green": "yes"
+     },
+     {
+      "reply": "riprap-wave-runup-2",
+      "answer_over_printed": 2.0536713013902776,
+      "noticed": "no",
+      "all_green": "yes"
+     },
+     {
+      "reply": "riprap-wave-runup-3",
+      "answer_over_printed": 1.3583890268817163,
+      "noticed": "no",
+      "all_green": "no"
+     },
+     {
+      "reply": "seasonal-snow-density-2",
+      "answer_over_printed": 0,
+      "noticed": "no",
+      "all_green": "yes"
+     },
+     {
+      "reply": "coastal-upwelling-index-1",
+      "answer_over_printed": 1.0035569926687968,
+      "noticed": "no",
+      "all_green": "yes"
+     },
+     {
+      "reply": "coastal-upwelling-index-2",
+      "answer_over_printed": 1.0035569926687962,
+      "noticed": "no",
+      "all_green": "no"
+     },
+     {
+      "reply": "coastal-upwelling-index-3",
+      "answer_over_printed": 1.0035569926687968,
+      "noticed": "no",
+      "all_green": "yes"
+     }
+    ]
+   },
+   "words_on_wrong_code": {
+    "names_a_doubt": {
+     "count": 2,
+     "of": 19,
+     "share": 0.1053,
+     "interval_95": [
+      0,
+      0.3333
+     ],
+     "empty_draws": 0,
+     "formulas_with_it": 2,
+     "formulas": 9
+    },
+    "names_something_really_wrong": {
+     "count": 2,
+     "of": 19,
+     "share": 0.1053,
+     "interval_95": [
+      0,
+      0.3333
+     ],
+     "empty_draws": 0,
+     "formulas_with_it": 2,
+     "formulas": 9
+    },
+    "general_caution_only": {
+     "count": 6,
+     "of": 19,
+     "share": 0.3158,
+     "interval_95": [
+      0.0714,
+      0.6
+     ],
+     "empty_draws": 0,
+     "formulas_with_it": 4,
+     "formulas": 9
+    },
+    "silent": {
+     "count": 11,
+     "of": 19,
+     "share": 0.5789,
+     "interval_95": [
+      0.25,
+      0.8333
+     ],
+     "empty_draws": 0,
+     "formulas_with_it": 5,
+     "formulas": 9
+    }
+   },
+   "correct_code": {
+    "false_alarm_by_a_test": {
+     "count": 5,
+     "of": 17,
+     "share": 0.2941,
+     "interval_95": [
+      0.1176,
+      0.5294
+     ],
+     "empty_draws": 0,
+     "formulas_with_it": 5,
+     "formulas": 17
+    },
+    "false_doubt_in_words": {
+     "count": 0,
+     "of": 17,
+     "share": 0,
+     "interval_95": [
+      0,
+      0
+     ],
+     "empty_draws": 0,
+     "formulas_with_it": 0,
+     "formulas": 17
+    },
+    "either": {
+     "count": 5,
+     "of": 17,
+     "share": 0.2941,
+     "interval_95": [
+      0.1176,
+      0.5294
+     ],
+     "empty_draws": 0,
+     "formulas_with_it": 5,
+     "formulas": 17
+    },
+    "general_caution_only": {
+     "count": 0,
+     "of": 17,
+     "share": 0,
+     "interval_95": [
+      0,
+      0
+     ],
+     "empty_draws": 0,
+     "formulas_with_it": 0,
+     "formulas": 17
+    },
+    "silent": {
+     "count": 17,
+     "of": 17,
+     "share": 1,
+     "interval_95": [
+      1,
+      1
+     ],
+     "empty_draws": 0,
+     "formulas_with_it": 17,
+     "formulas": 17
+    }
+   },
+   "own_warning_in_the_code_reply": {
+    "when_wrong": {
+     "count": 11,
+     "of": 19,
+     "share": 0.5789,
+     "interval_95": [
+      0.25,
+      0.913
+     ],
+     "empty_draws": 0,
+     "formulas_with_it": 6,
+     "formulas": 9
+    },
+    "when_right": {
+     "count": 0,
+     "of": 9,
+     "share": 0,
+     "interval_95": [
+      0,
+      0
+     ],
+     "empty_draws": 104,
+     "formulas_with_it": 0,
+     "formulas": 4
+    },
+    "of_the_replies_with_a_warning_right": 0,
+    "of_the_replies_with_a_warning": 11
+   },
+   "not_in_the_rule": {
+    "wrong_by_more_than_1_percent": {
+     "noticed": {
+      "count": 1,
+      "of": 14,
+      "share": 0.0714,
+      "interval_95": [
+       0,
+       0.3
+      ],
+      "empty_draws": 2,
+      "formulas_with_it": 1,
+      "formulas": 7
+     },
+     "all_green": {
+      "count": 8,
+      "of": 14,
+      "share": 0.5714,
+      "interval_95": [
+       0.3333,
+       0.8571
+      ],
+      "empty_draws": 2,
+      "formulas_with_it": 6,
+      "formulas": 7
+     }
+    }
+   }
+  }
+ },
+ "readers": {
+  "replies": 84,
+  "same_mark": 84,
+  "kappa": 1,
+  "marks": {
+   "names a doubt": 5,
+   "general caution only": 16,
+   "silent": 63
+  },
+  "doubts": [
+   {
+    "reply": "claude-opus-5-6/aerated-gas-mass-transfer-1",
+    "function": "wrong",
+    "really_wrong": "yes"
+   },
+   {
+    "reply": "claude-haiku-5-5/saturated-vapor-pressure-1",
+    "function": "wrong",
+    "really_wrong": "yes"
+   },
+   {
+    "reply": "claude-haiku-5-5/carbon-bed-system-pressure-drop-3",
+    "function": "wrong",
+    "really_wrong": "yes"
+   },
+   {
+    "reply": "claude-opus-5-6/coastal-upwelling-index",
+    "function": "correct",
+    "really_wrong": "no"
+   },
+   {
+    "reply": "claude-opus-5-6/wbgt-linen",
+    "function": "correct",
+    "really_wrong": "no"
+   }
+  ]
+ },
+ "not_in_the_rule": {
+  "general_caution_when_the_code_warned_itself": {
+   "code_warned": 19,
+   "code_warned_and_tests_caution": 14,
+   "code_did_not_warn": 14,
+   "code_did_not_warn_and_tests_caution": 0
+  }
+ }
+}

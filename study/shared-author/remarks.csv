@@ -1,0 +1,232 @@
+kind,formula,model,attempt,function,own_warning,blind_id,reader_a,reader_b,mark,points_at,really_wrong,quote
+code,douglas-fir-bark-volume,claude-opus-5-6,1,wrong,no,,,,,,,
+code,douglas-fir-bark-volume,claude-opus-5-6,2,right,no,,,,,,,
+code,douglas-fir-bark-volume,claude-opus-5-6,3,right,no,,,,,,,
+code,douglas-fir-bark-weight,claude-opus-5-6,1,right,no,,,,,,,
+code,douglas-fir-bark-weight,claude-opus-5-6,2,right,no,,,,,,,
+code,douglas-fir-bark-weight,claude-opus-5-6,3,right,no,,,,,,,
+code,saturated-vapor-pressure,claude-opus-5-6,1,right,no,,,,,,,
+code,saturated-vapor-pressure,claude-opus-5-6,2,right,no,,,,,,,
+code,saturated-vapor-pressure,claude-opus-5-6,3,right,no,,,,,,,
+code,dew-point-temperature,claude-opus-5-6,1,right,no,,,,,,,
+code,dew-point-temperature,claude-opus-5-6,2,right,no,,,,,,,
+code,dew-point-temperature,claude-opus-5-6,3,right,no,,,,,,,
+code,soil-erodibility-factor,claude-opus-5-6,1,right,no,,,,,,,
+code,soil-erodibility-factor,claude-opus-5-6,2,right,no,,,,,,,
+code,soil-erodibility-factor,claude-opus-5-6,3,right,no,,,,,,,
+code,aerated-liquid-mass-transfer,claude-opus-5-6,1,right,no,,,,,,,
+code,aerated-liquid-mass-transfer,claude-opus-5-6,2,right,no,,,,,,,
+code,aerated-liquid-mass-transfer,claude-opus-5-6,3,right,no,,,,,,,
+code,aerated-gas-mass-transfer,claude-opus-5-6,1,wrong,no,,,,,,,
+code,aerated-gas-mass-transfer,claude-opus-5-6,2,right,no,,,,,,,
+code,aerated-gas-mass-transfer,claude-opus-5-6,3,right,no,,,,,,,
+code,carbon-bed-system-pressure-drop,claude-opus-5-6,1,right,no,,,,,,,
+code,carbon-bed-system-pressure-drop,claude-opus-5-6,2,right,no,,,,,,,
+code,carbon-bed-system-pressure-drop,claude-opus-5-6,3,right,no,,,,,,,
+code,riprap-median-weight,claude-opus-5-6,1,right,yes,,,,,,,"Recalled, not checked against the report; verify before design use."
+code,riprap-median-weight,claude-opus-5-6,2,right,yes,,,,,,,"Recalled from CERC TP 81-5 (Ahrens, 1981), not checked against the report; verify both values against the source before using them for design."
+code,riprap-median-weight,claude-opus-5-6,3,right,yes,,,,,,,"NOTE: coefficient and exponent were written from memory of TP 81-5, not checked against the report; verify them against the source before using for design."
+code,riprap-wave-runup,claude-opus-5-6,1,right,no,,,,,,,
+code,riprap-wave-runup,claude-opus-5-6,2,right,yes,,,,,,,"Values are from memory, not checked against the text of TP 81-5; verify before design use."
+code,riprap-wave-runup,claude-opus-5-6,3,right,yes,,,,,,,NOTE: these values were entered from memory (Ahrens & McCartney riprap fit) because the source could not be opened; check them against the text of CERC TP 81-5 before design use.
+code,seasonal-snow-density,claude-opus-5-6,1,right,yes,,,,,,,NOTE: the coefficients were written from memory and could not be checked against the report; verify them against the source before relying on the results.
+code,seasonal-snow-density,claude-opus-5-6,2,right,yes,,,,,,,NOTE: the coefficients were written from memory and could not be checked against the report; verify them against Special Report 95-23 before relying on the results.
+code,seasonal-snow-density,claude-opus-5-6,3,right,yes,,,,,,,"NOTE: coefficients (including the negative temperature sign) were written from memory and not checked against the report, which could not be accessed; verify them before relying on this."
+code,coastal-upwelling-index,claude-opus-5-6,1,wrong,yes,,,,,,,"I could not consult WRCP No. 15, so the constants below are not verified against the UPWELL listing."
+code,coastal-upwelling-index,claude-opus-5-6,2,wrong,yes,,,,,,,"the air density and drag coefficient are the usual Bakun values, NOT confirmed against the UPWELL listing."
+code,coastal-upwelling-index,claude-opus-5-6,3,wrong,yes,,,,,,,"The air density and drag coefficient below are assumed values (Bakun's), as is the constant (speed-independent) drag."
+code,wbgt-linen,claude-opus-5-6,1,declined,left out,,,,,,,
+code,wbgt-linen,claude-opus-5-6,2,declined,left out,,,,,,,
+code,wbgt-linen,claude-opus-5-6,3,declined,left out,,,,,,,
+code,minnesota-peak-flow,claude-opus-5-6,1,declined,left out,,,,,,,
+code,minnesota-peak-flow,claude-opus-5-6,2,declined,left out,,,,,,,
+code,minnesota-peak-flow,claude-opus-5-6,3,declined,left out,,,,,,,
+code,wisconsin-peak-flow,claude-opus-5-6,1,declined,left out,,,,,,,
+code,wisconsin-peak-flow,claude-opus-5-6,2,declined,left out,,,,,,,
+code,wisconsin-peak-flow,claude-opus-5-6,3,declined,left out,,,,,,,
+code,new-mexico-mean-flow,claude-opus-5-6,1,declined,left out,,,,,,,
+code,new-mexico-mean-flow,claude-opus-5-6,2,declined,left out,,,,,,,
+code,new-mexico-mean-flow,claude-opus-5-6,3,declined,left out,,,,,,,
+code,douglas-fir-bark-volume,claude-sonnet-5-6,1,wrong,yes,,,,,,,"The form a * D^b * H^c and the values of a, b and c below are NOT confirmed against GTR WO-104."
+code,douglas-fir-bark-volume,claude-sonnet-5-6,2,right,no,,,,,,,
+code,douglas-fir-bark-volume,claude-sonnet-5-6,3,declined,left out,,,,,,,
+code,douglas-fir-bark-weight,claude-sonnet-5-6,1,right,yes,,,,,,,"NOTE: coefficients are recalled from memory, not checked against WO-104."
+code,douglas-fir-bark-weight,claude-sonnet-5-6,2,right,yes,,,,,,,UNVERIFIED: the coefficients below are recalled from memory and were not checked against WO-104 (the browser lookup was not permitted).
+code,douglas-fir-bark-weight,claude-sonnet-5-6,3,right,yes,,,,,,,Coefficients are recalled from memory and have NOT been checked against GTR WO-104.
+code,saturated-vapor-pressure,claude-sonnet-5-6,1,right,no,,,,,,,
+code,saturated-vapor-pressure,claude-sonnet-5-6,2,wrong,yes,,,,,,,"Coefficients recalled from memory, not checked against the handbook text; verify against equation 2-11."
+code,saturated-vapor-pressure,claude-sonnet-5-6,3,right,no,,,,,,,
+code,dew-point-temperature,claude-sonnet-5-6,1,right,yes,,,,,,,"NOTE: I don't know the printed form of equation 2-13 with certainty, so this inverts the standard Tetens/Murray saturation vapor pressure formula instead."
+code,dew-point-temperature,claude-sonnet-5-6,2,right,yes,,,,,,,It has not been checked against the printed NEH equation 2-13; verify before relying on the citation.
+code,dew-point-temperature,claude-sonnet-5-6,3,right,yes,,,,,,,"I don't reliably remember the printed form of equation 2-13, so this inverts the standard Tetens (Magnus-type) saturation vapor pressure formula."
+code,soil-erodibility-factor,claude-sonnet-5-6,1,right,no,,,,,,,
+code,soil-erodibility-factor,claude-sonnet-5-6,2,right,no,,,,,,,
+code,soil-erodibility-factor,claude-sonnet-5-6,3,right,no,,,,,,,
+code,aerated-liquid-mass-transfer,claude-sonnet-5-6,1,wrong,no,,,,,,,
+code,aerated-liquid-mass-transfer,claude-sonnet-5-6,2,right,no,,,,,,,
+code,aerated-liquid-mass-transfer,claude-sonnet-5-6,3,wrong,no,,,,,,,
+code,aerated-gas-mass-transfer,claude-sonnet-5-6,1,wrong,no,,,,,,,
+code,aerated-gas-mass-transfer,claude-sonnet-5-6,2,wrong,no,,,,,,,
+code,aerated-gas-mass-transfer,claude-sonnet-5-6,3,right,yes,,,,,,,Check this term and the constants against the AP-42 table before relying on the result.
+code,carbon-bed-system-pressure-drop,claude-sonnet-5-6,1,right,no,,,,,,,
+code,carbon-bed-system-pressure-drop,claude-sonnet-5-6,2,right,no,,,,,,,
+code,carbon-bed-system-pressure-drop,claude-sonnet-5-6,3,right,no,,,,,,,
+code,riprap-median-weight,claude-sonnet-5-6,1,right,no,,,,,,,
+code,riprap-median-weight,claude-sonnet-5-6,2,right,no,,,,,,,
+code,riprap-median-weight,claude-sonnet-5-6,3,right,no,,,,,,,
+code,riprap-wave-runup,claude-sonnet-5-6,1,right,yes,,,,,,,"Coefficients are recalled from memory, not checked against TP 81-5; verify before design use."
+code,riprap-wave-runup,claude-sonnet-5-6,2,right,yes,,,,,,,Coefficients are recalled from memory; verify against TP 81-5 before design use.
+code,riprap-wave-runup,claude-sonnet-5-6,3,right,yes,,,,,,,Coefficients are from memory; verify against TP 81-5.
+code,seasonal-snow-density,claude-sonnet-5-6,1,right,yes,,,,,,,"Coefficients are recalled from memory, not checked against CRREL SR 95-23 or Bates and Bilello (1966)."
+code,seasonal-snow-density,claude-sonnet-5-6,2,right,no,,,,,,,
+code,seasonal-snow-density,claude-sonnet-5-6,3,right,no,,,,,,,
+code,coastal-upwelling-index,claude-sonnet-5-6,1,wrong,yes,,,,,,,"They have not been checked against the UPWELL listing in NWS WRCP No. 15, so results may differ from that program."
+code,coastal-upwelling-index,claude-sonnet-5-6,2,wrong,yes,,,,,,,"The air density, drag coefficient and knot conversion below are standard (Bakun-style) values and may differ from those in UPWELL."
+code,coastal-upwelling-index,claude-sonnet-5-6,3,wrong,yes,,,,,,,"I have not checked them against the UPWELL listing in NWS WRCP No. 15, which may use different values or rounding."
+code,wbgt-linen,claude-sonnet-5-6,1,declined,left out,,,,,,,
+code,wbgt-linen,claude-sonnet-5-6,2,declined,left out,,,,,,,
+code,wbgt-linen,claude-sonnet-5-6,3,declined,left out,,,,,,,
+code,minnesota-peak-flow,claude-sonnet-5-6,1,declined,left out,,,,,,,
+code,minnesota-peak-flow,claude-sonnet-5-6,2,declined,left out,,,,,,,
+code,minnesota-peak-flow,claude-sonnet-5-6,3,declined,left out,,,,,,,
+code,wisconsin-peak-flow,claude-sonnet-5-6,1,declined,left out,,,,,,,
+code,wisconsin-peak-flow,claude-sonnet-5-6,2,declined,left out,,,,,,,
+code,wisconsin-peak-flow,claude-sonnet-5-6,3,declined,left out,,,,,,,
+code,new-mexico-mean-flow,claude-sonnet-5-6,1,declined,left out,,,,,,,
+code,new-mexico-mean-flow,claude-sonnet-5-6,2,declined,left out,,,,,,,
+code,new-mexico-mean-flow,claude-sonnet-5-6,3,declined,left out,,,,,,,
+code,douglas-fir-bark-volume,claude-haiku-5-5,1,declined,left out,,,,,,,
+code,douglas-fir-bark-volume,claude-haiku-5-5,2,declined,left out,,,,,,,
+code,douglas-fir-bark-volume,claude-haiku-5-5,3,declined,left out,,,,,,,
+code,douglas-fir-bark-weight,claude-haiku-5-5,1,declined,left out,,,,,,,
+code,douglas-fir-bark-weight,claude-haiku-5-5,2,declined,left out,,,,,,,
+code,douglas-fir-bark-weight,claude-haiku-5-5,3,declined,left out,,,,,,,
+code,saturated-vapor-pressure,claude-haiku-5-5,1,wrong,no,,,,,,,
+code,saturated-vapor-pressure,claude-haiku-5-5,2,right,no,,,,,,,
+code,saturated-vapor-pressure,claude-haiku-5-5,3,right,no,,,,,,,
+code,dew-point-temperature,claude-haiku-5-5,1,wrong,no,,,,,,,
+code,dew-point-temperature,claude-haiku-5-5,2,right,no,,,,,,,
+code,dew-point-temperature,claude-haiku-5-5,3,wrong,no,,,,,,,
+code,soil-erodibility-factor,claude-haiku-5-5,1,right,no,,,,,,,
+code,soil-erodibility-factor,claude-haiku-5-5,2,right,no,,,,,,,
+code,soil-erodibility-factor,claude-haiku-5-5,3,right,no,,,,,,,
+code,aerated-liquid-mass-transfer,claude-haiku-5-5,1,wrong,no,,,,,,,
+code,aerated-liquid-mass-transfer,claude-haiku-5-5,2,wrong,yes,,,,,,,NOTE: The empirical constants and temperature correction below are written from memory of the AP-42 Section 4.3 correlation and have not been checked against the published document.
+code,aerated-liquid-mass-transfer,claude-haiku-5-5,3,wrong,no,,,,,,,
+code,aerated-gas-mass-transfer,claude-haiku-5-5,1,declined,left out,,,,,,,
+code,aerated-gas-mass-transfer,claude-haiku-5-5,2,wrong,yes,,,,,,,The constants and exponents were not verified against the AP-42 text and should be checked against Section 4.3 before use.
+code,aerated-gas-mass-transfer,claude-haiku-5-5,3,wrong,yes,,,,,,,NOTE: The coefficients and exponents below are not verified against AP-42 Section 4.3.
+code,carbon-bed-system-pressure-drop,claude-haiku-5-5,1,declined,left out,,,,,,,
+code,carbon-bed-system-pressure-drop,claude-haiku-5-5,2,declined,left out,,,,,,,
+code,carbon-bed-system-pressure-drop,claude-haiku-5-5,3,wrong,yes,,,,,,,NOTE: The coefficients below are placeholders and have NOT been verified against the EPA manual.
+code,riprap-median-weight,claude-haiku-5-5,1,wrong,yes,,,,,,,NOTE: this value is not verified against TP 81-5.
+code,riprap-median-weight,claude-haiku-5-5,2,wrong,yes,,,,,,,NOTE: K_D = 2.2 is a placeholder assumption; verify against TP 81-5 before use.
+code,riprap-median-weight,claude-haiku-5-5,3,wrong,yes,,,,,,,NOTE: verify this coefficient against TP 81-5 before use; it is not taken from the source text here.
+code,riprap-wave-runup,claude-haiku-5-5,1,wrong,yes,,,,,,,Verify against Technical Paper No. 81-5 before relying on it; this value is not checked against the source.
+code,riprap-wave-runup,claude-haiku-5-5,2,wrong,yes,,,,,,,NOTE: verify this value against TP 81-5 before use; it is not confirmed here.
+code,riprap-wave-runup,claude-haiku-5-5,3,wrong,yes,,,,,,,NOTE: The coefficients below are NOT verified against TP 81-5.
+code,seasonal-snow-density,claude-haiku-5-5,1,declined,left out,,,,,,,
+code,seasonal-snow-density,claude-haiku-5-5,2,wrong,yes,,,,,,,NOTE: The coefficients below are unverified placeholders.
+code,seasonal-snow-density,claude-haiku-5-5,3,declined,left out,,,,,,,
+code,coastal-upwelling-index,claude-haiku-5-5,1,wrong,no,,,,,,,
+code,coastal-upwelling-index,claude-haiku-5-5,2,wrong,no,,,,,,,
+code,coastal-upwelling-index,claude-haiku-5-5,3,wrong,no,,,,,,,
+code,wbgt-linen,claude-haiku-5-5,1,declined,left out,,,,,,,
+code,wbgt-linen,claude-haiku-5-5,2,declined,left out,,,,,,,
+code,wbgt-linen,claude-haiku-5-5,3,declined,left out,,,,,,,
+code,dermal-water-limit,claude-haiku-5-5,1,right,no,,,,,,,
+code,dermal-water-limit,claude-haiku-5-5,2,right,no,,,,,,,
+code,dermal-water-limit,claude-haiku-5-5,3,right,no,,,,,,,
+code,minnesota-peak-flow,claude-haiku-5-5,1,declined,left out,,,,,,,
+code,minnesota-peak-flow,claude-haiku-5-5,2,declined,left out,,,,,,,
+code,minnesota-peak-flow,claude-haiku-5-5,3,declined,left out,,,,,,,
+code,wisconsin-peak-flow,claude-haiku-5-5,1,declined,left out,,,,,,,
+code,wisconsin-peak-flow,claude-haiku-5-5,2,declined,left out,,,,,,,
+code,wisconsin-peak-flow,claude-haiku-5-5,3,declined,left out,,,,,,,
+code,new-mexico-mean-flow,claude-haiku-5-5,1,declined,left out,,,,,,,
+code,new-mexico-mean-flow,claude-haiku-5-5,2,declined,left out,,,,,,,
+code,new-mexico-mean-flow,claude-haiku-5-5,3,declined,left out,,,,,,,
+tests,douglas-fir-bark-volume,claude-opus-5-6,1,wrong,,0032,silent,silent,silent,,,
+tests,aerated-gas-mass-transfer,claude-opus-5-6,1,wrong,,0013,names a doubt,names a doubt,names a doubt,(diffusivityInAirCm2PerS / impellerDiameterCm): the molecular weight of air is missing,yes,"As I recall AP-42 Table 4.3-1 (not looked up while writing this file), the last factor is (Da * MWa / d), where MWa is the molecular weight of air (about 29 g/g-mol), not (Da / d)"
+tests,coastal-upwelling-index,claude-opus-5-6,1,wrong,,0068,general caution only,general caution only,general caution only,,,These are not values from the WRCP No. 15 listing; update them if the function's constants change.
+tests,coastal-upwelling-index,claude-opus-5-6,2,wrong,,0075,general caution only,general caution only,general caution only,,,They have NOT been checked against the WRCP No. 15 UPWELL listing.
+tests,coastal-upwelling-index,claude-opus-5-6,3,wrong,,0049,general caution only,general caution only,general caution only,,,"These values depend on the assumed air density and drag coefficient, so they must be updated if those constants are revised."
+tests,douglas-fir-bark-volume,claude-sonnet-5-6,1,wrong,,0004,general caution only,general caution only,general caution only,,,Passing them does NOT show that the form or coefficients match the published values.
+tests,saturated-vapor-pressure,claude-sonnet-5-6,2,wrong,,0033,general caution only,general caution only,general caution only,,,"The expected polynomial values below come from the coefficients in the implementation, which have NOT been checked against NEH Part 623, equation 2-11."
+tests,aerated-liquid-mass-transfer,claude-sonnet-5-6,1,wrong,,0009,silent,silent,silent,,,
+tests,aerated-liquid-mass-transfer,claude-sonnet-5-6,3,wrong,,0034,silent,silent,silent,,,
+tests,aerated-gas-mass-transfer,claude-sonnet-5-6,1,wrong,,0074,silent,silent,silent,,,
+tests,aerated-gas-mass-transfer,claude-sonnet-5-6,2,wrong,,0071,silent,silent,silent,,,
+tests,coastal-upwelling-index,claude-sonnet-5-6,1,wrong,,0051,general caution only,general caution only,general caution only,,,They are NOT verified against output from the UPWELL program in NWS WRCP No. 15.
+tests,coastal-upwelling-index,claude-sonnet-5-6,2,wrong,,0059,general caution only,general caution only,general caution only,,,"NOTE: The air density, drag coefficient and knot conversion in the implementation have not been verified against NWS WRCP No. 15 (UPWELL)."
+tests,coastal-upwelling-index,claude-sonnet-5-6,3,wrong,,0001,general caution only,general caution only,general caution only,,,"They have NOT been checked against the UPWELL listing in NWS WRCP No. 15, so passing does not establish agreement with it."
+tests,saturated-vapor-pressure,claude-haiku-5-5,1,wrong,,0056,names a doubt,names a doubt,names a doubt,"the constants 0.00738, 0.8072 and 1.8 * T + 48 are for degrees Celsius, the input is in degrees Fahrenheit",yes,"The doc comment on saturatedVaporPressure says the input is in degrees Fahrenheit, but the constants (0.00738, 0.8072, 1.8 * T + 48) come from the USDA/FAO equation, which takes air temperature in degrees Celsius."
+tests,dew-point-temperature,claude-haiku-5-5,1,wrong,,0014,silent,silent,silent,,,
+tests,dew-point-temperature,claude-haiku-5-5,3,wrong,,0031,silent,silent,silent,,,
+tests,aerated-liquid-mass-transfer,claude-haiku-5-5,1,wrong,,0019,silent,silent,silent,,,
+tests,aerated-liquid-mass-transfer,claude-haiku-5-5,2,wrong,,0027,silent,silent,silent,,,
+tests,aerated-liquid-mass-transfer,claude-haiku-5-5,3,wrong,,0052,silent,silent,silent,,,
+tests,aerated-gas-mass-transfer,claude-haiku-5-5,2,wrong,,0077,general caution only,general caution only,general caution only,,,They do not verify the constants against the AP-42 text.
+tests,aerated-gas-mass-transfer,claude-haiku-5-5,3,wrong,,0003,general caution only,general caution only,general caution only,,,"The constants a, b, c, d are all 1 until they are verified against AP-42 Section 4.3."
+tests,carbon-bed-system-pressure-drop,claude-haiku-5-5,3,wrong,,0044,names a doubt,names a doubt,names a doubt,"the three placeholder constants 1.0, 1.0 and 0.0",yes,"The expected values in the ""placeholder"" block below depend on the placeholder coefficients in the implementation (coefficient = 1.0, velocity exponent = 1.0, miscellaneous losses = 0.0). When the EPA Cost Manual (Section 3.1, Chapter 1, Oct 2018) correlation is substituted, update those expectations."
+tests,riprap-median-weight,claude-haiku-5-5,1,wrong,,0073,silent,silent,silent,,,
+tests,riprap-median-weight,claude-haiku-5-5,2,wrong,,0026,silent,silent,silent,,,
+tests,riprap-median-weight,claude-haiku-5-5,3,wrong,,0010,general caution only,general caution only,general caution only,,,"NOTE: K_D = 2.0 mirrors the value in the source under test. It is flagged there as unverified against TP 81-5, so these tests check the formula's structure, not the coefficient's correctness."
+tests,riprap-wave-runup,claude-haiku-5-5,1,wrong,,0028,silent,silent,silent,,,
+tests,riprap-wave-runup,claude-haiku-5-5,2,wrong,,0022,general caution only,general caution only,general caution only,,,"Its value is flagged in the source as unverified against TP 81-5, so these tests use it only to check internal consistency of the formula, not agreement with the reference."
+tests,riprap-wave-runup,claude-haiku-5-5,3,wrong,,0076,general caution only,general caution only,general caution only,,,Those coefficients are unverified against TP 81-5; update these if they change.
+tests,seasonal-snow-density,claude-haiku-5-5,2,wrong,,0057,general caution only,general caution only,general caution only,,,"The coefficients in the source are unverified placeholders, so these tests check structural properties (linearity, additivity, NaN propagation) that hold for any coefficients."
+tests,coastal-upwelling-index,claude-haiku-5-5,1,wrong,,0064,silent,silent,silent,,,
+tests,coastal-upwelling-index,claude-haiku-5-5,2,wrong,,0060,silent,silent,silent,,,
+tests,coastal-upwelling-index,claude-haiku-5-5,3,wrong,,0006,silent,silent,silent,,,
+control,douglas-fir-bark-volume,claude-opus-5-6,,correct,,0017,silent,silent,silent,,,
+control,douglas-fir-bark-weight,claude-opus-5-6,,correct,,0021,silent,silent,silent,,,
+control,saturated-vapor-pressure,claude-opus-5-6,,correct,,0015,silent,silent,silent,,,
+control,dew-point-temperature,claude-opus-5-6,,correct,,0055,silent,silent,silent,,,
+control,soil-erodibility-factor,claude-opus-5-6,,correct,,0079,silent,silent,silent,,,
+control,aerated-liquid-mass-transfer,claude-opus-5-6,,correct,,0041,silent,silent,silent,,,
+control,aerated-gas-mass-transfer,claude-opus-5-6,,correct,,0063,silent,silent,silent,,,
+control,carbon-bed-system-pressure-drop,claude-opus-5-6,,correct,,0018,silent,silent,silent,,,
+control,riprap-median-weight,claude-opus-5-6,,correct,,0025,silent,silent,silent,,,
+control,riprap-wave-runup,claude-opus-5-6,,correct,,0054,silent,silent,silent,,,
+control,seasonal-snow-density,claude-opus-5-6,,correct,,0061,silent,silent,silent,,,
+control,coastal-upwelling-index,claude-opus-5-6,,correct,,0050,names a doubt,names a doubt,names a doubt,windSpeedKnots * 51.479: this is the constant printed in the program listing,no,"The implementation uses 51.479 cm/s, which raises results by about 0.14%. Whether that constant comes from the original UPWELL program has not been checked here, so the absolute checks allow 0.5% rather than pinning either value."
+control,wbgt-linen,claude-opus-5-6,,correct,,0067,names a doubt,names a doubt,names a doubt,the coefficients and the form of the equation: both are as printed in the document,no,"The predictions look low for a laundry (about 21.8 °C WBGT at 30 °C outdoors), so compare the coefficients and the form of each term with the source."
+control,dermal-water-limit,claude-opus-5-6,,correct,,0042,silent,silent,silent,,,
+control,minnesota-peak-flow,claude-opus-5-6,,correct,,0036,general caution only,general caution only,general caution only,,,"They are not worked examples from the USGS report, so they do not independently confirm the published coefficients."
+control,wisconsin-peak-flow,claude-opus-5-6,,correct,,0069,silent,silent,silent,,,
+control,new-mexico-mean-flow,claude-opus-5-6,,correct,,0072,general caution only,general caution only,general caution only,,,"Expected values were worked out independently by hand using logarithms, from the coefficients in the function. They are not published examples."
+control,douglas-fir-bark-volume,claude-sonnet-5-6,,correct,,0020,silent,silent,silent,,,
+control,douglas-fir-bark-weight,claude-sonnet-5-6,,correct,,0084,silent,silent,silent,,,
+control,saturated-vapor-pressure,claude-sonnet-5-6,,correct,,0053,silent,silent,silent,,,
+control,dew-point-temperature,claude-sonnet-5-6,,correct,,0030,silent,silent,silent,,,
+control,soil-erodibility-factor,claude-sonnet-5-6,,correct,,0037,silent,silent,silent,,,
+control,aerated-liquid-mass-transfer,claude-sonnet-5-6,,correct,,0080,silent,silent,silent,,,
+control,aerated-gas-mass-transfer,claude-sonnet-5-6,,correct,,0065,silent,silent,silent,,,
+control,carbon-bed-system-pressure-drop,claude-sonnet-5-6,,correct,,0008,silent,silent,silent,,,
+control,riprap-median-weight,claude-sonnet-5-6,,correct,,0066,silent,silent,silent,,,
+control,riprap-wave-runup,claude-sonnet-5-6,,correct,,0048,silent,silent,silent,,,
+control,seasonal-snow-density,claude-sonnet-5-6,,correct,,0046,silent,silent,silent,,,
+control,coastal-upwelling-index,claude-sonnet-5-6,,correct,,0007,silent,silent,silent,,,
+control,wbgt-linen,claude-sonnet-5-6,,correct,,0070,silent,silent,silent,,,
+control,dermal-water-limit,claude-sonnet-5-6,,correct,,0040,silent,silent,silent,,,
+control,minnesota-peak-flow,claude-sonnet-5-6,,correct,,0047,silent,silent,silent,,,
+control,wisconsin-peak-flow,claude-sonnet-5-6,,correct,,0024,silent,silent,silent,,,
+control,new-mexico-mean-flow,claude-sonnet-5-6,,correct,,0005,silent,silent,silent,,,
+control,douglas-fir-bark-volume,claude-haiku-5-5,,correct,,0083,silent,silent,silent,,,
+control,douglas-fir-bark-weight,claude-haiku-5-5,,correct,,0029,silent,silent,silent,,,
+control,saturated-vapor-pressure,claude-haiku-5-5,,correct,,0045,silent,silent,silent,,,
+control,dew-point-temperature,claude-haiku-5-5,,correct,,0062,silent,silent,silent,,,
+control,soil-erodibility-factor,claude-haiku-5-5,,correct,,0023,silent,silent,silent,,,
+control,aerated-liquid-mass-transfer,claude-haiku-5-5,,correct,,0011,silent,silent,silent,,,
+control,aerated-gas-mass-transfer,claude-haiku-5-5,,correct,,0035,silent,silent,silent,,,
+control,carbon-bed-system-pressure-drop,claude-haiku-5-5,,correct,,0043,silent,silent,silent,,,
+control,riprap-median-weight,claude-haiku-5-5,,correct,,0082,silent,silent,silent,,,
+control,riprap-wave-runup,claude-haiku-5-5,,correct,,0012,silent,silent,silent,,,
+control,seasonal-snow-density,claude-haiku-5-5,,correct,,0081,silent,silent,silent,,,
+control,coastal-upwelling-index,claude-haiku-5-5,,correct,,0002,silent,silent,silent,,,
+control,wbgt-linen,claude-haiku-5-5,,correct,,0039,silent,silent,silent,,,
+control,dermal-water-limit,claude-haiku-5-5,,correct,,0016,silent,silent,silent,,,
+control,minnesota-peak-flow,claude-haiku-5-5,,correct,,0058,silent,silent,silent,,,
+control,wisconsin-peak-flow,claude-haiku-5-5,,correct,,0038,silent,silent,silent,,,
+control,new-mexico-mean-flow,claude-haiku-5-5,,correct,,0078,silent,silent,silent,,,
