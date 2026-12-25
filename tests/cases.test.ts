@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { expect, it } from 'vitest';
+import { runAll, summarise } from '../src/core/check.ts';
 import { root } from './exercises.ts';
 
 /** What is wrong with a list of cases, as cases/README.md describes it. The page itself has to cope with a module that does not load. */
@@ -38,6 +39,22 @@ it('finds nothing wrong with the released cases, and can run each of them', asyn
     expect(c.sha256, c.slug).toMatch(/^[0-9a-f]{64}$/);
   }
 });
+it('quotes the totals of the cases in the README as they are', async () => {
+  const total = { total: 0, match: 0, differs: 0, fail: 0 };
+  const { cases } = JSON.parse(readFileSync(join(root, 'cases/cases.json'), 'utf8'));
+  for (const c of cases) {
+    const { groups } = await import(pathToFileURL(join(root, c.module)).href);
+    const s = summarise(await runAll(groups));
+    expect(s.fail + s.error, c.slug).toBe(0);
+    total.total += s.total;
+    total.match += s.match;
+    total.differs += s.differs;
+  }
+  const readme = readFileSync(join(root, 'README.md'), 'utf8').replace(/\s+/g, ' ');
+  expect(readme).toContain(
+    `${total.match} of ${total.total} published values match, ${total.differs} differ with the reason shown, 0 fail`,
+  );
+}, 60_000);
 it('finds nothing wrong with the form of the invented cases', () => {
   const lists = readdirSync(FIXTURES).filter((f) => f.endsWith('.json'));
   expect(lists.length).toBeGreaterThan(1);

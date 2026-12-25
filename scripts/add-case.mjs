@@ -1,6 +1,7 @@
 // Adds another tool to the Cases page, or brings it up to date.
-//   node scripts/add-case.mjs ../its-folder --line "One sentence on what it does."
-// Copies its built list, lib/proof.js, after checking that a browser can run it and that nothing in it fails.
+//   node scripts/add-case.mjs ../its-folder --line "One sentence on what it does." [--site https://its.address]
+// Without --site the address is taken to be https://NAME.vercel.app.
+// Copies its built list (lib/known-answers.js if there is one, otherwise lib/proof.js) after checking that a browser can run it and that nothing in it fails.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -14,26 +15,37 @@ const stop = (why) => {
   console.error(why);
   process.exit(1);
 };
-const at = process.argv.indexOf('--line');
+const option = (name) => {
+  const at = process.argv.indexOf(name);
+  return at > 0 ? process.argv[at + 1] : undefined;
+};
 const [folder] = process.argv.slice(2);
-const line = at > 0 ? process.argv[at + 1] : undefined;
+const line = option('--line');
+const site = option('--site');
 if (!folder || folder.startsWith('--') || !line)
-  stop('Usage: node scripts/add-case.mjs ../its-folder --line "One sentence on what it does."');
+  stop(
+    'Usage: node scripts/add-case.mjs ../its-folder --line "One sentence on what it does." [--site ADDRESS]',
+  );
+if (site !== undefined && !/^https:\/\/[^\s]+$/.test(site))
+  stop('--site needs an address that starts with https://.');
 
 const project = resolve(folder);
 const read = (file) => readFileSync(join(project, file), 'utf8');
-if (!existsSync(join(project, 'lib/proof.js')))
-  stop(`${folder} has no lib/proof.js. Build it first: npm run build`);
+// A project whose own list needs something extra offers a copy in the shared format under the first name.
+const built = ['lib/known-answers.js', 'lib/proof.js'].find((file) => existsSync(join(project, file)));
+if (!built) stop(`${folder} has no lib/proof.js. Build it first: npm run build`);
 const about = JSON.parse(read('package.json'));
-const code = read('lib/proof.js');
+const code = read(built);
 const slug = about.name;
 if (!/^[a-z0-9-]+$/.test(slug)) stop(`"${slug}" cannot be used in an address.`);
-if (/(from\s*|import\s*\(?\s*)["']node:/.test(code))
-  stop('lib/proof.js needs Node, so a browser cannot run it.');
+if (/(from\s*|import\s*\(?\s*)["']node:/.test(code)) stop(`${built} needs Node, so a browser cannot run it.`);
 
-const { groups } = await import(pathToFileURL(join(project, 'lib/proof.js')).href);
+const outside = /^\s*(?:import|export)\b[^;]*?\bfrom\s*["']([^."'/][^"']*)["']/m.exec(code)?.[1];
+if (outside) stop(`${built} needs the package ${outside}, which a browser cannot fetch. Bundle it.`);
+
+const { groups } = await import(pathToFileURL(join(project, built)).href);
 if (!Array.isArray(groups) || groups.every((g) => g.checks.length === 0))
-  stop('lib/proof.js holds no known answers.');
+  stop(`${built} holds no known answers.`);
 const result = summarise(await runAll(groups));
 if (result.fail + result.error > 0) stop(`${result.fail + result.error} of its ${result.total} checks fail.`);
 
@@ -51,7 +63,7 @@ const entry = {
   slug,
   name,
   line,
-  site: `https://${slug}.vercel.app`,
+  site: site ?? `https://${slug}.vercel.app`,
   repo,
   module: `cases/${slug}/proof.js`,
   commit: git('rev-parse', 'HEAD'),

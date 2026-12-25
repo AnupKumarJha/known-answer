@@ -114,6 +114,12 @@ A third part is under way, in which nothing is planted and one model writes both
 So the AI's tests are not useless, and they are not a source. The [Study page](https://known-answer.vercel.app/study) has every reply, what to
 hold against these numbers, and the plan for measuring nine whole projects.
 
+## Eight other tools, held to their answers
+
+The [Cases page](https://known-answer.vercel.app/cases) runs the lists of eight other open-source tools by the same author, in your browser: 915 of 979
+published values match, 64 differ with the reason shown, 0 fail. They cover heat-at-work law, disaster alerts, arsenic in wells, child nutrition
+surveys, fertiliser, subtraction mistakes, an old script of Bihar and hidden libraries in software packages.
+
 ## What it cannot tell you
 
 - Agreement with a source shows that you copied it faithfully. It does not show that the formula fits your case, or that the source is right.

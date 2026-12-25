@@ -201,8 +201,8 @@ mount(
     <h1 class="page-title">Other tools, and the answers they are held to</h1>
     <p class="lead">
       {cases.length === 0
-        ? 'Known Answer was made together with nine other tools, by the same author and the same AI, in December 2026. Each keeps its own list of published values, in one shared format, so that anybody can run any of them.'
-        : 'These tools were made by the same author and the same AI as this one, in December 2026. Each keeps its own list of published values, in one shared format. Run any of them here: the list and the code are theirs, and the rule that decides whether an answer agrees is ours.'}
+        ? 'Known Answer was made together with nine other tools, by one author with AI coding assistants, in December 2026. Each keeps its own list of published values, in one shared format, so that anybody can run any of them.'
+        : 'These tools were made by the author of this one, with AI coding assistants, in December 2026. Their pages say which. Each keeps its own list of published values, in one shared format. Run any of them here: the list and the code are theirs, and the rule that decides whether an answer agrees is ours.'}
     </p>
     <aside class="margin">
       <p>
