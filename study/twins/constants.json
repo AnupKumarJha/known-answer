@@ -1,0 +1,58 @@
+{
+ "douglas-fir-bark-volume": [
+  { "literal": "0.000031886237", "in": "return 0.000031886237 *" },
+  { "literal": "1.21260513951", "in": "** 1.21260513951" },
+  { "literal": "1.978577263767", "in": "** 1.978577263767" }
+ ],
+ "aerated-gas-mass-transfer": [
+  { "literal": "1.35e-7", "in": "= 1.35e-7 *" },
+  { "literal": "1.42", "in": "** 1.42" },
+  { "literal": "0.4", "in": "** 0.4;" },
+  { "literal": "29", "in": "= 29;" },
+  { "literal": "0.5", "in": "** 0.5 *" },
+  { "literal": "-0.21", "in": "** -0.21" }
+ ],
+ "coastal-upwelling-index": [
+  { "literal": "51.479", "in": "* 51.479;" },
+  { "literal": "0.00122", "in": "= 0.00122 *" },
+  { "literal": "0.0013", "in": "* 0.0013 *" },
+  { "literal": "0.000072921", "in": "* 0.000072921 *" }
+ ],
+ "saturated-vapor-pressure": [
+  { "literal": "164.8", "in": "((164.8 +" },
+  { "literal": "157", "in": "/ 157)" },
+  { "literal": "8", "in": "** 8;" }
+ ],
+ "aerated-liquid-mass-transfer": [
+  { "literal": "8.22e-9", "in": "= 8.22e-9 *" },
+  { "literal": "1.024", "in": "* 1.024 **" },
+  { "literal": "18", "in": "waterMolecularWeight = 18;" },
+  { "literal": "2.4e-5", "in": "= 2.4e-5;" },
+  { "literal": "0.5", "in": "** 0.5;" }
+ ],
+ "dew-point-temperature": [
+  { "literal": "157", "in": "return 157 *" },
+  { "literal": "0.125", "in": "** 0.125 " },
+  { "literal": "164.8", "in": "- 164.8;" }
+ ],
+ "carbon-bed-system-pressure-drop": [
+  { "literal": "0.03679", "in": "= 0.03679 *" },
+  { "literal": "1.107e-4", "in": "+ 1.107e-4 *" },
+  { "literal": "1", "in": "bedDropPerFoot + 1;" }
+ ],
+ "riprap-median-weight": [
+  { "literal": "1.45", "in": "= 1.45 *" },
+  { "literal": "1 / 6", "in": "cotSlope, 1 / 6)" },
+  { "literal": "3", "in": "Math.pow(size, 3)" }
+ ],
+ "riprap-wave-runup": [
+  { "literal": "9.8", "in": "(9.8 *" },
+  { "literal": "0.956", "in": "* 0.956)" },
+  { "literal": "0.398", "in": "(0.398 +" }
+ ],
+ "seasonal-snow-density": [
+  { "literal": "0.152", "in": "return 0.152 -" },
+  { "literal": "0.0031", "in": "- 0.0031 *" },
+  { "literal": "0.019", "in": "+ 0.019 *" }
+ ]
+}
