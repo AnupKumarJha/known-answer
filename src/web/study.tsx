@@ -18,6 +18,17 @@ const obscureConstants = constants.filter((c) => c.set === 'obscure');
 const sum = (key: 'planted' | 'tests' | 'printed') => afterCorrect.reduce((n, r) => n + r[key], 0);
 const third = papers.sharedAuthor;
 
+/** The third part, added up over its models: functions the models got wrong, and how many of those their own tests noticed. */
+type Count = { count: number };
+type Arm = { code: { wrong: Count }; own_tests_on_wrong_code: { noticed: Count; all_green: Count } };
+const arms = Object.values((third?.results as { models?: Record<string, Arm> } | undefined)?.models ?? {});
+const own = {
+  wrong: arms.reduce((n, a) => n + a.code.wrong.count, 0),
+  noticed: arms.reduce((n, a) => n + a.own_tests_on_wrong_code.noticed.count, 0),
+  green: arms.reduce((n, a) => n + a.own_tests_on_wrong_code.all_green.count, 0),
+};
+const planted = { all: cases.length, noticed: cases.length - missedCases.length };
+
 function SharedAuthor() {
   if (third)
     return (
@@ -56,9 +67,16 @@ mount(
   <div class="page with-margin">
     <h1 class="page-title">Do an AI’s own tests notice its mistakes?</h1>
     <p class="lead">
-      Often, yes. For a formula that a model knows by heart, its tests are a good alarm. For a formula it does
-      not know, a plausible slip can get locked in, and every test stays green. This is what we have measured,
-      with every reply to read.
+      Mostly, when we planted the mistake in a correct formula: {planted.noticed} of {planted.all}.
+      {own.wrong > 0 && (
+        <>
+          {' '}
+          Hardly ever, so far, when the model had made it itself: {own.noticed} of {own.wrong}, and on{' '}
+          {own.green} of those every test passed. The two numbers do not compare like with like, so take the
+          gap as a question.
+        </>
+      )}{' '}
+      Every reply is here to read.
     </p>
     <aside class="margin">
       <p>
@@ -138,9 +156,16 @@ mount(
     <section class="group">
       <h2>What to hold against these numbers</h2>
       <ol class="plain-list">
+        {own.wrong > 0 && (
+          <li>
+            The planted mistakes and the models’ own are not in the same formulas, not from the same models
+            and not of the same size: many of the models’ own are tiny. Whether a model is blinder to its own
+            mistakes can only be seen with both kinds in the same formulas. We have not done that yet.
+          </li>
+        )}
         <li>
-          They were first scored with small scripts and Vitest, before this tool existed. The tool’s own test
-          suite now reproduces the table from the stored replies.
+          The planted cases were first scored with small scripts and Vitest, before this tool existed. The
+          tool’s own test suite now reproduces the table from the stored replies.
         </li>
         <li>
           The model saw TypeScript, could not open the report or run its tests, and got one attempt. So this
@@ -170,6 +195,43 @@ mount(
         The {missedCases.length} misses are not a verdict on AI-written tests, or on this model. They show
         that a green run and a right number are two different things.
       </p>
+    </section>
+
+    <section class="group">
+      <h2>What others have found</h2>
+      <p>
+        We are not the first to ask. We read these on 25 December 2026, after our own runs. They use general
+        programs and engineering code; here the formulas are published, so a printed answer says who is right.
+      </p>
+      <ul class="plain-list">
+        <li>
+          <a href="https://arxiv.org/abs/2607.05139">Konstantinou, Tambon and Papadakis, 2026</a>: nearest to
+          our third part. Tests that five models wrote after their own faulty code found 14% of the faults;
+          tests written without seeing it found 25%.
+        </li>
+        <li>
+          <a href="https://arxiv.org/abs/2611.21176">Hamdi, Shor and Lejeune, 2026</a>: finite element code.
+          Of 249 wrong programs that AI agents had submitted, the tests shared an error with the code in
+          28.5%, as judged by language models.
+        </li>
+        <li>
+          <a href="https://arxiv.org/abs/2409.09464">Huang and others, 2024</a>: models that are shown wrong
+          code write worse tests than models that are shown correct code. They also found models “less likely
+          to be misguided by the code they generate by themselves”, which speaks against our gap.
+        </li>
+        <li>
+          <a href="https://arxiv.org/abs/2412.14137">Mathews and Nagappan, 2024</a>: of three test-writing
+          tools that were given students’ wrong programs, two kept tests that accept the mistake and threw out
+          tests that would have shown it.
+        </li>
+        <li>
+          <a href="https://homes.cs.washington.edu/~mernst/pubs/mutation-effectiveness-fse2014-abstract.html">
+            Just and others, 2014
+          </a>
+          : in five Java projects, tests that notice more planted mistakes also find more real faults. Whether
+          that holds when one model writes both the code and the tests is the open question here.
+        </li>
+      </ul>
     </section>
 
     {papers.plan && (

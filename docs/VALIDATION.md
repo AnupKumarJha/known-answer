@@ -206,3 +206,18 @@ Planting mistakes to judge tests is an old idea, called mutation testing. [Stryk
 lists no kind for numbers. For the scientific side see Hook and Kelly 2009, *Mutation Sensitivity Testing*, Computing in Science and Engineering 11(6),
 [10.1109/MCSE.2009.200](https://doi.org/10.1109/MCSE.2009.200), and Hatton and Roberts 1994, *How accurate is scientific software?*, IEEE Transactions on Software
 Engineering 20(10):785-797, [10.1109/32.328993](https://doi.org/10.1109/32.328993). We have seen only the abstracts of these two.
+
+Others asked before us whether a language model's tests notice wrong code. We read their papers on 25 December 2026, after our own runs.
+
+- Konstantinou, Tambon and Papadakis 2026, *On the risk of coding before testing*, [arXiv:2607.05139](https://arxiv.org/abs/2607.05139). The nearest to our third part, with general
+  programs: tests written after a model's own faulty code found 14% of the faults, tests written without seeing it 25%.
+- Hamdi, Shor and Lejeune 2026, *Scientific Coding with Large Language Models: Evidence from Finite Element Analysis*, [arXiv:2611.21176](https://arxiv.org/abs/2611.21176). In 28.5% of
+  249 wrong submissions the tests shared an error with the code; language models gave these labels.
+- Huang and others 2024, *Measuring the Influence of Incorrect Code on Test Generation*, [arXiv:2409.09464](https://arxiv.org/abs/2409.09464). Wrong code in the prompt makes the tests
+  worse. They also found models "less likely to be misguided by the code they generate by themselves", which speaks against the gap between our parts.
+- Mathews and Nagappan 2024, *Design choices made by LLM-based test generators prevent them from finding bugs*, [arXiv:2412.14137](https://arxiv.org/abs/2412.14137).
+  Of three tools given students' wrong programs, two kept tests that accept the mistake and threw out tests that would have shown it.
+- Just and others 2014, *Are mutants a valid substitute for real faults in software testing?*, FSE 2014. In five Java projects the share of planted mistakes that a test suite notices
+  went along with the share of real faults. Whether that holds when one model writes code and tests, we do not know.
+
+The abstracts were read in full, the long papers only in part.

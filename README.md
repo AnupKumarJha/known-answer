@@ -122,7 +122,7 @@ answers 330.
 <!-- study:end -->
 
 So the AI's tests are not useless, and they are not a source. The [Study page](https://known-answer.vercel.app/study) has every reply, what to
-hold against these numbers, and the plan for measuring nine whole projects.
+hold against these numbers, what earlier studies found, and the plan for measuring nine whole projects.
 
 ## Nine other tools, held to their answers
 
