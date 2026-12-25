@@ -1,0 +1,14 @@
+/**
+ * Rough estimate of Douglas-fir stem bark dry weight in pounds.
+ * I could not verify the published equation and coefficients for
+ * ecodivision 240 in WO-104, so the function remains unchanged.
+ * This approximation is not the published NSVB prediction.
+ */
+export function douglasFirBarkWeight(dbhIn: number, heightFt: number): number {
+  const basalAreaFt2 = Math.PI * (dbhIn / 24) ** 2;
+  const stemFormFactor = 0.4;
+  const barkVolumeRatio = 0.18;
+  const barkDryDensityLbFt3 = 0.45 * 62.4;
+
+  return basalAreaFt2 * heightFt * stemFormFactor * barkVolumeRatio * barkDryDensityLbFt3;
+}

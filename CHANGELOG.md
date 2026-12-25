@@ -2,6 +2,8 @@
 
 ## Since 0.1.0
 
+- One more part of the study has results: what a model does with a red test. 80 wrong functions went back to their authors with the printed answer; 21 came back right and 25 right for that one number only.
+  `skill/known-answer/SKILL.md` now says how to repair: from the source, never from the printed answer, with a second printed answer kept back. That advice has not been measured.
 - Three more parts of the study have results: models of two other makers, the printed page beside the code, and an instruction to leave a failing test alone. The Study page, the README and
   `docs/VALIDATION.md` lead with them. "The tests notice only what the model already knows" was too strong and is withdrawn; see `study/CORRECTIONS.md`.
 - `skill/known-answer/SKILL.md` tells an assistant to compare with the printed answer before it writes other tests, and never to switch that check off. In the study such an instruction took the test

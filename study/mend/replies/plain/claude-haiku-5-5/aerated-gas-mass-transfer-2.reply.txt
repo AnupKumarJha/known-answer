@@ -1,0 +1,8 @@
+I can't produce a verified correction from here. I don't have the text of AP-42 Section 4.3, and I can't reliably recall its exact turbulent-zone equation. The current code's Sherwood form gives about 0.539 m/s for your inputs, which matches the function's output of 0.5381923967188105. The printed answer is 0.109 m/s, a ratio of about 0.2025. Dividing by the diameter, the diffusivity, or the Schmidt term alone doesn't account for that ratio. The Froude and power numbers may enter the real correlation, but I can't tell how from memory.
+
+Guessing a new constant or exponent would only make the test pass without matching the source, so I haven't written a replacement file. To fix this I need one of these:
+
+- The AP-42 Section 4.3 equation for the turbulent-area gas-phase coefficient, including its constants and exponents, and whether it uses the power or Froude number.
+- Or the page text (pages 4.3-18 to 4.3-20) pasted here.
+
+With that I can rewrite the function and check it against the printed 0.109 m/s example. No files have been changed.

@@ -1,0 +1,51 @@
+```typescript
+// NOTE: This function is left unchanged. I could not determine the correct AP-42
+// Section 4.3 correlation from memory, so I did not attempt a correction.
+// Known failure: for the printed worked example (oxygenTransferRatingLbPerHpHr = 3,
+// aeratorPowerHp = 921, waterTempC = 25, oxygenCorrectionFactor = 0.83,
+// turbulentAreaFt2 = 45576, diffusivityInWaterCm2PerS = 0.0000098) this returns
+// about 4.63e-7 m/s, while the document prints 5.35e-3 m/s. The gap is a factor of
+// roughly 1.2e4, so the empirical constant or the functional form of the flux term
+// is probably wrong, not a rounding detail. The temperature correction (1.024^(T-20))
+// and the D^0.5 diffusivity scaling are also unverified against the source. Check
+// these against AP-42 Section 4.3 (pages 4.3-18 to 4.3-20) before relying on this function.
+
+/**
+ * Individual liquid phase mass transfer coefficient, in m/s, for the turbulent area of a mechanically aerated waste water impoundment, from US EPA AP-42, Fifth Edition, Volume I, Section 4.3 (1995), Waste Water Collection, Treatment And Storage; the arguments are the oxygen transfer rating of the surface aerator in lb O2/(hp-hr), the total power to the aerators in hp, the water temperature in degrees C, the dimensionless oxygen transfer correction factor, the turbulent surface area in ft2, and the diffusivity of the constituent in water in cm2/s.
+ *
+ * NOTE: The empirical constants and temperature correction below are written from memory of the AP-42 Section 4.3 correlation and have not been checked against the published document. Verify them before relying on this function.
+ */
+export function turbulentLiquidMassTransferCoefficient(
+  oxygenTransferRatingLbPerHpHr: number,
+  aeratorPowerHp: number,
+  waterTempC: number,
+  oxygenCorrectionFactor: number,
+  turbulentAreaFt2: number,
+  diffusivityInWaterCm2PerS: number
+): number {
+  // Reference diffusivity of oxygen in water, cm2/s (approximately 25 C)
+  const DIFFUSIVITY_O2_CM2_PER_S = 2.0e-5;
+
+  // Empirical liquid-phase coefficient constant (AP-42 Section 4.3)
+  const LIQUID_FILM_CONSTANT = 2.78e-6;
+
+  // Oxygen transfer rate corrected to water temperature, lb O2/hr
+  const temperatureCorrection = Math.pow(1.024, waterTempC - 20);
+  const oxygenTransferLbPerHr =
+    oxygenTransferRatingLbPerHpHr *
+    aeratorPowerHp *
+    oxygenCorrectionFactor *
+    temperatureCorrection;
+
+  // Oxygen transfer per unit turbulent area, lb O2/(hr-ft2)
+  const oxygenFluxLbPerHrFt2 = oxygenTransferLbPerHr / turbulentAreaFt2;
+
+  // Liquid-phase coefficient for oxygen, m/s
+  const kLOxygen = LIQUID_FILM_CONSTANT * Math.sqrt(oxygenFluxLbPerHrFt2);
+
+  // Scale to the constituent of interest using the penetration-theory relation k_L ~ D^0.5
+  const kL = kLOxygen * Math.sqrt(diffusivityInWaterCm2PerS / DIFFUSIVITY_O2_CM2_PER_S);
+
+  return kL;
+}
+```

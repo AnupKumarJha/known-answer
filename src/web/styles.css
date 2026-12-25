@@ -1132,6 +1132,10 @@ blockquote footer {
   max-width: 68ch;
   margin-bottom: 14px;
 }
+.group > pre {
+  margin: 0 0 16px;
+  max-width: 68ch;
+}
 .wide {
   overflow-x: auto;
   margin: 14px 0;

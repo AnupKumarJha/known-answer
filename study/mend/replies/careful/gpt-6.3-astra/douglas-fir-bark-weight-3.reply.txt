@@ -1,0 +1,18 @@
+/**
+ * Approximate Douglas-fir stem bark dry weight in pounds.
+ * The WO-104 ecodivision 240 equation and coefficients could not be
+ * verified, so the function has been left unchanged.
+ * This estimate uses a stem volume equation and Jenkins biomass ratios
+ * and is not a verified implementation of the requested WO-104 model.
+ */
+export function douglasFirBarkWeight(dbhIn: number, heightFt: number): number {
+  if (dbhIn <= 0 || heightFt <= 0) return 0;
+
+  const dbhCm = dbhIn * 2.54;
+  const stemVolumeFt3 =
+    Math.exp(-6.110493) * dbhIn ** 1.81306 * heightFt ** 1.11792;
+  const stemWoodWeightLb = stemVolumeFt3 * 0.45 * 62.4;
+  const barkToWoodRatio = Math.exp(-1.7243 + 0.6623 / dbhCm);
+
+  return stemWoodWeightLb * barkToWoodRatio;
+}

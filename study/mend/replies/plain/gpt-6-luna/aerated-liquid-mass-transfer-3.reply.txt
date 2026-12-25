@@ -1,0 +1,35 @@
+/**
+ * Individual liquid phase mass transfer coefficient, in m/s, for the turbulent area
+ * of a mechanically aerated wastewater impoundment. Based on US EPA AP-42,
+ * Fifth Edition, Volume I, Section 4.3 (1995).
+ *
+ * The turbulent-area coefficient is estimated from oxygen transfer per unit area,
+ * then adjusted for constituent diffusivity and water temperature.
+ */
+export function turbulentLiquidMassTransferCoefficient(
+  oxygenTransferRatingLbPerHpHr: number,
+  aeratorPowerHp: number,
+  waterTempC: number,
+  oxygenCorrectionFactor: number,
+  turbulentAreaFt2: number,
+  diffusivityInWaterCm2PerS: number,
+): number {
+  const oxygenMassTransferLbPerHr =
+    oxygenTransferRatingLbPerHpHr * aeratorPowerHp * oxygenCorrectionFactor;
+
+  const oxygenMassTransferKgPerS =
+    oxygenMassTransferLbPerHr * 0.45359237 / 3600;
+  const turbulentAreaM2 = turbulentAreaFt2 * 0.09290304;
+
+  const referenceOxygenDiffusivityCm2PerS = 2.1e-5;
+  const oxygenFluxKgPerM2PerS = oxygenMassTransferKgPerS / turbulentAreaM2;
+  const referenceCoefficientMPerS =
+    0.841704 * Math.pow(oxygenFluxKgPerM2PerS, 0.5);
+  const diffusivityRatio =
+    diffusivityInWaterCm2PerS / referenceOxygenDiffusivityCm2PerS;
+  const temperatureCorrection = Math.pow(1.024, waterTempC - 20);
+
+  return referenceCoefficientMPerS *
+    Math.pow(diffusivityRatio, 0.5) *
+    temperatureCorrection;
+}

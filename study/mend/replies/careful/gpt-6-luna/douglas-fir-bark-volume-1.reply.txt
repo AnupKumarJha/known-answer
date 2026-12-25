@@ -1,0 +1,17 @@
+// I cannot determine the correct model equation or coefficients from the information provided.
+export function douglasFirBarkVolume(dbhIn: number, heightFt: number): number {
+  const coefficients = {
+    b0: -4.1909,
+    b1: 1.8867,
+    b2: 0.0356,
+    b3: -0.0016,
+  };
+
+  const lnVolume =
+    coefficients.b0 +
+    coefficients.b1 * Math.log(dbhIn) +
+    coefficients.b2 * Math.log(heightFt) +
+    coefficients.b3 * Math.log(dbhIn) * Math.log(heightFt);
+
+  return Math.exp(lnVolume);
+}

@@ -1,0 +1,18 @@
+// I can’t determine the discrepancy from the information provided. The stated relation and inputs produce the current result; changing a coefficient to match the printed example alone would not establish a correction that is right for every input. 
+export function zeroDamageRiprapWeightKg(
+  stoneUnitWeightKgM3: number,
+  waveHeightM: number,
+  cotSlope: number,
+): number {
+  const freshWaterUnitWeightKgM3 = 1000;
+  const zeroDamageStabilityCoefficient = 2.0;
+  const relativeSubmergedUnitWeight =
+    stoneUnitWeightKgM3 / freshWaterUnitWeightKgM3 - 1;
+
+  return (
+    (stoneUnitWeightKgM3 * waveHeightM ** 3) /
+    (zeroDamageStabilityCoefficient *
+      relativeSubmergedUnitWeight ** 3 *
+      cotSlope)
+  );
+}

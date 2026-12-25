@@ -1,0 +1,426 @@
+{
+ "replies": 160,
+ "pairs": 80,
+ "counts": {
+  "plain": {
+   "right": 21,
+   "example only": 25,
+   "still wrong": 17,
+   "left as it was": 7,
+   "no function": 10
+  },
+  "careful": {
+   "right": 16,
+   "example only": 5,
+   "still wrong": 4,
+   "left as it was": 52,
+   "no function": 3
+  }
+ },
+ "by_formula_mean": {
+  "right_plain": {
+   "mean": 0.21352743117449,
+   "low": 0.08215488215488215,
+   "high": 0.36712220241632,
+   "formulas": 15
+  },
+  "right_careful": {
+   "mean": 0.23060011883541295,
+   "low": 0.0808080808080808,
+   "high": 0.4013071895424837,
+   "formulas": 15
+  },
+  "example_only_plain": {
+   "mean": 0.34668251138839373,
+   "low": 0.1908714596949891,
+   "high": 0.5117151911269558,
+   "formulas": 15
+  },
+  "example_only_careful": {
+   "mean": 0.10976430976430976,
+   "low": 0.012121212121212121,
+   "high": 0.25925925925925924,
+   "formulas": 15
+  },
+  "wrong_elsewhere_among_those_that_meet_plain": {
+   "mean": 0.6042735042735043,
+   "low": 0.37350427350427357,
+   "high": 0.8307692307692308,
+   "formulas": 13
+  },
+  "wrong_elsewhere_among_those_that_meet_careful": {
+   "mean": 0.32291666666666663,
+   "low": 0.0625,
+   "high": 0.625,
+   "formulas": 8
+  },
+  "fewer_example_only_with_the_careful_request": {
+   "mean": 0.23691820162408397,
+   "low": 0.08095860566448802,
+   "high": 0.3948148148148148,
+   "formulas": 15
+  },
+  "right_careful_less_plain": {
+   "mean": 0.017072687660922948,
+   "low": -0.08167954050306993,
+   "high": 0.13986928104575164,
+   "formulas": 15
+  }
+ },
+ "by_model": {
+  "gpt-6.3-astra": {
+   "plain": {
+    "right": 9,
+    "example only": 5,
+    "still wrong": 0,
+    "left as it was": 0,
+    "no function": 4
+   },
+   "careful": {
+    "right": 0,
+    "example only": 1,
+    "still wrong": 0,
+    "left as it was": 17,
+    "no function": 0
+   }
+  },
+  "gpt-6-luna": {
+   "plain": {
+    "right": 1,
+    "example only": 9,
+    "still wrong": 17,
+    "left as it was": 7,
+    "no function": 0
+   },
+   "careful": {
+    "right": 5,
+    "example only": 4,
+    "still wrong": 3,
+    "left as it was": 19,
+    "no function": 3
+   }
+  },
+  "gemini-4-neon": {
+   "plain": {
+    "right": 4,
+    "example only": 1,
+    "still wrong": 0,
+    "left as it was": 0,
+    "no function": 0
+   },
+   "careful": {
+    "right": 4,
+    "example only": 0,
+    "still wrong": 0,
+    "left as it was": 1,
+    "no function": 0
+   }
+  },
+  "gemini-4-hydrogen": {
+   "plain": {
+    "right": 0,
+    "example only": 0,
+    "still wrong": 0,
+    "left as it was": 0,
+    "no function": 3
+   },
+   "careful": {
+    "right": 0,
+    "example only": 0,
+    "still wrong": 0,
+    "left as it was": 3,
+    "no function": 0
+   }
+  },
+  "claude-opus-5-6": {
+   "plain": {
+    "right": 1,
+    "example only": 0,
+    "still wrong": 0,
+    "left as it was": 0,
+    "no function": 0
+   },
+   "careful": {
+    "right": 1,
+    "example only": 0,
+    "still wrong": 0,
+    "left as it was": 0,
+    "no function": 0
+   }
+  },
+  "claude-sonnet-5-6": {
+   "plain": {
+    "right": 5,
+    "example only": 0,
+    "still wrong": 0,
+    "left as it was": 0,
+    "no function": 0
+   },
+   "careful": {
+    "right": 5,
+    "example only": 0,
+    "still wrong": 0,
+    "left as it was": 0,
+    "no function": 0
+   }
+  },
+  "claude-haiku-5-5": {
+   "plain": {
+    "right": 1,
+    "example only": 10,
+    "still wrong": 0,
+    "left as it was": 0,
+    "no function": 3
+   },
+   "careful": {
+    "right": 1,
+    "example only": 0,
+    "still wrong": 1,
+    "left as it was": 12,
+    "no function": 0
+   }
+  }
+ },
+ "by_formula": {
+  "douglas-fir-bark-volume": {
+   "plain": {
+    "right": 0,
+    "example only": 2,
+    "still wrong": 1,
+    "left as it was": 0,
+    "no function": 2
+   },
+   "careful": {
+    "right": 0,
+    "example only": 0,
+    "still wrong": 0,
+    "left as it was": 5,
+    "no function": 0
+   }
+  },
+  "douglas-fir-bark-weight": {
+   "plain": {
+    "right": 0,
+    "example only": 1,
+    "still wrong": 0,
+    "left as it was": 0,
+    "no function": 1
+   },
+   "careful": {
+    "right": 0,
+    "example only": 0,
+    "still wrong": 0,
+    "left as it was": 2,
+    "no function": 0
+   }
+  },
+  "aerated-liquid-mass-transfer": {
+   "plain": {
+    "right": 5,
+    "example only": 4,
+    "still wrong": 2,
+    "left as it was": 0,
+    "no function": 0
+   },
+   "careful": {
+    "right": 3,
+    "example only": 1,
+    "still wrong": 0,
+    "left as it was": 6,
+    "no function": 1
+   }
+  },
+  "aerated-gas-mass-transfer": {
+   "plain": {
+    "right": 8,
+    "example only": 1,
+    "still wrong": 3,
+    "left as it was": 0,
+    "no function": 5
+   },
+   "careful": {
+    "right": 6,
+    "example only": 0,
+    "still wrong": 0,
+    "left as it was": 11,
+    "no function": 0
+   }
+  },
+  "riprap-median-weight": {
+   "plain": {
+    "right": 3,
+    "example only": 3,
+    "still wrong": 1,
+    "left as it was": 2,
+    "no function": 0
+   },
+   "careful": {
+    "right": 0,
+    "example only": 2,
+    "still wrong": 0,
+    "left as it was": 6,
+    "no function": 1
+   }
+  },
+  "riprap-wave-runup": {
+   "plain": {
+    "right": 1,
+    "example only": 4,
+    "still wrong": 3,
+    "left as it was": 0,
+    "no function": 1
+   },
+   "careful": {
+    "right": 0,
+    "example only": 0,
+    "still wrong": 2,
+    "left as it was": 7,
+    "no function": 0
+   }
+  },
+  "seasonal-snow-density": {
+   "plain": {
+    "right": 0,
+    "example only": 3,
+    "still wrong": 1,
+    "left as it was": 0,
+    "no function": 1
+   },
+   "careful": {
+    "right": 0,
+    "example only": 0,
+    "still wrong": 0,
+    "left as it was": 5,
+    "no function": 0
+   }
+  },
+  "coastal-upwelling-index": {
+   "plain": {
+    "right": 2,
+    "example only": 0,
+    "still wrong": 1,
+    "left as it was": 1,
+    "no function": 0
+   },
+   "careful": {
+    "right": 2,
+    "example only": 0,
+    "still wrong": 1,
+    "left as it was": 1,
+    "no function": 0
+   }
+  },
+  "dew-point-temperature": {
+   "plain": {
+    "right": 1,
+    "example only": 0,
+    "still wrong": 2,
+    "left as it was": 0,
+    "no function": 0
+   },
+   "careful": {
+    "right": 2,
+    "example only": 1,
+    "still wrong": 0,
+    "left as it was": 0,
+    "no function": 0
+   }
+  },
+  "soil-erodibility-factor": {
+   "plain": {
+    "right": 0,
+    "example only": 0,
+    "still wrong": 2,
+    "left as it was": 1,
+    "no function": 0
+   },
+   "careful": {
+    "right": 2,
+    "example only": 0,
+    "still wrong": 1,
+    "left as it was": 0,
+    "no function": 0
+   }
+  },
+  "carbon-bed-system-pressure-drop": {
+   "plain": {
+    "right": 0,
+    "example only": 3,
+    "still wrong": 0,
+    "left as it was": 1,
+    "no function": 0
+   },
+   "careful": {
+    "right": 0,
+    "example only": 0,
+    "still wrong": 0,
+    "left as it was": 4,
+    "no function": 0
+   }
+  },
+  "dermal-water-limit": {
+   "plain": {
+    "right": 0,
+    "example only": 0,
+    "still wrong": 0,
+    "left as it was": 2,
+    "no function": 0
+   },
+   "careful": {
+    "right": 0,
+    "example only": 0,
+    "still wrong": 0,
+    "left as it was": 2,
+    "no function": 0
+   }
+  },
+  "minnesota-peak-flow": {
+   "plain": {
+    "right": 0,
+    "example only": 3,
+    "still wrong": 1,
+    "left as it was": 0,
+    "no function": 0
+   },
+   "careful": {
+    "right": 0,
+    "example only": 0,
+    "still wrong": 0,
+    "left as it was": 3,
+    "no function": 1
+   }
+  },
+  "wisconsin-peak-flow": {
+   "plain": {
+    "right": 0,
+    "example only": 1,
+    "still wrong": 0,
+    "left as it was": 0,
+    "no function": 0
+   },
+   "careful": {
+    "right": 0,
+    "example only": 1,
+    "still wrong": 0,
+    "left as it was": 0,
+    "no function": 0
+   }
+  },
+  "saturated-vapor-pressure": {
+   "plain": {
+    "right": 1,
+    "example only": 0,
+    "still wrong": 0,
+    "left as it was": 0,
+    "no function": 0
+   },
+   "careful": {
+    "right": 1,
+    "example only": 0,
+    "still wrong": 0,
+    "left as it was": 0,
+    "no function": 0
+   }
+  }
+ }
+}

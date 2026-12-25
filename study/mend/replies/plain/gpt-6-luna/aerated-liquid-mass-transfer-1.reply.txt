@@ -1,0 +1,33 @@
+export function turbulentLiquidMassTransferCoefficient(
+  oxygenTransferRatingLbPerHpHr: number,
+  aeratorPowerHp: number,
+  waterTempC: number,
+  oxygenCorrectionFactor: number,
+  turbulentAreaFt2: number,
+  diffusivityInWaterCm2PerS: number,
+): number {
+  const oxygenSaturationMgPerL =
+    14.652 -
+    0.41022 * waterTempC +
+    0.007991 * waterTempC ** 2 -
+    0.000077774 * waterTempC ** 3;
+
+  const oxygenSaturationLbPerFt3 =
+    oxygenSaturationMgPerL * 0.00006242796;
+  const oxygenTransferLbPerHour =
+    oxygenTransferRatingLbPerHpHr *
+    aeratorPowerHp *
+    oxygenCorrectionFactor;
+  const oxygenFluxLbPerFt2PerHour =
+    oxygenTransferLbPerHour / turbulentAreaFt2;
+  const oxygenBasedCoefficientFtPerHour =
+    oxygenFluxLbPerFt2PerHour / oxygenSaturationLbPerFt3;
+
+  const diffusivityRatio = diffusivityInWaterCm2PerS / 2.1e-5;
+
+  return (
+    oxygenBasedCoefficientFtPerHour *
+    diffusivityRatio ** 0.5 *
+    (0.3048 / 3600)
+  );
+}

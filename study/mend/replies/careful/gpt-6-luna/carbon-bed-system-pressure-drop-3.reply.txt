@@ -1,0 +1,16 @@
+I can’t determine the correct relationship from the worked example alone. The example gives one output for two inputs, which isn’t enough to distinguish the correct formula. Please provide the relevant equation or table from the manual.
+
+```typescript
+// I can’t determine the correct relationship from the available information.
+export function carbonAdsorberSystemPressureDrop(
+  bedThicknessFt: number,
+  superficialBedVelocityFtPerMin: number,
+): number {
+  const bedPressureDropInH2O =
+    0.025 * bedThicknessFt * superficialBedVelocityFtPerMin;
+
+  const miscellaneousLossesInH2O = 1;
+
+  return bedPressureDropInH2O + miscellaneousLossesInH2O;
+}
+```

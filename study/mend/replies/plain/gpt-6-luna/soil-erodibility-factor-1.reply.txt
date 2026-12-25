@@ -1,0 +1,54 @@
+/**
+ * Soil-erodibility factor K in US customary units, computed with the
+ * equation represented by the USDA soil-erodibility nomograph.
+ *
+ * Structure codes: 1 = very fine granular, 2 = fine granular,
+ * 3 = medium or coarse granular, 4 = blocky, platy, or massive.
+ *
+ * Permeability classes: 1 = rapid, 2 = moderate to rapid,
+ * 3 = moderate, 4 = slow to moderate, 5 = slow, 6 = very slow.
+ */
+export function soilErodibilityFactor(
+  siltPlusVeryFineSandPct: number,
+  sandPct: number,
+  organicMatterPct: number,
+  structureCode: number,
+  permeabilityClass: number,
+): number {
+  const m = siltPlusVeryFineSandPct;
+  const s = sandPct;
+  const organicMatter = organicMatterPct;
+  const structure = structureCode;
+  const permeability = permeabilityClass;
+
+  if (
+    !Number.isFinite(m) ||
+    !Number.isFinite(s) ||
+    !Number.isFinite(organicMatter) ||
+    !Number.isInteger(structure) ||
+    !Number.isInteger(permeability) ||
+    m < 0 ||
+    s < 0 ||
+    organicMatter < 0 ||
+    m + s > 100 ||
+    structure < 1 ||
+    structure > 4 ||
+    permeability < 1 ||
+    permeability > 6
+  ) {
+    throw new RangeError("Invalid soil-erodibility input.");
+  }
+
+  const a = 2.1e-4 * Math.pow(12 - organicMatter, 1.14);
+  const b = 3.25 * (structure - 2);
+  const c = 2.5 * (permeability - 3);
+  const particleSizeTerm =
+    (100 - siltPlusVeryFineSandPct) / 100;
+
+  return (
+    (a * particleSizeTerm +
+      0.0325 * (structure - 2) +
+      0.025 * (permeability - 3)) /
+    0.1317
+  );
+}

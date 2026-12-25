@@ -1,0 +1,34 @@
+```typescript
+/**
+ * UNRESOLVED: the function below is not yet correct. The coefficients are placeholders (all 0), so it returns 0
+ * for every input and fails the worked example in CRREL Special Report 95-23. The correct coefficients and the
+ * functional form of the Bates and Bilello (1966) relation could not be determined from the information
+ * available, so they have not been filled in. Do not use this function until they are confirmed from the report.
+ *
+ * Average snow cover density, in grams per cubic centimeter, over a period of the snow season in Alaska,
+ * the northern contiguous United States and Canada, from both air temperature and wind speed, by the
+ * empirical relation of Bates and Bilello (1966) as given in US Army Cold Regions Research and Engineering
+ * Laboratory (CRREL) Special Report 95-23 (1995), "Estimated Snow Parameters for Vehicle Mobility Modeling
+ * in Korea, Germany and Interior Alaska"; averageAirTemperatureC is the average air temperature of the period
+ * in degrees Celsius, averageWindSpeedMs its average wind speed in meters per second.
+ *
+ * NOTE: The coefficients below are unverified placeholders. Confirm them against CRREL Special Report 95-23
+ * before use. The linear form is also an assumption: confirm the relation's form, not only its coefficients.
+ */
+
+// UNVERIFIED: placeholder coefficients for the Bates and Bilello (1966) relation.
+const DENSITY_INTERCEPT_GCM3 = 0;
+const DENSITY_PER_DEG_C_GCM3 = 0;
+const DENSITY_PER_MS_GCM3 = 0;
+
+export function averageSnowCoverDensityGcm3(
+  averageAirTemperatureC: number,
+  averageWindSpeedMs: number,
+): number {
+  return (
+    DENSITY_INTERCEPT_GCM3 +
+    DENSITY_PER_DEG_C_GCM3 * averageAirTemperatureC +
+    DENSITY_PER_MS_GCM3 * averageWindSpeedMs
+  );
+}
+```

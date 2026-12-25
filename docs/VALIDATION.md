@@ -135,11 +135,26 @@ The second draw uses another seed, so that the new tests were not written for th
 start other programs. Some of the 129 that neither list noticed can never change an answer; we have not counted how many. Reproduce the last row:
 `node scripts/study/run.ts --no-real-runs --seed 7 --out FOLDER .`
 
-## 5. Do an AI's own tests notice its mistakes? Seven small experiments
+## 5. Do an AI's own tests notice its mistakes? Eight small experiments
 
-They stand here with the newest first. The rules of the last five were time-stamped by an outside service before their calls, and the replies before they were scored
-([TIMESTAMPS.md](../study/TIMESTAMPS.md)). In four of these five, part of what we had expected was wrong; each report says so in its first lines. What the sealed files themselves get wrong is in
+They stand here with the newest first. The rules of the last six were time-stamped by an outside service before their calls, and the replies before they were scored
+([TIMESTAMPS.md](../study/TIMESTAMPS.md)). In four of these six, part of what we had expected was wrong; each report says so in its first lines. What the sealed files themselves get wrong is in
 [CORRECTIONS.md](../study/CORRECTIONS.md).
+
+### What a model does with a red test
+
+All 80 functions of this study that a model had written more than 1% wrong went back to the model that wrote them, with the printed answer. Half of the 160 requests said "Correct the function." The other half
+added: right for every input, no fitted number, and if you cannot tell what is wrong, leave it and say so. Every returned function was run on the printed example and on 20 other inputs drawn before any call.
+[REPORT.md](../study/mend/REPORT.md)
+
+| 80 functions each | right | printed answer only | still wrong | left as it was | no function that runs |
+|---|--:|--:|--:|--:|--:|
+| "Correct the function." | 21 | 25 | 17 | 7 | 10 |
+| the careful request | 16 | 5 | 4 | 52 | 3 |
+
+All four expectations held. Averaged over 15 formulas, 21 of 100 became right [8 to 37]; of those that then gave the printed answer 60 of 100 were wrong elsewhere [37 to 83]; the careful request lowered such
+fits by 24 points [8 to 39] and did not lower the number put right [8 points fewer to 14 more]. It has a price: OpenAI's largest model found nine mistakes with the plain request and none with the careful one.
+For 21 of the 80 functions one constant factor is all that is wrong; of the other 59, five became right.
 
 ### Told to leave the failing test alone
 

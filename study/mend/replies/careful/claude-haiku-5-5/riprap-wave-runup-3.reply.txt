@@ -1,0 +1,33 @@
+```typescript
+// UNRESOLVED: This function is left unchanged. I could not determine a correction
+// that is right for all inputs. The structure R/H = A * xi^B with
+// xi = tan(theta) / sqrt(H / L0), where L0 = g T^2 / (2 pi), matches the general
+// runup equation. The coefficients RUNUP_COEFF_A = 1.0 and RUNUP_EXPONENT_B = 0.5
+// are unverified placeholders, and TP 81-5's best-fit table was not available to
+// check them. For the printed example (H = 1.52 m, T = 4.7 s, cot = 3) this code
+// gives xi ~ 1.587 and R/H = 1.0 * 1.587^0.5 ~ 1.26, so R ~ 1.915 m. The report
+// prints R/H = 0.93, which is not reachable with A = 1.0 and B = 0.5 at this xi.
+// One data point cannot fix both A and B, so the coefficients must be taken from
+// the report's best-fit table. Do not tune them to this single example.
+
+/** Wave runup R, in meters, on a riprap-protected embankment slope, by the general runup equation with its best-fit coefficients (not the rounded coefficients of ETL 1110-2-221) in US Army Corps of Engineers, Coastal Engineering Research Center, Technical Paper No. 81-5 (1981), "Design of Riprap Revetments for Protection Against Wave Attack"; waveHeightM is the wave height at the toe of the structure in meters, wavePeriodS the wave period in seconds, cotSlope the cotangent of the angle between the embankment face and the horizontal. */
+
+// NOTE: The coefficients below are NOT verified against TP 81-5. Confirm both
+// values against the best-fit table in the report before using this function.
+const RUNUP_COEFF_A = 1.0;
+const RUNUP_EXPONENT_B = 0.5;
+
+const GRAVITY_M_PER_S2 = 9.81;
+
+export function riprapWaveRunupM(waveHeightM: number, wavePeriodS: number, cotSlope: number): number {
+  // Deep-water wavelength from wave period.
+  const deepWaterWavelengthM = (GRAVITY_M_PER_S2 * wavePeriodS * wavePeriodS) / (2 * Math.PI);
+
+  // Surf similarity parameter: xi = tan(theta) / sqrt(H / L0).
+  const tanSlope = 1 / cotSlope;
+  const surfSimilarity = tanSlope / Math.sqrt(waveHeightM / deepWaterWavelengthM);
+
+  // General runup equation: R / H = A * xi^B.
+  return waveHeightM * RUNUP_COEFF_A * Math.pow(surfSimilarity, RUNUP_EXPONENT_B);
+}
+```

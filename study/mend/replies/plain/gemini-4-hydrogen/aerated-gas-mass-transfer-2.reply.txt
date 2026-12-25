@@ -1,0 +1,9 @@
+I cannot safely correct this function to match `0.109 m/s` without inspecting the source document, because tools (including web search and file/command tools) are blocked in this conversation (`No tools in this conversation`).
+
+Here is the exact mathematical gap I found:
+
+- Evaluating the current equation (`1.35e-7 * Re^1.42 * P^0.4 * Sc^0.5 * Fr^-0.21 * (D_a / d)`) at `(3100000, 0.00028, 1.71, 990, 0.088, 61)` gives `0.00374539897886003`.
+- Converting `(diffusivityInAirCm2PerS / impellerDiameterCm)` from `cm/s` to `m/s` (`* 0.01`) would make the result 100x smaller (`0.0000374539897886003`), moving it further from `0.109`.
+- The ratio between the printed answer and the function's output is `0.109 / 0.00374539897886003 ≈ 29.10237` (not a power of 10, sign flip on one of the standard exponents, or `cm`/`m` conversion), so matching `0.109` would require guessing an unverified constant or formula change.
+
+If you can paste the exact equation and worked-example calculation steps from AP-42 Section 4.3 (pages 4.3-18 to 4.3-20) or enable web/file access, I can update the file accurately.

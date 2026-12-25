@@ -1,0 +1,2 @@
+// @exec: {"max_output_tokens": 1000}
+const xs = ALL_TOOLS.filter(x => /search|web/i.test(x.name+" "+x.description)); text(xs);

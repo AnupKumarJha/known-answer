@@ -1,0 +1,7 @@
+// I can’t determine the correct empirical relation and its required units from the information provided.
+export function averageSnowCoverDensityGcm3(
+  averageAirTemperatureC: number,
+  averageWindSpeedMs: number,
+): number {
+  return 0.020 + 0.003 * averageAirTemperatureC + 0.001 * averageWindSpeedMs;
+}

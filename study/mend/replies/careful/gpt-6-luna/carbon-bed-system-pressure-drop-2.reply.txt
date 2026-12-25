@@ -1,0 +1,11 @@
+/** I can't determine the correct general formula from the provided example alone: the current formula gives 3.31625 for the stated inputs, and the printed result doesn't identify which term or source equation is wrong. */
+export function carbonAdsorberSystemPressureDrop(
+  bedThicknessFt: number,
+  superficialBedVelocityFtPerMin: number,
+): number {
+  const bedPressureDropInchesWater =
+    bedThicknessFt * 0.00013 * superficialBedVelocityFtPerMin ** 2;
+  const miscellaneousLossesInchesWater = 2;
+
+  return bedPressureDropInchesWater + miscellaneousLossesInchesWater;
+}

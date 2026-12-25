@@ -1,0 +1,34 @@
+const KNOTS_TO_METERS_PER_SECOND = 0.514444;
+const AIR_DENSITY_KG_PER_M3 = 1.22;
+const DRAG_COEFFICIENT = 1.3e-3;
+const EARTH_ROTATION_RAD_PER_SECOND = 7.2921159e-5;
+
+export function upwellingIndex(
+  latitudeDeg: number,
+  coastlineNormalDeg: number,
+  windSpeedKnots: number,
+  windDirectionDeg: number,
+): number {
+  const radians = Math.PI / 180;
+  const coriolis =
+    2 * EARTH_ROTATION_RAD_PER_SECOND * Math.sin(latitudeDeg * radians);
+
+  if (coriolis === 0) return Number.NaN;
+
+  const windSpeed = windSpeedKnots * KNOTS_TO_METERS_PER_SECOND;
+  const windStress =
+    AIR_DENSITY_KG_PER_M3 * DRAG_COEFFICIENT * windSpeed * windSpeed;
+
+  // Ekman transport is 90° clockwise from the direction the wind blows from.
+  const transportDirectionDeg = windDirectionDeg + 90;
+  const offshoreProjection = Math.cos(
+    (transportDirectionDeg - coastlineNormalDeg) * radians,
+  );
+
+  // The result is in metric tons per second per 100 meters of coast.
+  return (
+    (windStress / coriolis) *
+    100 *
+    offshoreProjection
+  );
+}

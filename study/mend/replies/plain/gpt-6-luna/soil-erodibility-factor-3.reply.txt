@@ -1,0 +1,29 @@
+export function soilErodibilityFactor(
+  siltPlusVeryFineSandPct: number,
+  sandPct: number,
+  organicMatterPct: number,
+  structureCode: number,
+  permeabilityClass: number,
+): number {
+  const M = siltPlusVeryFineSandPct * (100 - sandPct);
+  const organicMatterTerm =
+    0.25 *
+    (organicMatterPct - 3) /
+    (organicMatterPct - 3 + Math.exp(3.72 - 2.95 * organicMatterPct));
+  const structureTerm =
+    0.7 * (structureCode - 1) / (structureCode - 1 + 100);
+  const permeabilityTerm =
+    0.5 *
+    (permeabilityClass - 1) /
+    (permeabilityClass - 1 + Math.exp(-5.51 + 22.9 * permeabilityClass));
+
+  return (
+    (2.1e-4 * Math.pow(12 - organicMatterPct, 1.14) * M +
+      3.25 * (structureCode - 2) +
+      2.5 * (permeabilityClass - 3)) /
+      100
+  ) *
+    (1 - organicMatterTerm) *
+    (1 - structureTerm) *
+    (1 - permeabilityTerm);
+}

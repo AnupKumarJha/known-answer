@@ -1,0 +1,20 @@
+// I cannot determine the correct correlation from the worked example alone, so I’m leaving the function unchanged.
+export function turbulentGasMassTransferCoefficient(
+  reynoldsNumber: number,
+  powerNumber: number,
+  gasSchmidtNumber: number,
+  froudeNumber: number,
+  diffusivityInAirCm2PerS: number,
+  impellerDiameterCm: number,
+): number {
+  return (
+    0.026 *
+    Math.pow(reynoldsNumber, 0.4) *
+    Math.pow(powerNumber, 0.2) *
+    Math.pow(gasSchmidtNumber, 0.5) *
+    Math.pow(froudeNumber, 0.2) *
+    Math.pow(diffusivityInAirCm2PerS, 0.5) /
+    impellerDiameterCm *
+    0.01
+  );
+}

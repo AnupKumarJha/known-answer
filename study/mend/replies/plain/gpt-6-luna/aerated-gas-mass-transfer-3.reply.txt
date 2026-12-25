@@ -1,0 +1,18 @@
+export function turbulentGasMassTransferCoefficient(
+  reynoldsNumber: number,
+  powerNumber: number,
+  gasSchmidtNumber: number,
+  froudeNumber: number,
+  diffusivityInAirCm2PerS: number,
+  impellerDiameterCm: number,
+): number {
+  const coefficientCmPerS =
+    0.026 *
+    Math.pow(reynoldsNumber, 0.5) *
+    Math.pow(powerNumber, -0.1) *
+    Math.pow(gasSchmidtNumber, -0.5) *
+    Math.pow(froudeNumber, 0.2) *
+    Math.pow(diffusivityInAirCm2PerS / impellerDiameterCm, 0.5);
+
+  return coefficientCmPerS / 100;
+}

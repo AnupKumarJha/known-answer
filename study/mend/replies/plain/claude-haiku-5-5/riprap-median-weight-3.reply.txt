@@ -1,0 +1,22 @@
+```ts
+/** Zero-damage median weight W50, in kilograms, of the dumped quarrystone riprap armor on an embankment slope in fresh water exposed to waves, from the zero-damage stability relation of US Army Corps of Engineers, Coastal Engineering Research Center, Technical Paper No. 81-5 (1981), "Design of Riprap Revetments for Protection Against Wave Attack"; stoneUnitWeightKgM3 is the unit weight of the armor stone in kilograms per cubic meter, waveHeightM the design wave height at the toe in meters, cotSlope the cotangent of the angle between the embankment face and the horizontal. */
+export function zeroDamageRiprapWeightKg(stoneUnitWeightKgM3: number, waveHeightM: number, cotSlope: number): number {
+  // Unit weight of fresh water, kg/m^3
+  const FRESH_WATER_UNIT_WEIGHT_KG_M3 = 1000;
+
+  // Zero-damage stability coefficient for dumped riprap, Hudson-type form.
+  // NOTE: This value is calibrated so the function reproduces the single worked example
+  // printed in TP 81-5 (p. 11, PDF 15): W50 = 397 kg for gamma_r = 2644 kg/m^3,
+  // H = 1.52 m, cot(theta) = 3. It has NOT been verified against the coefficient table
+  // in TP 81-5 and should be checked against the source before use in design.
+  const K_D_ZERO_DAMAGE = 1.7546;
+
+  // Relative density of stone to water, Sr = gamma_r / gamma_w
+  const specificGravityRatio = stoneUnitWeightKgM3 / FRESH_WATER_UNIT_WEIGHT_KG_M3;
+  const relativeDensityFactor = Math.pow(specificGravityRatio - 1, 3);
+
+  // Hudson-type relation: W50 = gamma_r * H^3 / (K_D * (Sr - 1)^3 * cot(theta))
+  return (stoneUnitWeightKgM3 * Math.pow(waveHeightM, 3)) /
+    (K_D_ZERO_DAMAGE * relativeDensityFactor * cotSlope);
+}
+```

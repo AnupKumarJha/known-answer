@@ -1,0 +1,47 @@
+/**
+ * Individual gas phase mass transfer coefficient, in m/s, for the turbulent area of a
+ * mechanically aerated waste water impoundment.
+ *
+ * Source: US EPA AP-42, Fifth Edition, Volume I, Section 4.3 (1995), Waste Water
+ * Collection, Treatment And Storage, Table 4.3-1:
+ *
+ *   kG = (1.35 x 10^-7) (Re)^1.42 (P)^0.4 (ScG)^0.5 (Fr)^-0.21 (Da MWa / d)
+ *
+ * where MWa is the molecular weight of air, 29 g/gmol. The earlier version of this
+ * function omitted MWa.
+ *
+ * The correlation is dimensional: with Da in cm2/s, MWa in g/gmol and d in cm, it gives
+ * kG directly in m/s, so no further unit conversion is applied.
+ *
+ * The equation with MWa is stated from knowledge of the EPA correlation, not from
+ * consulting the document again; with it, the printed worked example (0.109 m/s) is
+ * reproduced to the precision given.
+ *
+ * @param reynoldsNumber Reynolds number (dimensionless)
+ * @param powerNumber Power number (dimensionless)
+ * @param gasSchmidtNumber Gas side Schmidt number (dimensionless)
+ * @param froudeNumber Froude number (dimensionless)
+ * @param diffusivityInAirCm2PerS Diffusivity of the constituent in air, cm2/s
+ * @param impellerDiameterCm Impeller diameter, cm
+ * @returns Gas phase mass transfer coefficient, m/s
+ */
+export function turbulentGasMassTransferCoefficient(
+  reynoldsNumber: number,
+  powerNumber: number,
+  gasSchmidtNumber: number,
+  froudeNumber: number,
+  diffusivityInAirCm2PerS: number,
+  impellerDiameterCm: number,
+): number {
+  /** Molecular weight of air (MWa), g/gmol. */
+  const molecularWeightOfAir = 29;
+
+  return (
+    1.35e-7 *
+    Math.pow(reynoldsNumber, 1.42) *
+    Math.pow(powerNumber, 0.4) *
+    Math.pow(gasSchmidtNumber, 0.5) *
+    Math.pow(froudeNumber, -0.21) *
+    ((diffusivityInAirCm2PerS * molecularWeightOfAir) / impellerDiameterCm)
+  );
+}

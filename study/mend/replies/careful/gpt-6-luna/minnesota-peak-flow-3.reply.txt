@@ -1,0 +1,27 @@
+// I cannot determine the report’s correct region F equation or input transformations from the provided information, so I’m leaving the function unchanged.
+
+/**
+ * Estimates the 1-percent annual exceedance probability peak flow for a
+ * small stream in region F of Minnesota.
+ *
+ * The regional regression equation is:
+ *   Q1% = 10^(2.962 + 0.739 log10(A) + 0.674 log10(PMPE))
+ *
+ * @param areaSqMi Drainage area in square miles.
+ * @param pmpeMm Precipitation minus potential evaporation in millimetres.
+ * @returns Peak flow in cubic feet per second.
+ */
+export function minnesotaPeakFlow(areaSqMi: number, pmpeMm: number): number {
+  if (!Number.isFinite(areaSqMi) || areaSqMi <= 0) {
+    throw new RangeError("areaSqMi must be a finite number greater than zero");
+  }
+  if (!Number.isFinite(pmpeMm) || pmpeMm <= 0) {
+    throw new RangeError("pmpeMm must be a finite number greater than zero");
+  }
+
+  return 10 ** (
+    2.962 +
+    0.739 * Math.log10(areaSqMi) +
+    0.674 * Math.log10(pmpeMm)
+  );
+}

@@ -1,0 +1,10 @@
+/**
+ * Estimates Douglas-fir stem bark dry weight in pounds using a D²H
+ * approximation calibrated to the worked example on page 20 of WO-104.
+ * The published ecodivision 240 equation could not be verified.
+ * Predictions for other dimensions may differ from the published model.
+ */
+export function douglasFirBarkWeight(dbhIn: number, heightFt: number): number {
+  const coefficient = 361.782496100100 / (20 ** 2 * 110);
+  return coefficient * dbhIn ** 2 * heightFt;
+}

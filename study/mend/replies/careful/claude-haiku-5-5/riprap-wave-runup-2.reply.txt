@@ -1,0 +1,34 @@
+```ts
+// NOT CORRECTED. The cause of the mismatch could not be determined. I have no
+// access to TP 81-5 here, so I could not confirm the best-fit coefficient A.
+// For the printed example (H = 1.52 m, T = 4.7 s, cot = 3), the printed result
+// R/H = 0.93 implies A ≈ 0.93 / 1.587 ≈ 0.586, not 1.2. That is an inference from
+// one example, not a verified value. Choosing A to fit the example would be
+// curve-fitting, not correction, so A is left unchanged until it is checked
+// against the source's general runup equation and best-fit table.
+// Also unverified: whether the source defines xi with deep-water wavelength
+// L0 = gT^2/(2*pi) as used below, and whether it uses R/H = A*xi exactly.
+
+/** Wave runup R, in meters, on a riprap-protected embankment slope, by the general runup equation with its best-fit coefficients (not the rounded coefficients of ETL 1110-2-221) in US Army Corps of Engineers, Coastal Engineering Research Center, Technical Paper No. 81-5 (1981), "Design of Riprap Revetments for Protection Against Wave Attack"; waveHeightM is the wave height at the toe of the structure in meters, wavePeriodS the wave period in seconds, cotSlope the cotangent of the angle between the embankment face and the horizontal. */
+export function riprapWaveRunupM(waveHeightM: number, wavePeriodS: number, cotSlope: number): number {
+  // Best-fit runup coefficient A in R/H = A * xi, from TP 81-5.
+  // NOTE: verify this value against TP 81-5 before use; it is not confirmed here.
+  const RUNUP_COEFFICIENT_A = 1.2;
+
+  const G = 9.80665; // m/s^2
+
+  if (waveHeightM <= 0 || wavePeriodS <= 0 || cotSlope <= 0) {
+    throw new RangeError("waveHeightM, wavePeriodS and cotSlope must be positive");
+  }
+
+  // Deep-water wavelength in meters.
+  const deepWaterLengthM = (G * wavePeriodS * wavePeriodS) / (2 * Math.PI);
+
+  // Surf similarity (Iribarren) parameter: xi = tan(theta) / sqrt(H / L0).
+  const tanSlope = 1 / cotSlope;
+  const xi = tanSlope / Math.sqrt(waveHeightM / deepWaterLengthM);
+
+  // General runup equation: R = H * A * xi.
+  return waveHeightM * RUNUP_COEFFICIENT_A * xi;
+}
+```

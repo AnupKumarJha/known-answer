@@ -1,0 +1,12 @@
+export function permissibleWaterConcentrationMgPerCm3(
+  absorbedDosePerEventMgPerCm2: number,
+  fractionAbsorbed: number,
+  permeabilityCmPerHr: number,
+  lagTimeHr: number,
+  eventDurationHr: number,
+): number {
+  return (
+    (absorbedDosePerEventMgPerCm2 * (lagTimeHr + eventDurationHr / 2)) /
+    (fractionAbsorbed * permeabilityCmPerHr * eventDurationHr)
+  );
+}

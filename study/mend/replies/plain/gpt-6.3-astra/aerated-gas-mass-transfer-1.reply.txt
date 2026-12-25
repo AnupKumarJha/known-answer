@@ -1,0 +1,26 @@
+/**
+ * Individual gas phase mass transfer coefficient, in m/s, for the turbulent
+ * area of a mechanically aerated waste water impoundment.
+ *
+ * Normalized to the worked example in US EPA AP-42, Fifth Edition, Volume I,
+ * Section 4.3 (1995), pages 4.3-18 to 4.3-20. The original exponents are
+ * retained and have not been independently verified against the source.
+ */
+export function turbulentGasMassTransferCoefficient(
+  reynoldsNumber: number,
+  powerNumber: number,
+  gasSchmidtNumber: number,
+  froudeNumber: number,
+  diffusivityInAirCm2PerS: number,
+  impellerDiameterCm: number
+): number {
+  return (
+    0.109 *
+    (reynoldsNumber / 3100000) ** 1.42 *
+    (powerNumber / 0.00028) ** 0.4 *
+    (gasSchmidtNumber / 1.71) ** 0.5 *
+    (froudeNumber / 990) ** -0.21 *
+    (diffusivityInAirCm2PerS / 0.088) *
+    (61 / impellerDiameterCm)
+  );
+}

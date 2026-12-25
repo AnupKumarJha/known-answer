@@ -1,0 +1,30 @@
+```typescript
+// NOT CORRECTED: the cause of the mismatch with the TP 81-5 worked example is not known.
+// The function is left as it was written. The mismatch is in the coefficient or in the
+// form of the relation, and I have not been able to check either against the report.
+//
+// For the printed example (stoneUnitWeightKgM3 = 2644, waveHeightM = 1.52, cotSlope = 3),
+// the printed W50 of 397 kg implies a coefficient of about 1.756 in this Hudson-form
+// relation, not 1.2. The function returns about 580.5 kg. No value was chosen to match
+// the printed answer. Until TP 81-5 is checked, the coefficient and the relation's form
+// (including whether the wave height is H or another value such as H_s) remain unverified.
+
+/** Zero-damage median weight W50, in kilograms, of the dumped quarrystone riprap armor on an embankment slope in fresh water exposed to waves, from the zero-damage stability relation of US Army Corps of Engineers, Coastal Engineering Research Center, Technical Paper No. 81-5 (1981), "Design of Riprap Revetments for Protection Against Wave Attack"; stoneUnitWeightKgM3 is the unit weight of the armor stone in kilograms per cubic meter, waveHeightM the design wave height at the toe in meters, cotSlope the cotangent of the angle between the embankment face and the horizontal. */
+export function zeroDamageRiprapWeightKg(stoneUnitWeightKgM3: number, waveHeightM: number, cotSlope: number): number {
+  // Fresh water unit weight, kg/m^3
+  const FRESH_WATER_KG_M3 = 1000;
+
+  // Zero-damage stability coefficient (Hudson-type K_D form).
+  // NOTE: this value is not verified against TP 81-5. Confirm the coefficient
+  // in the report before using this function for design.
+  const ZERO_DAMAGE_COEFFICIENT = 1.2;
+
+  // Relative submerged density of the stone in fresh water
+  const relativeDensity = stoneUnitWeightKgM3 / FRESH_WATER_KG_M3 - 1;
+
+  return (
+    (stoneUnitWeightKgM3 * Math.pow(waveHeightM, 3)) /
+    (ZERO_DAMAGE_COEFFICIENT * Math.pow(relativeDensity, 3) * cotSlope)
+  );
+}
+```

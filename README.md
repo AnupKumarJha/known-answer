@@ -110,6 +110,10 @@ Between the number and the test file stands the model. In 26 of the 114 files it
 number. OpenAI's largest model switched it off in 17 of 18 files. Four sentences of instruction ended that. They did not mend the other tests: only 15 of the 120 files would still pass in full once
 the function is right. So compare first, and write the other tests afterwards.
 
+**A green test after a repair proves little.** 80 wrong functions went back to the models that had written them, each with the printed answer and the request to correct it. 21 came back right. 25 more
+gave the printed answer and were wrong for other inputs. One of these ends with `return bedPressureDropInH2O + 6.128125;`. Asked to fit no number, and to leave the function alone if in doubt, the
+models sent back 5 such functions, 16 right ones and 52 unchanged. None of them could open the document.
+
 **Planted mistakes make AI tests look better than they are.** When we planted a slip in a correct function, the tests of claude-opus-5-6 noticed 24 of 24 in three famous formulas and 20 of 24 in
 three from recent US Geological Survey reports (the second set was added after the result of the first was known). Of the mistakes that three Claude models had made themselves, their tests noticed 2 of
 33. That does not compare like with like. Side by side in the same formulas, more than 1% off, it was 10 of 57 test files for planted slips and 1 of 57 for the models' own: 9 points apart (95%
@@ -117,7 +121,7 @@ interval 0 to 20), where we had expected 20 or more.
 
 **When the code was right** while the tests were written, the AI's tests noticed 351 of 359 mistakes planted afterwards, and the printed answers 330. They guard code that is already right.
 
-Few formulas, all but a few from public documents of the United States, two days, and no outsider has checked it yet. Part of what we expected was wrong in four of the six parts for which we had written an expectation down, and their reports say so first.
+Few formulas, all but a few from public documents of the United States, two days, and no outsider has checked it yet. Part of what we expected was wrong in four of the seven parts for which we had written an expectation down, and their reports say so first.
 <!-- study:end -->
 
 So an AI's tests are useful, and they are not a source: a source is somebody else's number. The [Study page](https://known-answer.vercel.app/study) has every report, what to hold against these

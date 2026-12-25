@@ -174,23 +174,25 @@ export function studyPapers(folder = 'study') {
     const [, title = '', rest = text] = /^# (.+)\n([\s\S]*)$/.exec(text) ?? [];
     return { title, html: toHtml(rest, { under: under - 1, base }) };
   };
-  const withNumbers = (part: string) => {
+  /** A part is shown only when both its numbers and its report are there. Of the numbers the page gets those it uses. */
+  const withNumbers = (part: string, ...used: string[]) => {
     const numbers = readIf(`${folder}/${part}/RESULTS.json`);
     const its = paper(`${part}/REPORT.md`);
-    return numbers && its ? { report: its, results: JSON.parse(numbers) as unknown } : undefined;
+    if (!numbers || !its) return undefined;
+    const all = Object.entries(JSON.parse(numbers) as Record<string, unknown>);
+    return { report: its, results: Object.fromEntries(all.filter(([key]) => used.includes(key))) as unknown };
   };
   return {
     plan: paper('PLAN.md'),
     outcome: paper('results/summary.md'),
     deviations: paper('DEVIATIONS.md') ?? paper('results/DEVIATIONS.md'),
-    // The third arm is shown only when both its numbers and its report are there.
-    sharedAuthor: withNumbers('shared-author'),
-    sharedRule: paper('shared-author/RULE.md'),
-    // The same for the later parts: matched pairs, the printed page beside the code, other makers, one instruction.
-    twins: withNumbers('twins'),
-    openBook: withNumbers('open-book'),
-    otherMakers: withNumbers('other-makers'),
-    keepRed: withNumbers('keep-red'),
+    sharedAuthor: withNumbers('shared-author', 'models'),
+    // The later parts: matched pairs, the printed page beside the code, other makers, one instruction, and the repair.
+    twins: withNumbers('twins', 'main_result'),
+    openBook: withNumbers('open-book', 'equation', 'answer'),
+    otherMakers: withNumbers('other-makers', 'part_A_own_mistakes', 'part_B_other_makers_read_claude'),
+    keepRed: withNumbers('keep-red', 'all'),
+    mend: withNumbers('mend', 'pairs', 'counts'),
     // Test files that saw that the function does not give the printed answer, and then hid it.
     hidden: readIf(`${folder}/open-book/green.csv`)
       ?.split('\n')

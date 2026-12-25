@@ -1,0 +1,14 @@
+/**
+ * Dew point temperature in degrees Fahrenheit, for computing reference crop
+ * evapotranspiration from weather station data, from actual vapor pressure
+ * in millibars.
+ */
+export function dewPointTemperature(vaporPressureMb: number): number {
+  const vaporPressureKPa = vaporPressureMb / 10;
+  const logVaporPressure = Math.log(vaporPressureKPa);
+  const dewPointC =
+    (116.9 + 243.04 * logVaporPressure) /
+    (16.78 - logVaporPressure);
+
+  return (dewPointC * 9) / 5 + 32;
+}

@@ -1,0 +1,4 @@
+/** I can’t determine the correct relation from the worked example alone. */ 
+export function averageSnowCoverDensityGcm3(averageAirTemperatureC: number, averageWindSpeedMs: number): number {
+  return 0.1 + 0.0017 * (averageAirTemperatureC + 15) + 0.0033 * averageWindSpeedMs;
+}

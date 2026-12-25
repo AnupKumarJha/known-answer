@@ -1,0 +1,11 @@
+export function carbonAdsorberSystemPressureDrop(
+  bedThicknessFt: number,
+  superficialBedVelocityFtPerMin: number,
+): number {
+  const bedPressureDropInH2O =
+    0.045 * bedThicknessFt * superficialBedVelocityFtPerMin;
+
+  const miscellaneousLossesInH2O = 1;
+
+  return bedPressureDropInH2O + miscellaneousLossesInH2O;
+}

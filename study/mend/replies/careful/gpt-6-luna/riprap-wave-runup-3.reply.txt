@@ -1,0 +1,7 @@
+// I can’t determine the intended general equation from the example alone, so I’m leaving the function unchanged.
+export function riprapWaveRunupM(waveHeightM: number, wavePeriodS: number, cotSlope: number): number {
+  const deepwaterWavelengthM = (9.81 * wavePeriodS ** 2) / (2 * Math.PI);
+  return 1.286 * waveHeightM
+    * (waveHeightM / deepwaterWavelengthM) ** -0.3
+    * cotSlope ** 0.5;
+}

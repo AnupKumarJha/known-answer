@@ -24,8 +24,12 @@ Then **open the source** and copy the number exactly as it is printed, with its 
 - Do not run the code and paste its output as the expected value. That compares the code with itself.
 - Compare the code with the number before you write any other test. Tests written from wrong code hold its mistakes in place.
 - If the code disagrees with the source, let the check fail and say so. Do not skip it, do not mark it as expected to fail, do not
-  change the expected value and do not widen the tolerance. Find out why. If the
-  source is at fault, keep the check, state the reason in `knownDifference` and write the answer your code gives beside it as
+  change the expected value and do not widen the tolerance. Find out why.
+- Repair from the source, never from the number. Open it and compare the equation, the constants and the units one by one. A factor or
+  an offset worked out from the printed answer turns this check green and can leave the code wrong for every other input.
+- Keep one printed answer for other inputs back, and compare it after the repair. If the document prints only one, say so.
+- If you cannot find the mistake, leave the code as it is, leave the check red and say what you looked at.
+- If the source is at fault, keep the check, state the reason in `knownDifference` and write the answer your code gives beside it as
   `codeGives`. The reason then covers that one answer: if the code moves away from it, the check fails.
 
 ## 2. Write the list

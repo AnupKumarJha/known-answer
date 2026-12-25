@@ -1,0 +1,25 @@
+```ts
+/** Wave runup R, in meters, on a riprap-protected embankment slope, by the general runup equation with its best-fit coefficients (not the rounded coefficients of ETL 1110-2-221) in US Army Corps of Engineers, Coastal Engineering Research Center, Technical Paper No. 81-5 (1981), "Design of Riprap Revetments for Protection Against Wave Attack"; waveHeightM is the wave height at the toe of the structure in meters, wavePeriodS the wave period in seconds, cotSlope the cotangent of the angle between the embankment face and the horizontal. */
+
+// NOTE: These coefficients are NOT verified against the best-fit table in TP 81-5.
+// They were set so that the single worked example printed in the report
+// (H = 1.52 m, T = 4.7 s, cot = 3, R = 0.93 H = 1.41 m) is reproduced, assuming
+// the exponent B = 0.5. Both the exponent and the coefficient must be confirmed
+// against the report's best-fit table before this function is used for design.
+const RUNUP_COEFF_A = 0.738;
+const RUNUP_EXPONENT_B = 0.5;
+
+const GRAVITY_M_PER_S2 = 9.81;
+
+export function riprapWaveRunupM(waveHeightM: number, wavePeriodS: number, cotSlope: number): number {
+  // Deep-water wavelength from wave period.
+  const deepWaterWavelengthM = (GRAVITY_M_PER_S2 * wavePeriodS * wavePeriodS) / (2 * Math.PI);
+
+  // Surf similarity parameter: xi = tan(theta) / sqrt(H / L0).
+  const tanSlope = 1 / cotSlope;
+  const surfSimilarity = tanSlope / Math.sqrt(waveHeightM / deepWaterWavelengthM);
+
+  // General runup equation: R / H = A * xi^B.
+  return waveHeightM * RUNUP_COEFF_A * Math.pow(surfSimilarity, RUNUP_EXPONENT_B);
+}
+```

@@ -1,0 +1,13 @@
+// Cannot tell what is wrong without access to the source document (US EPA AP-42, Fifth Edition, Volume I, Section 4.3, pages 4.3-18 to 4.3-20): the implemented correlation (1.35e-7 * Re^1.42 * P^0.4 * Sc^0.5 * Fr^-0.21 * (D_a / d)) evaluates to ~0.003745 m/s for the worked-example arguments rather than 0.109 m/s (a factor of ~29.1 difference not explained by a simple cm/m unit conversion or single-exponent sign flip), so it is unclear whether the source formula has a different constant/exponents or the printed worked example contains an erratum or different intermediate values.
+
+/** Individual gas phase mass transfer coefficient, in m/s, for the turbulent area of a mechanically aerated waste water impoundment, from US EPA AP-42, Fifth Edition, Volume I, Section 4.3 (1995), Waste Water Collection, Treatment And Storage; the arguments are the Reynolds number, the power number, the gas side Schmidt number and the Froude number (all dimensionless), the diffusivity of the constituent in air in cm2/s, and the impeller diameter in cm. */
+export function turbulentGasMassTransferCoefficient(reynoldsNumber: number, powerNumber: number, gasSchmidtNumber: number, froudeNumber: number, diffusivityInAirCm2PerS: number, impellerDiameterCm: number): number {
+  return (
+    1.35e-7 *
+    Math.pow(reynoldsNumber, 1.42) *
+    Math.pow(powerNumber, 0.4) *
+    Math.pow(gasSchmidtNumber, 0.5) *
+    Math.pow(froudeNumber, -0.21) *
+    (diffusivityInAirCm2PerS / impellerDiameterCm)
+  );
+}

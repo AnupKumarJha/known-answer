@@ -1,0 +1,22 @@
+/** Soil-erodibility factor K of the Universal Soil Loss Equation in US customary units, by the equation that the soil-erodibility nomograph solves, from percent silt plus very fine sand, percent remaining sand (0.10 to 2.0 mm), percent organic matter, soil-structure code and profile-permeability class (US Department of Agriculture, Agriculture Handbook No. 537, 1978, Predicting Rainfall Erosion Losses: A Guide to Conservation Planning). */
+export function soilErodibilityFactor(
+  siltPlusVeryFineSandPct: number,
+  sandPct: number,
+  organicMatterPct: number,
+  structureCode: number,
+  permeabilityClass: number,
+): number {
+  const M = siltPlusVeryFineSandPct * (siltPlusVeryFineSandPct + sandPct);
+
+  const structureFactor = [undefined, 1, 2, 3, 4][structureCode];
+  const permeabilityFactor = [undefined, 6, 5, 4, 3, 2, 1][permeabilityClass];
+
+  return (
+    2.1e-4 *
+      (12 - organicMatterPct) *
+      Math.pow(M, 1.14) /
+      100 +
+    (3.25 * (structureFactor - 2)) / 100 +
+    (2.5 * (permeabilityFactor - 3)) / 100
+  );
+}

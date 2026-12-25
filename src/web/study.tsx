@@ -75,6 +75,19 @@ type Marks = { files: number; noticed: number; clean: number; silent: number; sw
 const instruction = papers.keepRed;
 const told = (instruction?.results as { all: { answer: Marks; red: Marks } } | undefined)?.all;
 
+/** Eighty wrong functions go back to the models that wrote them, with the printed answer, to be corrected. */
+type Outcome = 'right' | 'example only' | 'still wrong' | 'left as it was' | 'no function';
+type Mended = { pairs: number; counts: { plain: Record<Outcome, number>; careful: Record<Outcome, number> } };
+const mend = papers.mend;
+const mended = mend?.results as Mended | undefined;
+const OUTCOMES: [Outcome, string][] = [
+  ['right', 'Right'],
+  ['example only', 'Gives the printed answer, wrong for other inputs'],
+  ['still wrong', 'Changed, and still wrong'],
+  ['left as it was', 'Left as it was'],
+  ['no function', 'No function that runs'],
+];
+
 /** One bar for each question that was asked: the share of test files with a test that shows the mistake. */
 function Shares() {
   const parts: { title: string; rows: [string, Half | undefined][] }[] = [
@@ -249,6 +262,60 @@ function KeepRed() {
   );
 }
 
+function Mend() {
+  if (!mend || !mended) return null;
+  const { plain, careful } = mended.counts;
+  return (
+    <section class="group">
+      <h2>What a model does with a red test</h2>
+      <p>
+        The test is red, and somebody asks the model to correct the function. It can find the mistake, or
+        change something until this one number comes out. We sent {mended.pairs} wrong functions back to the
+        models that had written them, each with the printed answer, and ran what came back on 20 other inputs.
+      </p>
+      {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region has to be reachable by keyboard. */}
+      <section class="wide" tabIndex={0} aria-label="What became of the wrong functions">
+        <table class="ruled">
+          <thead>
+            <tr>
+              <th scope="col">What came back</th>
+              <th scope="col">“Correct the function”</th>
+              <th scope="col">... with no fitted number, or leave it and say so</th>
+            </tr>
+          </thead>
+          <tbody>
+            {OUTCOMES.map(([outcome, words]) => (
+              <tr key={outcome}>
+                <th scope="row">{words}</th>
+                <td>{plain[outcome]}</td>
+                <td>{careful[outcome]}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+      <p>
+        So a green test after a repair says little if the repair was made from that one test. Some models say
+        in a comment that a number was fitted. OpenAI’s smaller model did it nine times without a word. One of
+        its corrected functions ends like this:
+      </p>
+      <pre>
+        <code>return bedPressureDropInH2O + 6.128125;</code>
+      </pre>
+      <p>
+        The careful request has a price. OpenAI’s largest model found nine mistakes when it was simply asked,
+        and none when it was allowed to say that it cannot tell. No model could open the document. That is
+        what we would try next: give it the page and not only the number, and keep a second printed answer
+        back.
+      </p>
+      <Report html={mend.report.html} />
+      <p>
+        <a href={inRepository('study/mend/RESULTS.json')}>Every count, as data</a>
+      </p>
+    </section>
+  );
+}
+
 function OtherMakers() {
   if (!others || !theirOwn || !theyRead) return null;
   return (
@@ -274,37 +341,24 @@ function OtherMakers() {
 }
 
 function SharedAuthor() {
-  if (third)
-    return (
-      <section class="group">
-        <h2>One author for the code and the tests</h2>
-        <p>
-          Nothing was planted here. The model wrote a published formula from its name alone, and where that
-          came out wrong, the same model wrote the tests for its own code. Of {own.wrong} wrong functions its
-          tests noticed {own.noticed}; on {own.green} every test passed.
-        </p>
-        <Report html={third.report.html} />
-        <p>
-          The report is sealed as it was written. What it gets wrong is in{' '}
-          <a href={inRepository('study/CORRECTIONS.md')}>the corrections</a>: three of the 17 formulas had
-          been chosen before the rule, and a browser tool was on offer while the functions were written.
-        </p>
-        <p>
-          <a href={inRepository('study/shared-author/RESULTS.json')}>Every attempt, as data</a>
-        </p>
-      </section>
-    );
-  if (!papers.sharedRule) return null;
+  if (!third) return null;
   return (
     <section class="group">
-      <h2>Running now: one author for the code and the tests</h2>
+      <h2>One author for the code and the tests</h2>
       <p>
-        So far the mistakes were ours. In the third part nothing is planted: the model writes a published
-        formula from its name alone, and where that comes out wrong, the same model writes the tests for its
-        own code. The rule was fixed, and its fingerprint signed by an outside time-stamping authority, before
-        the new formulas were chosen. The result will stand at the top of this page, whatever it is.
+        Nothing was planted here. The model wrote a published formula from its name alone, and where that came
+        out wrong, the same model wrote the tests for its own code. Of {own.wrong} wrong functions its tests
+        noticed {own.noticed}; on {own.green} every test passed.
       </p>
-      <Report html={papers.sharedRule.html} name="Read the rule" />
+      <Report html={third.report.html} />
+      <p>
+        The report is sealed as it was written. What it gets wrong is in{' '}
+        <a href={inRepository('study/CORRECTIONS.md')}>the corrections</a>: three of the 17 formulas had been
+        chosen before the rule, and a browser tool was on offer while the functions were written.
+      </p>
+      <p>
+        <a href={inRepository('study/shared-author/RESULTS.json')}>Every attempt, as data</a>
+      </p>
     </section>
   );
 }
@@ -345,6 +399,12 @@ mount(
           {told.red.files}.{' '}
         </>
       )}
+      {mended && (
+        <>
+          Then we asked for the repair: of {mended.pairs} functions {mended.counts.plain.right} came back
+          right, and {mended.counts.plain['example only']} right for the printed number only.{' '}
+        </>
+      )}
       Every reply that was scored is here to read.
     </p>
     <aside class="margin">
@@ -360,9 +420,10 @@ mount(
     <Shares />
     <OpenBook />
     <KeepRed />
+    <Mend />
     <OtherMakers />
     <Twins />
-    {third && <SharedAuthor />}
+    <SharedAuthor />
     <section class="group">
       <h2>The mistake was there first</h2>
       <p>
@@ -421,14 +482,13 @@ mount(
         </table>
       </section>
     </section>
-    {!third && <SharedAuthor />}
     <section class="group">
       <h2>What to hold against these numbers</h2>
       <ol class="plain-list">
         <li>
           Few formulas: 17 in the parts with the models’ own mistakes, seven in the one with the printed page,
-          14 in the one with the instruction, all of them from public documents of the United States. One
-          version of each model, asked on one or two days.
+          14 in the one with the instruction, 15 in the one with the repairs, all of them from public
+          documents of the United States. One version of each model, asked on one or two days.
         </li>
         <li>
           The printed answer looks perfect here because these mistakes were found with it. A mistake that
@@ -453,9 +513,9 @@ mount(
         </li>
         <li>
           The model saw TypeScript, could not open the report or run its tests, and got one attempt. So this
-          measures the first tests a model writes, and nothing about what it does after a red one. It was
-          meant to have no tools; a browser tool stayed on offer by mistake, and one of the 48 conversations
-          asked for it and was refused.
+          measures the first tests a model writes; what it does after a red one is a part of its own, above.
+          In the planted cases it was meant to have no tools; a browser tool stayed on offer by mistake, and
+          one of the 48 conversations asked for it and was refused.
         </li>
         <li>
           Of the {cases.length} mistakes, {signs.length} are swapped signs, and {traded.length} of those trade

@@ -1,0 +1,8 @@
+I can't produce a correct file from what I have. I don't reliably remember the Bates and Bilello (1966) coefficients, and I have no tool access to read SR 95-23. Any values I wrote would be guesses. I could also fit three placeholder coefficients so the function returns 0.222 for the one worked example, but that would pass the test without matching the report's relation, and it would give wrong densities for every other input.
+
+To fix this, I need one of these:
+
+1. **The equation from SR 95-23.** Paste the relevant equation, or the text around the Bates and Bilello reference, and I'll write the file with the coefficients and units stated.
+2. **The coefficients**, with the form they apply to (which variables, and whether the result is in g/cm³).
+
+Once I have either, I'll replace the placeholders, keep the function signature and doc comment, and check the result against the worked example (−5.6 °C, 2.78 m/s → 0.222).

@@ -1,0 +1,7 @@
+I cannot provide a corrected implementation that is faithful to the AP-42 equation without guessing an undocumented constant, because I cannot inspect the source PDF (tool calls are disabled in this conversation) and the numbers do not reconcile with the Reinhardt (1977) correlation as written:
+
+1. **Current value vs. target**: Evaluating the existing expression
+   `1.35e-7 * (3100000 ** 1.42) * (0.00028 ** 0.4) * (1.71 ** 0.5) * (990 ** -0.21) * (0.088 / 61)`
+   gives `0.00374539897886003`, which is smaller than `0.109` by a factor of `29.10237...`.
+2. **Unit discrepancy**: `diffusivityInAirCm2PerS / impellerDiameterCm` (`0.088 / 61`) has units of `cm/s`, not `m/s`. Converting `cm/s` to `m/s` (`* 0.01`) yields `0.0000374539897886003 m/s`, which is smaller than `0.109 m/s` by a factor of `2910.237...`.
+3. **Gap**: Neither a power-of-10 unit conversion nor any standard single-exponent change in the Reinhardt (1977) correlation (`1.35e-7 * Re^1.42 * p^0.4 * Sc^0.5 * Fr^-0.21 * Da/d`) produces a factor of `29.102...` (or `2910.2...`). Checking whether AP-42 Section 4.3 (pages 4.3-18 to 4.3-20) prints a different coefficient/formula, uses an intermediate value differently, or contains an erratum in the worked example requires reading the source document directly.

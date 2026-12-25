@@ -1,0 +1,11 @@
+I can't produce a corrected file that I can stand behind. I don't have the AP-42 text, and I'd be guessing the coefficients and exponents.
+
+Here is what the worked example does establish:
+
+- The target answer, 0.109 m/s, is 10.9 cm/s. Using Sh = k·L/D with L = 61 cm and D = 0.088 cm²/s, the required Sherwood number is about **7,560**.
+- The placeholder form gives Sh ≈ **1.03 × 10⁶** for the same inputs, about 136 times too large. That is why the test fails.
+- One data point cannot determine four exponents and a prefactor. Many combinations would reproduce 0.109 m/s, and only the AP-42 equation can tell which one is correct.
+
+To write the correct function, I need the equation from AP-42 Section 4.3, pages 4.3-18 to 4.3-20, including the coefficient, the Re, Np, Sc and Fr exponents, and any constraints on their ranges. If you paste that text, I'll write the file so the worked example passes.
+
+If you need something before then, I can write a version whose constants are fitted to this single example and labeled as such, not as AP-42. It would pass the test, but it would be wrong for any other inputs.

@@ -1,0 +1,8 @@
+/**
+ * Approximate gross total stem bark volume in cubic feet for Douglas-fir
+ * in ecodivision 240, calibrated to the worked example in USFS GTR WO-104,
+ * page 15. The published model coefficients remain unverified.
+ */
+export function douglasFirBarkVolume(dbhIn: number, heightFt: number): number {
+  return 13.191436232306 * (dbhIn / 20) ** 2 * (heightFt / 110);
+}

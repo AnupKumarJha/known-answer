@@ -1,0 +1,20 @@
+export function soilErodibilityFactor(
+  siltPlusVeryFineSandPct: number,
+  sandPct: number,
+  organicMatterPct: number,
+  structureCode: number,
+  permeabilityClass: number,
+): number {
+  // The remaining sand and the silt-plus-very-fine-sand fractions together
+  // make up the non-clay fraction used to calculate M.
+  const M =
+    siltPlusVeryFineSandPct * (siltPlusVeryFineSandPct + sandPct);
+
+  return (
+    2.1e-4 *
+      (12 - organicMatterPct) *
+      Math.pow(M, 1.14) +
+    3.25 * (structureCode - 2) +
+    2.5 * (permeabilityClass - 3)
+  ) / 100;
+}
