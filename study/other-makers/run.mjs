@@ -6,9 +6,13 @@
 // RAW is a folder outside the repository for the unshortened output of every call. A reply that exists is never asked for again.
 //
 // sandbox-exec (macOS) keeps the general instructions, rules and skills that are stored on this computer from the two programs, for these
-// processes only: such files would otherwise be handed to the model in front of the prompt. Nothing else is taken away.
+// processes only: such files would otherwise be handed to the model in front of the prompt.
+//
+// NO TOOLS. Codex runs with its shell, app, browser and computer tools switched off; the name "exec" is still announced to the model, but every
+// call of it fails. Antigravity has no switch for its web search, so the empty folder holds one settings file, .agents/hooks.json, that makes the
+// program refuse every tool. Both were tried out before the run. A reply during which a model asked for a tool is listed in tools-asked-for.txt.
 import { spawn } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { codeOf, here, MODELS } from './score.mjs';
@@ -77,13 +81,28 @@ const hidden = {
 };
 const profile = (names) => `(version 1)\n(allow default)\n(deny file-read* ${names.map((n) => `(subpath "${join(home, n)}")`).join(' ')})\n`;
 
-/** One call. Gives the reply and whether a tool was used, or throws with the reason if no reply came back. */
+const switchedOff = ['shell_tool', 'unified_exec', 'code_mode_host', 'apps', 'browser_use', 'computer_use', 'tool_suggest', 'sleep_tool'].flatMap((f) => ['--disable', f]);
+const deny = JSON.stringify({ decision: 'deny', reason: 'No tools in this conversation.' });
+const refuseAll = JSON.stringify({ 'no-tools': { PreToolUse: [{ matcher: '*', hooks: [{ type: 'command', command: `echo '${deny}'` }] }] } });
+const settings = (cwd) =>
+  JSON.stringify({
+    toolPermission: 'strict',
+    permissions: { deny: ['command(*)', 'read_file(*)', 'write_file(*)', 'read_url(*)', 'execute_url(*)', 'mcp(*)'] },
+    useG1Credits: false,
+    trustedWorkspaces: [cwd],
+  });
+
+/** One call. Gives the reply and the tools the model asked for, or throws with the reason if no reply came back. */
 async function call({ model, file, prompt }, attempt) {
-  const cwd = mkdtempSync(join(tmpdir(), 'empty-'));
+  const cwd = realpathSync(mkdtempSync(join(tmpdir(), 'empty-')));
   const openai = model.startsWith('gpt-');
+  if (!openai) {
+    mkdirSync(join(cwd, '.agents'));
+    writeFileSync(join(cwd, '.agents/hooks.json'), refuseAll);
+  }
   const args = openai
-    ? ['codex', 'exec', '--ignore-user-config', '--ignore-rules', '--ephemeral', '--skip-git-repo-check', '-s', 'read-only', '--web-search', 'disabled', '--no-subagents', '--no-read-memories', '--json', '-m', model, '-']
-    : ['agy', '--no-server', '-p', prompt, '--model', `${model}-high`, '--disable-slash-commands', '--output-format', 'json'];
+    ? ['codex', 'exec', '--ignore-user-config', '--ignore-rules', '--ephemeral', '--skip-git-repo-check', '-s', 'read-only', '--web-search', 'disabled', '--no-subagents', '--no-read-memories', ...switchedOff, '--json', '-m', model, '-']
+    : ['agy', '--no-server', '-p', prompt, '--settings', settings(cwd), '--model', `${model}-high`, '--disable-slash-commands', '--output-format', 'stream-json'];
   const child = spawn('sandbox-exec', ['-p', profile(openai ? hidden.codex : hidden.agy), ...args], { cwd });
   let out = '';
   let err = '';
@@ -110,17 +129,24 @@ async function call({ model, file, prompt }, attempt) {
     const tools = events.filter((e) => e.type === 'item.completed' && !['agent_message', 'reasoning', 'error'].includes(e.item.type));
     return { reply: said.at(-1).item.text, tools: tools.map((t) => t.item.type) };
   }
-  let r;
+  let events;
   try {
-    r = JSON.parse(out);
+    events = out.split('\n').filter(Boolean).map((l) => JSON.parse(l));
   } catch {
     throw new Error(`no JSON: ${err.slice(0, 200)}`);
   }
+  const steps = events.filter((e) => e.event === 'step_update' && e.step_update.step_type === 'tool').map((e) => e.step_update);
+  // If a tool ever worked in spite of the refusal, the reply does not count: the whole run stops and the reason is looked for.
+  if (steps.some((s) => s.state === 'DONE')) {
+    stopped.add('gemini-');
+    throw new Error(`a tool worked: ${steps.map((s) => s.tool_name)}`);
+  }
+  const r = events.find((e) => e.event === 'result')?.result ?? { status: 'no result' };
   if (r.status !== 'SUCCESS' || !r.response?.trim()) {
     const why = JSON.stringify({ status: r.status, error: r.error, response: r.response });
     throw Object.assign(new Error(why.slice(0, 300)), stoppedBySafeguard(why) ? { blocked: `${why}\n` } : {});
   }
-  return { reply: r.response, tools: r.num_turns > 1 ? [`${r.num_turns} turns`] : [] };
+  return { reply: r.response, tools: steps.filter((s) => s.state === 'ERROR').map((s) => s.tool_name) };
 }
 
 let done = 0;
@@ -136,8 +162,8 @@ const work = async (maker) => {
         const { reply, tools } = await call(job, attempt);
         mkdirSync(dirname(replyOf(job)), { recursive: true });
         writeFileSync(replyOf(job), reply);
-        if (tools.length) appendFileSync(join(resolve(raw), 'tools-used.txt'), `${job.file}: ${tools.join(', ')}\n`);
-        console.log(`${++done} ${job.file} ${reply.length} characters${tools.length ? ` TOOLS ${tools.join(', ')}` : ''}`);
+        if (tools.length) appendFileSync(join(resolve(raw), 'tools-asked-for.txt'), `${job.file}: ${tools.join(', ')}\n`);
+        console.log(`${++done} ${job.file} ${reply.length} characters${tools.length ? ` ASKED FOR ${tools.join(', ')}` : ''}`);
         break;
       } catch (e) {
         if (e.blocked) {

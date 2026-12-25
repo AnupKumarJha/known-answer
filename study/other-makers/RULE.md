@@ -31,3 +31,12 @@ Both with 95% intervals from drawing whole formulas again, 10,000 times, seed 20
 **Expected before running.** 1: under 20%. 2: a difference under 20 points. If an expectation is wrong, the report says so where it gives the number.
 
 **What it cannot show.** Two programs that wrap a model differently from Claude Code. Seventeen formulas from public documents of the United States. One day, one version of each model.
+
+## Changed after eleven calls, before the run that counts
+
+The first run was stopped after eleven replies, when its log showed that `gpt-6-luna` had asked for the program's command tool in three of them. A check then showed that Antigravity's web
+search could not be switched off by its settings, and that the count of turns, on which the first version of `run.mjs` relied, did not reveal a search. A model that looks a formula up is
+not the model this study asks about. So the eleven replies were set aside unread by any scoring, and everything starts again from zero with every tool refused: Codex with its tools
+switched off, Antigravity with a settings file in the otherwise empty folder that denies each tool call. Both were tried out: asked to search the web and to list a folder, both models reported
+that they could not. Now the condition is the same as in Claude's part, no tools, and the sentence about tools under *Conditions* no longer applies. Replies in which a model asked for a tool and was refused
+are counted like the others and listed. Nothing else in the rule is changed.
