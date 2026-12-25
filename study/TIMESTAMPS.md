@@ -6,6 +6,7 @@ time-stamping authority (DigiCert, RFC 3161) signed the file's SHA-256 fingerpri
 | File | Signed at (UTC) | Token |
 |---|---|---|
 | `shared-author/RULE.md` | 23 December 2026, 22:39:35 | `shared-author/RULE.md.tsr` |
+| `shared-author/formulas.json` | 25 December 2026, 05:07:01 | `shared-author/formulas.json.tsr` |
 
 Check one yourself. The token holds DigiCert's certificate chain; the root is in every operating system and browser.
 
