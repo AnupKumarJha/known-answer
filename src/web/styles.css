@@ -152,6 +152,11 @@ small {
   text-decoration: none;
   line-height: 36px;
 }
+.head .purpose {
+  font-size: 16px;
+  line-height: 22px;
+  text-wrap: pretty;
+}
 .head nav {
   display: flex;
   justify-content: space-between;
@@ -849,15 +854,32 @@ blockquote footer {
   white-space: pre-wrap;
 }
 
+/* On a phone the first count of answers that disagree should still be on the first screen. */
+@media (max-width: 479px) {
+  .title {
+    font-size: 24px;
+  }
+  .ex:first-child {
+    padding-top: 14px;
+  }
+}
 @media (min-width: 480px) {
   .head {
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
     justify-content: space-between;
     padding: 6px 16px;
   }
   .head nav {
     gap: 26px;
+  }
+  .head .purpose {
+    order: 1;
+    flex-basis: 100%;
+    padding-bottom: 6px;
+    font-size: 18px;
+    line-height: 25px;
   }
 }
 @media (min-width: 700px) {

@@ -13,24 +13,32 @@ const PAGES = [
 ] as const;
 export type PageName = (typeof PAGES)[number][1];
 
+/** For a visitor who does not code. At most two lines on a phone 360 px wide, so that the formula stays in sight. */
+export const PURPOSE = 'Check research code against published numbers, and see if a mistake would slip past.';
+
+export const Head = ({ here }: { here: PageName }) => (
+  <header class="head">
+    <a class="name" href="./">
+      Known Answer
+    </a>
+    {here === 'Exercises' && <p class="purpose">{PURPOSE}</p>}
+    <nav aria-label="Pages">
+      {PAGES.map(([to, name]) => (
+        <a key={to} href={to} aria-current={name === here ? 'page' : undefined}>
+          {name}
+        </a>
+      ))}
+    </nav>
+  </header>
+);
+
 export function mount(here: PageName, page: ComponentChildren) {
   render(
     <>
       <a class="skip" href="#main">
         Skip to the page
       </a>
-      <header class="head">
-        <a class="name" href="./">
-          Known Answer
-        </a>
-        <nav aria-label="Pages">
-          {PAGES.map(([to, name]) => (
-            <a key={to} href={to} aria-current={name === here ? 'page' : undefined}>
-              {name}
-            </a>
-          ))}
-        </nav>
-      </header>
+      <Head here={here} />
       <main id="main" tabIndex={-1}>
         {page}
       </main>

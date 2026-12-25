@@ -8,6 +8,7 @@ import { toHtml } from '../scripts/markdown.ts';
 import { runCheck } from '../src/core/check.ts';
 import { address, Exercise, fromAddress, typed } from '../src/web/bench.ts';
 import { score } from '../src/web/first.ts';
+import { Head, PURPOSE } from '../src/web/shell.tsx';
 import { announce } from '../src/web/totals.ts';
 import { root } from './exercises.ts';
 
@@ -24,6 +25,21 @@ const exercise = async (slug: string, printed: typeof windChill) => {
   return new Exercise({ make, sites, source }, printed);
 };
 const wind = await exercise('wind-chill', windChill);
+
+describe('the running head', () => {
+  /** The words of a piece of page in reading order. The head has no components inside, so no browser is needed. */
+  const words = (node: unknown): string => {
+    if (Array.isArray(node)) return node.map(words).join(' ');
+    if (typeof node === 'string') return node;
+    return words((node as { props?: { children?: unknown } } | null)?.props?.children ?? []);
+  };
+  it('says what the tool is for on the first page, straight after the name', () => {
+    expect(words(Head({ here: 'Exercises' })).trim()).toMatch(new RegExp(`^Known Answer ${PURPOSE}`));
+    for (const word of ['research code', 'published numbers', 'mistake']) expect(PURPOSE).toContain(word);
+    // Two lines on a phone 360 px wide, measured in Chrome: 84 letters fit and 92 did not.
+    expect(PURPOSE.length).toBeLessThanOrEqual(84);
+  });
+});
 
 describe('the exercises', () => {
   it('open with the counts the page promises', async () => {
