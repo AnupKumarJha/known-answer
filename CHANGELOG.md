@@ -2,7 +2,7 @@
 
 ## Since 0.1.0
 
-- The Cases page runs the lists of eight other tools.
+- The Cases page runs the lists of nine other tools.
 - `scripts/add-case.mjs` takes an address with `--site`, prefers a list offered in the shared format, and refuses one that needs a package a
   browser cannot fetch.
 

@@ -62,6 +62,18 @@
       "licence": "Apache-2.0"
     },
     {
+      "slug": "stillhidden",
+      "name": "Still Hidden",
+      "line": "Tests whether a blurred wildlife location can still be found from the rest of the survey file, and repairs the leaks.",
+      "site": "https://stillhidden.vercel.app",
+      "repo": "https://github.com/AnupKumarJha/stillhidden",
+      "module": "cases/stillhidden/proof.js",
+      "commit": "5c59adf009b513999620d75e0dde74b6071c84a1",
+      "sha256": "186bdb9d3e2991a086e4c3c206ad7374603239a643dd7eb1a54d99684029e2f1",
+      "bytes": 613363,
+      "licence": "Apache-2.0"
+    },
+    {
       "slug": "telltalesums",
       "name": "Telltale Sums",
       "line": "Reads a class's wrong subtraction answers and names the method behind them, or says there is no clear pattern.",
