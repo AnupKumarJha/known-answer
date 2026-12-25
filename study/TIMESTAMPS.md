@@ -13,6 +13,7 @@ time-stamping authority (DigiCert, RFC 3161) signed the file's SHA-256 fingerpri
 | `other-makers/before.sha256`: fingerprints of the rule and the scripts | 25 December 2026, 09:14:05 | `other-makers/before.sha256.tsr` |
 | `other-makers/before-2.sha256`: the same after the change described at the end of its rule | 25 December 2026, 09:17:40 | `other-makers/before-2.sha256.tsr` |
 | `open-book/before.sha256`: fingerprints of the rule, the texts and the scripts | 25 December 2026, 09:52:19 | `open-book/before.sha256.tsr` |
+| `keep-red/before.sha256`: fingerprints of the rule, the texts and the scripts | 25 December 2026, 10:30:07 | `keep-red/before.sha256.tsr` |
 
 Check one yourself. The token holds DigiCert's certificate chain; the root is in every operating system and browser.
 
