@@ -40,6 +40,11 @@ function SharedAuthor() {
         </p>
         <Paper html={third.report.html} />
         <p>
+          The report is sealed as it was written. What it gets wrong is in{' '}
+          <a href={inRepository('study/CORRECTIONS.md')}>the corrections</a>: three of the 17 formulas had
+          been chosen before the rule, and a browser tool was on offer while the functions were written.
+        </p>
+        <p>
           <a href={inRepository('study/shared-author/RESULTS.json')}>Every attempt, as data</a>
         </p>
       </section>
