@@ -40,6 +40,8 @@ const slug = about.name;
 if (!/^[a-z0-9-]+$/.test(slug)) stop(`"${slug}" cannot be used in an address.`);
 if (/(from\s*|import\s*\(?\s*)["']node:/.test(code)) stop(`${built} needs Node, so a browser cannot run it.`);
 
+const folderPath = /(?:\/Users\/|\/home\/|[A-Z]:\\\\?Users\\\\?)[^\s'"]*/.exec(code)?.[0];
+if (folderPath) stop(`${built} names a folder on the computer it was built on: ${folderPath}`);
 const outside = /^\s*(?:import|export)\b[^;]*?\bfrom\s*["']([^."'/][^"']*)["']/m.exec(code)?.[1];
 if (outside) stop(`${built} needs the package ${outside}, which a browser cannot fetch. Bundle it.`);
 

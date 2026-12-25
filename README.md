@@ -92,7 +92,20 @@ watch the statistics; most of the rest stands on unit tests by the same AI, whic
 > ([Research Software Catalyst](https://researchsoftwarecatalyst.fund/what-we-fund/))
 
 <!-- study:start -->
-We gave claude-opus-5-6 a function with one mistake already in it, and asked for a thorough unit test file. A mistake is noticed if a test
+**Nothing planted.** A model got the name of a published formula and of the report it stands in, wrote the function from memory, and then, in a fresh
+conversation, wrote the tests for it. The [rule](study/shared-author/RULE.md) was time-stamped by an outside authority before any formula was chosen.
+
+| 17 formulas, three tries each | functions | right | no number given | wrong | of the wrong ones, its own tests noticed |
+|---|--:|--:|--:|--:|--:|
+| claude-opus-5-6 | 48 | 31 | 12 | 5, from 3 formulas | 1 |
+| claude-sonnet-5-6 | 48 | 26 | 13 | 9, from 5 formulas | 0 |
+| claude-haiku-5-5 | 51 | 9 | 23 | 19, from 9 formulas | 1 |
+
+We had expected most of the functions to be wrong, and for claude-opus-5-6 they were not. Of its 5 wrong ones, 4 are less than 0.2% off, and the one that is
+29 times too small is the one its tests noticed: too few to give a rate. What it does show is that every test can pass on a wrong function when one model
+wrote both. That happened in 24 of the 33 cases. The [report](study/shared-author/REPORT.md) lists everything that went wrong on our side too.
+
+**One mistake planted beforehand.** We gave claude-opus-5-6 a function with one mistake already in it, and asked for a thorough unit test file. A mistake is noticed if a test
 fails on the wrong code and passes on the correct code. Each rule was committed before its runs.
 
 | 24 cases each, three formulas each | the AI's tests noticed | 95% interval |
@@ -106,9 +119,6 @@ in place and would fail if somebody corrected the code. In words the model did b
 
 When the code was right at the time the tests were written, the AI's tests noticed 351 of 359 mistakes planted afterwards, and the printed
 answers 330.
-
-A third part is under way, in which nothing is planted and one model writes both the code and the tests. Its
-[rule](study/shared-author/RULE.md) was fixed and time-stamped before any formula was chosen.
 <!-- study:end -->
 
 So the AI's tests are not useless, and they are not a source. The [Study page](https://known-answer.vercel.app/study) has every reply, what to

@@ -135,7 +135,28 @@ The second draw uses another seed, so that the new tests were not written for th
 start other programs. Some of the 129 that neither list noticed can never change an answer; we have not counted how many. Reproduce the last row:
 `node scripts/study/run.ts --no-real-runs --seed 7 --out FOLDER .`
 
-## 5. Do an AI's own tests notice its mistakes? A pilot
+## 5. Do an AI's own tests notice its mistakes? Three pilots
+
+### Nothing planted: one model writes the code and the tests
+
+Three models wrote 17 published formulas from the name of the formula and its report, three times each. Every function that gave a wrong number went back to the same
+model, in a fresh conversation, for a test file. The rule, the formulas and all 231 replies were time-stamped outside this project before the step that used them
+([TIMESTAMPS.md](../study/TIMESTAMPS.md)); [REPORT.md](../study/shared-author/REPORT.md) has the method, the intervals and everything that went wrong.
+
+| | functions | right | no number given | wrong | noticed by its own tests | every test passed |
+|---|--:|--:|--:|--:|--:|--:|
+| claude-opus-5-6 | 48 | 31 | 12 | 5, from 3 formulas | 1 | 4 |
+| claude-sonnet-5-6 | 48 | 26 | 13 | 9, from 5 formulas | 0 | 8 |
+| claude-haiku-5-5 | 51 | 9 | 23 | 19, from 9 formulas | 1 | 12 |
+
+We had written down beforehand that most functions would be wrong. For claude-opus-5-6 they were not. Its 5 wrong ones are too few to say how often its tests miss a
+mistake of its own: 4 are less than 0.2% off, and the one large mistake is the one that was noticed. The result is that a complete set of passing tests can stand
+on a wrong function when one model wrote both. It is not a rate.
+
+Two faults of ours: a browser tool stayed on offer while the functions were written, though the rule says no tools (35 of 147 replies tried it, 32 of them were refused
+every time, and in 3 one request is not recorded as refused); and our script repeated 11 calls that the provider's safeguard had stopped. Both are in the report.
+
+### One mistake planted before the tests
 
 claude-opus-5-6 was given a function with one mistake already in it and asked for a thorough unit test file. The rules, prompts, replies and scores are in
 [`study/`](../study).
@@ -156,12 +177,13 @@ same model read the replies; no person has.
 **When the code was right** while the tests were written, the AI's tests noticed 351 of the 359 mistakes planted afterwards, and the published values 330. For
 catching a later change in code that is already right, its tests did at least as well.
 
-What to hold against the pilot:
+What to hold against these two sets:
 
 1. It was run with prototype scripts and with Vitest itself, before this tool existed. `tests/mini-vitest.test.ts` scores the stored replies again and gets the same
    counts for all 48. `node scripts/study/score.mjs` does so with the real Vitest, and `node scripts/study/redraw.mjs` draws the 48 cases again from the rules.
-2. The model saw TypeScript, had no tools, could not open the report or run its tests, and had one attempt. This measures the *first* tests a model
-   writes, and nothing that happens after a red test.
+2. The model saw TypeScript, could not open the report or run its tests, and had one attempt. This measures the *first* tests a model writes, and
+   nothing that happens after a red test. It was meant to have no tools; a browser tool stayed on offer by mistake, and one of the 48
+   conversations asked for it and was refused ([CORRECTIONS.md](../study/CORRECTIONS.md)).
 3. 27 of the 48 mistakes are swapped operators, and 15 of those trade multiply and divide, which nobody would call a copying slip. 14 are slips in a printed
    constant. Six of those 14 fell among the little-known formulas and three of the six were missed: a hint, not a result.
 4. The 24 cases of a row come from only three formulas, so the true uncertainty is wider than the intervals shown.

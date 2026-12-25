@@ -143,9 +143,10 @@ mount(
           suite now reproduces the table from the stored replies.
         </li>
         <li>
-          The model saw TypeScript, had no tools, could not open the report or run its tests, and got one
-          attempt. So this measures the first tests a model writes, and nothing about what it does after a red
-          one.
+          The model saw TypeScript, could not open the report or run its tests, and got one attempt. So this
+          measures the first tests a model writes, and nothing about what it does after a red one. It was
+          meant to have no tools; a browser tool stayed on offer by mistake, and one of the 48 conversations
+          asked for it and was refused.
         </li>
         <li>
           Of the {cases.length} mistakes, {signs.length} are swapped signs, and {traded.length} of those trade

@@ -6,6 +6,7 @@ import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from '
 import { join } from 'node:path';
 
 const manifest = 'study/MANIFEST.sha256';
+const OPEN = new Set(['study/TIMESTAMPS.md', 'study/CORRECTIONS.md']); // lists that grow
 const walk = (dir) =>
   readdirSync(dir).flatMap((name) => {
     const path = join(dir, name);
@@ -21,7 +22,7 @@ const sealed = new Map(
 );
 const now = new Map();
 for (const path of walk('study').sort()) {
-  if (path === manifest || path === 'study/TIMESTAMPS.md') continue; // the list of timestamps grows
+  if (path === manifest || OPEN.has(path)) continue;
   now.set(path, createHash('sha256').update(readFileSync(path)).digest('hex'));
 }
 const changed = [...sealed].filter(([path, hash]) => now.get(path) !== hash).map(([path]) => path);
