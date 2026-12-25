@@ -12,6 +12,7 @@ time-stamping authority (DigiCert, RFC 3161) signed the file's SHA-256 fingerpri
 | `twins/replies.sha256`: fingerprints of all 261 replies, before they were scored | 25 December 2026, 09:24:46 | `twins/replies.sha256.tsr` |
 | `other-makers/before.sha256`: fingerprints of the rule and the scripts | 25 December 2026, 09:14:05 | `other-makers/before.sha256.tsr` |
 | `other-makers/before-2.sha256`: the same after the change described at the end of its rule | 25 December 2026, 09:17:40 | `other-makers/before-2.sha256.tsr` |
+| `open-book/before.sha256`: fingerprints of the rule, the texts and the scripts | 25 December 2026, 09:52:19 | `open-book/before.sha256.tsr` |
 
 Check one yourself. The token holds DigiCert's certificate chain; the root is in every operating system and browser.
 
