@@ -32,8 +32,8 @@ the value, or 1e-12 where the value is below 1, for binary rounding.
 
 ### The two that differ
 
-- **`paired-1-97-1-1-low`: the paper prints 0.8736, we get 0.87367.** Newcombe defines his method 10 to be the same as his method 8 in this case, and in
-  the same row he prints 0.8737 for method 8, which is our answer. The printed 0.8736 is one unit in the last digit away from the paper's own
+- **`paired-1-97-1-1-low`: the paper prints 0.8736, we get 0.87367.** Newcombe's paper defines its method 10 to be the same as its method 8 in this
+  case, and in the same row it prints 0.8737 for method 8, which is our answer. The printed 0.8736 is one unit in the last digit away from the paper's own
   definition.
 - **`river-wisconsin-3`: the report prints 3.23, we get 3.2386.** The report's own equation gives 3.2386, which rounds to 3.24. The report
   prints 3.23, as if the last digits were cut off and not rounded. Its 1,698 cubic feet per second is 10 to the power 3.23; the equation gives

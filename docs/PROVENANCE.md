@@ -1,7 +1,7 @@
 # How this was made
 
-**Who.** The code, the tests, the site and these documents were written by Claude (Anthropic), working as several agents, under the direction of
-Anup Kumar Jha, in December 2026. He chose the problem, set the rules and is responsible for the project.
+**Who.** The code, the tests, the design of the studies, the site and these documents were written by Claude (Anthropic), working as several
+agents, under the direction of Anup Kumar Jha, in December 2026. Anup maintains the project and is responsible for it.
 
 **What was checked by machine.** `npm run verify` repeats all of this on your computer. [VALIDATION.md](VALIDATION.md) has more, such as the comparison
 with SciPy.
