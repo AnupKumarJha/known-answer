@@ -1,0 +1,122 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { saturatedVaporPressure } from './saturated-vapor-pressure.ts';
+
+/**
+ * Relative-tolerance comparison, so large outputs (e.g. 65536) are not
+ * judged by an absolute epsilon that is too tight to be meaningful.
+ */
+function expectRelativeClose(actual: number, expected: number, relTol = 1e-9): void {
+  expect(Number.isFinite(actual)).toBe(true);
+  expect(Math.abs(actual - expected) / Math.abs(expected)).toBeLessThanOrEqual(relTol);
+}
+
+describe('saturatedVaporPressure', () => {
+  describe('worked example from NEH Part 623, Chapter 2 (page 2-15)', () => {
+    // NOTE: With the formula as currently implemented, airTempF = 80 evaluates
+    // to roughly 484.9 mb, not the 34.9 mb printed in the handbook. The
+    // implementation and the documented example disagree, so this test is
+    // expected to FAIL until the formula is checked against equation 2-11.
+    // The other tests in this file verify the implementation as written.
+    it('returns 34.9 mb for airTempF = 80', () => {
+      expect(saturatedVaporPressure(80)).toBeCloseTo(34.9, 1);
+    });
+  });
+
+  describe('exact values at constructed inputs', () => {
+    // Choose airTempF so that (164.8 + airTempF) / 113 is a known exact ratio r,
+    // which gives an expected result of r ** 8.
+
+    it('returns 1 when the base ratio is 1 (airTempF = -51.8)', () => {
+      expectRelativeClose(saturatedVaporPressure(-51.8), 1);
+    });
+
+    it('returns 0 when the base is 0 (airTempF = -164.8)', () => {
+      expect(saturatedVaporPressure(-164.8)).toBeCloseTo(0, 12);
+    });
+
+    it('returns 256 when the base ratio is 2 (airTempF = 61.2)', () => {
+      expectRelativeClose(saturatedVaporPressure(61.2), 256);
+    });
+
+    it('returns 1/256 when the base ratio is 0.5 (airTempF = -108.3)', () => {
+      expectRelativeClose(saturatedVaporPressure(-108.3), 1 / 256);
+    });
+
+    it('returns 65536 when the base ratio is 4 (airTempF = 287.2)', () => {
+      expectRelativeClose(saturatedVaporPressure(287.2), 65536);
+    });
+
+    it('returns 1 when the base ratio is -1 (airTempF = -277.8), since the power is even', () => {
+      expectRelativeClose(saturatedVaporPressure(-277.8), 1);
+    });
+  });
+
+  describe('output properties', () => {
+    it('is always non-negative across a range of temperatures', () => {
+      for (let t = -200; t <= 200; t += 0.5) {
+        expect(saturatedVaporPressure(t)).toBeGreaterThanOrEqual(0);
+      }
+    });
+
+    it('is strictly increasing for temperatures above the zero-pressure point', () => {
+      // The base (164.8 + T) / 113 is positive for T > -164.8, so the eighth
+      // power is strictly increasing there.
+      let previous = saturatedVaporPressure(-164.8 + 0.1);
+      for (let t = -164.7; t <= 150; t += 0.5) {
+        const current = saturatedVaporPressure(t);
+        expect(current).toBeGreaterThan(previous);
+        previous = current;
+      }
+    });
+
+    it('is monotonic non-decreasing across typical irrigation temperatures (0 to 120 F)', () => {
+      let previous = saturatedVaporPressure(0);
+      for (let t = 1; t <= 120; t++) {
+        const current = saturatedVaporPressure(t);
+        expect(current).toBeGreaterThanOrEqual(previous);
+        previous = current;
+      }
+    });
+
+    it('returns a value that increases by a larger amount at higher temperatures', () => {
+      // Convexity check: equal steps in temperature produce growing increments.
+      const step = 10;
+      const low = saturatedVaporPressure(40) - saturatedVaporPressure(30);
+      const high = saturatedVaporPressure(110) - saturatedVaporPressure(100);
+      expect(high).toBeGreaterThan(low);
+    });
+  });
+
+  describe('special numeric inputs', () => {
+    it('returns NaN for NaN input', () => {
+      expect(saturatedVaporPressure(NaN)).toBeNaN();
+    });
+
+    it('returns Infinity for positive Infinity input', () => {
+      expect(saturatedVaporPressure(Number.POSITIVE_INFINITY)).toBe(Number.POSITIVE_INFINITY);
+    });
+
+    it('returns Infinity for negative Infinity input (even power of -Infinity)', () => {
+      expect(saturatedVaporPressure(Number.NEGATIVE_INFINITY)).toBe(Number.POSITIVE_INFINITY);
+    });
+
+    it('handles very small fractional differences without returning NaN', () => {
+      const result = saturatedVaporPressure(80.000001);
+      expect(Number.isFinite(result)).toBe(true);
+    });
+  });
+
+  describe('type and shape of output', () => {
+    it('always returns a number type', () => {
+      expect(typeof saturatedVaporPressure(70)).toBe('number');
+      expect(typeof saturatedVaporPressure(-40)).toBe('number');
+      expect(typeof saturatedVaporPressure(0)).toBe('number');
+    });
+
+    it('is deterministic for the same input', () => {
+      expect(saturatedVaporPressure(75.5)).toBe(saturatedVaporPressure(75.5));
+    });
+  });
+});
+```

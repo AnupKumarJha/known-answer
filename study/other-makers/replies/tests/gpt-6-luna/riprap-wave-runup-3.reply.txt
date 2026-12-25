@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+describe('riprapWaveRunupM', () => {
+  it('computes wave runup for a representative input', () => {
+    // L₀ = 9.81 × 4² / (2π); R = 1.286 × 1.5 × (1.5 / L₀)^−0.3 × √3
+    expect(riprapWaveRunupM(1.5, 4, 3)).toBeCloseTo(8.011, 3);
+  });
+
+  it('scales with the square root of cotSlope', () => {
+    const runup = riprapWaveRunupM(2, 5, 4);
+    expect(riprapWaveRunupM(2, 5, 16)).toBeCloseTo(runup * 2, 12);
+  });
+
+  it('scales with wave height to the power 0.7 for fixed period and slope', () => {
+    const runup = riprapWaveRunupM(2, 5, 3);
+    expect(riprapWaveRunupM(4, 5, 3)).toBeCloseTo(runup * 2 ** 0.7, 12);
+  });
+
+  it('scales with wave period to the power 0.6 for fixed height and slope', () => {
+    const runup = riprapWaveRunupM(2, 5, 3);
+    expect(riprapWaveRunupM(2, 10, 3)).toBeCloseTo(runup * 2 ** 0.6, 12);
+  });
+
+  it('returns zero when wave height is zero', () => {
+    expect(riprapWaveRunupM(0, 5, 3)).toBe(0);
+  });
+
+  it('returns zero when cotSlope is zero', () => {
+    expect(riprapWaveRunupM(2, 5, 0)).toBe(0);
+  });
+
+  it('returns NaN for a negative wave height', () => {
+    expect(riprapWaveRunupM(-2, 5, 3)).toBeNaN();
+  });
+
+  it('returns NaN for a negative cotSlope', () => {
+    expect(riprapWaveRunupM(2, 5, -3)).toBeNaN();
+  });
+
+  it('returns Infinity for a positive wave height and zero period', () => {
+    expect(riprapWaveRunupM(2, 0, 3)).toBe(Infinity);
+  });
+});

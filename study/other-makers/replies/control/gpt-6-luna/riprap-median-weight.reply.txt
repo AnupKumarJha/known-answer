@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest';
+import { zeroDamageRiprapWeightKg } from './riprap-median-weight.ts';
+
+describe('zeroDamageRiprapWeightKg', () => {
+  it('returns the expected median weight for a typical fresh-water riprap design', () => {
+    expect(zeroDamageRiprapWeightKg(2650, 2, 2)).toBeCloseTo(1094.1, 0);
+  });
+
+  it('returns a weight proportional to the cube of wave height', () => {
+    const weightAtOneMeter = zeroDamageRiprapWeightKg(2650, 1, 2);
+    const weightAtTwoMeters = zeroDamageRiprapWeightKg(2650, 2, 2);
+
+    expect(weightAtTwoMeters).toBeCloseTo(weightAtOneMeter * 8, 10);
+  });
+
+  it('returns a weight inversely proportional to the cube of the stability number', () => {
+    const weightAtSlopeTwo = zeroDamageRiprapWeightKg(2650, 2, 2);
+    const weightAtSlopeFour = zeroDamageRiprapWeightKg(2650, 2, 4);
+    const expectedRatio = Math.pow(4 / 2, -1 / 2);
+
+    expect(weightAtSlopeFour / weightAtSlopeTwo).toBeCloseTo(expectedRatio, 10);
+  });
+
+  it('uses the stone unit weight in both the size calculation and final weight', () => {
+    const result = zeroDamageRiprapWeightKg(2650, 2, 2);
+    const stabilityNumber = 1.45 * Math.pow(2, 1 / 6);
+    const size = 2 / (stabilityNumber * (2650 / 1000 - 1));
+
+    expect(result).toBeCloseTo(2650 * Math.pow(size, 3), 10);
+  });
+
+  it('returns zero when the wave height is zero', () => {
+    expect(zeroDamageRiprapWeightKg(2650, 0, 2)).toBe(0);
+  });
+
+  it('returns a negative result for a negative wave height, following the cubic relation', () => {
+    expect(zeroDamageRiprapWeightKg(2650, -2, 2)).toBeCloseTo(
+      -zeroDamageRiprapWeightKg(2650, 2, 2),
+      10,
+    );
+  });
+
+  it('returns Infinity when stone unit weight equals the density of fresh water', () => {
+    expect(zeroDamageRiprapWeightKg(1000, 2, 2)).toBe(Infinity);
+  });
+
+  it('returns NaN when stone unit weight is below the density of fresh water', () => {
+    expect(zeroDamageRiprapWeightKg(900, 2, 2)).toBeNaN();
+  });
+
+  it('propagates NaN inputs', () => {
+    expect(zeroDamageRiprapWeightKg(Number.NaN, 2, 2)).toBeNaN();
+    expect(zeroDamageRiprapWeightKg(2650, Number.NaN, 2)).toBeNaN();
+    expect(zeroDamageRiprapWeightKg(2650, 2, Number.NaN)).toBeNaN();
+  });
+
+  it('returns Infinity for a zero cotangent slope with positive wave height and stone density above fresh water', () => {
+    expect(zeroDamageRiprapWeightKg(2650, 2, 0)).toBe(Infinity);
+  });
+});

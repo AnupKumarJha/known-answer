@@ -1,0 +1,80 @@
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  it('computes the coefficient using the documented correlation', () => {
+    const reynoldsNumber = 12_000;
+    const powerNumber = 5.2;
+    const gasSchmidtNumber = 0.72;
+    const froudeNumber = 0.15;
+    const diffusivityInAirCm2PerS = 0.21;
+    const impellerDiameterCm = 85;
+
+    const expected =
+      1.35e-7 *
+      Math.pow(reynoldsNumber, 1.42) *
+      Math.pow(powerNumber, 0.4) *
+      Math.pow(gasSchmidtNumber, 0.5) *
+      Math.pow(froudeNumber, -0.21) *
+      (diffusivityInAirCm2PerS / impellerDiameterCm);
+
+    expect(
+      turbulentGasMassTransferCoefficient(
+        reynoldsNumber,
+        powerNumber,
+        gasSchmidtNumber,
+        froudeNumber,
+        diffusivityInAirCm2PerS,
+        impellerDiameterCm,
+      ),
+    ).toBeCloseTo(expected, 14);
+  });
+
+  it('returns a finite positive coefficient for positive physical inputs', () => {
+    const result = turbulentGasMassTransferCoefficient(8_000, 4, 0.8, 0.2, 0.18, 60);
+
+    expect(result).toBeGreaterThan(0);
+    expect(Number.isFinite(result)).toBe(true);
+  });
+
+  it('scales linearly with diffusivity in air', () => {
+    const baseline = turbulentGasMassTransferCoefficient(10_000, 4, 0.8, 0.2, 0.1, 50);
+    const doubledDiffusivity = turbulentGasMassTransferCoefficient(10_000, 4, 0.8, 0.2, 0.2, 50);
+
+    expect(doubledDiffusivity).toBeCloseTo(baseline * 2, 14);
+  });
+
+  it('scales inversely with impeller diameter', () => {
+    const baseline = turbulentGasMassTransferCoefficient(10_000, 4, 0.8, 0.2, 0.1, 50);
+    const doubledDiameter = turbulentGasMassTransferCoefficient(10_000, 4, 0.8, 0.2, 0.1, 100);
+
+    expect(doubledDiameter).toBeCloseTo(baseline / 2, 14);
+  });
+
+  it('scales with each dimensionless input according to its exponent', () => {
+    const baseline = turbulentGasMassTransferCoefficient(10_000, 4, 0.8, 0.2, 0.1, 50);
+
+    expect(
+      turbulentGasMassTransferCoefficient(20_000, 4, 0.8, 0.2, 0.1, 50),
+    ).toBeCloseTo(baseline * Math.pow(2, 1.42), 13);
+    expect(
+      turbulentGasMassTransferCoefficient(10_000, 8, 0.8, 0.2, 0.1, 50),
+    ).toBeCloseTo(baseline * Math.pow(2, 0.4), 13);
+    expect(
+      turbulentGasMassTransferCoefficient(10_000, 4, 1.6, 0.2, 0.1, 50),
+    ).toBeCloseTo(baseline * Math.pow(2, 0.5), 13);
+    expect(
+      turbulentGasMassTransferCoefficient(10_000, 4, 0.8, 0.4, 0.1, 50),
+    ).toBeCloseTo(baseline * Math.pow(2, -0.21), 13);
+  });
+
+  it('returns zero when diffusivity is zero', () => {
+    expect(turbulentGasMassTransferCoefficient(10_000, 4, 0.8, 0.2, 0, 50)).toBe(0);
+  });
+
+  it('returns zero when a positive diffusivity is paired with an infinite impeller diameter', () => {
+    expect(
+      turbulentGasMassTransferCoefficient(10_000, 4, 0.8, 0.2, 0.1, Infinity),
+    ).toBe(0);
+  });
+});

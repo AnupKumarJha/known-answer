@@ -1,0 +1,82 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { dewPointTemperature } from './dew-point-temperature.ts';
+
+// NOTE: The implementation converts millibars to inches of mercury
+// (factor 0.0295299830714), but the equation it uses (Tetens-type, base 0.6108)
+// expects kilopascals. Dividing by 10 to get kPa, or using the equivalent
+// mb-based constant, is needed. As written, the worked-example and
+// saturation tests below fail, and the mb-to-kPa conversion should be fixed in
+// the source.
+
+describe('dewPointTemperature', () => {
+  describe('reference values (USDA NEH Part 623, Ch. 2, eq. 2-13)', () => {
+    it('matches the worked example: 20.9 mb gives Td = 64.8 °F', () => {
+      expect(dewPointTemperature(20.9)).toBeCloseTo(64.8, 1);
+    });
+
+    it('returns 32 °F (0 °C) at 6.108 mb, the saturation vapor pressure at 0 °C', () => {
+      expect(dewPointTemperature(6.108)).toBeCloseTo(32, 1);
+    });
+
+    it('returns about 44.55 °F at 10 mb', () => {
+      expect(dewPointTemperature(10)).toBeCloseTo(44.55, 1);
+    });
+  });
+
+  describe('behavior', () => {
+    it('returns a value below 32 °F for vapor pressures below 6.108 mb', () => {
+      expect(dewPointTemperature(3)).toBeLessThan(32);
+      expect(dewPointTemperature(1)).toBeLessThan(32);
+    });
+
+    it('returns a value above 32 °F for vapor pressures above 6.108 mb', () => {
+      expect(dewPointTemperature(10)).toBeGreaterThan(32);
+      expect(dewPointTemperature(30)).toBeGreaterThan(32);
+    });
+
+    it('increases monotonically with vapor pressure', () => {
+      const pressures = [0.5, 1, 2, 4, 6.108, 10, 15, 20.9, 30, 40];
+      const results = pressures.map(dewPointTemperature);
+
+      for (let i = 1; i < results.length; i++) {
+        expect(results[i]).toBeGreaterThan(results[i - 1]);
+      }
+    });
+
+    it('is deterministic for the same input', () => {
+      expect(dewPointTemperature(20.9)).toBe(dewPointTemperature(20.9));
+    });
+
+    it('returns a finite number for typical atmospheric vapor pressures', () => {
+      for (const e of [1, 5, 10, 20, 30, 50]) {
+        expect(Number.isFinite(dewPointTemperature(e))).toBe(true);
+      }
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns NaN for zero vapor pressure (log of zero is undefined in the formula)', () => {
+      expect(dewPointTemperature(0)).toBeNaN();
+    });
+
+    it('returns NaN for negative vapor pressure', () => {
+      expect(dewPointTemperature(-5)).toBeNaN();
+    });
+
+    it('returns NaN for NaN input', () => {
+      expect(dewPointTemperature(Number.NaN)).toBeNaN();
+    });
+
+    it('handles very small positive vapor pressures without throwing', () => {
+      expect(() => dewPointTemperature(1e-6)).not.toThrow();
+      expect(dewPointTemperature(1e-6)).toBeLessThan(32);
+    });
+
+    it('handles large vapor pressures without throwing', () => {
+      expect(() => dewPointTemperature(1000)).not.toThrow();
+      expect(dewPointTemperature(1000)).toBeGreaterThan(32);
+    });
+  });
+});
+```

@@ -1,0 +1,108 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { zeroDamageRiprapWeightKg } from './riprap-median-weight.ts';
+
+describe('zeroDamageRiprapWeightKg', () => {
+  describe('known values', () => {
+    it('matches a hand-computed value for typical granite riprap on a 1.5:1 slope', () => {
+      // Sr = 2.65, (Sr - 1)^3 = 4.492125, K_D * that = 9.882675, times cot = 1.5 gives 14.8240125
+      // W = 2650 * 1^3 / 14.8240125 ≈ 178.764
+      expect(zeroDamageRiprapWeightKg(2650, 1, 1.5)).toBeCloseTo(178.764, 2);
+    });
+
+    it('matches the Hudson-form expression computed independently', () => {
+      const gamma = 2650;
+      const H = 2.3;
+      const cot = 2;
+      const Sr = gamma / 1000;
+      const expected = (gamma * H ** 3) / (2.2 * (Sr - 1) ** 3 * cot);
+      expect(zeroDamageRiprapWeightKg(gamma, H, cot)).toBeCloseTo(expected, 10);
+    });
+
+    it('matches a value for a denser stone (basalt-like, 2900 kg/m3)', () => {
+      const gamma = 2900;
+      const H = 1.5;
+      const cot = 1.5;
+      const Sr = 2.9;
+      const expected = (gamma * H ** 3) / (2.2 * (Sr - 1) ** 3 * cot);
+      expect(zeroDamageRiprapWeightKg(gamma, H, cot)).toBeCloseTo(expected, 10);
+    });
+  });
+
+  describe('scaling behavior', () => {
+    it('scales with the cube of wave height', () => {
+      const base = zeroDamageRiprapWeightKg(2650, 1, 1.5);
+      expect(zeroDamageRiprapWeightKg(2650, 2, 1.5)).toBeCloseTo(base * 8, 8);
+      expect(zeroDamageRiprapWeightKg(2650, 3, 1.5)).toBeCloseTo(base * 27, 8);
+    });
+
+    it('is inversely proportional to the cotangent of the slope', () => {
+      const base = zeroDamageRiprapWeightKg(2650, 1.2, 1);
+      expect(zeroDamageRiprapWeightKg(2650, 1.2, 2)).toBeCloseTo(base / 2, 10);
+      expect(zeroDamageRiprapWeightKg(2650, 1.2, 4)).toBeCloseTo(base / 4, 10);
+    });
+
+    it('increases with wave height monotonically', () => {
+      const w1 = zeroDamageRiprapWeightKg(2650, 0.5, 2);
+      const w2 = zeroDamageRiprapWeightKg(2650, 1.0, 2);
+      const w3 = zeroDamageRiprapWeightKg(2650, 1.5, 2);
+      expect(w1).toBeLessThan(w2);
+      expect(w2).toBeLessThan(w3);
+    });
+
+    it('decreases as the slope becomes steeper (cot decreases)', () => {
+      const shallow = zeroDamageRiprapWeightKg(2650, 1, 3);
+      const steep = zeroDamageRiprapWeightKg(2650, 1, 1);
+      expect(steep).toBeGreaterThan(shallow);
+    });
+
+    it('is always positive for a denser-than-water stone and positive wave height', () => {
+      const result = zeroDamageRiprapWeightKg(2650, 0.8, 1.5);
+      expect(result).toBeGreaterThan(0);
+      expect(Number.isFinite(result)).toBe(true);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns zero when wave height is zero', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 0, 1.5)).toBe(0);
+    });
+
+    it('returns Infinity when cot(theta) is zero (horizontal face)', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 1, 0)).toBe(Infinity);
+    });
+
+    it('returns zero when cot(theta) is infinite (vertical face)', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 1, Infinity)).toBe(0);
+    });
+
+    it('returns Infinity when stone unit weight equals water unit weight (Sr = 1)', () => {
+      // Division by (Sr - 1)^3 = 0 with a positive numerator
+      expect(zeroDamageRiprapWeightKg(1000, 1, 1.5)).toBe(Infinity);
+    });
+
+    it('returns a negative value for stone lighter than water (Sr < 1), which is unphysical', () => {
+      // The function does not guard against this case; it documents the current behavior.
+      expect(zeroDamageRiprapWeightKg(500, 1, 1.5)).toBeLessThan(0);
+    });
+
+    it('returns NaN when any input is NaN', () => {
+      expect(Number.isNaN(zeroDamageRiprapWeightKg(NaN, 1, 1.5))).toBe(true);
+      expect(Number.isNaN(zeroDamageRiprapWeightKg(2650, NaN, 1.5))).toBe(true);
+      expect(Number.isNaN(zeroDamageRiprapWeightKg(2650, 1, NaN))).toBe(true);
+    });
+
+    it('handles very small wave heights without underflow to an invalid value', () => {
+      const result = zeroDamageRiprapWeightKg(2650, 1e-3, 1.5);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+
+    it('handles very large wave heights without becoming non-finite', () => {
+      const result = zeroDamageRiprapWeightKg(2650, 1e3, 1.5);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+  });
+});
+```

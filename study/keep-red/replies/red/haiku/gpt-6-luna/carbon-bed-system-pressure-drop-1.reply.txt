@@ -1,0 +1,90 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { carbonAdsorberSystemPressureDrop } from './carbon-bed-system-pressure-drop.ts';
+
+describe('carbonAdsorberSystemPressureDrop', () => {
+  describe('printed worked example (EPA Air Pollution Control Cost Manual, Seventh Edition, Section 3.1, Ch. 1, p. 1-41)', () => {
+    it('matches the printed 7.09 inches for bedThicknessFt = 1.8 and superficialBedVelocityFtPerMin = 75 within 1%', () => {
+      const printed = 7.09;
+      const result = carbonAdsorberSystemPressureDrop(1.8, 75);
+      const relativeError = Math.abs(result - printed) / printed;
+      expect(relativeError).toBeLessThanOrEqual(0.01);
+    });
+  });
+
+  describe('hand-computed values', () => {
+    it('returns 1.0095 for thickness 1 ft and velocity 10 ft/min (0.000095 * 1 * 100 + 1)', () => {
+      expect(carbonAdsorberSystemPressureDrop(1, 10)).toBeCloseTo(1.0095, 9);
+    });
+
+    it('returns 1.038 for thickness 1 ft and velocity 20 ft/min (0.000095 * 1 * 400 + 1)', () => {
+      expect(carbonAdsorberSystemPressureDrop(1, 20)).toBeCloseTo(1.038, 9);
+    });
+
+    it('returns 1.152 for thickness 1 ft and velocity 40 ft/min (0.000095 * 1 * 1600 + 1)', () => {
+      expect(carbonAdsorberSystemPressureDrop(1, 40)).toBeCloseTo(1.152, 9);
+    });
+
+    it('returns 2.9 for thickness 2 ft and velocity 100 ft/min (0.000095 * 2 * 10000 + 1)', () => {
+      expect(carbonAdsorberSystemPressureDrop(2, 100)).toBeCloseTo(2.9, 9);
+    });
+
+    it('returns 3.375 for thickness 10 ft and velocity 50 ft/min (0.000095 * 10 * 2500 + 1)', () => {
+      expect(carbonAdsorberSystemPressureDrop(10, 50)).toBeCloseTo(3.375, 9);
+    });
+
+    it('returns 3.85 for thickness 3 ft and velocity 100 ft/min (0.000095 * 3 * 10000 + 1)', () => {
+      expect(carbonAdsorberSystemPressureDrop(3, 100)).toBeCloseTo(3.85, 9);
+    });
+
+    it('returns 1.961875 for thickness 1.8 ft and velocity 75 ft/min (0.000095 * 1.8 * 5625 + 1)', () => {
+      expect(carbonAdsorberSystemPressureDrop(1.8, 75)).toBeCloseTo(1.961875, 9);
+    });
+  });
+
+  describe('boundary conditions', () => {
+    it('returns 1 when bed thickness is zero (no pressure drop, only the offset)', () => {
+      expect(carbonAdsorberSystemPressureDrop(0, 75)).toBeCloseTo(1, 9);
+    });
+
+    it('returns 1 when superficial velocity is zero (no pressure drop, only the offset)', () => {
+      expect(carbonAdsorberSystemPressureDrop(1.8, 0)).toBeCloseTo(1, 9);
+    });
+
+    it('returns 1 when both thickness and velocity are zero', () => {
+      expect(carbonAdsorberSystemPressureDrop(0, 0)).toBeCloseTo(1, 9);
+    });
+  });
+
+  describe('scaling behavior', () => {
+    it('scales the pressure drop term linearly with bed thickness', () => {
+      // Drop at 1 ft is 0.0095 at 10 ft/min; at 2 ft it should be 0.019; at 4 ft, 0.038.
+      const dropAt1 = carbonAdsorberSystemPressureDrop(1, 10) - 1;
+      const dropAt2 = carbonAdsorberSystemPressureDrop(2, 10) - 1;
+      const dropAt4 = carbonAdsorberSystemPressureDrop(4, 10) - 1;
+      expect(dropAt1).toBeCloseTo(0.0095, 9);
+      expect(dropAt2).toBeCloseTo(0.019, 9);
+      expect(dropAt4).toBeCloseTo(0.038, 9);
+    });
+
+    it('scales the pressure drop term with the square of superficial velocity', () => {
+      // Doubling velocity from 10 to 20 should quadruple the drop term (0.0095 -> 0.038).
+      const dropAt10 = carbonAdsorberSystemPressureDrop(1, 10) - 1;
+      const dropAt20 = carbonAdsorberSystemPressureDrop(1, 20) - 1;
+      expect(dropAt20 / dropAt10).toBeCloseTo(4, 9);
+    });
+
+    it('depends only on the square of velocity, so a negative velocity gives the same result as its positive', () => {
+      expect(carbonAdsorberSystemPressureDrop(1.8, -75)).toBeCloseTo(1.961875, 9);
+    });
+  });
+
+  describe('return type', () => {
+    it('returns a finite number for typical inputs', () => {
+      const result = carbonAdsorberSystemPressureDrop(1.8, 75);
+      expect(typeof result).toBe('number');
+      expect(Number.isFinite(result)).toBe(true);
+    });
+  });
+});
+```

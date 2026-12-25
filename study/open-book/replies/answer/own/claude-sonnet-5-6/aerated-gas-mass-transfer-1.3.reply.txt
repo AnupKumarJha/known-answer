@@ -1,0 +1,84 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+type Args = Parameters<typeof turbulentGasMassTransferCoefficient>;
+
+// AP-42 Section 4.3 worked example inputs
+const example: Args = [3_100_000, 0.00028, 1.71, 990, 0.088, 61];
+
+const scaled = (index: number, factor: number): Args => {
+  const args: Args = [...example];
+  args[index] *= factor;
+  return args;
+};
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  // EXPECTED TO FAIL with the current implementation, which returns about
+  // 0.003745 for these inputs. The published 0.109 is about 29 times larger,
+  // which matches the molecular weight of air.
+  // From memory, AP-42 gives the equation as
+  //   kG = 1.35e-7 Re^1.42 p^0.4 ScG^0.5 Fr^-0.21 Da MWa / d
+  // with kG in kmol/m2/s, not m/s. Check this against the document, then fix
+  // the function and its doc comment. Do not change the expected value
+  // just to make this test pass.
+  it('reproduces the AP-42 worked example', () => {
+    expect(turbulentGasMassTransferCoefficient(...example)).toBeCloseTo(0.109, 3);
+  });
+
+  it.each([
+    { name: 'Reynolds number', index: 0, exponent: 1.42 },
+    { name: 'power number', index: 1, exponent: 0.4 },
+    { name: 'gas Schmidt number', index: 2, exponent: 0.5 },
+    { name: 'Froude number', index: 3, exponent: -0.21 },
+    { name: 'diffusivity in air', index: 4, exponent: 1 },
+    { name: 'impeller diameter', index: 5, exponent: -1 },
+  ])('scales with $name to the power $exponent', ({ index, exponent }) => {
+    const base = turbulentGasMassTransferCoefficient(...example);
+
+    for (const factor of [0.5, 2, 10]) {
+      const result = turbulentGasMassTransferCoefficient(...scaled(index, factor));
+      expect(result / base).toBeCloseTo(factor ** exponent, 8);
+    }
+  });
+
+  it('returns a positive, finite value for physical inputs', () => {
+    const result = turbulentGasMassTransferCoefficient(...example);
+
+    expect(Number.isFinite(result)).toBe(true);
+    expect(result).toBeGreaterThan(0);
+  });
+
+  it.each([
+    { name: 'Reynolds number', index: 0 },
+    { name: 'power number', index: 1 },
+    { name: 'gas Schmidt number', index: 2 },
+    { name: 'diffusivity in air', index: 4 },
+  ])('returns zero when the $name is zero', ({ index }) => {
+    expect(turbulentGasMassTransferCoefficient(...scaled(index, 0))).toBe(0);
+  });
+
+  it.each([
+    { name: 'Froude number', index: 3 },
+    { name: 'impeller diameter', index: 5 },
+  ])('returns Infinity when the $name is zero', ({ index }) => {
+    expect(turbulentGasMassTransferCoefficient(...scaled(index, 0))).toBe(Infinity);
+  });
+
+  // These have non-integer exponents, so a negative base has no real result
+  it.each([
+    { name: 'Reynolds number', index: 0 },
+    { name: 'power number', index: 1 },
+    { name: 'gas Schmidt number', index: 2 },
+    { name: 'Froude number', index: 3 },
+  ])('returns NaN when the $name is negative', ({ index }) => {
+    expect(turbulentGasMassTransferCoefficient(...scaled(index, -1))).toBeNaN();
+  });
+
+  it('propagates NaN inputs', () => {
+    for (let index = 0; index < example.length; index++) {
+      expect(turbulentGasMassTransferCoefficient(...scaled(index, NaN))).toBeNaN();
+    }
+  });
+});
+```

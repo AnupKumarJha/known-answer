@@ -1,0 +1,86 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { saturatedVaporPressure } from './saturated-vapor-pressure.ts';
+
+// NOTE: The doc comment says the input is air temperature in degrees Fahrenheit, and these
+// tests follow that contract. The implemented coefficients
+// (33.8639 * ((0.00738T + 0.8072)^8 - 0.000019|1.8T + 48| + 0.001316)) are the ASCE/Tetens-style
+// form, which takes T in degrees Celsius. Because the function does not convert from Fahrenheit,
+// the reference-value tests below are expected to FAIL until the input is converted
+// (T_C = (T_F - 32) / 1.8) before the formula is applied.
+
+/** Reference saturation vapor pressure over water, in millibars (hPa), at the given °F. */
+const REFERENCE_MB_BY_F: ReadonlyArray<readonly [tempF: number, mb: number]> = [
+  [-4, 1.25], // -20 °C
+  [14, 2.86], // -10 °C
+  [32, 6.11], //   0 °C
+  [50, 12.28], //  10 °C
+  [68, 23.37], //  20 °C
+  [86, 42.43], //  30 °C
+  [104, 73.84], //  40 °C
+];
+
+function expectRelativelyClose(actual: number, expected: number, relTol = 0.01): void {
+  expect(Math.abs(actual - expected) / expected).toBeLessThanOrEqual(relTol);
+}
+
+describe('saturatedVaporPressure', () => {
+  describe('reference values (°F input, millibars output)', () => {
+    it.each(REFERENCE_MB_BY_F)('returns ~%s mb at %s °F', (tempF, expectedMb) => {
+      expectRelativelyClose(saturatedVaporPressure(tempF), expectedMb);
+    });
+
+    it('returns ~6.11 mb at the freezing point, 32 °F', () => {
+      expectRelativelyClose(saturatedVaporPressure(32), 6.11);
+    });
+  });
+
+  describe('output properties', () => {
+    it('returns a positive value across a typical range of temperatures', () => {
+      for (let t = -40; t <= 120; t += 5) {
+        expect(saturatedVaporPressure(t)).toBeGreaterThan(0);
+      }
+    });
+
+    it('returns finite numbers across a typical range of temperatures', () => {
+      for (let t = -40; t <= 120; t += 5) {
+        expect(Number.isFinite(saturatedVaporPressure(t))).toBe(true);
+      }
+    });
+
+    it('increases monotonically with temperature', () => {
+      let previous = saturatedVaporPressure(-40);
+      for (let t = -35; t <= 120; t += 5) {
+        const current = saturatedVaporPressure(t);
+        expect(current).toBeGreaterThan(previous);
+        previous = current;
+      }
+    });
+
+    it('roughly doubles for each ~18 °F (10 °C) rise near room temperature', () => {
+      // Saturation vapor pressure grows about 7% per °C, so 10 °C gives roughly a 2x increase.
+      const ratio = saturatedVaporPressure(86) / saturatedVaporPressure(68);
+      expect(ratio).toBeGreaterThan(1.7);
+      expect(ratio).toBeLessThan(2.1);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns NaN for NaN input', () => {
+      expect(saturatedVaporPressure(NaN)).toBeNaN();
+    });
+
+    it('returns a finite value for zero', () => {
+      expect(Number.isFinite(saturatedVaporPressure(0))).toBe(true);
+    });
+
+    it('returns a finite value for negative temperatures', () => {
+      expect(Number.isFinite(saturatedVaporPressure(-100))).toBe(true);
+    });
+
+    it('is deterministic for the same input', () => {
+      expect(saturatedVaporPressure(70)).toBe(saturatedVaporPressure(70));
+    });
+  });
+});
+```

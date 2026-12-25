@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest';
+import { carbonAdsorberSystemPressureDrop } from './carbon-bed-system-pressure-drop.ts';
+
+describe('carbonAdsorberSystemPressureDrop', () => {
+  it('matches the EPA worked example within one percent', () => {
+    expect(
+      carbonAdsorberSystemPressureDrop(1.8, 75),
+    ).toBeCloseTo(7.09, 2);
+  });
+
+  it('returns 1 in. H₂O when either input is zero', () => {
+    expect(carbonAdsorberSystemPressureDrop(0, 75)).toBe(1);
+    expect(carbonAdsorberSystemPressureDrop(1.8, 0)).toBe(1);
+  });
+
+  it('adds the bed pressure drop to the 1 in. H₂O baseline', () => {
+    expect(carbonAdsorberSystemPressureDrop(2, 100)).toBeCloseTo(2.9, 12);
+  });
+
+  it('scales linearly with bed thickness', () => {
+    const oneFoot = carbonAdsorberSystemPressureDrop(1, 80);
+    const twoFeet = carbonAdsorberSystemPressureDrop(2, 80);
+
+    expect(twoFeet - 1).toBeCloseTo(2 * (oneFoot - 1), 12);
+  });
+
+  it('scales with the square of superficial bed velocity', () => {
+    const at50 = carbonAdsorberSystemPressureDrop(2, 50);
+    const at100 = carbonAdsorberSystemPressureDrop(2, 100);
+
+    expect(at100 - 1).toBeCloseTo(4 * (at50 - 1), 12);
+  });
+
+  it('returns the baseline for a zero-thickness bed at any velocity', () => {
+    expect(carbonAdsorberSystemPressureDrop(0, 0)).toBe(1);
+    expect(carbonAdsorberSystemPressureDrop(0, 250)).toBe(1);
+  });
+
+  it('handles fractional inputs', () => {
+    expect(carbonAdsorberSystemPressureDrop(0.5, 40)).toBeCloseTo(1.076, 12);
+  });
+});

@@ -1,0 +1,107 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { upwellingIndex } from './coastal-upwelling-index';
+
+// NOTE: the worked-example test is expected to FAIL against the current code.
+// NWS WRCP No. 15 (p. 5) prints 223.21 for these inputs, but hand calculation of
+// the code as written gives about 445.82, roughly twice as large.
+// Check the drag coefficient and other constants against the document.
+// Halving DRAG_COEFFICIENT gives about 222.91, which is close but does not
+// by itself reproduce the printed value.
+// The other tests check relationships that don't depend on those constants.
+
+describe('upwellingIndex', () => {
+  // West-facing coast: offshore is 270 degrees, so a north wind favors upwelling.
+  const westCoast = (windDirectionDeg: number, windSpeedKnots = 20, latitudeDeg = 45) =>
+    upwellingIndex(latitudeDeg, 270, windSpeedKnots, windDirectionDeg);
+
+  describe('published worked example', () => {
+    it('matches the value printed in NWS WRCP No. 15', () => {
+      expect(upwellingIndex(47, 265, 25, 330)).toBeCloseTo(223.21, 2);
+    });
+  });
+
+  describe('wind direction', () => {
+    it('is positive for an equatorward wind on a west coast', () => {
+      expect(westCoast(0)).toBeGreaterThan(0);
+    });
+
+    it('is negative for a poleward wind on a west coast', () => {
+      expect(westCoast(180)).toBeLessThan(0);
+    });
+
+    it('has equal magnitude and opposite sign for opposing winds', () => {
+      expect(westCoast(180)).toBeCloseTo(-westCoast(0), 8);
+    });
+
+    it.each([90, 270])('is zero for a wind from %i degrees, normal to the coast', (direction) => {
+      expect(westCoast(direction)).toBeCloseTo(0, 8);
+    });
+
+    it('is greatest when the wind is parallel to the coast with the coast on its left', () => {
+      const maximum = westCoast(0);
+
+      for (let direction = 15; direction < 360; direction += 15) {
+        expect(westCoast(direction)).toBeLessThan(maximum);
+      }
+    });
+
+    it.each([30, 45, 60])('follows the cosine of a %i degree offset from the optimum', (offset) => {
+      const expected = westCoast(0) * Math.cos((offset * Math.PI) / 180);
+
+      expect(westCoast(offset)).toBeCloseTo(expected, 8);
+      expect(westCoast(-offset)).toBeCloseTo(expected, 8);
+    });
+  });
+
+  describe('coastline orientation', () => {
+    it('is positive for a north wind on a west coast and negative on an east coast', () => {
+      const west = upwellingIndex(45, 270, 20, 0);
+      const east = upwellingIndex(45, 90, 20, 0);
+
+      expect(west).toBeGreaterThan(0);
+      expect(east).toBeCloseTo(-west, 8);
+    });
+
+    it.each([37, 90, 180, 275])(
+      'is unchanged when coast and wind are both rotated by %i degrees',
+      (rotation) => {
+        expect(upwellingIndex(47, 265 + rotation, 25, 330 + rotation)).toBeCloseTo(
+          upwellingIndex(47, 265, 25, 330),
+          8,
+        );
+      },
+    );
+
+    it('treats angles differing by full turns as equivalent', () => {
+      const reference = upwellingIndex(47, 265, 25, 330);
+
+      expect(upwellingIndex(47, 265 - 360, 25, 330)).toBeCloseTo(reference, 8);
+      expect(upwellingIndex(47, 265, 25, -30)).toBeCloseTo(reference, 8);
+      expect(upwellingIndex(47, 265, 25, 690)).toBeCloseTo(reference, 8);
+    });
+  });
+
+  describe('wind speed', () => {
+    it('is zero in calm conditions', () => {
+      expect(westCoast(0, 0)).toBeCloseTo(0, 10);
+    });
+
+    it.each([2, 3, 10])('scales with the square of speed (factor of %i)', (factor) => {
+      expect(westCoast(0, 5 * factor)).toBeCloseTo(westCoast(0, 5) * factor ** 2, 8);
+    });
+  });
+
+  describe('latitude', () => {
+    it('is inversely proportional to the sine of latitude', () => {
+      // sin(30) = 0.5 and sin(90) = 1
+      expect(westCoast(0, 20, 30)).toBeCloseTo(2 * westCoast(0, 20, 90), 8);
+    });
+
+    it('decreases in magnitude toward the pole', () => {
+      expect(westCoast(0, 20, 30)).toBeGreaterThan(westCoast(0, 20, 45));
+      expect(westCoast(0, 20, 45)).toBeGreaterThan(westCoast(0, 20, 60));
+    });
+  });
+});
+```

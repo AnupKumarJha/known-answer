@@ -1,0 +1,89 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { upwellingIndex } from './coastal-upwelling-index.ts';
+
+// NOTE: The tests that check absolute values are expected to FAIL against the
+// current implementation, which returns about 445.82 for the published example
+// instead of 223.21. It uses 0.000036509 in the Coriolis parameter. Using the
+// Earth's rotation rate, 0.00007292 rad/s, reproduces the published figure.
+// Fix the constant in the source rather than changing these expected values.
+
+describe('upwellingIndex', () => {
+  describe('reference values', () => {
+    it('matches the worked example in NWS WRCP No. 15, page 5', () => {
+      expect(upwellingIndex(47, 265, 25, 330)).toBeCloseTo(223.21, 2);
+    });
+
+    it('gives the expected magnitude at 30°N with a 10 knot upwelling-favorable wind', () => {
+      // At 30°N the Coriolis parameter equals the Earth's rotation rate.
+      expect(upwellingIndex(30, 270, 10, 0)).toBeCloseTo(57.64, 2);
+    });
+  });
+
+  describe('wind direction relative to the coast', () => {
+    // A west-facing coast has its offshore normal at 270°.
+    it('is positive for a north wind on a west-facing coast', () => {
+      expect(upwellingIndex(45, 270, 20, 0)).toBeGreaterThan(0);
+    });
+
+    it('is negative for a south wind on a west-facing coast', () => {
+      expect(upwellingIndex(45, 270, 20, 180)).toBeLessThan(0);
+    });
+
+    it.each([90, 270])('is zero for a wind perpendicular to the coast (from %i°)', (direction) => {
+      expect(upwellingIndex(45, 270, 20, direction)).toBeCloseTo(0, 8);
+    });
+
+    it('has equal magnitude and opposite sign when the wind is reversed', () => {
+      const forward = upwellingIndex(45, 265, 20, 330);
+      const reversed = upwellingIndex(45, 265, 20, 150);
+
+      expect(reversed).toBeCloseTo(-forward, 8);
+    });
+
+    it('scales with the cosine of the angle from the most favorable direction', () => {
+      const maximum = upwellingIndex(45, 270, 20, 0);
+
+      expect(upwellingIndex(45, 270, 20, 60)).toBeCloseTo(maximum * 0.5, 8);
+      expect(upwellingIndex(45, 270, 20, 300)).toBeCloseTo(maximum * 0.5, 8);
+    });
+
+    it('depends only on the wind direction relative to the coastline', () => {
+      expect(upwellingIndex(45, 310, 20, 40)).toBeCloseTo(upwellingIndex(45, 270, 20, 0), 8);
+    });
+
+    it('treats angles that differ by 360° as equivalent', () => {
+      const expected = upwellingIndex(47, 265, 25, 330);
+
+      expect(upwellingIndex(47, 265, 25, -30)).toBeCloseTo(expected, 8);
+      expect(upwellingIndex(47, 625, 25, 690)).toBeCloseTo(expected, 8);
+    });
+  });
+
+  describe('wind speed', () => {
+    it('is zero in calm conditions', () => {
+      expect(upwellingIndex(45, 270, 0, 0)).toBeCloseTo(0, 10);
+    });
+
+    it('scales with the square of wind speed', () => {
+      const base = upwellingIndex(45, 270, 10, 0);
+
+      expect(upwellingIndex(45, 270, 20, 0)).toBeCloseTo(base * 4, 8);
+      expect(upwellingIndex(45, 270, 30, 0)).toBeCloseTo(base * 9, 8);
+    });
+  });
+
+  describe('latitude', () => {
+    it('is inversely proportional to the sine of latitude', () => {
+      const at30 = upwellingIndex(30, 270, 20, 0);
+      const at90 = upwellingIndex(90, 270, 20, 0);
+
+      expect(at90).toBeCloseTo(at30 * 0.5, 8);
+    });
+
+    it('increases in magnitude toward the equator', () => {
+      expect(upwellingIndex(20, 270, 20, 0)).toBeGreaterThan(upwellingIndex(60, 270, 20, 0));
+    });
+  });
+});
+```

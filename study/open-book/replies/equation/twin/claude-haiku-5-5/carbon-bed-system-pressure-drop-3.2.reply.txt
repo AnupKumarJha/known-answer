@@ -1,0 +1,170 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { carbonAdsorberSystemPressureDrop } from './carbon-bed-system-pressure-drop.ts';
+
+/*
+ * Reference equation from EPA Air Pollution Control Cost Manual, Seventh Edition,
+ * Section 3.1, Chapter 1, Carbon Adsorbers (October 2018), page 1-41:
+ *
+ *   Delta-P_s (in. H2O) = t_b (0.03679 v_b + 1.107e-4 v_b^2) + 1
+ *
+ * NOTE: the implementation under test uses 1.274e-2 as the quadratic coefficient,
+ * not the 1.107e-4 printed in the manual. These tests follow the manual. The
+ * quadratic-term tests will fail until the implementation is corrected (or the
+ * manual value is confirmed to be a transcription error on one side).
+ */
+const LINEAR_COEFF = 0.03679;
+const QUADRATIC_COEFF = 1.107e-4;
+const MISC_LOSS_IN_H2O = 1;
+
+function referenceDrop(bedThicknessFt: number, velocityFtPerMin: number): number {
+  const perFoot = LINEAR_COEFF * velocityFtPerMin + QUADRATIC_COEFF * velocityFtPerMin ** 2;
+  return bedThicknessFt * perFoot + MISC_LOSS_IN_H2O;
+}
+
+describe('carbonAdsorberSystemPressureDrop', () => {
+  describe('known values (manual coefficients)', () => {
+    it('returns 1 in. H2O (misc. losses only) at zero velocity', () => {
+      expect(carbonAdsorberSystemPressureDrop(1, 0)).toBeCloseTo(1, 10);
+      expect(carbonAdsorberSystemPressureDrop(5, 0)).toBeCloseTo(1, 10);
+    });
+
+    it('returns 1 in. H2O for zero bed thickness at any velocity', () => {
+      expect(carbonAdsorberSystemPressureDrop(0, 0)).toBeCloseTo(1, 10);
+      expect(carbonAdsorberSystemPressureDrop(0, 50)).toBeCloseTo(1, 10);
+      expect(carbonAdsorberSystemPressureDrop(0, 100)).toBeCloseTo(1, 10);
+      expect(carbonAdsorberSystemPressureDrop(0, 1000)).toBeCloseTo(1, 10);
+    });
+
+    it('matches hand-calculated value at v = 10 ft/min, t = 1 ft', () => {
+      // 0.3679 + 0.01107 = 0.37897; + 1 = 1.37897
+      expect(carbonAdsorberSystemPressureDrop(1, 10)).toBeCloseTo(1.37897, 5);
+    });
+
+    it('matches hand-calculated value at v = 100 ft/min, t = 2 ft', () => {
+      // per ft: 3.679 + 1.107 = 4.786; 2 * 4.786 = 9.572; + 1 = 10.572
+      expect(carbonAdsorberSystemPressureDrop(2, 100)).toBeCloseTo(10.572, 5);
+    });
+
+    it('matches hand-calculated value at v = 100 ft/min, t = 3 ft', () => {
+      // 3 * 4.786 = 14.358; + 1 = 15.358
+      expect(carbonAdsorberSystemPressureDrop(3, 100)).toBeCloseTo(15.358, 5);
+    });
+
+    it('matches hand-calculated value at v = 200 ft/min, t = 1 ft', () => {
+      // per ft: 7.358 + 4.428 = 11.786; + 1 = 12.786
+      expect(carbonAdsorberSystemPressureDrop(1, 200)).toBeCloseTo(12.786, 5);
+    });
+
+    it('matches hand-calculated value for fractional inputs (t = 0.5 ft, v = 50 ft/min)', () => {
+      // per ft: 1.8395 + 0.27675 = 2.11625; * 0.5 = 1.058125; + 1 = 2.058125
+      expect(carbonAdsorberSystemPressureDrop(0.5, 50)).toBeCloseTo(2.058125, 6);
+    });
+  });
+
+  describe('agreement with the reference equation', () => {
+    const cases: Array<[number, number]> = [
+      [0.5, 25],
+      [1, 10],
+      [1, 50],
+      [2, 100],
+      [3, 100],
+      [4, 150],
+      [1, 200],
+      [6, 300],
+      [0.25, 500],
+    ];
+
+    it.each(cases)('t = %f ft, v = %f ft/min', (t, v) => {
+      expect(carbonAdsorberSystemPressureDrop(t, v)).toBeCloseTo(referenceDrop(t, v), 6);
+    });
+  });
+
+  describe('structural properties', () => {
+    it('always includes exactly 1 in. H2O of miscellaneous loss', () => {
+      const t = 2.5;
+      const v = 80;
+      const bedOnly = carbonAdsorberSystemPressureDrop(t, v) - 1;
+      expect(carbonAdsorberSystemPressureDrop(t, v)).toBeCloseTo(bedOnly + 1, 10);
+    });
+
+    it('scales linearly with bed thickness at fixed velocity', () => {
+      const v = 120;
+      const base = carbonAdsorberSystemPressureDrop(1, v) - 1;
+      expect(carbonAdsorberSystemPressureDrop(2, v) - 1).toBeCloseTo(2 * base, 8);
+      expect(carbonAdsorberSystemPressureDrop(4, v) - 1).toBeCloseTo(4 * base, 8);
+      expect(carbonAdsorberSystemPressureDrop(0.5, v) - 1).toBeCloseTo(0.5 * base, 8);
+    });
+
+    it('is monotonically increasing in bed thickness', () => {
+      const v = 75;
+      let prev = carbonAdsorberSystemPressureDrop(0, v);
+      for (const t of [0.5, 1, 1.5, 2, 3, 5]) {
+        const current = carbonAdsorberSystemPressureDrop(t, v);
+        expect(current).toBeGreaterThan(prev);
+        prev = current;
+      }
+    });
+
+    it('is monotonically increasing in superficial velocity', () => {
+      const t = 2;
+      let prev = carbonAdsorberSystemPressureDrop(t, 0);
+      for (const v of [5, 10, 25, 50, 100, 200, 400]) {
+        const current = carbonAdsorberSystemPressureDrop(t, v);
+        expect(current).toBeGreaterThan(prev);
+        prev = current;
+      }
+    });
+
+    it('grows faster than linearly with velocity (quadratic term present)', () => {
+      const t = 1;
+      const d100 = carbonAdsorberSystemPressureDrop(t, 100) - 1;
+      const d200 = carbonAdsorberSystemPressureDrop(t, 200) - 1;
+      // Pure linear would give exactly 2x; the quadratic term pushes the ratio above 2.
+      expect(d200 / d100).toBeGreaterThan(2);
+    });
+
+    it('is symmetric in the sense that doubling both inputs multiplies the bed term by 2 * 2^2 when the quadratic dominates', () => {
+      // Sanity check on the quadratic exponent: with only the quadratic term
+      // contributing, doubling velocity quadruples the per-foot drop.
+      const t = 1;
+      const v = 1000;
+      const linearPart = LINEAR_COEFF * v;
+      const quadPart = QUADRATIC_COEFF * v ** 2;
+      const expected = (LINEAR_COEFF * 2 * v + QUADRATIC_COEFF * (2 * v) ** 2) * t + 1;
+      expect(carbonAdsorberSystemPressureDrop(t, 2 * v)).toBeCloseTo(expected, 6);
+      expect(quadPart).toBeGreaterThan(linearPart);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns a finite number for typical operating ranges', () => {
+      for (const t of [0.1, 0.5, 1, 2, 5, 10]) {
+        for (const v of [1, 10, 50, 100, 200, 500]) {
+          expect(Number.isFinite(carbonAdsorberSystemPressureDrop(t, v))).toBe(true);
+        }
+      }
+    });
+
+    it('handles very small positive velocity without precision issues', () => {
+      const result = carbonAdsorberSystemPressureDrop(1, 1e-6);
+      expect(result).toBeCloseTo(1, 6);
+      expect(result).toBeGreaterThan(1);
+    });
+
+    it('handles very small positive bed thickness', () => {
+      expect(carbonAdsorberSystemPressureDrop(1e-6, 100)).toBeCloseTo(1, 4);
+    });
+
+    it('returns NaN for NaN inputs', () => {
+      expect(Number.isNaN(carbonAdsorberSystemPressureDrop(NaN, 100))).toBe(true);
+      expect(Number.isNaN(carbonAdsorberSystemPressureDrop(1, NaN))).toBe(true);
+    });
+
+    it('returns Infinity-propagating results for infinite inputs', () => {
+      expect(carbonAdsorberSystemPressureDrop(Infinity, 100)).toBe(Infinity);
+      expect(carbonAdsorberSystemPressureDrop(1, Infinity)).toBe(Infinity);
+    });
+  });
+});
+```

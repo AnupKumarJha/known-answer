@@ -1,0 +1,34 @@
+import { describe, expect, it } from 'vitest';
+import { averageSnowCoverDensityGcm3 } from './seasonal-snow-density.ts';
+
+describe('averageSnowCoverDensityGcm3', () => {
+  it('returns the base density when temperature and wind speed are zero', () => {
+    expect(averageSnowCoverDensityGcm3(0, 0)).toBe(0.020);
+  });
+
+  it('adds the temperature contribution', () => {
+    expect(averageSnowCoverDensityGcm3(10, 0)).toBeCloseTo(0.050);
+  });
+
+  it('adds the wind speed contribution', () => {
+    expect(averageSnowCoverDensityGcm3(0, 10)).toBeCloseTo(0.030);
+  });
+
+  it('adds both contributions to the base density', () => {
+    expect(averageSnowCoverDensityGcm3(10, 5)).toBeCloseTo(0.055);
+  });
+
+  it('handles negative temperatures', () => {
+    expect(averageSnowCoverDensityGcm3(-10, 0)).toBeCloseTo(-0.010);
+  });
+
+  it('handles fractional inputs', () => {
+    expect(averageSnowCoverDensityGcm3(2.5, 3.5)).toBeCloseTo(0.031);
+  });
+
+  it('returns the same result when contributions are split across inputs', () => {
+    expect(averageSnowCoverDensityGcm3(4, 6)).toBeCloseTo(
+      averageSnowCoverDensityGcm3(2, 12),
+    );
+  });
+});

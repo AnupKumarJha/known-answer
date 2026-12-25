@@ -1,0 +1,7 @@
+I cannot write an accurate implementation of `douglasFirBarkVolume` in this conversation because I cannot look up or verify the exact model form and regression coefficients from US Forest Service General Technical Report WO-104 (Westfall et al., 2023).
+
+### Gaps Found
+- **Tool access disabled:** Web search and file/command tools are blocked in this session (`tool call denied by pre-tool hook: No tools in this conversation`), so I cannot retrieve the NSVB supplementary parameter tables for Douglas-fir (`SPCD = 202`) in the Marine Division (`ecodivision = 240`) for gross total stem bark volume.
+- **Cannot fabricate parameters:** GTR WO-104 specifies species- and ecodivision-specific equation forms and multi-digit fitted regression coefficients across thousands of rows; guessing or approximating those coefficients would produce an incorrect model.
+
+If you paste the relevant GTR WO-104 bark volume equation specification and coefficients for species `202` / ecodivision `240` (or enable tool access in a session where the document/tables can be read), I can write the exact TypeScript file immediately.

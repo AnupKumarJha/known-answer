@@ -1,0 +1,134 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { carbonAdsorberSystemPressureDrop } from './carbon-bed-system-pressure-drop.ts';
+
+/*
+ * NOTE: The implementation uses 1.274e-2 for the v_b^2 coefficient, but the
+ * published EPA equation (Section 3.1, Chapter 1, p. 1-41) uses 1.107e-4.
+ * The "published equation" block below encodes the documented value and is
+ * expected to FAIL until the coefficient is reconciled with the source.
+ */
+
+describe('carbonAdsorberSystemPressureDrop', () => {
+  describe('boundary and trivial inputs', () => {
+    it('returns 1 inch of water (miscellaneous allowance) when velocity is zero', () => {
+      expect(carbonAdsorberSystemPressureDrop(1, 0)).toBe(1);
+      expect(carbonAdsorberSystemPressureDrop(5, 0)).toBe(1);
+    });
+
+    it('returns 1 inch of water when bed thickness is zero', () => {
+      expect(carbonAdsorberSystemPressureDrop(0, 100)).toBe(1);
+      expect(carbonAdsorberSystemPressureDrop(0, 250)).toBe(1);
+    });
+
+    it('returns 1 inch of water when both thickness and velocity are zero', () => {
+      expect(carbonAdsorberSystemPressureDrop(0, 0)).toBe(1);
+    });
+  });
+
+  describe('known values (hand-calculated from the implemented formula)', () => {
+    it('computes t = 1 ft, v = 100 ft/min', () => {
+      // per-ft drop: 0.03679*100 + 0.01274*100^2 = 3.679 + 127.4 = 131.079
+      // total: 131.079 * 1 + 1 = 132.079
+      expect(carbonAdsorberSystemPressureDrop(1, 100)).toBeCloseTo(132.079, 6);
+    });
+
+    it('computes t = 2 ft, v = 50 ft/min', () => {
+      // per-ft drop: 1.8395 + 31.85 = 33.6895
+      // total: 2 * 33.6895 + 1 = 68.379
+      expect(carbonAdsorberSystemPressureDrop(2, 50)).toBeCloseTo(68.379, 6);
+    });
+
+    it('computes t = 0.5 ft, v = 200 ft/min', () => {
+      // per-ft drop: 7.358 + 509.6 = 516.958
+      // total: 0.5 * 516.958 + 1 = 259.479
+      expect(carbonAdsorberSystemPressureDrop(0.5, 200)).toBeCloseTo(259.479, 6);
+    });
+
+    it('computes a small velocity where the linear term dominates', () => {
+      // v = 1: per-ft drop = 0.03679 + 0.01274 = 0.04953; t = 3 -> 0.14859 + 1
+      expect(carbonAdsorberSystemPressureDrop(3, 1)).toBeCloseTo(1.14859, 6);
+    });
+  });
+
+  describe('structural properties', () => {
+    it('scales linearly with bed thickness above the 1 inch allowance', () => {
+      const v = 75;
+      const base = carbonAdsorberSystemPressureDrop(1, v) - 1;
+      expect(carbonAdsorberSystemPressureDrop(2, v) - 1).toBeCloseTo(2 * base, 9);
+      expect(carbonAdsorberSystemPressureDrop(4, v) - 1).toBeCloseTo(4 * base, 9);
+      expect(carbonAdsorberSystemPressureDrop(0.25, v) - 1).toBeCloseTo(0.25 * base, 9);
+    });
+
+    it('is monotonically increasing in bed thickness for fixed velocity', () => {
+      const v = 120;
+      let prev = carbonAdsorberSystemPressureDrop(0, v);
+      for (const t of [0.5, 1, 1.5, 2, 3, 5, 10]) {
+        const current = carbonAdsorberSystemPressureDrop(t, v);
+        expect(current).toBeGreaterThan(prev);
+        prev = current;
+      }
+    });
+
+    it('is monotonically increasing in velocity for fixed bed thickness', () => {
+      const t = 2;
+      let prev = carbonAdsorberSystemPressureDrop(t, 0);
+      for (const v of [10, 25, 50, 100, 150, 300]) {
+        const current = carbonAdsorberSystemPressureDrop(t, v);
+        expect(current).toBeGreaterThan(prev);
+        prev = current;
+      }
+    });
+
+    it('grows faster than linearly in velocity (quadratic term contributes)', () => {
+      // If purely linear, f(2v) - 1 would equal 2 * (f(v) - 1).
+      const t = 1;
+      const f1 = carbonAdsorberSystemPressureDrop(t, 50) - 1;
+      const f2 = carbonAdsorberSystemPressureDrop(t, 100) - 1;
+      expect(f2).toBeGreaterThan(2 * f1);
+    });
+
+    it('always includes the 1 inch of water miscellaneous allowance', () => {
+      const samples: Array<[number, number]> = [
+        [0.1, 10],
+        [1, 100],
+        [3, 150],
+        [6, 400],
+      ];
+      for (const [t, v] of samples) {
+        const dropThroughBed = t * (0.03679 * v + 0.01274 * v ** 2);
+        expect(carbonAdsorberSystemPressureDrop(t, v)).toBeCloseTo(dropThroughBed + 1, 9);
+      }
+    });
+  });
+
+  describe('published equation (EPA Air Pollution Control Cost Manual, p. 1-41)', () => {
+    // Documented form: dP_s = t_b (0.03679 v_b + 1.107e-4 v_b^2) + 1
+    const publishedDropInWater = (t: number, v: number): number =>
+      t * (0.03679 * v + 1.107e-4 * v ** 2) + 1;
+
+    it.each([
+      [1, 100],
+      [2, 50],
+      [0.5, 200],
+      [3, 1],
+    ])('matches the published equation for t = %f ft, v = %f ft/min', (t, v) => {
+      expect(carbonAdsorberSystemPressureDrop(t, v)).toBeCloseTo(publishedDropInWater(t, v), 6);
+    });
+  });
+
+  describe('numeric robustness', () => {
+    it('returns finite numbers for typical industrial ranges', () => {
+      for (const t of [0.5, 1, 2, 4]) {
+        for (const v of [10, 50, 100, 200, 300]) {
+          expect(Number.isFinite(carbonAdsorberSystemPressureDrop(t, v))).toBe(true);
+        }
+      }
+    });
+
+    it('returns a number (not NaN) for fractional inputs', () => {
+      expect(Number.isNaN(carbonAdsorberSystemPressureDrop(0.333, 123.456))).toBe(false);
+    });
+  });
+});
+```

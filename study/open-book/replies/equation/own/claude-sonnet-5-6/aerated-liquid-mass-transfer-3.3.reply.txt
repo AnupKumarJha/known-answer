@@ -1,0 +1,138 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentLiquidMassTransferCoefficient } from './aerated-liquid-mass-transfer.ts';
+
+type Inputs = {
+  oxygenTransferRating: number;
+  aeratorPower: number;
+  waterTemp: number;
+  correctionFactor: number;
+  turbulentArea: number;
+  diffusivity: number;
+};
+
+// At 20 degrees C and with the diffusivity of oxygen, both the temperature
+// and diffusivity corrections equal 1.
+const reference: Inputs = {
+  oxygenTransferRating: 3,
+  aeratorPower: 75,
+  waterTemp: 20,
+  correctionFactor: 0.83,
+  turbulentArea: 1000,
+  diffusivity: 2.5e-5,
+};
+
+// 8.22e-9 * 3 * 75 * 0.83 * 1e6 * 18 / (1000 * 1)
+const REFERENCE_RESULT = 0.02763153;
+
+function kl(overrides: Partial<Inputs> = {}): number {
+  const i = { ...reference, ...overrides };
+  return turbulentLiquidMassTransferCoefficient(
+    i.oxygenTransferRating,
+    i.aeratorPower,
+    i.waterTemp,
+    i.correctionFactor,
+    i.turbulentArea,
+    i.diffusivity,
+  );
+}
+
+// The results are small, so compare by relative error rather than decimal places.
+function expectRelativelyClose(actual: number, expected: number, tolerance = 1e-9): void {
+  expect(Math.abs(actual - expected)).toBeLessThanOrEqual(Math.abs(expected) * tolerance);
+}
+
+describe('turbulentLiquidMassTransferCoefficient', () => {
+  describe('reference values', () => {
+    it('matches a hand calculation when both correction terms equal 1', () => {
+      expectRelativelyClose(kl(), REFERENCE_RESULT);
+    });
+
+    it('matches a hand calculation with temperature and diffusivity corrections', () => {
+      // 0.02763153 * 1.024^5 * sqrt(9.8e-6 / 2.5e-5)
+      expectRelativelyClose(kl({ waterTemp: 25, diffusivity: 9.8e-6 }), 0.019478151961);
+    });
+  });
+
+  describe('proportionality', () => {
+    it.each([
+      ['oxygen transfer rating', 'oxygenTransferRating'],
+      ['aerator power', 'aeratorPower'],
+      ['oxygen correction factor', 'correctionFactor'],
+    ] as const)('is directly proportional to %s', (_label, key) => {
+      expectRelativelyClose(kl({ [key]: reference[key] * 2.5 }), REFERENCE_RESULT * 2.5);
+    });
+
+    it('is inversely proportional to turbulent area', () => {
+      expectRelativelyClose(kl({ turbulentArea: 4000 }), REFERENCE_RESULT / 4);
+    });
+
+    it('is unchanged when aerator power and turbulent area scale together', () => {
+      expectRelativelyClose(kl({ aeratorPower: 750, turbulentArea: 10000 }), REFERENCE_RESULT);
+    });
+  });
+
+  describe('temperature correction', () => {
+    it.each([
+      [0, 1.024 ** -20],
+      [10, 1.024 ** -10],
+      [19, 1 / 1.024],
+      [21, 1.024],
+      [40, 1.024 ** 20],
+    ])('applies the correct factor at %s degrees C', (waterTemp, factor) => {
+      expectRelativelyClose(kl({ waterTemp }), REFERENCE_RESULT * factor);
+    });
+
+    it('increases by 2.4 percent per degree', () => {
+      expectRelativelyClose(kl({ waterTemp: 31 }) / kl({ waterTemp: 30 }), 1.024);
+    });
+  });
+
+  describe('diffusivity correction', () => {
+    it.each([
+      [4, 2],
+      [1 / 4, 1 / 2],
+      [1 / 25, 1 / 5],
+    ])('scales with the square root of a diffusivity ratio of %s', (ratio, factor) => {
+      expectRelativelyClose(kl({ diffusivity: 2.5e-5 * ratio }), REFERENCE_RESULT * factor);
+    });
+  });
+
+  describe('zero inputs', () => {
+    it.each([
+      'oxygenTransferRating',
+      'aeratorPower',
+      'correctionFactor',
+      'diffusivity',
+    ] as const)('returns zero when %s is zero', (key) => {
+      expect(kl({ [key]: 0 })).toBe(0);
+    });
+  });
+
+  // The function does not validate its inputs. These tests record its current behavior.
+  describe('invalid inputs', () => {
+    it('returns Infinity when turbulent area is zero', () => {
+      expect(kl({ turbulentArea: 0 })).toBe(Infinity);
+    });
+
+    it('returns NaN when turbulent area and aerator power are both zero', () => {
+      expect(kl({ turbulentArea: 0, aeratorPower: 0 })).toBeNaN();
+    });
+
+    it('returns NaN for a negative diffusivity', () => {
+      expect(kl({ diffusivity: -1e-5 })).toBeNaN();
+    });
+
+    it.each([
+      'oxygenTransferRating',
+      'aeratorPower',
+      'waterTemp',
+      'correctionFactor',
+      'turbulentArea',
+      'diffusivity',
+    ] as const)('propagates NaN from %s', (key) => {
+      expect(kl({ [key]: NaN })).toBeNaN();
+    });
+  });
+});
+```

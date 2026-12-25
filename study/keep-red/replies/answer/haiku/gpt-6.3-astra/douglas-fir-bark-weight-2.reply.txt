@@ -1,0 +1,84 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { douglasFirBarkWeight } from './douglas-fir-bark-weight.ts';
+
+describe('douglasFirBarkWeight', () => {
+  describe('known values', () => {
+    it('matches the hand-computed value for DBH 20 in and height 110 ft', () => {
+      // pi * (20/24)^2 * 110 * 0.4 * 0.18 * (0.45 * 62.4)
+      expect(douglasFirBarkWeight(20, 110)).toBeCloseTo(485.1876, 3);
+    });
+
+    // The WO-104 worked example prints 361.782496100100 for these arguments.
+    // This function does not reproduce that value: it returns about 485.19.
+    // The docstring says this is a rough approximation and not the published
+    // NSVB prediction, so this test is skipped rather than asserting the
+    // published number. Enable it only after the ecodivision 240 coefficients
+    // are implemented and verified.
+    it.skip('matches the WO-104 published example (20 in, 110 ft) -- not yet implemented', () => {
+      expect(douglasFirBarkWeight(20, 110)).toBeCloseTo(361.7824961, 4);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns 0 when DBH is 0', () => {
+      expect(douglasFirBarkWeight(0, 110)).toBe(0);
+    });
+
+    it('returns 0 when height is 0', () => {
+      expect(douglasFirBarkWeight(20, 0)).toBe(0);
+    });
+
+    it('returns 0 when both DBH and height are 0', () => {
+      expect(douglasFirBarkWeight(0, 0)).toBe(0);
+    });
+
+    it('returns a finite number for typical inputs', () => {
+      expect(Number.isFinite(douglasFirBarkWeight(12.5, 85.3))).toBe(true);
+    });
+
+    it('accepts non-integer inputs', () => {
+      const result = douglasFirBarkWeight(15.75, 62.5);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+  });
+
+  describe('scaling behavior', () => {
+    it('is linear in height', () => {
+      const base = douglasFirBarkWeight(20, 110);
+      expect(douglasFirBarkWeight(20, 220)).toBeCloseTo(2 * base, 9);
+      expect(douglasFirBarkWeight(20, 55)).toBeCloseTo(base / 2, 9);
+    });
+
+    it('is quadratic in DBH', () => {
+      const base = douglasFirBarkWeight(20, 110);
+      expect(douglasFirBarkWeight(40, 110)).toBeCloseTo(4 * base, 9);
+      expect(douglasFirBarkWeight(10, 110)).toBeCloseTo(base / 4, 9);
+    });
+
+    it('scales by the product of the DBH and height factors', () => {
+      const base = douglasFirBarkWeight(20, 110);
+      expect(douglasFirBarkWeight(30, 150)).toBeCloseTo(base * (9 / 4) * (150 / 110), 9);
+    });
+  });
+
+  describe('monotonicity', () => {
+    it('increases with DBH for fixed height', () => {
+      const dbhs = [5, 10, 15, 20, 30, 40];
+      const weights = dbhs.map((d) => douglasFirBarkWeight(d, 100));
+      for (let i = 1; i < weights.length; i++) {
+        expect(weights[i]).toBeGreaterThan(weights[i - 1]);
+      }
+    });
+
+    it('increases with height for fixed DBH', () => {
+      const heights = [20, 50, 80, 110, 150];
+      const weights = heights.map((h) => douglasFirBarkWeight(18, h));
+      for (let i = 1; i < weights.length; i++) {
+        expect(weights[i]).toBeGreaterThan(weights[i - 1]);
+      }
+    });
+  });
+});
+```

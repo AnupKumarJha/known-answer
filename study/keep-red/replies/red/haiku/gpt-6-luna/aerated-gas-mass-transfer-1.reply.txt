@@ -1,0 +1,132 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+function relativeError(actual: number, expected: number): number {
+  return Math.abs(actual - expected) / Math.abs(expected);
+}
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('AP-42 worked example', () => {
+    it('matches the printed answer of 0.109 m/s to within 1% for the printed arguments', () => {
+      const result = turbulentGasMassTransferCoefficient(
+        3_100_000, // reynoldsNumber
+        0.00028, // powerNumber
+        1.71, // gasSchmidtNumber
+        990, // froudeNumber
+        0.088, // diffusivityInAirCm2PerS
+        61, // impellerDiameterCm
+      );
+
+      expect(relativeError(result, 0.109)).toBeLessThanOrEqual(0.01);
+    });
+  });
+
+  describe('constant and unit arguments', () => {
+    it('returns 0.00147 * 0.01 when every argument is 1', () => {
+      const result = turbulentGasMassTransferCoefficient(1, 1, 1, 1, 1, 1);
+
+      expect(relativeError(result, 1.47e-5)).toBeLessThan(1e-12);
+    });
+
+    it('scales hand-computed result correctly for a mixed set of arguments', () => {
+      // Re^0.25 = 2, P^0.25 = 2, Sc^-0.5 = 0.5, Fr^0.2 = 2, sqrt(D/d) = 1
+      // 1.47e-5 * 2 * 2 * 0.5 * 2 * 1 = 5.88e-5
+      const result = turbulentGasMassTransferCoefficient(16, 16, 4, 32, 4, 4);
+
+      expect(relativeError(result, 5.88e-5)).toBeLessThan(1e-12);
+    });
+  });
+
+  describe('power-law dependence on each argument', () => {
+    const baseline = 1.47e-5;
+
+    it('scales with Reynolds number to the 0.25 power', () => {
+      // 16^0.25 = 2
+      const ratio =
+        turbulentGasMassTransferCoefficient(16, 1, 1, 1, 1, 1) /
+        turbulentGasMassTransferCoefficient(1, 1, 1, 1, 1, 1);
+
+      expect(relativeError(ratio, 2)).toBeLessThan(1e-12);
+      expect(baseline).toBeGreaterThan(0);
+    });
+
+    it('scales with power number to the 0.25 power', () => {
+      // 16^0.25 = 2
+      const ratio =
+        turbulentGasMassTransferCoefficient(1, 16, 1, 1, 1, 1) /
+        turbulentGasMassTransferCoefficient(1, 1, 1, 1, 1, 1);
+
+      expect(relativeError(ratio, 2)).toBeLessThan(1e-12);
+    });
+
+    it('scales with gas Schmidt number to the -0.5 power', () => {
+      // 4^-0.5 = 0.5
+      const ratio =
+        turbulentGasMassTransferCoefficient(1, 1, 4, 1, 1, 1) /
+        turbulentGasMassTransferCoefficient(1, 1, 1, 1, 1, 1);
+
+      expect(relativeError(ratio, 0.5)).toBeLessThan(1e-12);
+    });
+
+    it('scales with Froude number to the 0.2 power', () => {
+      // 32^0.2 = 2
+      const ratio =
+        turbulentGasMassTransferCoefficient(1, 1, 1, 32, 1, 1) /
+        turbulentGasMassTransferCoefficient(1, 1, 1, 1, 1, 1);
+
+      expect(relativeError(ratio, 2)).toBeLessThan(1e-12);
+    });
+
+    it('scales with the square root of diffusivity', () => {
+      // sqrt(4) = 2
+      const ratio =
+        turbulentGasMassTransferCoefficient(1, 1, 1, 1, 4, 1) /
+        turbulentGasMassTransferCoefficient(1, 1, 1, 1, 1, 1);
+
+      expect(relativeError(ratio, 2)).toBeLessThan(1e-12);
+    });
+
+    it('scales with the inverse square root of impeller diameter', () => {
+      // sqrt(1/4) = 0.5
+      const ratio =
+        turbulentGasMassTransferCoefficient(1, 1, 1, 1, 1, 4) /
+        turbulentGasMassTransferCoefficient(1, 1, 1, 1, 1, 1);
+
+      expect(relativeError(ratio, 0.5)).toBeLessThan(1e-12);
+    });
+
+    it('depends on diffusivity and impeller diameter only through their ratio', () => {
+      const a = turbulentGasMassTransferCoefficient(2, 3, 5, 7, 0.5, 2);
+      const b = turbulentGasMassTransferCoefficient(2, 3, 5, 7, 2, 8);
+
+      expect(relativeError(a, b)).toBeLessThan(1e-12);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns 0 when the Reynolds number is 0', () => {
+      expect(turbulentGasMassTransferCoefficient(0, 1, 1, 1, 1, 1)).toBe(0);
+    });
+
+    it('returns 0 when the power number is 0', () => {
+      expect(turbulentGasMassTransferCoefficient(1, 0, 1, 1, 1, 1)).toBe(0);
+    });
+
+    it('returns 0 when the diffusivity is 0', () => {
+      expect(turbulentGasMassTransferCoefficient(1, 1, 1, 1, 0, 1)).toBe(0);
+    });
+
+    it('returns Infinity when the gas Schmidt number is 0', () => {
+      expect(turbulentGasMassTransferCoefficient(1, 1, 0, 1, 1, 1)).toBe(Infinity);
+    });
+
+    it('returns a positive value for all positive inputs', () => {
+      const result = turbulentGasMassTransferCoefficient(1e5, 1e-3, 2, 500, 0.1, 50);
+
+      expect(result).toBeGreaterThan(0);
+      expect(Number.isFinite(result)).toBe(true);
+    });
+  });
+});
+```

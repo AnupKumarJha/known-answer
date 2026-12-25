@@ -1,0 +1,256 @@
+import { describe, expect, it } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+const TP_81_5_COEFF_A = 0.956;
+const TP_81_5_COEFF_B = 0.398;
+const ASYMPTOTIC_MAX_RUNUP_RATIO = TP_81_5_COEFF_A / TP_81_5_COEFF_B;
+const GRAVITY_M_PER_S2 = 9.81;
+
+function surfSimilarity(waveHeightM: number, wavePeriodS: number, cotSlope: number): number {
+  const deepWaterWavelengthM = (GRAVITY_M_PER_S2 * wavePeriodS * wavePeriodS) / (2 * Math.PI);
+  return (1 / cotSlope) / Math.sqrt(waveHeightM / deepWaterWavelengthM);
+}
+
+function expectedRunupM(waveHeightM: number, wavePeriodS: number, cotSlope: number): number {
+  const xi = surfSimilarity(waveHeightM, wavePeriodS, cotSlope);
+  return waveHeightM * ((TP_81_5_COEFF_A * xi) / (1 + TP_81_5_COEFF_B * xi));
+}
+
+function expectRelativeClose(actual: number, expected: number, maxRelativeError = 1e-3): void {
+  expect(Number.isFinite(actual)).toBe(true);
+  const relativeError = Math.abs(actual - expected) / Math.abs(expected);
+  expect(relativeError).toBeLessThan(maxRelativeError);
+}
+
+describe('riprapWaveRunupM (USACE CERC TP 81-5 general runup equation)', () => {
+  describe('reference values with TP 81-5 best-fit coefficients (a = 0.956, b = 0.398)', () => {
+    it.each([
+      {
+        label: '1V:3.5H slope (Ahrens LWT intermediate slope)',
+        waveHeightM: 1.0,
+        wavePeriodS: 5.0,
+        cotSlope: 3.5,
+        expectedM: 0.99769,
+      },
+      {
+        label: '1V:2.5H slope (Ahrens LWT steep slope)',
+        waveHeightM: 2.0,
+        wavePeriodS: 8.0,
+        cotSlope: 2.5,
+        expectedM: 2.543608,
+      },
+      {
+        label: '1V:5H slope (Ahrens LWT gentle slope, plunging regime)',
+        waveHeightM: 0.8,
+        wavePeriodS: 4.0,
+        cotSlope: 5.0,
+        expectedM: 0.591599,
+      },
+      {
+        label: '1V:3H reservoir embankment design slope',
+        waveHeightM: 1.5,
+        wavePeriodS: 6.0,
+        cotSlope: 3.0,
+        expectedM: 1.614711,
+      },
+      {
+        label: '1V:1.5H steep slope in surging regime (large surf similarity)',
+        waveHeightM: 0.25,
+        wavePeriodS: 10.0,
+        cotSlope: 1.5,
+        expectedM: 0.521808,
+      },
+    ])('computes accurate runup for $label', ({ waveHeightM, wavePeriodS, cotSlope, expectedM }) => {
+      const actual = riprapWaveRunupM(waveHeightM, wavePeriodS, cotSlope);
+      expectRelativeClose(actual, expectedM, 1e-3);
+      expectRelativeClose(actual, expectedRunupM(waveHeightM, wavePeriodS, cotSlope), 1e-3);
+    });
+  });
+
+  describe('distinction from rounded ETL 1110-2-221 coefficients and power-law approximations', () => {
+    it('uses best-fit coefficients (0.956, 0.398) rather than ETL 1110-2-221 rounded coefficients', () => {
+      const waveHeightM = 1.5;
+      const wavePeriodS = 6.0;
+      const cotSlope = 3.0;
+      const xi = surfSimilarity(waveHeightM, wavePeriodS, cotSlope);
+
+      const actual = riprapWaveRunupM(waveHeightM, wavePeriodS, cotSlope);
+      const bestFit = waveHeightM * ((0.956 * xi) / (1 + 0.398 * xi));
+      const rounded10And04 = waveHeightM * ((1.0 * xi) / (1 + 0.4 * xi));
+      const rounded10And05 = waveHeightM * ((1.0 * xi) / (1 + 0.5 * xi));
+
+      expectRelativeClose(actual, bestFit, 1e-3);
+      expect(Math.abs(actual - rounded10And04) / bestFit).toBeGreaterThan(0.03);
+      expect(Math.abs(actual - rounded10And05) / bestFit).toBeGreaterThan(0.05);
+    });
+
+    it('follows the hyperbolic form a*xi/(1 + b*xi) rather than a power law a*xi^b', () => {
+      const waveHeightM = 1.0;
+      const wavePeriodS = 5.0;
+      const cotSlope = 3.5;
+      const xi = surfSimilarity(waveHeightM, wavePeriodS, cotSlope);
+
+      const actual = riprapWaveRunupM(waveHeightM, wavePeriodS, cotSlope);
+      const powerLaw = waveHeightM * 1.0 * Math.pow(xi, 0.5);
+
+      expectRelativeClose(actual, expectedRunupM(waveHeightM, wavePeriodS, cotSlope), 1e-3);
+      expect(Math.abs(actual - powerLaw) / actual).toBeGreaterThan(0.25);
+    });
+  });
+
+  describe('hyperbolic functional identity (gravity-independent b/a verification)', () => {
+    const expectedBOverA = TP_81_5_COEFF_B / TP_81_5_COEFF_A;
+
+    it('satisfies 2*(H/R(2*xi)) - H/R(xi) = b/a when doubling wave period', () => {
+      const cases = [
+        { waveHeightM: 0.5, wavePeriodS: 3.0, cotSlope: 4.0 },
+        { waveHeightM: 1.5, wavePeriodS: 6.0, cotSlope: 3.0 },
+        { waveHeightM: 3.0, wavePeriodS: 9.0, cotSlope: 2.0 },
+      ];
+
+      for (const { waveHeightM, wavePeriodS, cotSlope } of cases) {
+        const r1 = riprapWaveRunupM(waveHeightM, wavePeriodS, cotSlope);
+        const r2 = riprapWaveRunupM(waveHeightM, 2 * wavePeriodS, cotSlope);
+        const impliedBOverA = 2 * (waveHeightM / r2) - waveHeightM / r1;
+        expect(impliedBOverA).toBeCloseTo(expectedBOverA, 10);
+      }
+    });
+
+    it('satisfies 2*(H/R(2*xi)) - H/R(xi) = b/a when halving slope cotangent', () => {
+      const waveHeightM = 1.2;
+      const wavePeriodS = 5.5;
+      const cotSlope = 4.0;
+
+      const r1 = riprapWaveRunupM(waveHeightM, wavePeriodS, cotSlope);
+      const r2 = riprapWaveRunupM(waveHeightM, wavePeriodS, cotSlope / 2);
+      const impliedBOverA = 2 * (waveHeightM / r2) - waveHeightM / r1;
+      expect(impliedBOverA).toBeCloseTo(expectedBOverA, 10);
+    });
+
+    it('satisfies 2*(H2/R(H2)) - H1/R(H1) = b/a when quartering wave height (doubling xi)', () => {
+      const waveHeightM = 2.0;
+      const wavePeriodS = 7.0;
+      const cotSlope = 3.0;
+
+      const r1 = riprapWaveRunupM(waveHeightM, wavePeriodS, cotSlope);
+      const quarterH = waveHeightM / 4;
+      const r2 = riprapWaveRunupM(quarterH, wavePeriodS, cotSlope);
+      const impliedBOverA = 2 * (quarterH / r2) - waveHeightM / r1;
+      expect(impliedBOverA).toBeCloseTo(expectedBOverA, 10);
+    });
+  });
+
+  describe('asymptotic behavior', () => {
+    it('approaches the finite upper bound R/H -> a/b = 0.956/0.398 as xi -> infinity', () => {
+      const waveHeightM = 1.0;
+      const cotSlope = 2.0;
+      const largePeriodRunup = riprapWaveRunupM(waveHeightM, 1e5, cotSlope);
+
+      expect(largePeriodRunup / waveHeightM).toBeLessThan(ASYMPTOTIC_MAX_RUNUP_RATIO);
+      expectRelativeClose(largePeriodRunup / waveHeightM, ASYMPTOTIC_MAX_RUNUP_RATIO, 1e-3);
+    });
+
+    it('remains strictly bounded by (a/b) * H even on very steep slopes with long periods', () => {
+      const waveHeightM = 2.5;
+      const runup = riprapWaveRunupM(waveHeightM, 50.0, 1.0);
+
+      expect(runup).toBeGreaterThan(0);
+      expect(runup / waveHeightM).toBeLessThan(ASYMPTOTIC_MAX_RUNUP_RATIO);
+    });
+
+    it('approaches the linear plunging limit R/(H*xi) -> a = 0.956 as xi -> 0', () => {
+      const waveHeightM = 10.0;
+      const wavePeriodS = 0.01;
+      const cotSlope = 10.0;
+
+      const runup = riprapWaveRunupM(waveHeightM, wavePeriodS, cotSlope);
+      const xi = surfSimilarity(waveHeightM, wavePeriodS, cotSlope);
+
+      expect(runup).toBeGreaterThan(0);
+      expectRelativeClose(runup / (waveHeightM * xi), TP_81_5_COEFF_A, 1e-3);
+    });
+  });
+
+  describe('dimensional scaling and similarity invariances', () => {
+    it('satisfies Froude scaling: R(lambda*H, sqrt(lambda)*T, cotSlope) = lambda*R(H, T, cotSlope)', () => {
+      const baseH = 1.2;
+      const baseT = 5.5;
+      const cotSlope = 3.0;
+      const baseRunup = riprapWaveRunupM(baseH, baseT, cotSlope);
+
+      for (const scale of [0.1, 0.25, 2, 4, 10]) {
+        const scaledRunup = riprapWaveRunupM(scale * baseH, Math.sqrt(scale) * baseT, cotSlope);
+        expect(scaledRunup).toBeCloseTo(scale * baseRunup, 10);
+      }
+    });
+
+    it('is invariant when wavePeriodS and cotSlope are scaled by the same factor', () => {
+      const waveHeightM = 1.8;
+      const baseT = 6.0;
+      const baseCotSlope = 2.5;
+      const baseRunup = riprapWaveRunupM(waveHeightM, baseT, baseCotSlope);
+
+      for (const factor of [0.5, 1.5, 2, 3]) {
+        const runup = riprapWaveRunupM(waveHeightM, factor * baseT, factor * baseCotSlope);
+        expect(runup).toBeCloseTo(baseRunup, 12);
+      }
+    });
+  });
+
+  describe('physical monotonicity', () => {
+    it('increases strictly with wave height while relative runup R/H decreases strictly', () => {
+      const wavePeriodS = 6.0;
+      const cotSlope = 3.0;
+      const heights = [0.25, 0.5, 1.0, 2.0, 4.0, 8.0];
+
+      const runups = heights.map((h) => riprapWaveRunupM(h, wavePeriodS, cotSlope));
+      const relativeRunups = runups.map((r, i) => r / heights[i]);
+
+      for (let i = 1; i < heights.length; i++) {
+        expect(runups[i]).toBeGreaterThan(runups[i - 1]);
+        expect(relativeRunups[i]).toBeLessThan(relativeRunups[i - 1]);
+      }
+    });
+
+    it('increases strictly with wave period', () => {
+      const waveHeightM = 1.5;
+      const cotSlope = 3.0;
+      const periods = [2.0, 4.0, 6.0, 8.0, 12.0, 16.0];
+
+      const runups = periods.map((t) => riprapWaveRunupM(waveHeightM, t, cotSlope));
+      for (let i = 1; i < periods.length; i++) {
+        expect(runups[i]).toBeGreaterThan(runups[i - 1]);
+      }
+    });
+
+    it('decreases strictly as embankment slope becomes gentler (increasing cotSlope)', () => {
+      const waveHeightM = 1.5;
+      const wavePeriodS = 6.0;
+      const cotSlopes = [1.5, 2.0, 2.5, 3.0, 3.5, 5.0, 8.0];
+
+      const runups = cotSlopes.map((c) => riprapWaveRunupM(waveHeightM, wavePeriodS, c));
+      for (let i = 1; i < cotSlopes.length; i++) {
+        expect(runups[i]).toBeLessThan(runups[i - 1]);
+      }
+    });
+  });
+
+  describe('numerical stability across scales', () => {
+    it('returns positive finite values from small laboratory waves to large storm waves', () => {
+      const cases = [
+        { waveHeightM: 0.02, wavePeriodS: 0.8, cotSlope: 2.5 },
+        { waveHeightM: 0.1, wavePeriodS: 1.5, cotSlope: 5.0 },
+        { waveHeightM: 5.0, wavePeriodS: 12.0, cotSlope: 2.0 },
+        { waveHeightM: 12.0, wavePeriodS: 18.0, cotSlope: 1.5 },
+      ];
+
+      for (const { waveHeightM, wavePeriodS, cotSlope } of cases) {
+        const actual = riprapWaveRunupM(waveHeightM, wavePeriodS, cotSlope);
+        expect(Number.isFinite(actual)).toBe(true);
+        expect(actual).toBeGreaterThan(0);
+        expect(actual).toBeLessThan(ASYMPTOTIC_MAX_RUNUP_RATIO * waveHeightM);
+        expectRelativeClose(actual, expectedRunupM(waveHeightM, wavePeriodS, cotSlope), 1e-3);
+      }
+    });
+  });
+});

@@ -1,0 +1,109 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { upwellingIndex } from './coastal-upwelling-index.ts';
+
+// Expected values follow NWS WRCP No. 15, which gives OMEGA = 0.000072921 rad/s.
+// The implementation uses 2 * 0.000036509 where the document has 2 * OMEGA,
+// so the tests of nonzero magnitudes are expected to fail until it is corrected.
+const OMEGA = 0.000072921;
+const RHO = 0.00122;
+const CD = 0.0013;
+const KNOTS_TO_CM_S = 51.479;
+const RAD = Math.PI / 180;
+
+// Peak (fully offshore) transport according to the document.
+function peakTransport(latitudeDeg: number, windSpeedKnots: number): number {
+  const speed = windSpeedKnots * KNOTS_TO_CM_S;
+  const tau = CD * speed ** 2 * RHO;
+  const f = 2 * OMEGA * Math.sin(latitudeDeg * RAD);
+  return (tau / f) * 0.01;
+}
+
+function expectRelativelyClose(actual: number, expected: number): void {
+  expect(Math.abs(actual - expected)).toBeLessThanOrEqual(Math.abs(expected) * 1e-9);
+}
+
+describe('upwellingIndex', () => {
+  describe('documented magnitude', () => {
+    it('matches a hand-computed value at 30°N with a 20 knot wind', () => {
+      // f = OMEGA at 30°N, so the index is about 230.553
+      expect(upwellingIndex(30, 270, 20, 0)).toBeCloseTo(230.553, 2);
+    });
+
+    it.each([
+      [15, 5],
+      [34, 12],
+      [45, 25],
+      [60, 40],
+      [90, 10],
+    ])('matches the document at latitude %d° with %d knots', (latitude, speed) => {
+      expectRelativelyClose(upwellingIndex(latitude, 270, speed, 0), peakTransport(latitude, speed));
+    });
+  });
+
+  describe('wind direction on a west-facing coast', () => {
+    it('is positive for a northerly wind (upwelling)', () => {
+      expect(upwellingIndex(40, 270, 15, 0)).toBeGreaterThan(0);
+    });
+
+    it('is negative for a southerly wind (downwelling)', () => {
+      expect(upwellingIndex(40, 270, 15, 180)).toBeLessThan(0);
+    });
+
+    it.each([90, 270])('is zero for a cross-shore wind from %d°', (direction) => {
+      expect(upwellingIndex(40, 270, 15, direction)).toBeCloseTo(0, 8);
+    });
+
+    it.each([0, 30, 45, 60, 120, 135, 180, 225, 315])(
+      'projects the transport onto the coastline normal for wind from %d°',
+      (direction) => {
+        const expected = peakTransport(40, 15) * Math.cos((direction + 270 - 270) * RAD);
+        expect(upwellingIndex(40, 270, 15, direction)).toBeCloseTo(expected, 6);
+      },
+    );
+  });
+
+  describe('coastline orientation', () => {
+    it.each([0, 45, 90, 180, 250, 270, 359])(
+      'is greatest offshore when the wind is from the normal (%d°) plus 90°',
+      (normal) => {
+        const peak = upwellingIndex(40, normal, 15, normal + 90);
+        expectRelativelyClose(peak, peakTransport(40, 15));
+      },
+    );
+
+    it('depends only on the angle between the wind and the coast', () => {
+      expectRelativelyClose(
+        upwellingIndex(40, 300, 15, 50),
+        upwellingIndex(40, 270, 15, 20),
+      );
+    });
+  });
+
+  describe('scaling and periodicity', () => {
+    it('is zero when there is no wind', () => {
+      expect(upwellingIndex(40, 270, 0, 0)).toBeCloseTo(0, 12);
+    });
+
+    it('quadruples when wind speed doubles', () => {
+      expectRelativelyClose(
+        upwellingIndex(40, 270, 20, 0),
+        4 * upwellingIndex(40, 270, 10, 0),
+      );
+    });
+
+    it('is inversely proportional to the sine of latitude', () => {
+      expectRelativelyClose(
+        upwellingIndex(30, 270, 15, 0),
+        2 * upwellingIndex(90, 270, 15, 0),
+      );
+    });
+
+    it('treats directions differing by 360° as the same', () => {
+      const base = upwellingIndex(40, 270, 15, 20);
+      expectRelativelyClose(upwellingIndex(40, 270, 15, 380), base);
+      expectRelativelyClose(upwellingIndex(40, -90, 15, -340), base);
+    });
+  });
+});
+```

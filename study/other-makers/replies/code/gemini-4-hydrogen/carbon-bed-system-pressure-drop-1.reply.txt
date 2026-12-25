@@ -1,0 +1,7 @@
+I cannot write `carbonAdsorberSystemPressureDrop` with verified constants because I cannot access the cited EPA manual or search for it in this environment (`search_web` failed with `tool call denied by pre-tool hook: No tools in this conversation`, and the active workspace is empty).
+
+Specifically, without access to **US EPA, EPA Air Pollution Control Cost Manual, Seventh Edition, Section 3.1, Chapter 1, Carbon Adsorbers (October 2018)**, I cannot verify:
+1. The exact empirical correlation/coefficients used in that edition for the bed pressure drop per foot of depth of **Calgon "PCB" 4 x 10 mesh carbon** as a function of `superficialBedVelocityFtPerMin`.
+2. The exact constant allowance for miscellaneous losses (in inches of water) specified in that chapter.
+
+If you provide the equation/constants from that chapter (or enable tool/file access to the manual), I can immediately return the TypeScript file with the exact implementation.

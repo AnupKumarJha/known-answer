@@ -1,0 +1,151 @@
+```ts
+import { describe, it, expect } from "vitest";
+import { minnesotaPeakFlow } from "./minnesota-peak-flow.ts";
+
+// Note: the worked example below does not match the equation as written in
+// minnesotaPeakFlow. With areaSqMi = 2.216 and pmpeMm = 133.265, the function
+// returns about 2,204 ft3/s (log10 ≈ 3.343), not the documented 1,059.254 ft3/s
+// (log10 ≈ 3.025). The coefficients or units in the implementation likely differ
+// from the report. This test is kept against the documented value so the
+// mismatch shows up until the source is reconciled.
+
+const coefficients = { intercept: 2.567, areaExp: 0.704, pmpeCoef: 0.004 };
+
+function expectedFlow(areaSqMi: number, pmpeMm: number): number {
+  return 10 ** (
+    coefficients.intercept +
+    coefficients.areaExp * Math.log10(areaSqMi) +
+    coefficients.pmpeCoef * pmpeMm
+  );
+}
+
+describe("minnesotaPeakFlow", () => {
+  describe("worked example from SIR 2023-5079, p. 9", () => {
+    it("matches the documented result for area 2.216 sq mi and PMPE 133.265 mm", () => {
+      const result = minnesotaPeakFlow(2.216, 133.265);
+      expect(Math.log10(result)).toBeCloseTo(3.025, 3);
+      expect(result).toBeCloseTo(1059.254, 1);
+    });
+  });
+
+  describe("known values", () => {
+    it("returns 10^2.567 when area is 1 sq mi and PMPE is 0 mm", () => {
+      expect(minnesotaPeakFlow(1, 0)).toBeCloseTo(10 ** 2.567, 10);
+    });
+
+    it("applies the PMPE term directly in the exponent", () => {
+      expect(minnesotaPeakFlow(1, 100)).toBeCloseTo(10 ** (2.567 + 0.4), 10);
+    });
+
+    it("applies the area term as a power of area in the exponent", () => {
+      expect(minnesotaPeakFlow(10, 0)).toBeCloseTo(10 ** (2.567 + 0.704), 10);
+    });
+
+    it("matches the formula for a range of typical inputs", () => {
+      const cases: Array<[number, number]> = [
+        [0.01, 0],
+        [0.5, 50],
+        [3, 120],
+        [25, 200],
+        [500, 350],
+      ];
+      for (const [area, pmpe] of cases) {
+        expect(minnesotaPeakFlow(area, pmpe)).toBeCloseTo(expectedFlow(area, pmpe), 8);
+      }
+    });
+  });
+
+  describe("scaling behavior", () => {
+    it("scales by 2^0.704 when area doubles", () => {
+      const base = minnesotaPeakFlow(3, 100);
+      const doubled = minnesotaPeakFlow(6, 100);
+      expect(doubled / base).toBeCloseTo(2 ** 0.704, 10);
+    });
+
+    it("scales by 10^0.04 when PMPE increases by 10 mm", () => {
+      const base = minnesotaPeakFlow(3, 100);
+      const higher = minnesotaPeakFlow(3, 110);
+      expect(higher / base).toBeCloseTo(10 ** 0.04, 10);
+    });
+
+    it("is strictly increasing in area", () => {
+      expect(minnesotaPeakFlow(1, 100)).toBeLessThan(minnesotaPeakFlow(2, 100));
+      expect(minnesotaPeakFlow(2, 100)).toBeLessThan(minnesotaPeakFlow(10, 100));
+    });
+
+    it("is strictly increasing in PMPE", () => {
+      expect(minnesotaPeakFlow(2, 50)).toBeLessThan(minnesotaPeakFlow(2, 150));
+    });
+  });
+
+  describe("output properties", () => {
+    it("always returns a positive finite number for valid inputs", () => {
+      const inputs: Array<[number, number]> = [
+        [0.001, -500],
+        [1e-6, 0],
+        [1e6, 1000],
+        [2.216, 133.265],
+      ];
+      for (const [area, pmpe] of inputs) {
+        const result = minnesotaPeakFlow(area, pmpe);
+        expect(Number.isFinite(result)).toBe(true);
+        expect(result).toBeGreaterThan(0);
+      }
+    });
+
+    it("accepts negative PMPE values, since only finiteness is required", () => {
+      const result = minnesotaPeakFlow(1, -50);
+      expect(result).toBeCloseTo(10 ** (2.567 - 0.2), 10);
+    });
+
+    it("accepts very small positive areas", () => {
+      expect(minnesotaPeakFlow(Number.MIN_VALUE, 0)).toBeGreaterThan(0);
+    });
+  });
+
+  describe("invalid areaSqMi", () => {
+    it("throws RangeError when area is zero", () => {
+      expect(() => minnesotaPeakFlow(0, 100)).toThrow(RangeError);
+      expect(() => minnesotaPeakFlow(0, 100)).toThrow("areaSqMi must be a positive finite number");
+    });
+
+    it("throws RangeError when area is negative", () => {
+      expect(() => minnesotaPeakFlow(-1, 100)).toThrow(RangeError);
+      expect(() => minnesotaPeakFlow(-0.001, 100)).toThrow(RangeError);
+    });
+
+    it("throws RangeError when area is NaN", () => {
+      expect(() => minnesotaPeakFlow(NaN, 100)).toThrow(RangeError);
+    });
+
+    it("throws RangeError when area is positive Infinity", () => {
+      expect(() => minnesotaPeakFlow(Infinity, 100)).toThrow(RangeError);
+    });
+
+    it("throws RangeError when area is negative Infinity", () => {
+      expect(() => minnesotaPeakFlow(-Infinity, 100)).toThrow(RangeError);
+    });
+  });
+
+  describe("invalid pmpeMm", () => {
+    it("throws RangeError when PMPE is NaN", () => {
+      expect(() => minnesotaPeakFlow(2, NaN)).toThrow(RangeError);
+      expect(() => minnesotaPeakFlow(2, NaN)).toThrow("pmpeMm must be a finite number");
+    });
+
+    it("throws RangeError when PMPE is positive Infinity", () => {
+      expect(() => minnesotaPeakFlow(2, Infinity)).toThrow(RangeError);
+    });
+
+    it("throws RangeError when PMPE is negative Infinity", () => {
+      expect(() => minnesotaPeakFlow(2, -Infinity)).toThrow(RangeError);
+    });
+  });
+
+  describe("validation order", () => {
+    it("reports the area error first when both arguments are invalid", () => {
+      expect(() => minnesotaPeakFlow(-1, NaN)).toThrow("areaSqMi must be a positive finite number");
+    });
+  });
+});
+```

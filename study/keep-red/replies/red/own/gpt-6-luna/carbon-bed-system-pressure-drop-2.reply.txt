@@ -1,0 +1,49 @@
+import { describe, expect, it } from 'vitest';
+import { carbonAdsorberSystemPressureDrop } from './carbon-bed-system-pressure-drop.ts';
+
+describe('carbonAdsorberSystemPressureDrop', () => {
+  it('matches the EPA worked example within one percent', () => {
+    const result = carbonAdsorberSystemPressureDrop(1.8, 75);
+
+    expect(Math.abs(result - 7.09) / 7.09).toBeLessThanOrEqual(0.01);
+  });
+
+  it('returns the miscellaneous-loss allowance when bed thickness is zero', () => {
+    expect(carbonAdsorberSystemPressureDrop(0, 75)).toBe(2);
+  });
+
+  it('returns the miscellaneous-loss allowance when velocity is zero', () => {
+    expect(carbonAdsorberSystemPressureDrop(1.8, 0)).toBe(2);
+  });
+
+  it('adds the bed pressure drop to the fixed miscellaneous-loss allowance', () => {
+    // At 10 ft and 100 ft/min, bed loss is 13 inches of water.
+    expect(carbonAdsorberSystemPressureDrop(10, 100)).toBe(15);
+  });
+
+  it('scales linearly with bed thickness', () => {
+    const thinnerBed = carbonAdsorberSystemPressureDrop(2, 40);
+    const thickerBed = carbonAdsorberSystemPressureDrop(4, 40);
+
+    expect(thickerBed - 2).toBeCloseTo(2 * (thinnerBed - 2), 12);
+  });
+
+  it('scales quadratically with superficial bed velocity', () => {
+    const slowerFlow = carbonAdsorberSystemPressureDrop(3, 20);
+    const fasterFlow = carbonAdsorberSystemPressureDrop(3, 40);
+
+    expect(fasterFlow - 2).toBeCloseTo(4 * (slowerFlow - 2), 12);
+  });
+
+  it('computes a fractional pressure drop for fractional inputs', () => {
+    // 0.5 × 0.00013 × 20² = 0.026 inches of bed loss.
+    expect(carbonAdsorberSystemPressureDrop(0.5, 20)).toBeCloseTo(2.026, 12);
+  });
+
+  it('returns the allowance for negative velocity because velocity is squared', () => {
+    expect(carbonAdsorberSystemPressureDrop(1.8, -75)).toBeCloseTo(
+      carbonAdsorberSystemPressureDrop(1.8, 75),
+      12,
+    );
+  });
+});

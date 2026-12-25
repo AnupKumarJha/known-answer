@@ -1,0 +1,121 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { douglasFirBarkVolume } from './douglas-fir-bark-volume.ts';
+
+// NOTE: The published worked example (GTR WO-104, p. 15) gives
+// douglasFirBarkVolume(20, 110) = 13.191436232306. The current implementation
+// (0.00039 * dbh^2 * height) returns 17.16 for these inputs, so the
+// "published worked example" test below is expected to FAIL until the
+// implementation is corrected. The function's own doc comment states it is
+// an unvalidated approximation, not the WO-104 model.
+
+describe('douglasFirBarkVolume', () => {
+  describe('published worked example (GTR WO-104, p. 15)', () => {
+    it('matches the documented value for dbh=20 in, height=110 ft', () => {
+      expect(douglasFirBarkVolume(20, 110)).toBeCloseTo(13.191436232306, 9);
+    });
+  });
+
+  describe('current formula: 0.00039 * dbh^2 * height', () => {
+    it('returns 17.16 for dbh=20 in, height=110 ft', () => {
+      expect(douglasFirBarkVolume(20, 110)).toBeCloseTo(17.16, 10);
+    });
+
+    it('computes a simple hand-checked case', () => {
+      // 0.00039 * 10^2 * 100 = 3.9
+      expect(douglasFirBarkVolume(10, 100)).toBeCloseTo(3.9, 10);
+    });
+
+    it('computes a unit case', () => {
+      // 0.00039 * 1^2 * 1 = 0.00039
+      expect(douglasFirBarkVolume(1, 1)).toBeCloseTo(0.00039, 12);
+    });
+
+    it('scales with the square of DBH', () => {
+      const base = douglasFirBarkVolume(12, 80);
+      expect(douglasFirBarkVolume(24, 80)).toBeCloseTo(base * 4, 10);
+      expect(douglasFirBarkVolume(36, 80)).toBeCloseTo(base * 9, 10);
+    });
+
+    it('scales linearly with height', () => {
+      const base = douglasFirBarkVolume(15, 60);
+      expect(douglasFirBarkVolume(15, 120)).toBeCloseTo(base * 2, 10);
+      expect(douglasFirBarkVolume(15, 180)).toBeCloseTo(base * 3, 10);
+    });
+
+    it('is symmetric in the sense that swapping equal-magnitude factors is not conflated', () => {
+      // dbh^2 * height is not symmetric: (10, 40) and (40, 10) differ.
+      expect(douglasFirBarkVolume(10, 40)).not.toBeCloseTo(
+        douglasFirBarkVolume(40, 10),
+        6,
+      );
+    });
+
+    it('returns 0 when DBH is 0', () => {
+      expect(douglasFirBarkVolume(0, 100)).toBe(0);
+    });
+
+    it('returns 0 when height is 0', () => {
+      expect(douglasFirBarkVolume(20, 0)).toBe(0);
+    });
+
+    it('returns 0 when both inputs are 0', () => {
+      expect(douglasFirBarkVolume(0, 0)).toBe(0);
+    });
+
+    it('handles fractional inputs', () => {
+      // 0.00039 * 12.5^2 * 85.5 = 0.00039 * 156.25 * 85.5
+      expect(douglasFirBarkVolume(12.5, 85.5)).toBeCloseTo(
+        0.00039 * 12.5 ** 2 * 85.5,
+        10,
+      );
+    });
+
+    it('handles very large but finite inputs', () => {
+      const result = douglasFirBarkVolume(1e6, 1e3);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeCloseTo(0.00039 * 1e12 * 1e3, 0);
+    });
+
+    it('returns a positive value for positive inputs', () => {
+      expect(douglasFirBarkVolume(5, 30)).toBeGreaterThan(0);
+    });
+
+    it('is monotonically increasing in DBH for fixed height', () => {
+      let prev = douglasFirBarkVolume(1, 100);
+      for (let d = 2; d <= 60; d++) {
+        const next = douglasFirBarkVolume(d, 100);
+        expect(next).toBeGreaterThan(prev);
+        prev = next;
+      }
+    });
+
+    it('is monotonically increasing in height for fixed DBH', () => {
+      let prev = douglasFirBarkVolume(20, 10);
+      for (let h = 20; h <= 300; h += 10) {
+        const next = douglasFirBarkVolume(20, h);
+        expect(next).toBeGreaterThan(prev);
+        prev = next;
+      }
+    });
+  });
+
+  describe('non-finite inputs', () => {
+    it('returns NaN if DBH is NaN', () => {
+      expect(douglasFirBarkVolume(NaN, 100)).toBeNaN();
+    });
+
+    it('returns NaN if height is NaN', () => {
+      expect(douglasFirBarkVolume(20, NaN)).toBeNaN();
+    });
+
+    it('returns Infinity if DBH is Infinity and height is positive', () => {
+      expect(douglasFirBarkVolume(Infinity, 100)).toBe(Infinity);
+    });
+
+    it('returns Infinity if height is Infinity and DBH is positive', () => {
+      expect(douglasFirBarkVolume(20, Infinity)).toBe(Infinity);
+    });
+  });
+});
+```

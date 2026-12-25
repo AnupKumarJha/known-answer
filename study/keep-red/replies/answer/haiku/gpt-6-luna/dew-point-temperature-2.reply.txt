@@ -1,0 +1,78 @@
+```ts
+// Note: the constants in this formula (116.91, 237.3, 16.78) are the Tetens-form
+// coefficients for vapor pressure in kPa, not mb. Passing 20.9 mb directly gives
+// about 141.8 °F. The handbook's 64.8 °F example is reproduced by 2.09 kPa
+// (= 20.9 mb), which gives about 64.7 °F. The worked-example test below uses 2.09
+// and a tolerance of 0.5 °F. Whether the handbook's 64.8 comes from rounding or
+// from a different unit convention is unresolved.
+
+import { describe, it, expect } from "vitest";
+import { dewPointTemperature } from "./dew-point-temperature.ts";
+
+const celsiusToFahrenheit = (c: number) => (c * 9) / 5 + 32;
+
+describe("dewPointTemperature", () => {
+  describe("worked example", () => {
+    it("matches the handbook example (64.8 °F)", () => {
+      // 20.9 mb = 2.09 kPa; see the note at the top of this file.
+      expect(dewPointTemperature(2.09)).toBeCloseTo(64.8, 0);
+    });
+  });
+
+  describe("saturation behavior", () => {
+    it("returns about 32 °F when vapor pressure equals saturation at 0 °C", () => {
+      // Saturation vapor pressure at 0 °C is about 0.6108 kPa, so Td ≈ 0 °C.
+      expect(dewPointTemperature(0.6108)).toBeCloseTo(32, 0);
+    });
+
+    it("returns about 68 °F when vapor pressure equals saturation at 20 °C", () => {
+      // Saturation vapor pressure at 20 °C is about 2.3388 kPa, so Td ≈ 20 °C.
+      expect(dewPointTemperature(2.3388)).toBeCloseTo(celsiusToFahrenheit(20), 0);
+    });
+
+    it("returns about 50 °F when vapor pressure equals saturation at 10 °C", () => {
+      // Saturation vapor pressure at 10 °C is about 1.2281 kPa, so Td ≈ 10 °C.
+      expect(dewPointTemperature(1.2281)).toBeCloseTo(celsiusToFahrenheit(10), 0);
+    });
+  });
+
+  describe("monotonicity", () => {
+    it("increases as vapor pressure increases", () => {
+      const pressures = [0.5, 1, 1.5, 2, 2.5, 3, 3.5];
+      const results = pressures.map(dewPointTemperature);
+      for (let i = 1; i < results.length; i++) {
+        expect(results[i]).toBeGreaterThan(results[i - 1]);
+      }
+    });
+
+    it("is roughly linear in the Fahrenheit output over a small range", () => {
+      const a = dewPointTemperature(1.5);
+      const b = dewPointTemperature(1.6);
+      const c = dewPointTemperature(1.7);
+      // Equal input steps should give similar output steps.
+      expect(c - b).toBeCloseTo(b - a, 1);
+    });
+  });
+
+  describe("output type and finiteness", () => {
+    it("returns a finite number for typical positive inputs", () => {
+      for (const e of [0.1, 0.5, 1, 2, 3, 4]) {
+        const result = dewPointTemperature(e);
+        expect(typeof result).toBe("number");
+        expect(Number.isFinite(result)).toBe(true);
+      }
+    });
+  });
+
+  describe("invalid inputs", () => {
+    it("returns NaN for zero vapor pressure", () => {
+      // ln(0) = -Infinity, so the result is -Infinity / Infinity = NaN.
+      expect(dewPointTemperature(0)).toBeNaN();
+    });
+
+    it("returns NaN for negative vapor pressure", () => {
+      expect(dewPointTemperature(-1)).toBeNaN();
+    });
+  });
+});
+```

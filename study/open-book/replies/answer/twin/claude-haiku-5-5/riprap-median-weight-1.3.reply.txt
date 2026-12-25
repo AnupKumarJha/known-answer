@@ -1,0 +1,97 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { zeroDamageRiprapWeightKg } from './riprap-median-weight.ts';
+
+// NOTE: The documented worked example (CERC TP 81-5, p. 11) gives W50 = 397 kg for
+// (2644, 1.52, 3). The Hudson-form relation W = γ·H³ / (Ns³·(Sr−1)³) with
+// Ns = 1.45·cot^(1/6) reproduces this (≈ 396 kg). The current implementation
+// uses size^2.4 instead of the cubic form and returns ≈ 580 kg for the same
+// inputs, so the example and scaling tests below are expected to fail until
+// the implementation is corrected.
+
+const EXAMPLE = { stoneUnitWeightKgM3: 2644, waveHeightM: 1.52, cotSlope: 3 };
+const DOCUMENTED_W50_KG = 397;
+
+describe('zeroDamageRiprapWeightKg', () => {
+  describe('documented worked example', () => {
+    it('reproduces W50 = 397 kg for the CERC TP 81-5 example', () => {
+      const w = zeroDamageRiprapWeightKg(
+        EXAMPLE.stoneUnitWeightKgM3,
+        EXAMPLE.waveHeightM,
+        EXAMPLE.cotSlope,
+      );
+      // Allow 1% for rounding in the printed value.
+      expect(Math.abs(w - DOCUMENTED_W50_KG) / DOCUMENTED_W50_KG).toBeLessThan(0.01);
+    });
+
+    it('matches the independently computed Hudson-form value', () => {
+      const gamma = 2644;
+      const H = 1.52;
+      const cot = 3;
+      const Ns = 1.45 * Math.pow(cot, 1 / 6);
+      const Sr = gamma / 1000;
+      const expected = (gamma * Math.pow(H, 3)) / (Math.pow(Ns, 3) * Math.pow(Sr - 1, 3));
+      const w = zeroDamageRiprapWeightKg(gamma, H, cot);
+      expect(w).toBeCloseTo(expected, 6);
+    });
+  });
+
+  describe('scaling behavior', () => {
+    it('scales with the cube of wave height', () => {
+      const w1 = zeroDamageRiprapWeightKg(2644, 1.0, 3);
+      const w2 = zeroDamageRiprapWeightKg(2644, 2.0, 3);
+      expect(w2 / w1).toBeCloseTo(8, 6);
+    });
+
+    it('scales with the inverse square root of cotSlope (cot^(-1/2))', () => {
+      const w1 = zeroDamageRiprapWeightKg(2644, 1.52, 3);
+      const w2 = zeroDamageRiprapWeightKg(2644, 1.52, 12);
+      expect(w1 / w2).toBeCloseTo(2, 6);
+    });
+
+    it('is linear in stone unit weight when specific gravity term is held fixed', () => {
+      // Doubling both γ and the (Sr−1) term is not simple, so verify monotonicity instead.
+      const light = zeroDamageRiprapWeightKg(2000, 1.52, 3);
+      const heavy = zeroDamageRiprapWeightKg(2800, 1.52, 3);
+      expect(heavy).toBeGreaterThan(light);
+    });
+  });
+
+  describe('monotonicity', () => {
+    it('increases with wave height', () => {
+      const small = zeroDamageRiprapWeightKg(2644, 1.0, 3);
+      const large = zeroDamageRiprapWeightKg(2644, 1.5, 3);
+      expect(large).toBeGreaterThan(small);
+    });
+
+    it('decreases as the slope gets steeper in cotangent terms (larger cot = flatter slope)', () => {
+      // Larger cot means a flatter slope, which requires a smaller stone.
+      const steep = zeroDamageRiprapWeightKg(2644, 1.52, 1.5);
+      const flat = zeroDamageRiprapWeightKg(2644, 1.52, 4);
+      expect(flat).toBeLessThan(steep);
+    });
+  });
+
+  describe('edge cases and validity', () => {
+    it('returns a positive finite value for typical inputs', () => {
+      const w = zeroDamageRiprapWeightKg(2650, 0.8, 2);
+      expect(Number.isFinite(w)).toBe(true);
+      expect(w).toBeGreaterThan(0);
+    });
+
+    it('returns 0 for zero wave height', () => {
+      expect(zeroDamageRiprapWeightKg(2644, 0, 3)).toBe(0);
+    });
+
+    it('returns Infinity when stone density equals water density (Sr = 1)', () => {
+      expect(zeroDamageRiprapWeightKg(1000, 1.52, 3)).toBe(Infinity);
+    });
+
+    it('returns NaN when stone is lighter than water (Sr < 1) and the result is fractional-powered', () => {
+      // Negative base raised to a fractional power yields NaN in the current form.
+      const w = zeroDamageRiprapWeightKg(800, 1.52, 3);
+      expect(Number.isNaN(w)).toBe(true);
+    });
+  });
+});
+```

@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest';
+import { douglasFirBarkVolume } from './douglas-fir-bark-volume.ts';
+
+describe('douglasFirBarkVolume', () => {
+  it('returns the volume from the documented logarithmic model', () => {
+    const dbhIn = 12;
+    const heightFt = 80;
+    const lnDbh = Math.log(dbhIn);
+    const lnHeight = Math.log(heightFt);
+    const expected = Math.exp(
+      -2.5296 +
+        1.9189 * lnDbh +
+        0.9752 * lnHeight -
+        0.0748 * lnDbh * lnHeight,
+    );
+
+    expect(douglasFirBarkVolume(dbhIn, heightFt)).toBeCloseTo(expected, 12);
+  });
+
+  it('returns a positive finite volume for positive tree dimensions', () => {
+    const volume = douglasFirBarkVolume(20, 100);
+
+    expect(volume).toBeGreaterThan(0);
+    expect(Number.isFinite(volume)).toBe(true);
+  });
+
+  it('changes with both diameter and height according to the model', () => {
+    const baseline = douglasFirBarkVolume(10, 60);
+
+    expect(douglasFirBarkVolume(20, 60)).toBeGreaterThan(baseline);
+    expect(douglasFirBarkVolume(10, 120)).toBeGreaterThan(baseline);
+  });
+
+  it('handles unit dimensions, where both logarithms are zero', () => {
+    expect(douglasFirBarkVolume(1, 1)).toBeCloseTo(Math.exp(-2.5296), 12);
+  });
+
+  it('returns zero when either dimension is zero', () => {
+    expect(douglasFirBarkVolume(0, 50)).toBe(0);
+    expect(douglasFirBarkVolume(12, 0)).toBe(0);
+  });
+
+  it('returns NaN when either dimension is negative', () => {
+    expect(douglasFirBarkVolume(-1, 50)).toBeNaN();
+    expect(douglasFirBarkVolume(12, -1)).toBeNaN();
+  });
+
+  it('returns NaN when either dimension is NaN', () => {
+    expect(douglasFirBarkVolume(Number.NaN, 50)).toBeNaN();
+    expect(douglasFirBarkVolume(12, Number.NaN)).toBeNaN();
+  });
+
+  it('propagates positive infinity through the model', () => {
+    expect(douglasFirBarkVolume(Number.POSITIVE_INFINITY, 50)).toBe(Infinity);
+    expect(douglasFirBarkVolume(12, Number.POSITIVE_INFINITY)).toBe(Infinity);
+  });
+});

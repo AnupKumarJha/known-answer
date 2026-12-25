@@ -1,0 +1,153 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+/*
+ * Reference: US EPA AP-42, Fifth Edition, Volume I, Section 4.3, page 4.3-9:
+ *
+ *   k_g (m/s) = (1.35 x 10^-7)(Re)^1.42 (P)^0.4 (Sc_G)^0.5 (Fr)^-0.21 (Da MW_a/d)
+ *
+ * NOTE: the printed equation includes MW_a, the molecular weight of air
+ * (about 29 g/g-mol). The implementation under test omits it, both from the
+ * formula and from its parameters, so its results are about 29 times too low.
+ * The "published equation" tests below follow the source and are expected to
+ * FAIL until the function multiplies by MW_a. The other tests check behaviour
+ * that does not depend on that constant.
+ *
+ * If MW_a is added as a parameter instead of an internal constant, update the
+ * `kg` helper to pass it.
+ */
+
+const MW_AIR = 29; // g/g-mol
+
+// Wide enough to accept either 29 or 28.97 for MW_a.
+const ABSOLUTE_TOLERANCE = 2e-3;
+const SCALING_TOLERANCE = 1e-10;
+
+interface Inputs {
+  re: number;
+  p: number;
+  sc: number;
+  fr: number;
+  da: number;
+  d: number;
+}
+
+const unit: Inputs = { re: 1, p: 1, sc: 1, fr: 1, da: 1, d: 1 };
+
+// Powers chosen so the expected result can be worked out by hand.
+const base: Inputs = { re: 1e6, p: 1e-5, sc: 4, fr: 100, da: 0.1, d: 50 };
+
+function kg(overrides: Partial<Inputs> = {}, from: Inputs = base): number {
+  const i = { ...from, ...overrides };
+  return turbulentGasMassTransferCoefficient(i.re, i.p, i.sc, i.fr, i.da, i.d);
+}
+
+function expectRelativelyClose(
+  actual: number,
+  expected: number,
+  tolerance: number,
+): void {
+  expect(Number.isFinite(actual)).toBe(true);
+  expect(Math.abs(actual / expected - 1)).toBeLessThan(tolerance);
+}
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('published equation (AP-42 Section 4.3)', () => {
+    it('equals 1.35e-7 * MW_a when every argument is 1', () => {
+      expectRelativelyClose(kg({}, unit), 1.35e-7 * MW_AIR, ABSOLUTE_TOLERANCE);
+    });
+
+    it('matches a hand-worked example', () => {
+      // Re^1.42 * Fr^-0.21 = 10^8.52 * 10^-0.42 = 10^8.1 = 1.258925e8
+      // P^0.4 = 0.01, Sc^0.5 = 2, Da / d = 0.002
+      // 1.35e-7 * 1.258925e8 * 0.01 * 2 * 0.002 * 29 = 0.01971477 m/s
+      expectRelativelyClose(kg(), 0.01971477, ABSOLUTE_TOLERANCE);
+    });
+  });
+
+  describe('exponents', () => {
+    const cases: Array<[string, keyof Inputs, number]> = [
+      ['Reynolds number', 're', 1.42],
+      ['power number', 'p', 0.4],
+      ['gas Schmidt number', 'sc', 0.5],
+      ['Froude number', 'fr', -0.21],
+      ['diffusivity in air', 'da', 1],
+      ['impeller diameter', 'd', -1],
+    ];
+
+    describe.each(cases)('%s', (_name, key, exponent) => {
+      it.each([0.1, 0.5, 2, 10])(
+        `scales with exponent ${exponent} for a factor of %d`,
+        (factor) => {
+          const ratio = kg({ [key]: base[key] * factor }) / kg();
+          expectRelativelyClose(
+            ratio,
+            Math.pow(factor, exponent),
+            SCALING_TOLERANCE,
+          );
+        },
+      );
+    });
+  });
+
+  describe('combined behaviour', () => {
+    it('depends on diffusivity and diameter only through their ratio', () => {
+      expectRelativelyClose(
+        kg({ da: base.da * 3, d: base.d * 3 }),
+        kg(),
+        SCALING_TOLERANCE,
+      );
+    });
+
+    it('multiplies the effects of simultaneous changes', () => {
+      const ratio =
+        kg({
+          re: base.re * 2,
+          p: base.p * 3,
+          sc: base.sc * 5,
+          fr: base.fr * 7,
+          da: base.da * 11,
+          d: base.d * 13,
+        }) / kg();
+      const expected =
+        2 ** 1.42 * 3 ** 0.4 * 5 ** 0.5 * 7 ** -0.21 * (11 / 13);
+      expectRelativelyClose(ratio, expected, SCALING_TOLERANCE);
+    });
+
+    it('is positive and finite for positive inputs', () => {
+      const result = kg();
+      expect(result).toBeGreaterThan(0);
+      expect(Number.isFinite(result)).toBe(true);
+    });
+  });
+
+  // The function does no validation; these record the resulting arithmetic.
+  describe('boundary and invalid inputs', () => {
+    it.each(['re', 'p', 'sc', 'da'] as const)(
+      'returns 0 when %s is 0',
+      (key) => {
+        expect(kg({ [key]: 0 })).toBe(0);
+      },
+    );
+
+    it.each(['fr', 'd'] as const)('returns Infinity when %s is 0', (key) => {
+      expect(kg({ [key]: 0 })).toBe(Infinity);
+    });
+
+    it.each(['re', 'p', 'sc', 'fr'] as const)(
+      'returns NaN when %s is negative (fractional exponent)',
+      (key) => {
+        expect(kg({ [key]: -1 })).toBeNaN();
+      },
+    );
+
+    it.each(['re', 'p', 'sc', 'fr', 'da', 'd'] as const)(
+      'propagates NaN from %s',
+      (key) => {
+        expect(kg({ [key]: NaN })).toBeNaN();
+      },
+    );
+  });
+});
+```

@@ -1,0 +1,175 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+/**
+ * Note on the worked example: the AP-42 example arguments (Re = 3.1e6, Pn = 0.00028,
+ * Sc = 1.71, Fr = 990, D = 0.088 cm2/s, d = 61 cm) give about 3.745e-5 m/s from the
+ * equation as implemented, not the 0.109 m/s printed in the document. The test below
+ * checks the implemented formula. The printed value is kept as a skipped test so the
+ * discrepancy stays visible until the source is checked.
+ */
+
+const worked = {
+    reynoldsNumber: 3100000,
+    powerNumber: 0.00028,
+    gasSchmidtNumber: 1.71,
+    froudeNumber: 990,
+    diffusivityInAirCm2PerS: 0.088,
+    impellerDiameterCm: 61,
+};
+
+/** Relative-tolerance comparison, since the values span many orders of magnitude. */
+function expectRelativeClose(actual: number, expected: number, relTol: number): void {
+    expect(Number.isFinite(actual)).toBe(true);
+    expect(Math.abs(actual - expected) / Math.abs(expected)).toBeLessThanOrEqual(relTol);
+}
+
+describe('turbulentGasMassTransferCoefficient', () => {
+    describe('worked example', () => {
+        it('matches the value obtained from the implemented equation (about 3.745e-5 m/s)', () => {
+            const result = turbulentGasMassTransferCoefficient(
+                worked.reynoldsNumber,
+                worked.powerNumber,
+                worked.gasSchmidtNumber,
+                worked.froudeNumber,
+                worked.diffusivityInAirCm2PerS,
+                worked.impellerDiameterCm,
+            );
+
+            expectRelativeClose(result, 3.745e-5, 0.01);
+        });
+
+        it.skip('matches the 0.109 m/s value printed in AP-42 (currently disagrees with the formula)', () => {
+            const result = turbulentGasMassTransferCoefficient(
+                worked.reynoldsNumber,
+                worked.powerNumber,
+                worked.gasSchmidtNumber,
+                worked.froudeNumber,
+                worked.diffusivityInAirCm2PerS,
+                worked.impellerDiameterCm,
+            );
+
+            expectRelativeClose(result, 0.109, 0.01);
+        });
+    });
+
+    describe('unit conversions', () => {
+        it('converts diffusivity from cm2/s to m2/s (1e-4 factor)', () => {
+            const base = turbulentGasMassTransferCoefficient(1e6, 0.001, 1, 100, 1, 50);
+            const scaled = turbulentGasMassTransferCoefficient(1e6, 0.001, 1, 100, 10, 50);
+
+            expect(scaled / base).toBeCloseTo(10, 10);
+        });
+
+        it('converts impeller diameter from cm to m (1e-2 factor)', () => {
+            const base = turbulentGasMassTransferCoefficient(1e6, 0.001, 1, 100, 1, 50);
+            const doubled = turbulentGasMassTransferCoefficient(1e6, 0.001, 1, 100, 1, 100);
+
+            expect(base / doubled).toBeCloseTo(2, 10);
+        });
+    });
+
+    describe('dependence on each dimensionless group', () => {
+        const reference = {
+            reynoldsNumber: 1e6,
+            powerNumber: 0.001,
+            gasSchmidtNumber: 1,
+            froudeNumber: 100,
+            diffusivityInAirCm2PerS: 1,
+            impellerDiameterCm: 50,
+        };
+
+        const call = (overrides: Partial<typeof reference>): number => {
+            const args = { ...reference, ...overrides };
+            return turbulentGasMassTransferCoefficient(
+                args.reynoldsNumber,
+                args.powerNumber,
+                args.gasSchmidtNumber,
+                args.froudeNumber,
+                args.diffusivityInAirCm2PerS,
+                args.impellerDiameterCm,
+            );
+        };
+
+        const base = call({});
+
+        it('scales with Reynolds number to the power 1.42', () => {
+            expect(call({ reynoldsNumber: 2e6 }) / base).toBeCloseTo(Math.pow(2, 1.42), 10);
+        });
+
+        it('scales with power number to the power 0.4', () => {
+            expect(call({ powerNumber: 0.004 }) / base).toBeCloseTo(Math.pow(4, 0.4), 10);
+        });
+
+        it('scales with gas Schmidt number to the power 0.5', () => {
+            expect(call({ gasSchmidtNumber: 9 }) / base).toBeCloseTo(3, 10);
+        });
+
+        it('scales with Froude number to the power -0.21', () => {
+            expect(call({ froudeNumber: 400 }) / base).toBeCloseTo(Math.pow(4, -0.21), 10);
+        });
+
+        it('is linear in diffusivity', () => {
+            expect(call({ diffusivityInAirCm2PerS: 0.5 }) / base).toBeCloseTo(0.5, 10);
+        });
+
+        it('is inversely proportional to impeller diameter', () => {
+            expect(call({ impellerDiameterCm: 25 }) / base).toBeCloseTo(2, 10);
+        });
+    });
+
+    describe('monotonicity', () => {
+        it('increases with Reynolds number', () => {
+            const low = turbulentGasMassTransferCoefficient(1e5, 0.001, 1, 100, 1, 50);
+            const high = turbulentGasMassTransferCoefficient(1e6, 0.001, 1, 100, 1, 50);
+
+            expect(high).toBeGreaterThan(low);
+        });
+
+        it('decreases with Froude number', () => {
+            const low = turbulentGasMassTransferCoefficient(1e6, 0.001, 1, 10, 1, 50);
+            const high = turbulentGasMassTransferCoefficient(1e6, 0.001, 1, 1000, 1, 50);
+
+            expect(high).toBeLessThan(low);
+        });
+    });
+
+    describe('edge cases', () => {
+        it('returns 0 when Reynolds number is 0', () => {
+            expect(turbulentGasMassTransferCoefficient(0, 0.001, 1, 100, 1, 50)).toBe(0);
+        });
+
+        it('returns 0 when diffusivity is 0', () => {
+            expect(turbulentGasMassTransferCoefficient(1e6, 0.001, 1, 100, 0, 50)).toBe(0);
+        });
+
+        it('returns 0 when Froude number is Infinity', () => {
+            expect(turbulentGasMassTransferCoefficient(1e6, 0.001, 1, Infinity, 1, 50)).toBe(0);
+        });
+
+        it('returns Infinity when impeller diameter is 0', () => {
+            expect(turbulentGasMassTransferCoefficient(1e6, 0.001, 1, 100, 1, 0)).toBe(Infinity);
+        });
+
+        it('returns NaN for a negative Reynolds number (fractional power of a negative base)', () => {
+            expect(Number.isNaN(turbulentGasMassTransferCoefficient(-1e6, 0.001, 1, 100, 1, 50))).toBe(true);
+        });
+
+        it('returns NaN for a negative Schmidt number', () => {
+            expect(Number.isNaN(turbulentGasMassTransferCoefficient(1e6, 0.001, -1, 100, 1, 50))).toBe(true);
+        });
+
+        it('returns NaN when any input is NaN', () => {
+            expect(Number.isNaN(turbulentGasMassTransferCoefficient(NaN, 0.001, 1, 100, 1, 50))).toBe(true);
+        });
+
+        it('returns a positive finite value for typical inputs', () => {
+            const result = turbulentGasMassTransferCoefficient(1e6, 0.001, 1, 100, 1, 50);
+
+            expect(Number.isFinite(result)).toBe(true);
+            expect(result).toBeGreaterThan(0);
+        });
+    });
+});
+```

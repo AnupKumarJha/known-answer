@@ -1,0 +1,91 @@
+import { describe, expect, it } from 'vitest';
+import { permissibleWaterConcentrationMgPerCm3 } from './dermal-water-limit.ts';
+
+describe('permissibleWaterConcentrationMgPerCm3', () => {
+  it('computes the concentration from all five inputs', () => {
+    // (2 * (1 + 4 / 2)) / (0.5 * 0.2 * 4) = 15
+    expect(
+      permissibleWaterConcentrationMgPerCm3(2, 0.5, 0.2, 1, 4),
+    ).toBe(15);
+  });
+
+  it('includes the full lag time and half the event duration in the numerator', () => {
+    // (3 * (2 + 6 / 2)) / (0.25 * 0.5 * 6) = 12
+    expect(
+      permissibleWaterConcentrationMgPerCm3(3, 0.25, 0.5, 2, 6),
+    ).toBe(12);
+  });
+
+  it('returns the expected value when lag time is zero', () => {
+    // (4 * (0 + 8 / 2)) / (0.5 * 0.25 * 8) = 16
+    expect(
+      permissibleWaterConcentrationMgPerCm3(4, 0.5, 0.25, 0, 8),
+    ).toBe(16);
+  });
+
+  it('returns the expected value when event duration is one hour', () => {
+    // (2 * (1 + 1 / 2)) / (0.5 * 0.25 * 1) = 24
+    expect(
+      permissibleWaterConcentrationMgPerCm3(2, 0.5, 0.25, 1, 1),
+    ).toBe(24);
+  });
+
+  it('scales linearly with absorbed dose', () => {
+    const baseline = permissibleWaterConcentrationMgPerCm3(2, 0.5, 0.2, 1, 4);
+    const doubledDose = permissibleWaterConcentrationMgPerCm3(4, 0.5, 0.2, 1, 4);
+
+    expect(doubledDose).toBe(baseline * 2);
+  });
+
+  it('scales inversely with fraction absorbed', () => {
+    const baseline = permissibleWaterConcentrationMgPerCm3(2, 0.5, 0.2, 1, 4);
+    const doubledFraction = permissibleWaterConcentrationMgPerCm3(2, 1, 0.2, 1, 4);
+
+    expect(doubledFraction).toBe(baseline / 2);
+  });
+
+  it('scales inversely with permeability', () => {
+    const baseline = permissibleWaterConcentrationMgPerCm3(2, 0.5, 0.2, 1, 4);
+    const doubledPermeability = permissibleWaterConcentrationMgPerCm3(2, 0.5, 0.4, 1, 4);
+
+    expect(doubledPermeability).toBe(baseline / 2);
+  });
+
+  it('returns zero when absorbed dose is zero and the denominator is nonzero', () => {
+    expect(
+      permissibleWaterConcentrationMgPerCm3(0, 0.5, 0.2, 1, 4),
+    ).toBe(0);
+  });
+
+  it('increases as lag time increases when other inputs are fixed', () => {
+    const shorterLag = permissibleWaterConcentrationMgPerCm3(2, 0.5, 0.2, 1, 4);
+    const longerLag = permissibleWaterConcentrationMgPerCm3(2, 0.5, 0.2, 3, 4);
+
+    expect(longerLag).toBeGreaterThan(shorterLag);
+  });
+
+  it('handles fractional inputs', () => {
+    // (0.75 * (0.5 + 1.5 / 2)) / (0.3 * 0.4 * 1.5) = 4.375
+    expect(
+      permissibleWaterConcentrationMgPerCm3(0.75, 0.3, 0.4, 0.5, 1.5),
+    ).toBeCloseTo(4.375);
+  });
+
+  it('returns Infinity when fraction absorbed is zero', () => {
+    expect(
+      permissibleWaterConcentrationMgPerCm3(2, 0, 0.2, 1, 4),
+    ).toBe(Infinity);
+  });
+
+  it('returns Infinity when permeability is zero', () => {
+    expect(
+      permissibleWaterConcentrationMgPerCm3(2, 0.5, 0, 1, 4),
+    ).toBe(Infinity);
+  });
+
+  it('returns Infinity when event duration is zero and the numerator is positive', () => {
+    expect(
+      permissibleWaterConcentrationMgPerCm3(2, 0.5, 0.2, 1, 0),
+    ).toBe(Infinity);
+  });
+});

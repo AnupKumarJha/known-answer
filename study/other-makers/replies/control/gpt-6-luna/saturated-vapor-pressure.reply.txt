@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'vitest';
+import { saturatedVaporPressure } from './saturated-vapor-pressure.ts';
+
+describe('saturatedVaporPressure', () => {
+  it('calculates the saturated vapor pressure using the documented formula', () => {
+    const temperatures = [-40, 0, 32, 68, 86, 104];
+    for (const airTempF of temperatures) {
+      expect(saturatedVaporPressure(airTempF)).toBeCloseTo(
+        ((164.8 + airTempF) / 157) ** 8,
+        12,
+      );
+    }
+  });
+
+  it('returns 1 millibar at 157°F', () => {
+    expect(saturatedVaporPressure(157)).toBe(1);
+  });
+
+  it('returns the expected value at the freezing point of water', () => {
+    expect(saturatedVaporPressure(32)).toBeCloseTo(0.00939, 5);
+  });
+
+  it('increases as air temperature increases', () => {
+    expect(saturatedVaporPressure(68)).toBeGreaterThan(saturatedVaporPressure(32));
+    expect(saturatedVaporPressure(86)).toBeGreaterThan(saturatedVaporPressure(68));
+    expect(saturatedVaporPressure(104)).toBeGreaterThan(saturatedVaporPressure(86));
+  });
+
+  it('returns zero when the numerator is zero', () => {
+    expect(saturatedVaporPressure(-164.8)).toBe(0);
+  });
+
+  it('returns a positive value for temperatures above -164.8°F', () => {
+    expect(saturatedVaporPressure(-164.7)).toBeGreaterThan(0);
+  });
+
+  it('returns a finite value for ordinary air temperatures', () => {
+    for (const airTempF of [-40, 0, 32, 68, 86, 104]) {
+      expect(Number.isFinite(saturatedVaporPressure(airTempF))).toBe(true);
+    }
+  });
+
+  it('returns positive infinity when the result overflows', () => {
+    expect(saturatedVaporPressure(Number.MAX_VALUE)).toBe(Number.POSITIVE_INFINITY);
+  });
+
+  it('propagates NaN', () => {
+    expect(saturatedVaporPressure(Number.NaN)).toBeNaN();
+  });
+
+  it('handles positive and negative infinity according to the formula', () => {
+    expect(saturatedVaporPressure(Number.POSITIVE_INFINITY)).toBe(Number.POSITIVE_INFINITY);
+    expect(saturatedVaporPressure(Number.NEGATIVE_INFINITY)).toBe(Number.POSITIVE_INFINITY);
+  });
+});

@@ -1,0 +1,128 @@
+```ts
+// NOTE: the absolute-value tests below are expected to FAIL against the current code.
+// AP-42 Section 4.3, as quoted, gives a leading coefficient of 8.22e-9, but the
+// function uses 1.29e-10, so its results are about 63.7 times too low.
+// Expected values here follow the published equation. Fix the constant in the
+// source rather than changing these expectations.
+
+import { describe, expect, it } from 'vitest';
+import { turbulentLiquidMassTransferCoefficient } from './aerated-liquid-mass-transfer.ts';
+
+interface Inputs {
+  oxygenTransferRating: number; // lb O2/(hp-hr)
+  power: number; // hp
+  temp: number; // degrees C
+  correction: number; // dimensionless
+  area: number; // ft2
+  diffusivity: number; // cm2/s
+}
+
+const base: Inputs = {
+  oxygenTransferRating: 3,
+  power: 75,
+  temp: 20,
+  correction: 0.83,
+  area: 5000,
+  diffusivity: 2.4e-5,
+};
+
+function k(overrides: Partial<Inputs> = {}): number {
+  const i = { ...base, ...overrides };
+  return turbulentLiquidMassTransferCoefficient(
+    i.oxygenTransferRating,
+    i.power,
+    i.temp,
+    i.correction,
+    i.area,
+    i.diffusivity,
+  );
+}
+
+// Relative comparison, so the tolerance does not depend on the size of the result.
+function expectRelativelyClose(actual: number, expected: number): void {
+  expect(Math.abs(actual / expected - 1)).toBeLessThan(1e-9);
+}
+
+describe('turbulentLiquidMassTransferCoefficient', () => {
+  describe('published AP-42 values', () => {
+    it('reduces to 8.22e-9 * 1e6 * 18 for unit inputs at reference conditions', () => {
+      const result = k({ oxygenTransferRating: 1, power: 1, correction: 1, area: 1 });
+      expectRelativelyClose(result, 0.14796);
+    });
+
+    it('matches a hand-calculated case at 20 C with the diffusivity of oxygen', () => {
+      expectRelativelyClose(k(), 0.005526306);
+    });
+
+    it('matches a hand-calculated case with one quarter the diffusivity of oxygen', () => {
+      expectRelativelyClose(k({ diffusivity: 0.6e-5 }), 0.002763153);
+    });
+
+    it('matches a hand-calculated case at 30 C', () => {
+      expectRelativelyClose(k({ temp: 30 }), 0.005526306 * 1.2676506002282295);
+    });
+  });
+
+  describe('proportionality', () => {
+    it.each<keyof Inputs>(['oxygenTransferRating', 'power', 'correction'])(
+      'is directly proportional to %s',
+      (name) => {
+        expectRelativelyClose(k({ [name]: base[name] * 2 }), 2 * k());
+      },
+    );
+
+    it('is inversely proportional to turbulent area', () => {
+      expectRelativelyClose(k({ area: base.area * 2 }), k() / 2);
+    });
+
+    it('scales with the square root of diffusivity', () => {
+      expectRelativelyClose(k({ diffusivity: base.diffusivity * 4 }), 2 * k());
+      expectRelativelyClose(k({ diffusivity: base.diffusivity / 9 }), k() / 3);
+    });
+  });
+
+  describe('temperature correction', () => {
+    it('increases by a factor of 1.024 per degree C', () => {
+      expectRelativelyClose(k({ temp: 21 }), 1.024 * k());
+    });
+
+    it('decreases below the 20 C reference', () => {
+      expectRelativelyClose(k({ temp: 10 }), k() / 1.2676506002282295);
+    });
+
+    it('remains positive and finite at 0 C', () => {
+      const result = k({ temp: 0 });
+      expect(result).toBeGreaterThan(0);
+      expect(Number.isFinite(result)).toBe(true);
+    });
+  });
+
+  describe('boundary inputs', () => {
+    it.each<keyof Inputs>(['oxygenTransferRating', 'power', 'correction', 'diffusivity'])(
+      'returns zero when %s is zero',
+      (name) => {
+        expect(k({ [name]: 0 })).toBe(0);
+      },
+    );
+
+    it('returns Infinity when turbulent area is zero', () => {
+      expect(k({ area: 0 })).toBe(Infinity);
+    });
+
+    it('returns NaN for negative diffusivity', () => {
+      expect(k({ diffusivity: -1e-5 })).toBeNaN();
+    });
+
+    it.each<keyof Inputs>([
+      'oxygenTransferRating',
+      'power',
+      'temp',
+      'correction',
+      'area',
+      'diffusivity',
+    ])('propagates NaN from %s', (name) => {
+      expect(k({ [name]: NaN })).toBeNaN();
+    });
+  });
+});
+```

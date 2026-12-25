@@ -1,0 +1,91 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+// Deepwater wavelength used by the runup equation, recomputed independently for reference values.
+function deepwaterLengthM(wavePeriodS: number): number {
+  return (9.8 * wavePeriodS ** 2) / (2 * Math.PI);
+}
+
+// Reference implementation of R = 1.96 H / (0.398 + sqrt(H / L0) * cot), written out separately.
+function referenceRunupM(waveHeightM: number, wavePeriodS: number, cotSlope: number): number {
+  const L0 = deepwaterLengthM(wavePeriodS);
+  return (1.96 * waveHeightM) / (0.398 + Math.sqrt(waveHeightM / L0) * cotSlope);
+}
+
+describe('riprapWaveRunupM', () => {
+  describe('worked example from Technical Paper No. 81-5 (pp. 16 and 18)', () => {
+    // NOTE: The paper gives R = 0.93 x 1.52 = 1.41 m for these inputs. Evaluating the
+    // equation as currently written gives about 2.90 m (R/H about 1.91), which does not
+    // match the printed value. This test asserts the published result and is expected to
+    // fail until the formula or the coefficients are reconciled with the paper.
+    it('matches the printed result of 1.41 m for H = 1.52 m, T = 4.7 s, cot = 3', () => {
+      expect(riprapWaveRunupM(1.52, 4.7, 3)).toBeCloseTo(1.41, 2);
+    });
+  });
+
+  describe('closed-form and limiting cases', () => {
+    it('reduces to 1.96 H / 0.398 when the slope cotangent is zero, independent of period', () => {
+      expect(riprapWaveRunupM(1, 5, 0)).toBeCloseTo(1.96 / 0.398, 9);
+      expect(riprapWaveRunupM(2.5, 9, 0)).toBeCloseTo((1.96 * 2.5) / 0.398, 9);
+    });
+
+    it('returns zero when the wave height is zero', () => {
+      expect(riprapWaveRunupM(0, 5, 2)).toBeCloseTo(0, 12);
+    });
+
+    it('matches the reference formula for a hand-picked case', () => {
+      expect(riprapWaveRunupM(1, 5, 2)).toBeCloseTo(referenceRunupM(1, 5, 2), 12);
+    });
+
+    it('matches the reference formula across several inputs', () => {
+      const cases: Array<[number, number, number]> = [
+        [0.5, 3, 1.5],
+        [1.0, 6, 2],
+        [2.0, 8, 4],
+        [3.5, 12, 2.5],
+        [0.2, 2, 1],
+      ];
+      for (const [h, t, cot] of cases) {
+        expect(riprapWaveRunupM(h, t, cot)).toBeCloseTo(referenceRunupM(h, t, cot), 12);
+      }
+    });
+  });
+
+  describe('physical behavior', () => {
+    it('returns a finite, positive runup for typical positive inputs', () => {
+      const r = riprapWaveRunupM(1.2, 5, 2);
+      expect(Number.isFinite(r)).toBe(true);
+      expect(r).toBeGreaterThan(0);
+    });
+
+    it('increases with wave height for fixed period and slope', () => {
+      const small = riprapWaveRunupM(1, 5, 2);
+      const large = riprapWaveRunupM(2, 5, 2);
+      expect(large).toBeGreaterThan(small);
+    });
+
+    it('increases with wave period for fixed height and slope', () => {
+      const shortPeriod = riprapWaveRunupM(1.5, 4, 2);
+      const longPeriod = riprapWaveRunupM(1.5, 8, 2);
+      expect(longPeriod).toBeGreaterThan(shortPeriod);
+    });
+
+    it('decreases as the cotangent of the slope increases (flatter face gives less runup)', () => {
+      // A larger cotangent means a flatter embankment face, which should reduce runup.
+      const steep = riprapWaveRunupM(1.5, 6, 1);
+      const shallow = riprapWaveRunupM(1.5, 6, 3);
+      expect(steep).toBeGreaterThan(shallow);
+    });
+
+    it('scales runup with the wave height as the equation implies for a given wave steepness', () => {
+      // Runup is not strictly linear in H because of the sqrt(H / L0) term,
+      // so only check that doubling H increases runup but by less than a factor of 2.
+      const base = riprapWaveRunupM(1, 6, 2);
+      const doubled = riprapWaveRunupM(2, 6, 2);
+      expect(doubled).toBeGreaterThan(base);
+      expect(doubled).toBeLessThan(2 * base + 1e-12);
+    });
+  });
+});
+```

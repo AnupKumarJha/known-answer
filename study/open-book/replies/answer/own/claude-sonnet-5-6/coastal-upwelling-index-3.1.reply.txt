@@ -1,0 +1,86 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { upwellingIndex } from './coastal-upwelling-index.ts';
+
+describe('upwellingIndex', () => {
+  // West-facing coast: wind from the north drives transport due west (offshore).
+  const LAT = 47;
+  const NORMAL = 270;
+  const SPEED = 25;
+  const NORTH = 0;
+
+  const peak = () => upwellingIndex(LAT, NORMAL, SPEED, NORTH);
+
+  describe('published worked example', () => {
+    // NWS WRCP No. 15, page 5 (PDF 9).
+    // NOTE: This test is expected to FAIL against the current implementation,
+    // which returns about 445.82, roughly twice the printed 223.21.
+    // A drag coefficient of 0.0013 instead of 0.0026 would give about 222.91.
+    // The remaining gap may come from rounding or a different constant, such as
+    // the knot conversion. Check the constants against the UPWELL listing.
+    // Do not change the expected value just to match the code.
+    it('reproduces the printed upwelling index', () => {
+      expect(upwellingIndex(47, 265, 25, 330)).toBeCloseTo(223.21, 2);
+    });
+  });
+
+  describe('wind direction relative to the coast', () => {
+    it('is positive for offshore transport', () => {
+      expect(peak()).toBeGreaterThan(0);
+    });
+
+    it('is negative, with equal magnitude, when the wind reverses', () => {
+      expect(upwellingIndex(LAT, NORMAL, SPEED, 180)).toBeCloseTo(-peak(), 8);
+    });
+
+    it.each([90, 270])('is zero when transport is parallel to the coast (wind from %d)', (direction) => {
+      expect(upwellingIndex(LAT, NORMAL, SPEED, direction)).toBeCloseTo(0, 8);
+    });
+
+    it.each([
+      [30, Math.sqrt(3) / 2],
+      [45, Math.SQRT1_2],
+      [60, 0.5],
+      [120, -0.5],
+      [300, 0.5],
+    ])('scales with the cosine of the angle for wind from %d', (direction, factor) => {
+      expect(upwellingIndex(LAT, NORMAL, SPEED, direction)).toBeCloseTo(peak() * factor, 8);
+    });
+
+    it.each([0, 45, 90, 180, 265, 359])(
+      'depends only on the relative angle when coast and wind rotate by %d degrees',
+      (rotation) => {
+        expect(upwellingIndex(LAT, NORMAL + rotation, SPEED, NORTH + rotation)).toBeCloseTo(peak(), 8);
+      },
+    );
+
+    it.each([-720, -360, 360, 720])('treats angles offset by %d degrees as equivalent', (offset) => {
+      expect(upwellingIndex(LAT, NORMAL, SPEED, NORTH + offset)).toBeCloseTo(peak(), 8);
+      expect(upwellingIndex(LAT, NORMAL + offset, SPEED, NORTH)).toBeCloseTo(peak(), 8);
+    });
+  });
+
+  describe('wind speed', () => {
+    it('is zero in calm conditions', () => {
+      expect(upwellingIndex(LAT, NORMAL, 0, NORTH)).toBeCloseTo(0, 10);
+    });
+
+    it.each([0.5, 2, 3])('scales with the square of speed (factor %d)', (factor) => {
+      expect(upwellingIndex(LAT, NORMAL, SPEED * factor, NORTH)).toBeCloseTo(peak() * factor ** 2, 8);
+    });
+  });
+
+  describe('latitude', () => {
+    it.each([10, 30, 47, 60, 90])('is inversely proportional to sin(latitude) at %d degrees', (latitude) => {
+      const atPole = upwellingIndex(90, NORMAL, SPEED, NORTH);
+      const expected = atPole / Math.sin((latitude * Math.PI) / 180);
+
+      expect(upwellingIndex(latitude, NORMAL, SPEED, NORTH)).toBeCloseTo(expected, 8);
+    });
+
+    it('decreases in magnitude toward the pole', () => {
+      expect(upwellingIndex(20, NORMAL, SPEED, NORTH)).toBeGreaterThan(upwellingIndex(70, NORMAL, SPEED, NORTH));
+    });
+  });
+});
+```

@@ -1,0 +1,96 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { zeroDamageRiprapWeightKg } from './riprap-median-weight.ts';
+
+describe('zeroDamageRiprapWeightKg', () => {
+  describe('hand-computed values', () => {
+    it('gives 2000 / 1.2 when relative density is 1 (γ = 2000), H = 1, cotθ = 1', () => {
+      // (sr - 1) = 1, so W = 2000 * 1 / (1.2 * 1 * 1) = 5000 / 3
+      expect(zeroDamageRiprapWeightKg(2000, 1, 1)).toBeCloseTo(5000 / 3, 6);
+    });
+
+    it('matches a hand computation for γ = 2000, H = 2, cotθ = 2', () => {
+      // W = 2000 * 8 / (1.2 * 1 * 2) = 16000 / 2.4 = 20000 / 3
+      expect(zeroDamageRiprapWeightKg(2000, 2, 2)).toBeCloseTo(20000 / 3, 6);
+    });
+
+    it('matches a hand computation for γ = 3000, H = 1, cotθ = 1', () => {
+      // sr = 3, (sr - 1)^3 = 8, W = 3000 / (1.2 * 8) = 3000 / 9.6 = 312.5
+      expect(zeroDamageRiprapWeightKg(3000, 1, 1)).toBeCloseTo(312.5, 9);
+    });
+
+    it('matches a hand computation for γ = 1500, H = 4, cotθ = 0.5', () => {
+      // sr = 1.5, (sr - 1)^3 = 0.125, numerator = 1500 * 64 = 96000
+      // denominator = 1.2 * 0.125 * 0.5 = 0.075, W = 1280000
+      expect(zeroDamageRiprapWeightKg(1500, 4, 0.5)).toBeCloseTo(1280000, 4);
+    });
+  });
+
+  describe('worked example from CERC Technical Paper No. 81-5, p. 11 (PDF 15)', () => {
+    // NOTE: This test asserts the value printed in the paper (397 kg). A hand
+    // calculation of the formula as written gives approximately 580.4 kg:
+    //   2644 * 1.52^3 / (1.2 * (2.644 - 1)^3 * 3) ≈ 9285.2 / 15.996 ≈ 580.4
+    // so this test is expected to fail until the formula's constants or
+    // inputs are reconciled with the paper.
+    it('returns 397 kg (rounded) for γ = 2644, H = 1.52 m, cotθ = 3', () => {
+      const w = zeroDamageRiprapWeightKg(2644, 1.52, 3);
+      expect(Math.round(w)).toBe(397);
+    });
+  });
+
+  describe('scaling behavior', () => {
+    it('scales with the cube of wave height', () => {
+      const base = zeroDamageRiprapWeightKg(2644, 1, 3);
+      expect(zeroDamageRiprapWeightKg(2644, 2, 3)).toBeCloseTo(base * 8, 6);
+      expect(zeroDamageRiprapWeightKg(2644, 3, 3)).toBeCloseTo(base * 27, 6);
+    });
+
+    it('scales inversely with the cotangent of the slope', () => {
+      const base = zeroDamageRiprapWeightKg(2644, 1.52, 2);
+      expect(zeroDamageRiprapWeightKg(2644, 1.52, 4)).toBeCloseTo(base / 2, 6);
+      expect(zeroDamageRiprapWeightKg(2644, 1.52, 1)).toBeCloseTo(base * 2, 6);
+    });
+
+    it('is linear in the cotangent reciprocal (1/cot doubles → W doubles)', () => {
+      const w1 = zeroDamageRiprapWeightKg(2200, 1.2, 1.5);
+      const w2 = zeroDamageRiprapWeightKg(2200, 1.2, 0.75);
+      expect(w2).toBeCloseTo(w1 * 2, 6);
+    });
+
+    it('increases with stone unit weight for γ > 1000 kg/m³', () => {
+      const light = zeroDamageRiprapWeightKg(1800, 1, 2);
+      const heavy = zeroDamageRiprapWeightKg(2600, 1, 2);
+      expect(heavy).toBeGreaterThan(light);
+    });
+
+    it('is strictly positive for positive inputs with γ > 1000', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 0.5, 2)).toBeGreaterThan(0);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns 0 for zero wave height', () => {
+      expect(zeroDamageRiprapWeightKg(2644, 0, 3)).toBe(0);
+    });
+
+    it('returns Infinity when stone density equals fresh water density (γ = 1000)', () => {
+      // relativeDensity = 0, so the denominator is 0 and the numerator is positive
+      expect(zeroDamageRiprapWeightKg(1000, 1, 2)).toBe(Infinity);
+    });
+
+    it('returns a negative value for negative wave height (H³ is negative)', () => {
+      expect(zeroDamageRiprapWeightKg(2644, -1, 3)).toBeLessThan(0);
+    });
+
+    it('returns a negative value for negative cotangent of slope', () => {
+      expect(zeroDamageRiprapWeightKg(2644, 1, -3)).toBeLessThan(0);
+    });
+
+    it('returns NaN when any input is NaN', () => {
+      expect(zeroDamageRiprapWeightKg(NaN, 1, 3)).toBeNaN();
+      expect(zeroDamageRiprapWeightKg(2644, NaN, 3)).toBeNaN();
+      expect(zeroDamageRiprapWeightKg(2644, 1, NaN)).toBeNaN();
+    });
+  });
+});
+```

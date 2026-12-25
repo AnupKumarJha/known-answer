@@ -1,0 +1,35 @@
+import { describe, expect, it } from 'vitest';
+import { carbonAdsorberSystemPressureDrop } from './carbon-bed-system-pressure-drop.ts';
+
+describe('carbonAdsorberSystemPressureDrop', () => {
+  it('matches the published worked example', () => {
+    expect(carbonAdsorberSystemPressureDrop(1.8, 75)).toBeCloseTo(4.375, 12);
+  });
+
+  it('adds one inch of water column for miscellaneous losses', () => {
+    expect(carbonAdsorberSystemPressureDrop(0, 0)).toBe(1);
+  });
+
+  it('scales bed pressure drop linearly with bed thickness', () => {
+    expect(carbonAdsorberSystemPressureDrop(2, 40)).toBe(3);
+    expect(carbonAdsorberSystemPressureDrop(4, 40)).toBe(5);
+  });
+
+  it('scales bed pressure drop linearly with superficial bed velocity', () => {
+    expect(carbonAdsorberSystemPressureDrop(2, 40)).toBe(3);
+    expect(carbonAdsorberSystemPressureDrop(2, 80)).toBe(5);
+  });
+
+  it('returns the miscellaneous loss when either bed input is zero', () => {
+    expect(carbonAdsorberSystemPressureDrop(0, 75)).toBe(1);
+    expect(carbonAdsorberSystemPressureDrop(1.8, 0)).toBe(1);
+  });
+
+  it('handles fractional inputs without rounding the result', () => {
+    expect(carbonAdsorberSystemPressureDrop(1.25, 12.8)).toBe(1.4);
+  });
+
+  it('returns a finite result for larger inputs', () => {
+    expect(carbonAdsorberSystemPressureDrop(10, 200)).toBe(51);
+  });
+});

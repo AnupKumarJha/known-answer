@@ -1,0 +1,48 @@
+import { describe, expect, it } from "vitest";
+import { minnesotaPeakFlow } from "./minnesota-peak-flow.ts";
+
+describe("minnesotaPeakFlow", () => {
+  it("matches the published Minnesota Region F worked example", () => {
+    expect(minnesotaPeakFlow(2.216, 133.265)).toBeCloseTo(1059.254, 3);
+  });
+
+  it("returns the regression result for unit inputs", () => {
+    expect(minnesotaPeakFlow(1, 1)).toBeCloseTo(10 ** 3.658, 10);
+  });
+
+  it("increases with drainage area", () => {
+    expect(minnesotaPeakFlow(2, 100)).toBeGreaterThan(
+      minnesotaPeakFlow(1, 100),
+    );
+  });
+
+  it("increases with PMPE", () => {
+    expect(minnesotaPeakFlow(10, 200)).toBeGreaterThan(
+      minnesotaPeakFlow(10, 100),
+    );
+  });
+
+  it.each([0, -1, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
+    "throws RangeError for invalid area %s",
+    (areaSqMi) => {
+      expect(() => minnesotaPeakFlow(areaSqMi, 100)).toThrow(RangeError);
+      expect(() => minnesotaPeakFlow(areaSqMi, 100)).toThrow(
+        "areaSqMi must be a positive finite number",
+      );
+    },
+  );
+
+  it.each([Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
+    "throws RangeError for non-finite PMPE %s",
+    (pmpeMm) => {
+      expect(() => minnesotaPeakFlow(10, pmpeMm)).toThrow(RangeError);
+      expect(() => minnesotaPeakFlow(10, pmpeMm)).toThrow(
+        "pmpeMm must be a finite number",
+      );
+    },
+  );
+
+  it("accepts positive finite values even when PMPE is zero", () => {
+    expect(minnesotaPeakFlow(10, 0)).toBeNaN();
+  });
+});

@@ -1,0 +1,131 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+// Printed worked example (Technical Paper No. 81-5, pp. 16/18):
+//   R = 0.93 x (1.52) = 1.41 meters (4.64 feet)
+// The document rounds, so the comparison allows one percent.
+// This test is intentionally not skipped or marked as expected to fail.
+// If the function does not reproduce the printed value, it must fail.
+const PRINTED_EXAMPLE = {
+  waveHeightM: 1.52,
+  wavePeriodS: 4.7,
+  cotSlope: 3,
+  runupM: 1.41,
+};
+
+function withinRelativeTolerance(actual: number, expected: number, tolerance: number): boolean {
+  return Math.abs(actual - expected) / Math.abs(expected) <= tolerance;
+}
+
+describe('riprapWaveRunupM', () => {
+  describe('printed worked example', () => {
+    it('matches the printed runup of 1.41 m to within 1% for the printed arguments', () => {
+      const actual = riprapWaveRunupM(
+        PRINTED_EXAMPLE.waveHeightM,
+        PRINTED_EXAMPLE.wavePeriodS,
+        PRINTED_EXAMPLE.cotSlope,
+      );
+
+      expect(
+        withinRelativeTolerance(actual, PRINTED_EXAMPLE.runupM, 0.01),
+        `expected about ${PRINTED_EXAMPLE.runupM} m (within 1%), got ${actual} m`,
+      ).toBe(true);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns 0 when the wave height is 0', () => {
+      expect(riprapWaveRunupM(0, 4.7, 3)).toBe(0);
+    });
+
+    it('returns 0 (not NaN) for zero height regardless of period and slope', () => {
+      expect(riprapWaveRunupM(0, 1, 1)).toBe(0);
+      expect(riprapWaveRunupM(0, 20, 10)).toBe(0);
+    });
+
+    it('returns a finite, non-negative value for positive inputs', () => {
+      const result = riprapWaveRunupM(1.5, 5, 2);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+
+    it('returns a finite value for a very small wave height', () => {
+      const result = riprapWaveRunupM(1e-6, 5, 2);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThanOrEqual(0);
+    });
+  });
+
+  describe('monotonicity', () => {
+    it('increases with wave height for fixed period and slope', () => {
+      const period = 5;
+      const cot = 2;
+      const heights = [0.5, 1, 1.5, 2, 3, 4];
+      const runups = heights.map((h) => riprapWaveRunupM(h, period, cot));
+
+      for (let i = 1; i < runups.length; i++) {
+        expect(runups[i]).toBeGreaterThan(runups[i - 1]);
+      }
+    });
+
+    it('increases with wave period for fixed height and slope', () => {
+      const height = 1.5;
+      const cot = 3;
+      const periods = [2, 3, 4, 5, 7, 10];
+      const runups = periods.map((t) => riprapWaveRunupM(height, t, cot));
+
+      for (let i = 1; i < runups.length; i++) {
+        expect(runups[i]).toBeGreaterThan(runups[i - 1]);
+      }
+    });
+
+    it('decreases as the cotangent of the slope increases (flatter face)', () => {
+      const height = 1.5;
+      const period = 5;
+      const cots = [1, 1.5, 2, 3, 4, 6];
+      const runups = cots.map((c) => riprapWaveRunupM(height, period, c));
+
+      for (let i = 1; i < runups.length; i++) {
+        expect(runups[i]).toBeLessThan(runups[i - 1]);
+      }
+    });
+  });
+
+  describe('bounds and limits', () => {
+    it('keeps runup below the height multiple of the saturation limit (1.022 / 0.247)', () => {
+      // As the surf similarity parameter grows without bound, R / H approaches
+      // 1.022 / 0.247 from below. R / H must never exceed that asymptote.
+      const saturation = 1.022 / 0.247;
+      const height = 1;
+      const cases: Array<[number, number]> = [
+        [5, 3],
+        [20, 1],
+        [100, 1],
+        [1000, 1],
+        [1e6, 1],
+      ];
+
+      for (const [period, cot] of cases) {
+        const ratio = riprapWaveRunupM(height, period, cot) / height;
+        expect(ratio).toBeLessThan(saturation);
+      }
+    });
+
+    it('approaches the saturation limit for very long periods', () => {
+      const saturation = 1.022 / 0.247;
+      const ratio = riprapWaveRunupM(1, 1e6, 1) / 1;
+      expect(withinRelativeTolerance(ratio, saturation, 0.01)).toBe(true);
+    });
+
+    it('gives a small runup for a very steep slope relative to a flat one at the same wave', () => {
+      // A very large cotangent (nearly flat face) should give a much smaller
+      // surf similarity and therefore much smaller runup than a steep face.
+      const steep = riprapWaveRunupM(1.5, 5, 1);
+      const flat = riprapWaveRunupM(1.5, 5, 100);
+      expect(flat).toBeLessThan(steep);
+      expect(flat).toBeLessThan(steep / 10);
+    });
+  });
+});
+```

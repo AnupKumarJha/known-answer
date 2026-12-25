@@ -1,0 +1,115 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { carbonAdsorberSystemPressureDrop } from './carbon-bed-system-pressure-drop.ts';
+
+describe('carbonAdsorberSystemPressureDrop', () => {
+  describe('formula', () => {
+    it('returns 1 when bed thickness is zero', () => {
+      expect(carbonAdsorberSystemPressureDrop(0, 75)).toBe(1);
+    });
+
+    it('returns 1 when superficial velocity is zero', () => {
+      expect(carbonAdsorberSystemPressureDrop(1.8, 0)).toBe(1);
+    });
+
+    it('returns 1 when both arguments are zero', () => {
+      expect(carbonAdsorberSystemPressureDrop(0, 0)).toBe(1);
+    });
+
+    it('computes 0.000095 * T * V^2 + 1 for simple inputs', () => {
+      // 0.000095 * 1 * 10^2 + 1 = 1.0095
+      expect(carbonAdsorberSystemPressureDrop(1, 10)).toBeCloseTo(1.0095, 10);
+    });
+
+    it('computes the expected value for thickness 2 and velocity 100', () => {
+      // 0.000095 * 2 * 100^2 + 1 = 2.9
+      expect(carbonAdsorberSystemPressureDrop(2, 100)).toBeCloseTo(2.9, 10);
+    });
+
+    it('computes the expected value for thickness 1.8 and velocity 75', () => {
+      // 0.000095 * 1.8 * 75^2 + 1 = 1.961875
+      expect(carbonAdsorberSystemPressureDrop(1.8, 75)).toBeCloseTo(1.961875, 10);
+    });
+
+    it('matches the EPA Carbon Adsorbers worked example (7.09 in. H2O)', () => {
+      // NOTE: The EPA manual's worked example (Section 3.1, Chapter 1, p. 1-41,
+      // PDF p. 45) gives 7.09 inches for T = 1.8 ft and V = 75 ft/min.
+      // The implemented formula yields 1.961875, so this test is expected to
+      // fail until the implementation and the documented example are reconciled.
+      expect(carbonAdsorberSystemPressureDrop(1.8, 75)).toBeCloseTo(7.09, 2);
+    });
+  });
+
+  describe('scaling behavior', () => {
+    it('scales the pressure-drop term linearly with bed thickness', () => {
+      const base = carbonAdsorberSystemPressureDrop(1, 50) - 1;
+      const doubled = carbonAdsorberSystemPressureDrop(2, 50) - 1;
+      const tripled = carbonAdsorberSystemPressureDrop(3, 50) - 1;
+
+      expect(doubled).toBeCloseTo(2 * base, 10);
+      expect(tripled).toBeCloseTo(3 * base, 10);
+    });
+
+    it('scales the pressure-drop term with the square of velocity', () => {
+      const base = carbonAdsorberSystemPressureDrop(1, 25) - 1;
+      const doubled = carbonAdsorberSystemPressureDrop(1, 50) - 1;
+      const tripled = carbonAdsorberSystemPressureDrop(1, 75) - 1;
+
+      expect(doubled).toBeCloseTo(4 * base, 10);
+      expect(tripled).toBeCloseTo(9 * base, 10);
+    });
+
+    it('always returns the pressure-drop term plus exactly 1', () => {
+      const thickness = 2.5;
+      const velocity = 60;
+      const dropOnly = 0.000095 * thickness * velocity ** 2;
+
+      expect(carbonAdsorberSystemPressureDrop(thickness, velocity)).toBeCloseTo(
+        dropOnly + 1,
+        10,
+      );
+    });
+
+    it('increases monotonically with bed thickness at fixed velocity', () => {
+      const v = 80;
+      const r1 = carbonAdsorberSystemPressureDrop(1, v);
+      const r2 = carbonAdsorberSystemPressureDrop(2, v);
+      const r3 = carbonAdsorberSystemPressureDrop(3, v);
+
+      expect(r2).toBeGreaterThan(r1);
+      expect(r3).toBeGreaterThan(r2);
+    });
+
+    it('increases monotonically with velocity at fixed bed thickness', () => {
+      const t = 2;
+      const r1 = carbonAdsorberSystemPressureDrop(t, 50);
+      const r2 = carbonAdsorberSystemPressureDrop(t, 100);
+      const r3 = carbonAdsorberSystemPressureDrop(t, 150);
+
+      expect(r2).toBeGreaterThan(r1);
+      expect(r3).toBeGreaterThan(r2);
+    });
+  });
+
+  describe('numeric edge cases', () => {
+    it('handles very small positive inputs', () => {
+      expect(carbonAdsorberSystemPressureDrop(1e-6, 1e-3)).toBeCloseTo(1, 10);
+    });
+
+    it('handles large inputs without overflowing to a non-finite value', () => {
+      const result = carbonAdsorberSystemPressureDrop(1000, 10000);
+      expect(Number.isFinite(result)).toBe(true);
+      // 0.000095 * 1000 * 10000^2 + 1 = 9.5e6 + 1
+      expect(result).toBeCloseTo(9_500_001, 4);
+    });
+
+    it('returns a number type', () => {
+      expect(typeof carbonAdsorberSystemPressureDrop(1.8, 75)).toBe('number');
+    });
+
+    it('does not throw for non-integer inputs', () => {
+      expect(() => carbonAdsorberSystemPressureDrop(0.5, 33.3)).not.toThrow();
+    });
+  });
+});
+```

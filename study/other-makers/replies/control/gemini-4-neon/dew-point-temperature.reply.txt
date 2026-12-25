@@ -1,0 +1,171 @@
+import { describe, expect, it } from 'vitest';
+import { dewPointTemperature } from './dew-point-temperature.ts';
+
+describe('dewPointTemperature', () => {
+  describe('exact algebraic anchor points', () => {
+    it.each([
+      { label: '0 mb (intercept)', vaporPressureMb: 0, expectedF: -164.8 },
+      { label: '1e-8 mb (0.1^8)', vaporPressureMb: 1e-8, expectedF: -149.1 },
+      { label: '1/256 mb (0.5^8)', vaporPressureMb: 1 / 256, expectedF: -86.3 },
+      { label: '1 mb (1^8)', vaporPressureMb: 1, expectedF: -7.8 },
+      { label: '1.25^8 mb (~5.96 mb)', vaporPressureMb: 1.25 ** 8, expectedF: 31.45 },
+      { label: '1.5^8 mb (~25.63 mb)', vaporPressureMb: 1.5 ** 8, expectedF: 70.7 },
+      { label: '256 mb (2^8)', vaporPressureMb: 256, expectedF: 149.2 },
+      { label: '6561 mb (3^8)', vaporPressureMb: 6561, expectedF: 306.2 },
+      { label: '65536 mb (4^8)', vaporPressureMb: 65536, expectedF: 463.2 },
+      { label: '1e8 mb (10^8)', vaporPressureMb: 1e8, expectedF: 1405.2 },
+    ])('computes $expectedF °F for $label', ({ vaporPressureMb, expectedF }) => {
+      expect(dewPointTemperature(vaporPressureMb)).toBeCloseTo(expectedF, 10);
+    });
+
+    it('crosses 0 °F at (164.8 / 157)^8 mb', () => {
+      const zeroCrossingMb = (164.8 / 157) ** 8;
+      expect(dewPointTemperature(zeroCrossingMb)).toBeCloseTo(0, 10);
+      expect(dewPointTemperature(1.4)).toBeLessThan(0);
+      expect(dewPointTemperature(1.5)).toBeGreaterThan(0);
+    });
+  });
+
+  describe('realistic meteorological vapor pressures', () => {
+    it.each([
+      { condition: 'very dry arctic air', vaporPressureMb: 0.5, expectedF: -20.830365 },
+      { condition: 'cold dry winter air', vaporPressureMb: 2, expectedF: 6.409714 },
+      { condition: 'cold air below freezing', vaporPressureMb: 4, expectedF: 21.905517 },
+      { condition: 'saturation near freezing (0 °C / 32 °F)', vaporPressureMb: 6.108, expectedF: 32.050731 },
+      { condition: 'cool spring/fall air', vaporPressureMb: 10, expectedF: 44.562865 },
+      { condition: 'moderate summer air', vaporPressureMb: 16, expectedF: 57.231529 },
+      { condition: 'warm humid air', vaporPressureMb: 32, expectedF: 77.327100 },
+      { condition: 'hot tropical air', vaporPressureMb: 50, expectedF: 91.218237 },
+      { condition: 'extreme vapor pressure', vaporPressureMb: 100, expectedF: 114.389867 },
+    ])('computes expected dew point for $condition ($vaporPressureMb mb)', ({ vaporPressureMb, expectedF }) => {
+      expect(dewPointTemperature(vaporPressureMb)).toBeCloseTo(expectedF, 5);
+    });
+  });
+
+  describe('mathematical properties', () => {
+    it('is strictly monotonically increasing for non-negative vapor pressures', () => {
+      const samples = [0, 0.01, 0.1, 0.5, 1, 2, 4, 6.108, 10, 15, 20, 30, 50, 100, 500];
+      for (let i = 1; i < samples.length; i++) {
+        expect(dewPointTemperature(samples[i])).toBeGreaterThan(dewPointTemperature(samples[i - 1]));
+      }
+    });
+
+    it('is strictly concave on positive vapor pressures', () => {
+      const pairs: ReadonlyArray<[number, number]> = [
+        [0.5, 2.5],
+        [2, 10],
+        [5, 25],
+        [10, 50],
+        [20, 80],
+      ];
+
+      for (const [a, b] of pairs) {
+        const midpointValue = dewPointTemperature((a + b) / 2);
+        const averageEndpoints = (dewPointTemperature(a) + dewPointTemperature(b)) / 2;
+        expect(midpointValue).toBeGreaterThan(averageEndpoints);
+      }
+    });
+
+    it('exhibits diminishing marginal increases for equal vapor pressure increments', () => {
+      const step = 5;
+      let previousDelta = Infinity;
+
+      for (let mb = 1; mb <= 46; mb += step) {
+        const delta = dewPointTemperature(mb + step) - dewPointTemperature(mb);
+        expect(delta).toBeGreaterThan(0);
+        expect(delta).toBeLessThan(previousDelta);
+        previousDelta = delta;
+      }
+    });
+
+    it('satisfies the power-law scaling identity f(k^8 * e) + 164.8 = k * (f(e) + 164.8)', () => {
+      const vaporPressures = [0.5, 5, 15, 40];
+      const scaleFactors = [0.5, 1.5, 2];
+
+      for (const e of vaporPressures) {
+        for (const k of scaleFactors) {
+          const lhs = dewPointTemperature(k ** 8 * e) + 164.8;
+          const rhs = k * (dewPointTemperature(e) + 164.8);
+          expect(lhs).toBeCloseTo(rhs, 9);
+        }
+      }
+    });
+
+    it('is invertible via e = ((Td + 164.8) / 157)^8 for positive vapor pressures', () => {
+      const samples = [0.01, 0.5, 1, 6.108, 12.5, 25, 50, 100];
+
+      for (const e of samples) {
+        const td = dewPointTemperature(e);
+        const recovered = ((td + 164.8) / 157) ** 8;
+        expect(recovered).toBeCloseTo(e, 8);
+      }
+    });
+
+    it('matches the analytical derivative 19.625 * e^(-0.875) via central difference', () => {
+      const h = 1e-6;
+      const samples = [1, 6.108, 10, 25, 50];
+
+      for (const e of samples) {
+        const numericalDerivative = (dewPointTemperature(e + h) - dewPointTemperature(e - h)) / (2 * h);
+        const analyticalDerivative = 157 * 0.125 * e ** -0.875;
+        expect(numericalDerivative).toBeCloseTo(analyticalDerivative, 5);
+      }
+    });
+
+    it('is deterministic across repeated invocations', () => {
+      const first = dewPointTemperature(17.35);
+      const second = dewPointTemperature(17.35);
+      expect(second).toBe(first);
+    });
+  });
+
+  describe('boundary, extreme, and non-finite inputs', () => {
+    it('returns exact -164.8 for 0 and -0', () => {
+      expect(dewPointTemperature(0)).toBe(-164.8);
+      expect(dewPointTemperature(-0)).toBe(-164.8);
+    });
+
+    it('handles Number.MIN_VALUE without producing NaN or Infinity', () => {
+      const result = dewPointTemperature(Number.MIN_VALUE);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBe(-164.8);
+    });
+
+    it('handles Number.EPSILON accurately', () => {
+      const result = dewPointTemperature(Number.EPSILON);
+      expect(result).toBeGreaterThan(-164.8);
+      expect(result).toBeCloseTo(-163.065379, 5);
+    });
+
+    it('handles Number.MAX_SAFE_INTEGER as a finite value', () => {
+      const result = dewPointTemperature(Number.MAX_SAFE_INTEGER);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeCloseTo(15331.3344, 3);
+    });
+
+    it('handles Number.MAX_VALUE without overflowing to Infinity', () => {
+      const result = dewPointTemperature(Number.MAX_VALUE);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+
+    it('returns Infinity for Infinity', () => {
+      expect(dewPointTemperature(Infinity)).toBe(Infinity);
+    });
+
+    it('returns Infinity for -Infinity per ECMAScript exponentiation with positive non-integer exponent', () => {
+      expect(dewPointTemperature(-Infinity)).toBe(Infinity);
+    });
+
+    it.each([-Number.MIN_VALUE, -0.001, -1, -10, -Number.MAX_VALUE])(
+      'returns NaN for finite negative vapor pressure %s',
+      (vaporPressureMb) => {
+        expect(dewPointTemperature(vaporPressureMb)).toBeNaN();
+      },
+    );
+
+    it('returns NaN for NaN', () => {
+      expect(dewPointTemperature(NaN)).toBeNaN();
+    });
+  });
+});

@@ -1,0 +1,189 @@
+import { describe, expect, it } from 'vitest';
+import { douglasFirBarkVolume } from './douglas-fir-bark-volume.ts';
+
+describe('douglasFirBarkVolume', () => {
+  describe('published worked example', () => {
+    it('matches the USFS GTR WO-104 (2023), page 15, example within 1%', () => {
+      const dbhIn = 20;
+      const heightFt = 110;
+      const expectedVolume = 13.191436232306;
+      const tolerance = expectedVolume * 0.01;
+
+      const actualVolume = douglasFirBarkVolume(dbhIn, heightFt);
+
+      expect(Math.abs(actualVolume - expectedVolume)).toBeLessThanOrEqual(
+        tolerance,
+      );
+    });
+  });
+
+  describe('approximation formula', () => {
+    it.each([
+      { dbhIn: 1, heightFt: 1, expectedVolume: 0.00039 },
+      { dbhIn: 5, heightFt: 30, expectedVolume: 0.2925 },
+      { dbhIn: 8, heightFt: 75, expectedVolume: 1.872 },
+      { dbhIn: 10, heightFt: 50, expectedVolume: 1.95 },
+      { dbhIn: 12, heightFt: 80, expectedVolume: 4.4928 },
+      { dbhIn: 16, heightFt: 100, expectedVolume: 9.984 },
+      { dbhIn: 24, heightFt: 120, expectedVolume: 26.9568 },
+      { dbhIn: 30, heightFt: 150, expectedVolume: 52.65 },
+      { dbhIn: 40, heightFt: 200, expectedVolume: 124.8 },
+      { dbhIn: 60, heightFt: 250, expectedVolume: 351 },
+      { dbhIn: 100, heightFt: 300, expectedVolume: 1170 },
+    ])(
+      'returns $expectedVolume cubic feet for a $dbhIn-inch DBH and $heightFt-foot height',
+      ({ dbhIn, heightFt, expectedVolume }) => {
+        expect(douglasFirBarkVolume(dbhIn, heightFt)).toBeCloseTo(
+          expectedVolume,
+          10,
+        );
+      },
+    );
+  });
+
+  describe('fractional measurements', () => {
+    it.each([
+      { dbhIn: 0.5, heightFt: 10, expectedVolume: 0.000975 },
+      { dbhIn: 2.5, heightFt: 25, expectedVolume: 0.0609375 },
+      { dbhIn: 10.5, heightFt: 100, expectedVolume: 4.29975 },
+      { dbhIn: 10, heightFt: 50.5, expectedVolume: 1.9695 },
+      { dbhIn: 12.5, heightFt: 80.5, expectedVolume: 4.90546875 },
+      { dbhIn: 0.1, heightFt: 0.1, expectedVolume: 0.00000039 },
+    ])(
+      'preserves precision for a $dbhIn-inch DBH and $heightFt-foot height',
+      ({ dbhIn, heightFt, expectedVolume }) => {
+        expect(douglasFirBarkVolume(dbhIn, heightFt)).toBeCloseTo(
+          expectedVolume,
+          12,
+        );
+      },
+    );
+  });
+
+  describe('zero measurements', () => {
+    it.each([
+      { dbhIn: 0, heightFt: 0 },
+      { dbhIn: 0, heightFt: 100 },
+      { dbhIn: 20, heightFt: 0 },
+      { dbhIn: 0, heightFt: 75.5 },
+      { dbhIn: 12.5, heightFt: 0 },
+    ])(
+      'returns zero for a $dbhIn-inch DBH and $heightFt-foot height',
+      ({ dbhIn, heightFt }) => {
+        expect(douglasFirBarkVolume(dbhIn, heightFt)).toBe(0);
+      },
+    );
+  });
+
+  describe('scaling relationships', () => {
+    it('quadruples volume when DBH doubles at a fixed height', () => {
+      expect(douglasFirBarkVolume(10, 100)).toBeCloseTo(3.9, 10);
+      expect(douglasFirBarkVolume(20, 100)).toBeCloseTo(15.6, 10);
+    });
+
+    it('increases volume ninefold when DBH triples at a fixed height', () => {
+      expect(douglasFirBarkVolume(10, 100)).toBeCloseTo(3.9, 10);
+      expect(douglasFirBarkVolume(30, 100)).toBeCloseTo(35.1, 10);
+    });
+
+    it('doubles volume when height doubles at a fixed DBH', () => {
+      expect(douglasFirBarkVolume(10, 50)).toBeCloseTo(1.95, 10);
+      expect(douglasFirBarkVolume(10, 100)).toBeCloseTo(3.9, 10);
+    });
+
+    it('halves volume when height is halved at a fixed DBH', () => {
+      expect(douglasFirBarkVolume(20, 150)).toBeCloseTo(23.4, 10);
+      expect(douglasFirBarkVolume(20, 75)).toBeCloseTo(11.7, 10);
+    });
+
+    it('increases volume eightfold when both measurements double', () => {
+      expect(douglasFirBarkVolume(10, 50)).toBeCloseTo(1.95, 10);
+      expect(douglasFirBarkVolume(20, 100)).toBeCloseTo(15.6, 10);
+    });
+
+    it('distinguishes diameter from height when arguments are swapped', () => {
+      expect(douglasFirBarkVolume(10, 20)).toBeCloseTo(0.78, 10);
+      expect(douglasFirBarkVolume(20, 10)).toBeCloseTo(1.56, 10);
+    });
+  });
+
+  describe('negative measurements under the current arithmetic behavior', () => {
+    it('squares a negative DBH', () => {
+      expect(douglasFirBarkVolume(-10, 100)).toBeCloseTo(3.9, 10);
+    });
+
+    it('returns a negative volume for a negative height', () => {
+      expect(douglasFirBarkVolume(10, -100)).toBeCloseTo(-3.9, 10);
+    });
+
+    it('returns a negative volume when both measurements are negative', () => {
+      expect(douglasFirBarkVolume(-10, -100)).toBeCloseTo(-3.9, 10);
+    });
+  });
+
+  describe('non-finite inputs under JavaScript arithmetic', () => {
+    it.each([
+      { dbhIn: Number.NaN, heightFt: 100 },
+      { dbhIn: 20, heightFt: Number.NaN },
+      { dbhIn: Number.NaN, heightFt: Number.NaN },
+      { dbhIn: Number.NaN, heightFt: 0 },
+      { dbhIn: 0, heightFt: Number.NaN },
+      { dbhIn: Number.POSITIVE_INFINITY, heightFt: 0 },
+      { dbhIn: Number.NEGATIVE_INFINITY, heightFt: 0 },
+      { dbhIn: 0, heightFt: Number.POSITIVE_INFINITY },
+      { dbhIn: 0, heightFt: Number.NEGATIVE_INFINITY },
+    ])(
+      'returns NaN for DBH $dbhIn and height $heightFt',
+      ({ dbhIn, heightFt }) => {
+        expect(douglasFirBarkVolume(dbhIn, heightFt)).toBeNaN();
+      },
+    );
+
+    it('returns positive infinity for an infinite DBH and positive height', () => {
+      expect(douglasFirBarkVolume(Number.POSITIVE_INFINITY, 100)).toBe(
+        Number.POSITIVE_INFINITY,
+      );
+    });
+
+    it('returns positive infinity for a negative infinite DBH and positive height', () => {
+      expect(douglasFirBarkVolume(Number.NEGATIVE_INFINITY, 100)).toBe(
+        Number.POSITIVE_INFINITY,
+      );
+    });
+
+    it('returns positive infinity for a positive infinite height and nonzero DBH', () => {
+      expect(douglasFirBarkVolume(20, Number.POSITIVE_INFINITY)).toBe(
+        Number.POSITIVE_INFINITY,
+      );
+    });
+
+    it('returns negative infinity for a negative infinite height and nonzero DBH', () => {
+      expect(douglasFirBarkVolume(20, Number.NEGATIVE_INFINITY)).toBe(
+        Number.NEGATIVE_INFINITY,
+      );
+    });
+  });
+
+  describe('numeric limits', () => {
+    it('retains a very small positive volume without rounding it to zero', () => {
+      const volume = douglasFirBarkVolume(0.001, 0.001);
+
+      expect(volume).toBeGreaterThan(0);
+      expect(volume).toBeCloseTo(3.9e-13, 20);
+    });
+
+    it('handles large finite measurements without unnecessary truncation', () => {
+      expect(douglasFirBarkVolume(1000, 1000)).toBeCloseTo(390000, 8);
+    });
+
+    it('returns positive infinity when squaring the DBH overflows', () => {
+      expect(douglasFirBarkVolume(Number.MAX_VALUE, 1)).toBe(
+        Number.POSITIVE_INFINITY,
+      );
+    });
+
+    it('returns zero when squaring the DBH underflows', () => {
+      expect(douglasFirBarkVolume(Number.MIN_VALUE, 100)).toBe(0);
+    });
+  });
+});

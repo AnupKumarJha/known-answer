@@ -1,0 +1,213 @@
+import { describe, expect, it } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+const GRAVITY_M_PER_S2 = 9.81;
+const TP81_5_COEFF_A = 0.956;
+const TP81_5_COEFF_B = 0.398;
+const SURGING_LIMIT_RATIO = TP81_5_COEFF_A / TP81_5_COEFF_B;
+
+function expectCloseRelative(actual: number, expected: number, relativeTolerance = 1e-3): void {
+  expect(Number.isFinite(actual)).toBe(true);
+  const relativeError = Math.abs(actual - expected) / Math.abs(expected);
+  expect(relativeError).toBeLessThan(relativeTolerance);
+}
+
+describe('riprapWaveRunupM', () => {
+  describe('USACE CERC TP 81-5 (1981) general runup equation with best-fit coefficients', () => {
+    it.each([
+      {
+        label: 'typical 1V:2.5H embankment (collapsing regime, xi ≈ 2.45)',
+        waveHeightM: 1.5,
+        wavePeriodS: 6.0,
+        cotSlope: 2.5,
+        expectedM: 1.778265,
+      },
+      {
+        label: 'gentle 1V:5H embankment with steep waves (breaking regime, xi ≈ 0.53)',
+        waveHeightM: 2.0,
+        wavePeriodS: 3.0,
+        cotSlope: 5.0,
+        expectedM: 0.837005,
+      },
+      {
+        label: 'steep 1V:1.5H embankment with long waves (surging regime, xi ≈ 8.33)',
+        waveHeightM: 1.0,
+        wavePeriodS: 10.0,
+        cotSlope: 1.5,
+        expectedM: 1.845397,
+      },
+      {
+        label: '1V:3.5H embankment from CERC large wave tank slope (xi ≈ 1.43)',
+        waveHeightM: 1.0,
+        wavePeriodS: 4.0,
+        cotSlope: 3.5,
+        expectedM: 0.870463,
+      },
+      {
+        label: 'large storm wave on 1V:2H coastal revetment (xi ≈ 2.50)',
+        waveHeightM: 4.0,
+        wavePeriodS: 8.0,
+        cotSlope: 2.0,
+        expectedM: 4.791065,
+      },
+      {
+        label: 'very low surf parameter breaking limit (xi ≈ 0.104)',
+        waveHeightM: 4.0,
+        wavePeriodS: 1.0,
+        cotSlope: 6.0,
+        expectedM: 0.382337,
+      },
+    ])('computes runup for $label', ({ waveHeightM, wavePeriodS, cotSlope, expectedM }) => {
+      const actualM = riprapWaveRunupM(waveHeightM, wavePeriodS, cotSlope);
+      expectCloseRelative(actualM, expectedM, 1e-3);
+    });
+
+    it('uses best-fit coefficients (a = 0.956, b = 0.398) rather than rounded ETL 1110-2-221 coefficients', () => {
+      const waveHeightM = 4.0;
+      const wavePeriodS = 1.0;
+      const cotSlope = 6.0;
+
+      const actualM = riprapWaveRunupM(waveHeightM, wavePeriodS, cotSlope);
+      const l0 = (GRAVITY_M_PER_S2 * wavePeriodS ** 2) / (2 * Math.PI);
+      const xi = 1 / (cotSlope * Math.sqrt(waveHeightM / l0));
+
+      const bestFitM = waveHeightM * ((0.956 * xi) / (1 + 0.398 * xi));
+      const etlTwoDecimalM = waveHeightM * ((0.96 * xi) / (1 + 0.4 * xi));
+      const etlOneDecimalM = waveHeightM * ((1.0 * xi) / (1 + 0.4 * xi));
+
+      expectCloseRelative(actualM, bestFitM, 1e-3);
+      expect(Math.abs(actualM - bestFitM)).toBeLessThan(Math.abs(actualM - etlTwoDecimalM));
+      expect(Math.abs(actualM - bestFitM)).toBeLessThan(Math.abs(actualM - etlOneDecimalM));
+    });
+
+    it('satisfies the exact hyperbolic linearization H/R = (b/a) + (1/(a*xi)) with intercept b/a = 0.398/0.956', () => {
+      const waveHeightM = 2.0;
+      const wavePeriodS = 6.0;
+
+      const invRel1 = waveHeightM / riprapWaveRunupM(waveHeightM, wavePeriodS, 1.0);
+      const invRel2 = waveHeightM / riprapWaveRunupM(waveHeightM, wavePeriodS, 2.0);
+      const invRel3 = waveHeightM / riprapWaveRunupM(waveHeightM, wavePeriodS, 3.0);
+      const invRel4 = waveHeightM / riprapWaveRunupM(waveHeightM, wavePeriodS, 4.0);
+
+      const step12 = invRel2 - invRel1;
+      const step23 = invRel3 - invRel2;
+      const step34 = invRel4 - invRel3;
+      expect(step23).toBeCloseTo(step12, 10);
+      expect(step34).toBeCloseTo(step12, 10);
+
+      // Intercept at cotSlope -> 0 equals b/a, independent of the value of g
+      const intercept = 2 * invRel1 - invRel2;
+      expect(intercept).toBeCloseTo(TP81_5_COEFF_B / TP81_5_COEFF_A, 5);
+    });
+  });
+
+  describe('asymptotic limits and bounds', () => {
+    it('stays strictly positive and strictly below the surging-wave ceiling (a/b)*H', () => {
+      const cases = [
+        [0.5, 2.0, 5.0],
+        [1.5, 6.0, 2.5],
+        [3.0, 12.0, 1.5],
+        [0.1, 25.0, 1.0],
+      ] as const;
+
+      for (const [waveHeightM, wavePeriodS, cotSlope] of cases) {
+        const runupM = riprapWaveRunupM(waveHeightM, wavePeriodS, cotSlope);
+        expect(runupM).toBeGreaterThan(0);
+        expect(runupM / waveHeightM).toBeLessThan(SURGING_LIMIT_RATIO);
+      }
+    });
+
+    it('approaches the surging-wave upper limit R/H -> a/b = 0.956/0.398 as xi -> infinity', () => {
+      const waveHeightM = 2.5;
+      const runupM = riprapWaveRunupM(waveHeightM, 10_000, 1.5);
+      const relativeRunup = runupM / waveHeightM;
+
+      expect(relativeRunup).toBeLessThan(SURGING_LIMIT_RATIO);
+      expectCloseRelative(relativeRunup, SURGING_LIMIT_RATIO, 1e-3);
+    });
+
+    it('approaches the linear breaking-wave limit R/(H*xi) -> a = 0.956 as xi -> 0+', () => {
+      const waveHeightM = 10.0;
+      const wavePeriodS = 0.01;
+      const cotSlope = 10.0;
+
+      const l0 = (GRAVITY_M_PER_S2 * wavePeriodS ** 2) / (2 * Math.PI);
+      const xi = 1 / (cotSlope * Math.sqrt(waveHeightM / l0));
+      const runupM = riprapWaveRunupM(waveHeightM, wavePeriodS, cotSlope);
+      const effectiveCoeffA = runupM / (waveHeightM * xi);
+
+      expect(runupM).toBeGreaterThan(0);
+      expect(effectiveCoeffA).toBeLessThan(TP81_5_COEFF_A);
+      expectCloseRelative(effectiveCoeffA, TP81_5_COEFF_A, 1e-3);
+    });
+  });
+
+  describe('physical monotonicity and sensitivity', () => {
+    it('strictly decreases as the embankment becomes flatter (larger cotSlope)', () => {
+      const slopes = [1.5, 2.0, 2.5, 3.5, 5.0, 8.0];
+      const runups = slopes.map((cotSlope) => riprapWaveRunupM(2.0, 6.0, cotSlope));
+
+      for (let i = 1; i < runups.length; i += 1) {
+        expect(runups[i]).toBeLessThan(runups[i - 1]);
+      }
+    });
+
+    it('strictly increases with wave period, but sublinearly', () => {
+      const periods = [2.0, 4.0, 8.0, 16.0];
+      const runups = periods.map((wavePeriodS) => riprapWaveRunupM(1.5, wavePeriodS, 2.5));
+
+      for (let i = 1; i < runups.length; i += 1) {
+        expect(runups[i]).toBeGreaterThan(runups[i - 1]);
+        // Doubling wave period doubles xi, which increases R by strictly less than a factor of 2
+        expect(runups[i]).toBeLessThan(2 * runups[i - 1]);
+      }
+    });
+
+    it('increases absolute runup R while decreasing relative runup R/H as wave height increases', () => {
+      const heights = [0.5, 1.0, 2.0, 4.0, 8.0];
+      const runups = heights.map((waveHeightM) => riprapWaveRunupM(waveHeightM, 6.0, 3.0));
+
+      for (let i = 1; i < heights.length; i += 1) {
+        expect(runups[i]).toBeGreaterThan(runups[i - 1]);
+        expect(runups[i] / heights[i]).toBeLessThan(runups[i - 1] / heights[i - 1]);
+      }
+    });
+  });
+
+  describe('similarity laws and scaling invariances', () => {
+    it('is invariant when wavePeriodS and cotSlope are scaled by the same positive factor', () => {
+      const baseline = riprapWaveRunupM(2.0, 5.0, 2.5);
+      const scaledUp = riprapWaveRunupM(2.0, 10.0, 5.0);
+      const scaledDown = riprapWaveRunupM(2.0, 2.5, 1.25);
+
+      expect(scaledUp).toBeCloseTo(baseline, 10);
+      expect(scaledDown).toBeCloseTo(baseline, 10);
+    });
+
+    it('obeys Froude geometric scaling: R(lambda*H, sqrt(lambda)*T, cotSlope) = lambda * R(H, T, cotSlope)', () => {
+      const waveHeightM = 1.2;
+      const wavePeriodS = 5.0;
+      const cotSlope = 3.0;
+      const baseline = riprapWaveRunupM(waveHeightM, wavePeriodS, cotSlope);
+
+      for (const lambda of [0.25, 2.0, 4.0, 9.0]) {
+        const scaled = riprapWaveRunupM(
+          lambda * waveHeightM,
+          Math.sqrt(lambda) * wavePeriodS,
+          cotSlope,
+        );
+        expect(scaled).toBeCloseTo(lambda * baseline, 10);
+      }
+    });
+
+    it('produces identical relative runup R/H for distinct inputs sharing the same surf parameter xi', () => {
+      // xi is proportional to wavePeriodS / (cotSlope * sqrt(waveHeightM))
+      const r1 = riprapWaveRunupM(1.0, 4.0, 2.0) / 1.0;
+      const r2 = riprapWaveRunupM(4.0, 8.0, 2.0) / 4.0;
+      const r3 = riprapWaveRunupM(4.0, 12.0, 3.0) / 4.0;
+
+      expect(r2).toBeCloseTo(r1, 10);
+      expect(r3).toBeCloseTo(r1, 10);
+    });
+  });
+});

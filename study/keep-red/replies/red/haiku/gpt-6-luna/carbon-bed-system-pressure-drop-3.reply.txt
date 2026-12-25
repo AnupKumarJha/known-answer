@@ -1,0 +1,90 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { carbonAdsorberSystemPressureDrop } from './carbon-bed-system-pressure-drop.ts';
+
+describe('carbonAdsorberSystemPressureDrop', () => {
+  describe('printed worked example (EPA Air Pollution Control Cost Manual, Carbon Adsorbers, Sec. 3.1, p. 1-41)', () => {
+    it('matches the printed 7.09 in H2O within 1% for bedThicknessFt = 1.8, superficialBedVelocityFtPerMin = 75', () => {
+      const printed = 7.09;
+      const actual = carbonAdsorberSystemPressureDrop(1.8, 75);
+      const tolerance = printed * 0.01;
+
+      expect(Math.abs(actual - printed)).toBeLessThanOrEqual(tolerance);
+    });
+  });
+
+  describe('hand-computed cases', () => {
+    it('returns 1 inch H2O (miscellaneous losses only) when bed thickness is 0', () => {
+      expect(carbonAdsorberSystemPressureDrop(0, 100)).toBe(1);
+    });
+
+    it('returns 1 inch H2O when superficial velocity is 0', () => {
+      expect(carbonAdsorberSystemPressureDrop(2, 0)).toBe(1);
+    });
+
+    it('returns 1 inch H2O when both inputs are 0', () => {
+      expect(carbonAdsorberSystemPressureDrop(0, 0)).toBe(1);
+    });
+
+    it('returns 2 inches H2O for 1 ft bed at 40 ft/min (0.025 * 1 * 40 + 1)', () => {
+      expect(carbonAdsorberSystemPressureDrop(1, 40)).toBeCloseTo(2, 10);
+    });
+
+    it('returns 6 inches H2O for 2 ft bed at 100 ft/min (0.025 * 200 + 1)', () => {
+      expect(carbonAdsorberSystemPressureDrop(2, 100)).toBeCloseTo(6, 10);
+    });
+
+    it('returns 6 inches H2O for 4 ft bed at 50 ft/min (0.025 * 200 + 1)', () => {
+      expect(carbonAdsorberSystemPressureDrop(4, 50)).toBeCloseTo(6, 10);
+    });
+
+    it('returns 1.125 inches H2O for 0.5 ft bed at 10 ft/min (0.025 * 5 + 1)', () => {
+      expect(carbonAdsorberSystemPressureDrop(0.5, 10)).toBeCloseTo(1.125, 10);
+    });
+
+    it('returns 8.5 inches H2O for 2.4 ft bed at 125 ft/min (0.025 * 300 + 1)', () => {
+      expect(carbonAdsorberSystemPressureDrop(2.4, 125)).toBeCloseTo(8.5, 10);
+    });
+
+    it('returns 251 inches H2O for 10 ft bed at 1000 ft/min (0.025 * 10000 + 1)', () => {
+      expect(carbonAdsorberSystemPressureDrop(10, 1000)).toBeCloseTo(251, 10);
+    });
+  });
+
+  describe('behavioral properties', () => {
+    it('increases with bed thickness at fixed velocity', () => {
+      const thin = carbonAdsorberSystemPressureDrop(1, 75);
+      const thick = carbonAdsorberSystemPressureDrop(2, 75);
+      expect(thick).toBeGreaterThan(thin);
+    });
+
+    it('increases with superficial velocity at fixed bed thickness', () => {
+      const slow = carbonAdsorberSystemPressureDrop(1.8, 50);
+      const fast = carbonAdsorberSystemPressureDrop(1.8, 100);
+      expect(fast).toBeGreaterThan(slow);
+    });
+
+    it('scales the bed-dependent part linearly with bed thickness', () => {
+      // Hand-computed: 1 ft at 100 ft/min -> 3.5; 2 ft -> 6.0; 3 ft -> 8.5
+      // Bed-dependent parts: 2.5, 5.0, 7.5 (each thickness step adds 2.5)
+      const t1 = carbonAdsorberSystemPressureDrop(1, 100);
+      const t2 = carbonAdsorberSystemPressureDrop(2, 100);
+      const t3 = carbonAdsorberSystemPressureDrop(3, 100);
+      expect(t1).toBeCloseTo(3.5, 10);
+      expect(t2).toBeCloseTo(6, 10);
+      expect(t3).toBeCloseTo(8.5, 10);
+      expect(t2 - t1).toBeCloseTo(t3 - t2, 10);
+    });
+
+    it('always includes the constant 1 inch H2O miscellaneous loss', () => {
+      // Hand-computed: with zero bed-dependent contribution the result is exactly 1
+      expect(carbonAdsorberSystemPressureDrop(0, 75)).toBe(1);
+      expect(carbonAdsorberSystemPressureDrop(0, 0)).toBe(1);
+    });
+
+    it('returns a finite number for typical inputs', () => {
+      expect(Number.isFinite(carbonAdsorberSystemPressureDrop(1.8, 75))).toBe(true);
+    });
+  });
+});
+```

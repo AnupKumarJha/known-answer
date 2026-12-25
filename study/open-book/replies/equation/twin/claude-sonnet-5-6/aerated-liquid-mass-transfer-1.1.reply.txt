@@ -1,0 +1,109 @@
+```ts
+// NOTE: the tests of absolute values are expected to FAIL against the current implementation.
+// AP-42 Section 4.3 prints the leading constant as 8.22e-9, but the function uses 1.29e-10,
+// so its results are about 63.7 times too low. The expected values below follow the document.
+// The proportionality and edge case tests do not depend on this constant.
+import { describe, expect, it } from 'vitest';
+import { turbulentLiquidMassTransferCoefficient } from './aerated-liquid-mass-transfer.ts';
+
+type Args = Parameters<typeof turbulentLiquidMassTransferCoefficient>;
+
+interface Inputs {
+  rating: number;
+  power: number;
+  temp: number;
+  correction: number;
+  area: number;
+  diffusivity: number;
+}
+
+const base: Inputs = {
+  rating: 3,
+  power: 75,
+  temp: 20,
+  correction: 0.83,
+  area: 1800,
+  diffusivity: 2.4e-5,
+};
+
+function k(overrides: Partial<Inputs> = {}): number {
+  const i = { ...base, ...overrides };
+  const args: Args = [i.rating, i.power, i.temp, i.correction, i.area, i.diffusivity];
+  return turbulentLiquidMassTransferCoefficient(...args);
+}
+
+function expectRelative(actual: number, expected: number, tolerance = 1e-9): void {
+  expect(Math.abs(actual / expected - 1)).toBeLessThan(tolerance);
+}
+
+describe('turbulentLiquidMassTransferCoefficient', () => {
+  describe('values from the AP-42 equation', () => {
+    // 8.22e-9 * 3 * 75 * 0.83 * 1e6 * 18 / 1800 = 0.01535085
+    const baseExpected = 0.01535085;
+
+    it('matches the reference case at 20 °C with the diffusivity of oxygen', () => {
+      expectRelative(k(), baseExpected);
+    });
+
+    it('applies the temperature correction above 20 °C', () => {
+      expectRelative(k({ temp: 30 }), baseExpected * 1.2676506002282295);
+    });
+
+    it('applies the temperature correction below 20 °C', () => {
+      expectRelative(k({ temp: 10 }), baseExpected / 1.2676506002282295);
+    });
+
+    it('applies the square root of the diffusivity ratio', () => {
+      expectRelative(k({ diffusivity: 6e-6 }), baseExpected * 0.5);
+    });
+  });
+
+  describe('dependence on each argument', () => {
+    it.each(['rating', 'power', 'correction'] as const)('is directly proportional to %s', (name) => {
+      expectRelative(k({ [name]: base[name] * 3 }), 3 * k());
+    });
+
+    it('is inversely proportional to the turbulent area', () => {
+      expectRelative(k({ area: base.area * 4 }), k() / 4);
+    });
+
+    it('scales with the square root of diffusivity', () => {
+      expectRelative(k({ diffusivity: base.diffusivity * 9 }), 3 * k());
+    });
+
+    it('increases by a factor of 1.024 per degree Celsius', () => {
+      expectRelative(k({ temp: 21 }), 1.024 * k());
+      expectRelative(k({ temp: 1 }), 1.024 * k({ temp: 0 }));
+    });
+
+    it('depends on rating and power only through their product', () => {
+      expectRelative(k({ rating: 1.5, power: 150 }), k());
+    });
+
+    it('is unchanged when power and area are scaled together', () => {
+      expectRelative(k({ power: base.power * 10, area: base.area * 10 }), k());
+    });
+  });
+
+  describe('boundary and invalid inputs', () => {
+    it.each(['rating', 'power', 'correction', 'diffusivity'] as const)('returns 0 when %s is 0', (name) => {
+      expect(k({ [name]: 0 })).toBe(0);
+    });
+
+    it('returns Infinity when the turbulent area is 0', () => {
+      expect(k({ area: 0 })).toBe(Infinity);
+    });
+
+    it('returns NaN for a negative diffusivity', () => {
+      expect(k({ diffusivity: -1e-5 })).toBeNaN();
+    });
+
+    it.each(['rating', 'power', 'temp', 'correction', 'area', 'diffusivity'] as const)(
+      'propagates NaN from %s',
+      (name) => {
+        expect(k({ [name]: NaN })).toBeNaN();
+      },
+    );
+  });
+});
+```

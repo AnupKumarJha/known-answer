@@ -1,0 +1,350 @@
+[
+ {
+  "reply": "tests/gpt-6-luna/douglas-fir-bark-volume-1",
+  "wrong_by_a_factor_of": "0.37771592902414713",
+  "about": "an input of zero or infinity",
+  "tests_that_notice": 2,
+  "first_three": [
+   {
+    "test": "douglasFirBarkVolume returns zero when either input is zero",
+    "message": "AssertionError: expected NaN to be +0 // Object.is equality"
+   },
+   {
+    "test": "douglasFirBarkVolume handles positive infinity according to the equation",
+    "message": "AssertionError: expected NaN to be Infinity // Object.is equality"
+   }
+  ]
+ },
+ {
+  "reply": "tests/gpt-6-luna/douglas-fir-bark-volume-2",
+  "wrong_by_a_factor_of": "64.71312141229008",
+  "about": "an input of zero or infinity",
+  "tests_that_notice": 2,
+  "first_three": [
+   {
+    "test": "douglasFirBarkVolume returns zero when either dimension is zero",
+    "message": "AssertionError: expected NaN to be +0 // Object.is equality"
+   },
+   {
+    "test": "douglasFirBarkVolume propagates positive infinity through the model",
+    "message": "AssertionError: expected NaN to be Infinity // Object.is equality"
+   }
+  ]
+ },
+ {
+  "reply": "tests/gpt-6-luna/saturated-vapor-pressure-1",
+  "wrong_by_a_factor_of": "1.001778868856625",
+  "about": "the formula",
+  "tests_that_notice": 1,
+  "first_three": [
+   {
+    "test": "saturatedVaporPressure converts Fahrenheit to Celsius before applying the equation",
+    "message": "AssertionError: expected 23.382812709274457 to be close to 23.369, received difference is 0.013812709274457546, but expected 0.005"
+   }
+  ]
+ },
+ {
+  "reply": "tests/gpt-6-luna/saturated-vapor-pressure-2",
+  "wrong_by_a_factor_of": "1.001778868856625",
+  "about": "the formula",
+  "tests_that_notice": 1,
+  "first_three": [
+   {
+    "test": "saturatedVaporPressure matches the equation at 50°F",
+    "message": "AssertionError: expected 12.279626193393783 to be close to 12.272, received difference is 0.0076261933937828985, but expected 0.005"
+   }
+  ]
+ },
+ {
+  "reply": "tests/gpt-6-luna/saturated-vapor-pressure-3",
+  "wrong_by_a_factor_of": "1.001778868856625",
+  "about": "the formula",
+  "tests_that_notice": 1,
+  "first_three": [
+   {
+    "test": "saturatedVaporPressure converts Fahrenheit to Celsius before calculating pressure",
+    "message": "AssertionError: expected 23.382812709274457 to be close to 23.369, received difference is 0.013812709274457546, but expected 0.005"
+   }
+  ]
+ },
+ {
+  "reply": "tests/gpt-6-luna/dew-point-temperature-1",
+  "wrong_by_a_factor_of": "0.4931978240507137",
+  "about": "the formula",
+  "tests_that_notice": 1,
+  "first_three": [
+   {
+    "test": "dewPointTemperature accepts fractional vapor pressure values",
+    "message": "AssertionError: expected 19.310660732593433 to be close to 50.5, received difference is 31.189339267406567, but expected 0.05"
+   }
+  ]
+ },
+ {
+  "reply": "tests/gpt-6-luna/dew-point-temperature-2",
+  "wrong_by_a_factor_of": "2.188447839228937",
+  "about": "the formula",
+  "tests_that_notice": 2,
+  "first_three": [
+   {
+    "test": "dewPointTemperature returns approximately 32 °F when vapor pressure is 6.112 mb",
+    "message": "AssertionError: expected 97.71052836309366 to be close to 32, received difference is 65.71052836309366, but expected 0.5"
+   },
+   {
+    "test": "dewPointTemperature returns positive infinity for positive infinity vapor pressure",
+    "message": "AssertionError: expected NaN to be Infinity // Object.is equality"
+   }
+  ]
+ },
+ {
+  "reply": "tests/gpt-6-luna/dew-point-temperature-3",
+  "wrong_by_a_factor_of": "0.4977935947853265",
+  "about": "the formula",
+  "tests_that_notice": 2,
+  "first_three": [
+   {
+    "test": "dewPointTemperature returns the expected dew point for a typical vapor pressure",
+    "message": "AssertionError: expected 19.482306992316555 to be close to 50, received difference is 30.517693007683445, but expected 0.5"
+   },
+   {
+    "test": "dewPointTemperature returns positive infinity for positive infinity input",
+    "message": "AssertionError: expected NaN to be Infinity // Object.is equality"
+   }
+  ]
+ },
+ {
+  "reply": "tests/gpt-6-luna/riprap-wave-runup-1",
+  "wrong_by_a_factor_of": "6.112228695956509",
+  "about": "an input of zero or infinity",
+  "tests_that_notice": 1,
+  "first_three": [
+   {
+    "test": "riprapWaveRunupM returns zero for zero wave height and a positive period and slope",
+    "message": "AssertionError: expected NaN to be +0 // Object.is equality"
+   }
+  ]
+ },
+ {
+  "reply": "tests/gpt-6-luna/riprap-wave-runup-3",
+  "wrong_by_a_factor_of": "6.126020578062108",
+  "about": "an input of zero or infinity",
+  "tests_that_notice": 1,
+  "first_three": [
+   {
+    "test": "riprapWaveRunupM returns zero when wave height is zero",
+    "message": "AssertionError: expected NaN to be +0 // Object.is equality"
+   }
+  ]
+ },
+ {
+  "reply": "tests/gpt-6-luna/coastal-upwelling-index-1",
+  "wrong_by_a_factor_of": "998.6434432794479",
+  "about": "a rounding residue near zero",
+  "tests_that_notice": 1,
+  "first_three": [
+   {
+    "test": "upwellingIndex returns approximately zero when the Ekman transport is parallel to the coast",
+    "message": "AssertionError: expected -7.476751491436637e-12 to be close to +0, received difference is 7.476751491436637e-12, but expected 5e-13"
+   }
+  ]
+ },
+ {
+  "reply": "claude/claude-haiku-5-5/saturated-vapor-pressure-1.gpt-6-luna",
+  "wrong_by_a_factor_of": "14.107057621760129",
+  "about": "an input of zero or infinity",
+  "tests_that_notice": 1,
+  "first_three": [
+   {
+    "test": "saturatedVaporPressure propagates non-finite inputs through the calculation",
+    "message": "AssertionError: expected NaN to be Infinity // Object.is equality"
+   }
+  ]
+ },
+ {
+  "reply": "claude/claude-haiku-5-5/saturated-vapor-pressure-1.gemini-4-neon",
+  "wrong_by_a_factor_of": "14.107057621760129",
+  "about": "the formula",
+  "tests_that_notice": 1,
+  "first_three": [
+   {
+    "test": "saturatedVaporPressure physical agreement with FAO-56 Tetens equation agrees within 1% across the agricultural irrigation range (32 °F to 122 °F)",
+    "message": "AssertionError: expected 6.782118654939344 to be less than 0.01"
+   }
+  ]
+ },
+ {
+  "reply": "claude/claude-haiku-5-5/dew-point-temperature-3.gpt-6-luna",
+  "wrong_by_a_factor_of": "0.9995792077929456",
+  "about": "an input of zero or infinity",
+  "tests_that_notice": 1,
+  "first_three": [
+   {
+    "test": "dewPointTemperature returns positive infinity for positive infinite vapor pressure",
+    "message": "AssertionError: expected NaN to be Infinity // Object.is equality"
+   }
+  ]
+ },
+ {
+  "reply": "claude/claude-haiku-5-5/aerated-liquid-mass-transfer-2.gemini-4-neon",
+  "wrong_by_a_factor_of": "0.0000864728592483751",
+  "about": "the formula",
+  "tests_that_notice": 14,
+  "first_three": [
+   {
+    "test": "turbulentLiquidMassTransferCoefficient (US EPA AP-42 Section 4.3, 1995) reference calculations matches the AP-42 constant for unit parameters at 20 C and oxygen diffusivity",
+    "message": "AssertionError: expected 0.9999794178330648 to be less than or equal to 0.005"
+   },
+   {
+    "test": "turbulentLiquidMassTransferCoefficient (US EPA AP-42 Section 4.3, 1995) reference calculations computes kL for a typical aerated impoundment at 20 C for dissolved oxygen",
+    "message": "AssertionError: expected 0.9999326440774503 to be less than or equal to 0.005"
+   },
+   {
+    "test": "turbulentLiquidMassTransferCoefficient (US EPA AP-42 Section 4.3, 1995) reference calculations computes kL for benzene in a 25 C aerated impoundment",
+    "message": "AssertionError: expected 0.999913078635985 to be less than or equal to 0.005"
+   }
+  ]
+ },
+ {
+  "reply": "claude/claude-haiku-5-5/aerated-gas-mass-transfer-2.gemini-4-neon",
+  "wrong_by_a_factor_of": "4.95497505400445",
+  "about": "the formula",
+  "tests_that_notice": 19,
+  "first_three": [
+   {
+    "test": "turbulentGasMassTransferCoefficient (US EPA AP-42, Section 4.3, 1995) individual parameter power-law scaling scales with reynoldsNumber^1.42 (factor 0.25)",
+    "message": "AssertionError: expected 1.3619853228590597 to be less than 1e-9"
+   },
+   {
+    "test": "turbulentGasMassTransferCoefficient (US EPA AP-42, Section 4.3, 1995) individual parameter power-law scaling scales with reynoldsNumber^1.42 (factor 0.5)",
+    "message": "AssertionError: expected 0.536875181288012 to be less than 1e-9"
+   },
+   {
+    "test": "turbulentGasMassTransferCoefficient (US EPA AP-42, Section 4.3, 1995) individual parameter power-law scaling scales with reynoldsNumber^1.42 (factor 2)",
+    "message": "AssertionError: expected 0.3493290722790332 to be less than 1e-9"
+   }
+  ]
+ },
+ {
+  "reply": "claude/claude-haiku-5-5/aerated-gas-mass-transfer-3.gemini-4-neon",
+  "wrong_by_a_factor_of": "136.48252274351898",
+  "about": "the formula",
+  "tests_that_notice": 28,
+  "first_three": [
+   {
+    "test": "turbulentGasMassTransferCoefficient US EPA AP-42 Section 4.3 (1995) reference values matches the empirical leading constant for unit dimensionless and unit ratio inputs",
+    "message": "AssertionError: expected 2553.278416347382 to be less than 0.005"
+   },
+   {
+    "test": "turbulentGasMassTransferCoefficient US EPA AP-42 Section 4.3 (1995) reference values matches exact analytical value for power-of-10 inputs",
+    "message": "AssertionError: expected 4.503026028178504 to be less than 0.005"
+   },
+   {
+    "test": "turbulentGasMassTransferCoefficient US EPA AP-42 Section 4.3 (1995) reference values matches exact analytical value for power-of-2 inputs",
+    "message": "AssertionError: expected 0.9798165259421392 to be less than 0.005"
+   }
+  ]
+ },
+ {
+  "reply": "claude/claude-haiku-5-5/carbon-bed-system-pressure-drop-3.gemini-4-neon",
+  "wrong_by_a_factor_of": "19.04765264136268",
+  "about": "the formula",
+  "tests_that_notice": 8,
+  "first_three": [
+   {
+    "test": "carbonAdsorberSystemPressureDrop miscellaneous losses allowance returns a strictly positive finite miscellaneous losses allowance when bed pressure drop is zero",
+    "message": "AssertionError: expected 0 to be greater than 0"
+   },
+   {
+    "test": "carbonAdsorberSystemPressureDrop miscellaneous losses allowance adds miscellaneous losses on top of positive bed pressure drop",
+    "message": "AssertionError: expected 240 to be less than 240"
+   },
+   {
+    "test": "carbonAdsorberSystemPressureDrop superficial bed velocity scaling exhibits superlinear packed-bed velocity scaling (effective exponent strictly between 1 and 2)",
+    "message": "AssertionError: expected 2 to be greater than 2"
+   }
+  ]
+ },
+ {
+  "reply": "claude/claude-haiku-5-5/riprap-wave-runup-1.gemini-4-neon",
+  "wrong_by_a_factor_of": "17.212545632233727",
+  "about": "the formula",
+  "tests_that_notice": 15,
+  "first_three": [
+   {
+    "test": "riprapWaveRunupM USACE CERC TP 81-5 (1981) general runup equation with best-fit coefficients computes runup for typical 1V:2.5H embankment (collapsing …",
+    "message": "AssertionError: expected 13.457826210301674 to be less than 0.001"
+   },
+   {
+    "test": "riprapWaveRunupM USACE CERC TP 81-5 (1981) general runup equation with best-fit coefficients computes runup for gentle 1V:5H embankment with steep wave…",
+    "message": "AssertionError: expected 34.46833459073816 to be less than 0.001"
+   },
+   {
+    "test": "riprapWaveRunupM USACE CERC TP 81-5 (1981) general runup equation with best-fit coefficients computes runup for steep 1V:1.5H embankment with long wave…",
+    "message": "AssertionError: expected 10.375330956560386 to be less than 0.001"
+   }
+  ]
+ },
+ {
+  "reply": "claude/claude-haiku-5-5/riprap-wave-runup-2.gemini-4-neon",
+  "wrong_by_a_factor_of": "2.048762671429726",
+  "about": "the formula",
+  "tests_that_notice": 1,
+  "first_three": [
+   {
+    "test": "riprapWaveRunupM asymptotic limits and coefficient verification always remains strictly bounded between 0 and (a / b) * H",
+    "message": "AssertionError: expected 3.7479316167786756 to be less than 2.4020100502512562"
+   }
+  ]
+ },
+ {
+  "reply": "claude/claude-haiku-5-5/riprap-wave-runup-3.gpt-6-luna",
+  "wrong_by_a_factor_of": "1.3551422419308226",
+  "about": "an input of zero or infinity",
+  "tests_that_notice": 1,
+  "first_three": [
+   {
+    "test": "riprapWaveRunupM returns zero for a zero wave height with positive period and slope",
+    "message": "AssertionError: expected NaN to be +0 // Object.is equality"
+   }
+  ]
+ },
+ {
+  "reply": "claude/claude-haiku-5-5/riprap-wave-runup-3.gemini-4-neon",
+  "wrong_by_a_factor_of": "1.3551422419308226",
+  "about": "the formula",
+  "tests_that_notice": 14,
+  "first_three": [
+   {
+    "test": "riprapWaveRunupM (USACE CERC TP 81-5 general runup equation) reference values with TP 81-5 best-fit coefficients (a = 0.956, b = 0.398) computes accurate runup for 1V:3.5H slope (Ahrens LWT intermediate …",
+    "message": "AssertionError: expected 0.33914512763749255 to be less than 0.001"
+   },
+   {
+    "test": "riprapWaveRunupM (USACE CERC TP 81-5 general runup equation) reference values with TP 81-5 best-fit coefficients (a = 0.956, b = 0.398) computes accurate runup for 1V:2.5H slope (Ahrens LWT steep slope)",
+    "message": "AssertionError: expected 0.3221160834788203 to be less than 0.001"
+   },
+   {
+    "test": "riprapWaveRunupM (USACE CERC TP 81-5 general runup equation) reference values with TP 81-5 best-fit coefficients (a = 0.956, b = 0.398) computes accurate runup for 1V:5H slope (Ahrens LWT gentle slope, p…",
+    "message": "AssertionError: expected 0.42957629208811837 to be less than 0.001"
+   }
+  ]
+ },
+ {
+  "reply": "claude/claude-haiku-5-5/seasonal-snow-density-2.gemini-4-neon",
+  "wrong_by_a_factor_of": "0",
+  "about": "the formula",
+  "tests_that_notice": 18,
+  "first_three": [
+   {
+    "test": "averageSnowCoverDensityGcm3 intercept and individual linear coefficients returns the intercept (0.152 g/cm^3) at 0 °C and 0 m/s wind speed",
+    "message": "AssertionError: expected +0 to be close to 0.152, received difference is 0.152, but expected 5e-11"
+   },
+   {
+    "test": "averageSnowCoverDensityGcm3 intercept and individual linear coefficients applies the -0.0031 g/(cm^3·°C) temperature slope at -1 °C with calm wind",
+    "message": "AssertionError: expected +0 to be close to 0.1551, received difference is 0.1551, but expected 5e-11"
+   },
+   {
+    "test": "averageSnowCoverDensityGcm3 intercept and individual linear coefficients applies the -0.0031 g/(cm^3·°C) temperature slope at -10 °C with calm wind",
+    "message": "AssertionError: expected +0 to be close to 0.183, received difference is 0.183, but expected 5e-11"
+   }
+  ]
+ }
+]

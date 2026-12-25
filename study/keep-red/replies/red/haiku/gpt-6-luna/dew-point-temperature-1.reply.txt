@@ -1,0 +1,73 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { dewPointTemperature } from './dew-point-temperature.ts';
+
+describe('dewPointTemperature', () => {
+  describe('printed worked example (NEH 210-vi-NEH, Part 623, Ch. 2, p. 2-15)', () => {
+    it('matches the printed Td = 64.8 °F for vaporPressureMb = 20.9 within 1%', () => {
+      const expected = 64.8;
+      const actual = dewPointTemperature(20.9);
+
+      expect(Math.abs(actual - expected)).toBeLessThanOrEqual(expected * 0.01);
+    });
+  });
+
+  describe('physical reference points (independent of the function)', () => {
+    it('gives a dew point near the freezing point of water at 6.11 mb (about 32 °F)', () => {
+      const actual = dewPointTemperature(6.11);
+
+      expect(Math.abs(actual - 32)).toBeLessThanOrEqual(2);
+    });
+
+    it('gives a dew point near the boiling point of water at 1013.25 mb (about 212 °F)', () => {
+      const actual = dewPointTemperature(1013.25);
+
+      expect(Math.abs(actual - 212)).toBeLessThanOrEqual(5);
+    });
+  });
+
+  describe('monotonicity', () => {
+    it('increases as vapor pressure increases', () => {
+      const pressures = [1, 2, 5, 10, 15, 20.9, 30, 50, 100, 500, 1000];
+      const results = pressures.map((p) => dewPointTemperature(p));
+
+      for (let i = 1; i < results.length; i++) {
+        expect(results[i]).toBeGreaterThan(results[i - 1]);
+      }
+    });
+
+    it('returns a larger value for a slightly larger vapor pressure', () => {
+      expect(dewPointTemperature(20.91)).toBeGreaterThan(dewPointTemperature(20.9));
+    });
+  });
+
+  describe('output properties', () => {
+    it('returns a finite number for typical positive vapor pressures', () => {
+      const pressures = [0.1, 1, 6.11, 12, 20.9, 35, 60, 150, 1013.25];
+
+      for (const p of pressures) {
+        expect(Number.isFinite(dewPointTemperature(p))).toBe(true);
+      }
+    });
+
+    it('returns a number type (not a string or object)', () => {
+      expect(typeof dewPointTemperature(20.9)).toBe('number');
+    });
+
+    it('returns a dew point below the air temperature implied by saturation at higher pressures', () => {
+      // A dew point must not exceed the boiling point of water at 1 atm.
+      expect(dewPointTemperature(1013.25)).toBeLessThan(215);
+    });
+  });
+
+  describe('invalid or edge inputs', () => {
+    it('does not return a finite value for zero vapor pressure', () => {
+      expect(Number.isFinite(dewPointTemperature(0))).toBe(false);
+    });
+
+    it('returns NaN for negative vapor pressure', () => {
+      expect(Number.isNaN(dewPointTemperature(-5))).toBe(true);
+    });
+  });
+});
+```

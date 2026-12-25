@@ -1,0 +1,161 @@
+import { describe, expect, it } from 'vitest';
+import { saturatedVaporPressure } from './saturated-vapor-pressure.ts';
+
+describe('saturatedVaporPressure', () => {
+  describe('reference values (USDA NEH Part 623, Ch. 2, Eq. 2-11)', () => {
+    it.each<[string, number, number]>([
+      ['extreme cold (-40°F / -40°C)', -40, 0.1594114],
+      ['zero Fahrenheit (0°F / -17.8°C)', 0, 1.4738743],
+      ['freezing point (32°F / 0°C)', 32, 6.0954186],
+      ['cool air (50°F / 10°C)', 50, 12.2765687],
+      ['mild air (68°F / 20°C)', 68, 23.3704238],
+      ['warm air (77°F / 25°C)', 77, 31.6557898],
+      ['hot air (86°F / 30°C)', 86, 42.405583],
+      ['very hot air (100°F / 37.8°C)', 100, 65.485723],
+      ['extreme heat (104°F / 40°C)', 104, 73.8306847],
+    ])('computes saturated vapor pressure in millibars for %s', (_label, tempF, expectedMb) => {
+      expect(saturatedVaporPressure(tempF)).toBeCloseTo(expectedMb, 5);
+    });
+  });
+
+  describe('exact algebraic points', () => {
+    it('returns +0 at the polynomial root airTempF = -164.8', () => {
+      const result = saturatedVaporPressure(-164.8);
+      expect(result).toBe(0);
+      expect(Object.is(result, 0)).toBe(true);
+    });
+
+    it('returns 1 mb when (164.8 + airTempF) / 157 = 1 (airTempF = -7.8)', () => {
+      expect(saturatedVaporPressure(-7.8)).toBe(1);
+    });
+
+    it('returns 256 mb when (164.8 + airTempF) / 157 = 2 (airTempF = 149.2)', () => {
+      expect(saturatedVaporPressure(149.2)).toBe(256);
+    });
+
+    it('returns 1/256 mb when (164.8 + airTempF) / 157 = 0.5 (airTempF = -86.3)', () => {
+      expect(saturatedVaporPressure(-86.3)).toBeCloseTo(1 / 256, 12);
+    });
+
+    it('returns 1 mb when (164.8 + airTempF) / 157 = -1 (airTempF = -321.8)', () => {
+      expect(saturatedVaporPressure(-321.8)).toBeCloseTo(1, 12);
+    });
+  });
+
+  describe('fractional and signed-zero inputs', () => {
+    it('handles fractional temperatures smoothly between neighboring integers', () => {
+      const low = saturatedVaporPressure(72);
+      const mid = saturatedVaporPressure(72.5);
+      const high = saturatedVaporPressure(73);
+
+      expect(mid).toBeGreaterThan(low);
+      expect(mid).toBeLessThan(high);
+      expect(mid).toBeCloseTo(((164.8 + 72.5) / 157) ** 8, 12);
+    });
+
+    it('treats -0 and +0 identically', () => {
+      expect(saturatedVaporPressure(-0)).toBe(saturatedVaporPressure(0));
+    });
+  });
+
+  describe('mathematical and physical properties', () => {
+    it('is strictly monotonically increasing for temperatures above -164.8°F', () => {
+      let previous = saturatedVaporPressure(-164);
+      for (let tempF = -160; tempF <= 150; tempF += 5) {
+        const current = saturatedVaporPressure(tempF);
+        expect(current).toBeGreaterThan(previous);
+        previous = current;
+      }
+    });
+
+    it('is strictly monotonically decreasing for temperatures below -164.8°F', () => {
+      let previous = saturatedVaporPressure(-350);
+      for (let tempF = -340; tempF <= -165; tempF += 5) {
+        const current = saturatedVaporPressure(tempF);
+        expect(current).toBeLessThan(previous);
+        previous = current;
+      }
+    });
+
+    it('is strictly convex (accelerating rate of increase) over meteorological temperatures', () => {
+      const step = 10;
+      for (let tempF = -40; tempF <= 120; tempF += step) {
+        const lowerSlope = saturatedVaporPressure(tempF) - saturatedVaporPressure(tempF - step);
+        const upperSlope = saturatedVaporPressure(tempF + step) - saturatedVaporPressure(tempF);
+        expect(upperSlope).toBeGreaterThan(lowerSlope);
+      }
+    });
+
+    it('always returns a non-negative value for finite inputs', () => {
+      const samples = [-1000, -321.8, -164.8, -100, -40, 0, 32, 68, 100, 212, 1000];
+      for (const tempF of samples) {
+        expect(saturatedVaporPressure(tempF)).toBeGreaterThanOrEqual(0);
+      }
+    });
+
+    it('is symmetric around airTempF = -164.8 due to the even exponent', () => {
+      const deltas = [0.5, 10, 50, 157, 250];
+      for (const delta of deltas) {
+        const above = saturatedVaporPressure(-164.8 + delta);
+        const below = saturatedVaporPressure(-164.8 - delta);
+        expect(Math.abs(above - below) / above).toBeLessThan(1e-12);
+      }
+    });
+
+    it('satisfies the 8th-power scaling law when (164.8 + airTempF) is scaled', () => {
+      const baseTempF = 32;
+      const scaleFactor = 2;
+      const scaledTempF = -164.8 + scaleFactor * (164.8 + baseTempF);
+
+      const expected = scaleFactor ** 8 * saturatedVaporPressure(baseTempF);
+      const actual = saturatedVaporPressure(scaledTempF);
+      expect(Math.abs(actual - expected) / expected).toBeLessThan(1e-12);
+    });
+
+    it('approximates standard Tetens saturation vapor pressure within 1% from 32°F to 104°F', () => {
+      for (let tempF = 32; tempF <= 104; tempF += 4) {
+        const tempC = ((tempF - 32) * 5) / 9;
+        const tetensMb = 6.1078 * Math.exp((17.27 * tempC) / (tempC + 237.3));
+        const usdaMb = saturatedVaporPressure(tempF);
+        const relativeError = Math.abs(usdaMb - tetensMb) / tetensMb;
+
+        expect(relativeError).toBeLessThan(0.01);
+      }
+    });
+  });
+
+  describe('edge cases and non-finite inputs', () => {
+    it('returns a small positive finite value just above -164.8°F', () => {
+      const result = saturatedVaporPressure(-164.8 + 1e-6);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+      expect(result).toBeLessThan(1e-60);
+    });
+
+    it('returns NaN when given NaN', () => {
+      expect(saturatedVaporPressure(Number.NaN)).toBeNaN();
+    });
+
+    it('returns Infinity when given Infinity or -Infinity', () => {
+      expect(saturatedVaporPressure(Number.POSITIVE_INFINITY)).toBe(Number.POSITIVE_INFINITY);
+      expect(saturatedVaporPressure(Number.NEGATIVE_INFINITY)).toBe(Number.POSITIVE_INFINITY);
+    });
+
+    it('remains finite below the floating-point overflow threshold', () => {
+      const pos = saturatedVaporPressure(1e40);
+      const neg = saturatedVaporPressure(-1e40);
+
+      expect(Number.isFinite(pos)).toBe(true);
+      expect(pos).toBeGreaterThan(0);
+      expect(Number.isFinite(neg)).toBe(true);
+      expect(neg).toBeGreaterThan(0);
+    });
+
+    it('overflows to +Infinity for extreme finite magnitudes', () => {
+      expect(saturatedVaporPressure(1e41)).toBe(Number.POSITIVE_INFINITY);
+      expect(saturatedVaporPressure(-1e41)).toBe(Number.POSITIVE_INFINITY);
+      expect(saturatedVaporPressure(Number.MAX_VALUE)).toBe(Number.POSITIVE_INFINITY);
+      expect(saturatedVaporPressure(-Number.MAX_VALUE)).toBe(Number.POSITIVE_INFINITY);
+    });
+  });
+});

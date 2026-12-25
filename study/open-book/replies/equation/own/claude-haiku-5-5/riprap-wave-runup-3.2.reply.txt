@@ -1,0 +1,102 @@
+```typescript
+import { describe, it, expect } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+// Reference values. Lo = g*T^2 / (2*pi) with g = 9.81 m/s^2.
+// For T = 4 s: Lo = 24.98096 m. With H = 1 m, H/Lo = 0.0400307.
+
+const G = 9.81;
+const deepWaterWavelength = (T: number) => (G * T * T) / (2 * Math.PI);
+
+describe('riprapWaveRunupM', () => {
+  describe('known values', () => {
+    it('matches the hand-computed runup for H = 1 m, T = 4 s, cot = 2', () => {
+      // tan = 0.5, sqrt(H/Lo) = 0.2000768, surf similarity = 2.49904, R = sqrt(2.49904)
+      expect(riprapWaveRunupM(1, 4, 2)).toBeCloseTo(1.5808, 3);
+    });
+
+    it('returns a positive runup for a typical sea state', () => {
+      expect(riprapWaveRunupM(1.5, 8, 3)).toBeGreaterThan(0);
+    });
+  });
+
+  describe('scaling behavior', () => {
+    it('scales as H^(3/4) at fixed period and slope', () => {
+      // R = H * (tan)^0.5 * (H/Lo)^(-1/4), so doubling H multiplies R by 2^(3/4)
+      const r1 = riprapWaveRunupM(1, 6, 2);
+      const r2 = riprapWaveRunupM(2, 6, 2);
+      expect(r2 / r1).toBeCloseTo(Math.pow(2, 0.75), 10);
+    });
+
+    it('scales as T^(1/2) at fixed height and slope', () => {
+      // (H/Lo)^(-1/4) is proportional to T^(1/2) because Lo is proportional to T^2
+      const r1 = riprapWaveRunupM(1, 4, 2);
+      const r2 = riprapWaveRunupM(1, 8, 2);
+      expect(r2 / r1).toBeCloseTo(Math.SQRT2, 10);
+    });
+
+    it('scales as tan(theta)^(1/2) at fixed height and period', () => {
+      // cot = 1 gives tan = 1; cot = 4 gives tan = 0.25. Ratio 4, square root 2.
+      const steep = riprapWaveRunupM(1, 5, 1);
+      const shallow = riprapWaveRunupM(1, 5, 4);
+      expect(steep / shallow).toBeCloseTo(2, 10);
+    });
+  });
+
+  describe('monotonicity', () => {
+    it('increases with wave height', () => {
+      expect(riprapWaveRunupM(2, 6, 2)).toBeGreaterThan(riprapWaveRunupM(1, 6, 2));
+    });
+
+    it('increases with wave period', () => {
+      expect(riprapWaveRunupM(1, 8, 2)).toBeGreaterThan(riprapWaveRunupM(1, 4, 2));
+    });
+
+    it('increases as the slope gets steeper (smaller cot)', () => {
+      expect(riprapWaveRunupM(1, 5, 2)).toBeGreaterThan(riprapWaveRunupM(1, 5, 3));
+    });
+  });
+
+  describe('consistency with the wavelength definition', () => {
+    it('matches the expression built from the deep-water wavelength', () => {
+      const H = 2.3;
+      const T = 7.1;
+      const cot = 2.5;
+      const Lo = deepWaterWavelength(T);
+      const tan = 1 / cot;
+      const expected = H * Math.pow(tan / Math.sqrt(H / Lo), 0.5);
+      expect(riprapWaveRunupM(H, T, cot)).toBeCloseTo(expected, 10);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns NaN for zero wave height (0 * infinity)', () => {
+      // Current behavior. Consider guarding against H <= 0 in the implementation.
+      expect(riprapWaveRunupM(0, 6, 2)).toBeNaN();
+    });
+
+    it('returns Infinity for a vertical face (cot = 0)', () => {
+      expect(riprapWaveRunupM(1, 6, 0)).toBe(Infinity);
+    });
+
+    it('returns NaN for a negative wave height', () => {
+      expect(riprapWaveRunupM(-1, 6, 2)).toBeNaN();
+    });
+  });
+
+  describe('documented equation (Tech. Paper 81-5, eq. 8)', () => {
+    // The docstring and paper give R/H = a / (b + sqrt(H/Lo) * cot), a = 0.956, b = 0.398.
+    // The implementation instead uses R/H = (tan / sqrt(H/Lo))^0.5, with coefficients 1.0 and 0.5.
+    // These differ, so this test is marked `it.fails` until the implementation matches the paper.
+    // Remove `.fails` once the implementation is corrected.
+    it.fails('matches the paper equation with best-fit coefficients', () => {
+      const H = 1;
+      const T = 4;
+      const cot = 2;
+      const sqrtHL = Math.sqrt(H / deepWaterWavelength(T));
+      const paperR = (H * 0.956) / (0.398 + sqrtHL * cot);
+      expect(riprapWaveRunupM(H, T, cot)).toBeCloseTo(paperR, 3);
+    });
+  });
+});
+```

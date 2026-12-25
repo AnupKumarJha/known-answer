@@ -174,19 +174,29 @@ export function studyPapers(folder = 'study') {
     const [, title = '', rest = text] = /^# (.+)\n([\s\S]*)$/.exec(text) ?? [];
     return { title, html: toHtml(rest, { under: under - 1, base }) };
   };
-  const results = readIf(`${folder}/shared-author/RESULTS.json`);
-  const report = paper('shared-author/REPORT.md');
-  const pairs = readIf(`${folder}/twins/RESULTS.json`);
-  const pairsReport = paper('twins/REPORT.md');
+  const withNumbers = (part: string) => {
+    const numbers = readIf(`${folder}/${part}/RESULTS.json`);
+    const its = paper(`${part}/REPORT.md`);
+    return numbers && its ? { report: its, results: JSON.parse(numbers) as unknown } : undefined;
+  };
   return {
     plan: paper('PLAN.md'),
     outcome: paper('results/summary.md'),
     deviations: paper('DEVIATIONS.md') ?? paper('results/DEVIATIONS.md'),
     // The third arm is shown only when both its numbers and its report are there.
-    sharedAuthor: results && report ? { report, results: JSON.parse(results) as unknown } : undefined,
+    sharedAuthor: withNumbers('shared-author'),
     sharedRule: paper('shared-author/RULE.md'),
-    // The same for the matched pairs.
-    twins: pairs && pairsReport ? { report: pairsReport, results: JSON.parse(pairs) as unknown } : undefined,
+    // The same for the later parts: matched pairs, the printed page beside the code, other makers, one instruction.
+    twins: withNumbers('twins'),
+    openBook: withNumbers('open-book'),
+    otherMakers: withNumbers('other-makers'),
+    keepRed: withNumbers('keep-red'),
+    // Test files that saw that the function does not give the printed answer, and then hid it.
+    hidden: readIf(`${folder}/open-book/green.csv`)
+      ?.split('\n')
+      .filter((line) =>
+        /,(?:switched off|the function's own number in its place|a test demands that)/.test(line),
+      ).length,
   };
 }
 

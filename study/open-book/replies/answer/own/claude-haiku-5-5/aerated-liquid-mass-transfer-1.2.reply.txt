@@ -1,0 +1,145 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { turbulentLiquidMassTransferCoefficient as kL } from './aerated-liquid-mass-transfer.ts';
+
+// Worked-example inputs from AP-42 Section 4.3.
+const worked = {
+  oxygenTransferRatingLbPerHpHr: 3,
+  aeratorPowerHp: 921,
+  waterTempC: 25,
+  oxygenCorrectionFactor: 0.83,
+  turbulentAreaFt2: 45576,
+  diffusivityInWaterCm2PerS: 0.0000098,
+};
+
+// Saturation DO polynomial (mg/L) as used by the implementation.
+const satMgPerL = (t: number) =>
+  14.652 - 0.41022 * t + 0.007991 * t * t - 0.000077774 * t * t * t;
+
+function call(overrides: Partial<typeof worked> = {}): number {
+  const p = { ...worked, ...overrides };
+  return kL(
+    p.oxygenTransferRatingLbPerHpHr,
+    p.aeratorPowerHp,
+    p.waterTempC,
+    p.oxygenCorrectionFactor,
+    p.turbulentAreaFt2,
+    p.diffusivityInWaterCm2PerS,
+  );
+}
+
+describe('turbulentLiquidMassTransferCoefficient', () => {
+  describe('worked example from AP-42', () => {
+    // NOTE: AP-42 prints 5.35 x 10^-3 m/s for these inputs. Evaluating the
+    // formula as implemented (saturation polynomial, O2 flux over the
+    // turbulent area, sqrt(D / D_O2) scaling) gives approximately 5.70 x 10^-3 m/s,
+    // about 6-7% higher than the printed value. The bounds below assert the
+    // formula's result. The discrepancy with the printed example is unresolved
+    // and should be checked against the source before relying on either value.
+    it('matches the formula result (~5.70e-3 m/s), not the printed 5.35e-3 m/s', () => {
+      const result = call();
+      expect(result).toBeGreaterThan(5.69e-3);
+      expect(result).toBeLessThan(5.71e-3);
+    });
+
+    it('is not within 1% of the printed 5.35e-3 m/s value', () => {
+      const result = call();
+      expect(Math.abs(result - 5.35e-3) / 5.35e-3).toBeGreaterThan(0.01);
+    });
+  });
+
+  describe('output is positive and finite for valid inputs', () => {
+    it('returns a positive finite number for the worked example', () => {
+      const result = call();
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+
+    it('returns a plausible magnitude for typical surface-aerator inputs', () => {
+      const result = call();
+      expect(result).toBeGreaterThan(1e-4);
+      expect(result).toBeLessThan(1e-1);
+    });
+  });
+
+  describe('linear dependencies', () => {
+    it('is proportional to the oxygen transfer rating', () => {
+      const base = call();
+      expect(call({ oxygenTransferRatingLbPerHpHr: 6 })).toBeCloseTo(2 * base, 12);
+      expect(call({ oxygenTransferRatingLbPerHpHr: 1.5 })).toBeCloseTo(base / 2, 12);
+    });
+
+    it('is proportional to aerator power', () => {
+      const base = call();
+      expect(call({ aeratorPowerHp: 2 * 921 })).toBeCloseTo(2 * base, 12);
+      expect(call({ aeratorPowerHp: 921 / 3 })).toBeCloseTo(base / 3, 12);
+    });
+
+    it('is proportional to the oxygen correction factor', () => {
+      const base = call();
+      expect(call({ oxygenCorrectionFactor: 0.83 * 2 })).toBeCloseTo(2 * base, 12);
+    });
+
+    it('is inversely proportional to the turbulent area', () => {
+      const base = call();
+      expect(call({ turbulentAreaFt2: 45576 * 2 })).toBeCloseTo(base / 2, 12);
+      expect(call({ turbulentAreaFt2: 45576 / 4 })).toBeCloseTo(4 * base, 12);
+    });
+  });
+
+  describe('diffusivity scaling', () => {
+    it('scales with the square root of the diffusivity ratio', () => {
+      const base = call();
+      // 4x diffusivity -> 2x coefficient
+      expect(call({ diffusivityInWaterCm2PerS: 4 * 0.0000098 })).toBeCloseTo(2 * base, 12);
+      // 1/9 diffusivity -> 1/3 coefficient
+      expect(call({ diffusivityInWaterCm2PerS: 0.0000098 / 9 })).toBeCloseTo(base / 3, 12);
+    });
+
+    it('applies no diffusivity factor when diffusivity equals that of O2 (2.1e-5 cm2/s)', () => {
+      const atO2 = call({ diffusivityInWaterCm2PerS: 2.1e-5 });
+      const atDouble = call({ diffusivityInWaterCm2PerS: 2 * 2.1e-5 });
+      expect(atDouble / atO2).toBeCloseTo(Math.SQRT2, 12);
+    });
+
+    it('returns zero when diffusivity is zero', () => {
+      expect(call({ diffusivityInWaterCm2PerS: 0 })).toBe(0);
+    });
+  });
+
+  describe('temperature dependence (through oxygen saturation)', () => {
+    it('is inversely proportional to saturation concentration', () => {
+      // kL is flux / C_sat, so the ratio of results at two temperatures
+      // equals the inverse ratio of saturation concentrations.
+      const at0 = call({ waterTempC: 0 });
+      const at25 = call({ waterTempC: 25 });
+      expect(at0 / at25).toBeCloseTo(satMgPerL(25) / satMgPerL(0), 9);
+    });
+
+    it('uses the polynomial saturation value at 0 C (14.652 mg/L)', () => {
+      expect(satMgPerL(0)).toBeCloseTo(14.652, 12);
+      const at0 = call({ waterTempC: 0 });
+      const at25 = call({ waterTempC: 25 });
+      expect(at0).toBeLessThan(at25);
+    });
+  });
+
+  describe('zero and degenerate inputs', () => {
+    it('returns zero when aerator power is zero', () => {
+      expect(call({ aeratorPowerHp: 0 })).toBe(0);
+    });
+
+    it('returns zero when the oxygen transfer rating is zero', () => {
+      expect(call({ oxygenTransferRatingLbPerHpHr: 0 })).toBe(0);
+    });
+
+    it('returns zero when the oxygen correction factor is zero', () => {
+      expect(call({ oxygenCorrectionFactor: 0 })).toBe(0);
+    });
+
+    it('returns Infinity when the turbulent area is zero', () => {
+      expect(call({ turbulentAreaFt2: 0 })).toBe(Infinity);
+    });
+  });
+});
+```

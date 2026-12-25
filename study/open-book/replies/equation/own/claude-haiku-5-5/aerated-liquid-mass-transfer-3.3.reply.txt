@@ -1,0 +1,150 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { turbulentLiquidMassTransferCoefficient } from './aerated-liquid-mass-transfer.ts';
+
+const D_O2_CM2_PER_S = 2.1e-5;
+
+// Oxygen saturation polynomial (g/m^3) used by the function under test.
+const cSat = (t: number): number =>
+  14.652 - 0.41022 * t + 0.007991 * t ** 2 - 0.000077774 * t ** 3;
+
+const BASE = {
+  rating: 2,
+  power: 10,
+  temp: 20,
+  correction: 1,
+  area: 1000,
+  diffusivity: D_O2_CM2_PER_S,
+};
+
+type Params = typeof BASE;
+
+function kl(overrides: Partial<Params> = {}): number {
+  const p = { ...BASE, ...overrides };
+  return turbulentLiquidMassTransferCoefficient(
+    p.rating,
+    p.power,
+    p.temp,
+    p.correction,
+    p.area,
+    p.diffusivity
+  );
+}
+
+/** Closed-form expected value, written out from the AP-42 equation and unit conversions. */
+function expectedKl(p: Params): number {
+  const LB_TO_G = 453.592;
+  const SECONDS_PER_HOUR = 3600;
+  const FT2_TO_M2 = 0.09290304;
+  const THETA = 1.024;
+
+  const otrGPerS =
+    (p.rating * p.power * p.correction * Math.pow(THETA, p.temp - 20) * LB_TO_G) /
+    SECONDS_PER_HOUR;
+  const areaM2 = p.area * FT2_TO_M2;
+  return (otrGPerS / (areaM2 * cSat(p.temp))) * Math.sqrt(p.diffusivity / D_O2_CM2_PER_S);
+}
+
+function expectRelativeClose(actual: number, expected: number, relTol = 1e-12): void {
+  const relErr = Math.abs(actual - expected) / Math.abs(expected);
+  expect(relErr).toBeLessThan(relTol);
+}
+
+describe('turbulentLiquidMassTransferCoefficient', () => {
+  describe('reference values', () => {
+    it('matches a hand-computed value at baseline conditions (20 °C, diffusivity of O2)', () => {
+      // OTR = 20 lb/hr -> 2.51996 g/s; C_sat(20 °C) = 9.021808 g/m^3; area = 92.90304 m^2
+      expect(kl()).toBeCloseTo(0.0030066, 6);
+    });
+
+    it('matches the closed-form expression across several parameter sets', () => {
+      const cases: Partial<Params>[] = [
+        {},
+        { rating: 3.5, power: 50, temp: 10, correction: 0.85, area: 25000, diffusivity: 1.9e-5 },
+        { rating: 1.2, power: 5, temp: 30, correction: 0.6, area: 400, diffusivity: 2.5e-5 },
+        { rating: 2.8, power: 120, temp: 0, correction: 0.9, area: 80000, diffusivity: 1.5e-5 },
+        { rating: 2.0, power: 15, temp: 35, correction: 1.0, area: 5000, diffusivity: 2.1e-5 },
+      ];
+      for (const overrides of cases) {
+        const p = { ...BASE, ...overrides };
+        expectRelativeClose(kl(overrides), expectedKl(p));
+      }
+    });
+  });
+
+  describe('scaling behavior', () => {
+    it('is directly proportional to the oxygen transfer rating', () => {
+      expectRelativeClose(kl({ rating: 4 }), 2 * kl());
+    });
+
+    it('is directly proportional to aerator power', () => {
+      expectRelativeClose(kl({ power: 30 }), 3 * kl());
+    });
+
+    it('is directly proportional to the oxygen correction factor', () => {
+      expectRelativeClose(kl({ correction: 0.5 }), 0.5 * kl());
+    });
+
+    it('is inversely proportional to the turbulent area', () => {
+      expectRelativeClose(kl({ area: 4000 }), kl() / 4);
+    });
+
+    it('scales with the square root of diffusivity', () => {
+      expectRelativeClose(kl({ diffusivity: 4 * D_O2_CM2_PER_S }), 2 * kl());
+      expectRelativeClose(kl({ diffusivity: D_O2_CM2_PER_S / 4 }), kl() / 2);
+    });
+
+    it('scales the transfer coefficient correctly with temperature', () => {
+      // Rate term carries 1.024^(T-20); saturation concentration changes via the polynomial.
+      const ratio = kl({ temp: 25 }) / kl({ temp: 20 });
+      const expectedRatio = Math.pow(1.024, 5) * (cSat(20) / cSat(25));
+      expectRelativeClose(ratio, expectedRatio);
+    });
+
+    it('is independent of the diffusivity reference when diffusivity equals D_O2', () => {
+      expectRelativeClose(kl({ diffusivity: D_O2_CM2_PER_S }), expectedKl(BASE));
+    });
+  });
+
+  describe('output sanity', () => {
+    it('returns a positive, finite value for typical waste water temperatures (0–40 °C)', () => {
+      for (const temp of [0, 5, 10, 15, 20, 25, 30, 35, 40]) {
+        const value = kl({ temp });
+        expect(Number.isFinite(value)).toBe(true);
+        expect(value).toBeGreaterThan(0);
+      }
+    });
+
+    it('returns a value that is strictly positive for positive inputs', () => {
+      expect(kl()).toBeGreaterThan(0);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns 0 when the oxygen transfer rating is 0', () => {
+      expect(kl({ rating: 0 })).toBe(0);
+    });
+
+    it('returns 0 when aerator power is 0', () => {
+      expect(kl({ power: 0 })).toBe(0);
+    });
+
+    it('returns 0 when the correction factor is 0', () => {
+      expect(kl({ correction: 0 })).toBe(0);
+    });
+
+    it('returns 0 when diffusivity is 0', () => {
+      expect(kl({ diffusivity: 0 })).toBe(0);
+    });
+
+    it('returns Infinity when the turbulent area is 0', () => {
+      expect(kl({ area: 0 })).toBe(Infinity);
+    });
+
+    it('does not produce NaN for zero-area or zero-power inputs', () => {
+      expect(Number.isNaN(kl({ area: 0 }))).toBe(false);
+      expect(Number.isNaN(kl({ power: 0 }))).toBe(false);
+    });
+  });
+});
+```

@@ -1,0 +1,83 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+// NOTE: the worked-example and Reynolds-exponent tests are expected to FAIL
+// against the implementation as supplied. It uses Re ** 1.19, which gives about
+// 0.00349 m/s for the AP-42 example, while the document prints 0.109 m/s.
+// An exponent of 1.42 gives 0.1086 m/s, matching the printed answer, and agrees
+// with my recollection of the AP-42 Section 4.3 equation. Check the equation in
+// the document, then correct the implementation rather than these expectations.
+
+type Args = Parameters<typeof turbulentGasMassTransferCoefficient>;
+
+// AP-42 Section 4.3, pages 4.3-18 to 4.3-20
+const example = {
+  reynolds: 3_100_000,
+  power: 0.00028,
+  schmidt: 1.71,
+  froude: 990,
+  diffusivity: 0.088,
+  diameter: 61,
+};
+
+const calculate = (overrides: Partial<typeof example> = {}): number => {
+  const v = { ...example, ...overrides };
+  const args: Args = [v.reynolds, v.power, v.schmidt, v.froude, v.diffusivity, v.diameter];
+  return turbulentGasMassTransferCoefficient(...args);
+};
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('AP-42 worked example', () => {
+    it('reproduces the printed answer of 0.109 m/s', () => {
+      expect(calculate()).toBeCloseTo(0.109, 3);
+    });
+  });
+
+  describe('dependence on each argument', () => {
+    it.each([
+      { name: 'Reynolds number', key: 'reynolds', exponent: 1.42 },
+      { name: 'power number', key: 'power', exponent: 0.4 },
+      { name: 'gas Schmidt number', key: 'schmidt', exponent: 0.5 },
+      { name: 'Froude number', key: 'froude', exponent: -0.21 },
+      { name: 'diffusivity in air', key: 'diffusivity', exponent: 1 },
+      { name: 'impeller diameter', key: 'diameter', exponent: -1 },
+    ] as const)('scales with $name to the power $exponent', ({ key, exponent }) => {
+      for (const factor of [0.5, 2, 10]) {
+        const ratio = calculate({ [key]: example[key] * factor }) / calculate();
+
+        expect(ratio).toBeCloseTo(factor ** exponent, 8);
+      }
+    });
+  });
+
+  describe('limiting values', () => {
+    it.each(['reynolds', 'power', 'schmidt', 'diffusivity'] as const)(
+      'returns zero when %s is zero',
+      (key) => {
+        expect(calculate({ [key]: 0 })).toBe(0);
+      },
+    );
+
+    it.each(['froude', 'diameter'] as const)('returns Infinity when %s is zero', (key) => {
+      expect(calculate({ [key]: 0 })).toBe(Infinity);
+    });
+  });
+
+  describe('invalid input', () => {
+    it.each(['reynolds', 'power', 'schmidt', 'froude'] as const)(
+      'returns NaN when %s is negative',
+      (key) => {
+        expect(calculate({ [key]: -1 })).toBeNaN();
+      },
+    );
+
+    it.each(['reynolds', 'power', 'schmidt', 'froude', 'diffusivity', 'diameter'] as const)(
+      'propagates NaN from %s',
+      (key) => {
+        expect(calculate({ [key]: NaN })).toBeNaN();
+      },
+    );
+  });
+});
+```

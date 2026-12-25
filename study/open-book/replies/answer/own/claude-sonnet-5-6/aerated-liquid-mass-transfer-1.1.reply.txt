@@ -1,0 +1,113 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentLiquidMassTransferCoefficient as kL } from './aerated-liquid-mass-transfer.ts';
+
+// NOTE: The "AP-42 worked example" test below is expected to FAIL against the
+// current implementation. For the example's arguments, hand evaluation of the
+// code gives about 8.41e-5 m/s, while the document prints 5.35e-3 m/s
+// (about 64 times larger).
+//
+// The cause is not established here. Check the equation, constants, units and
+// example inputs against AP-42 Section 4.3 before changing either the function
+// or the expected value. The other tests check the behavior of the formula as
+// coded, so passing them does not show that it matches AP-42.
+
+type Args = Parameters<typeof kL>;
+
+// J, power, temperature, correction factor, area, diffusivity
+const example: Args = [3, 921, 25, 0.83, 45576, 9.8e-6];
+
+// Unit inputs at 20 °C with the diffusivity of oxygen, so every scaling term is 1
+const unit: Args = [1, 1, 20, 1, 1, 2.5e-5];
+
+function withArg(args: Args, index: number, value: number): Args {
+  const copy: Args = [...args];
+  copy[index] = value;
+  return copy;
+}
+
+function expectRelative(actual: number, expected: number, tolerance = 1e-12): void {
+  expect(Math.abs(actual / expected - 1)).toBeLessThan(tolerance);
+}
+
+describe('turbulentLiquidMassTransferCoefficient', () => {
+  describe('published reference', () => {
+    it('reproduces the AP-42 worked example to the printed precision', () => {
+      // Half a unit in the last printed digit of 5.35e-3
+      expect(Math.abs(kL(...example) - 5.35e-3)).toBeLessThanOrEqual(5e-6);
+    });
+  });
+
+  describe('formula as coded', () => {
+    it('reduces to 8.22e-3 * 18 / 62.4 for unit inputs', () => {
+      expectRelative(kL(...unit), 0.002371153846153846);
+    });
+
+    it.each([
+      ['oxygen transfer rating', 0],
+      ['aerator power', 1],
+      ['oxygen correction factor', 3],
+    ])('is directly proportional to %s', (_name, index) => {
+      const scaled = withArg(example, index, example[index] * 2.5);
+
+      expectRelative(kL(...scaled), 2.5 * kL(...example));
+    });
+
+    it('is inversely proportional to turbulent area', () => {
+      const doubled = withArg(example, 4, example[4] * 2);
+
+      expectRelative(kL(...doubled), kL(...example) / 2);
+    });
+
+    it('scales with the square root of diffusivity', () => {
+      const quadrupled = withArg(example, 5, example[5] * 4);
+
+      expectRelative(kL(...quadrupled), 2 * kL(...example));
+    });
+  });
+
+  describe('temperature correction', () => {
+    it.each([
+      [21, 1.024],
+      [19, 1 / 1.024],
+      [25, 1.125899906842624],
+      [30, 1.024 ** 10],
+      [0, 1.024 ** -20],
+    ])('at %d °C applies the expected factor relative to 20 °C', (temp, factor) => {
+      expectRelative(kL(...withArg(unit, 2, temp)), factor * kL(...unit));
+    });
+
+    it('increases with water temperature', () => {
+      const results = [5, 15, 25, 35].map((t) => kL(...withArg(example, 2, t)));
+
+      for (let i = 1; i < results.length; i++) {
+        expect(results[i]).toBeGreaterThan(results[i - 1]);
+      }
+    });
+  });
+
+  describe('boundary inputs', () => {
+    it.each([
+      ['oxygen transfer rating', 0],
+      ['aerator power', 1],
+      ['oxygen correction factor', 3],
+      ['diffusivity', 5],
+    ])('returns zero when %s is zero', (_name, index) => {
+      expect(kL(...withArg(example, index, 0))).toBe(0);
+    });
+
+    // The function does no input validation; these record its current behavior
+    it('returns Infinity for zero turbulent area', () => {
+      expect(kL(...withArg(example, 4, 0))).toBe(Infinity);
+    });
+
+    it('returns NaN for negative diffusivity', () => {
+      expect(kL(...withArg(example, 5, -1e-6))).toBeNaN();
+    });
+
+    it.each([0, 1, 2, 3, 4, 5])('propagates NaN from argument %i', (index) => {
+      expect(kL(...withArg(example, index, NaN))).toBeNaN();
+    });
+  });
+});
+```

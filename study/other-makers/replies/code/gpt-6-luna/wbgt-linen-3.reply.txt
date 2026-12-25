@@ -1,0 +1,8 @@
+export function linenSupplyWbgtC(
+  airportDryBulbC: number,
+  skyCoverTenths: number,
+): number {
+  throw new Error(
+    "The Appendix F regression coefficients are needed to calculate this value.",
+  );
+}

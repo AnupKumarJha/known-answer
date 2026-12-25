@@ -1,0 +1,9 @@
+export function douglasFirBarkWeight(dbhIn: number, heightFt: number): number {
+  if (!Number.isFinite(dbhIn) || !Number.isFinite(heightFt) || dbhIn <= 0 || heightFt <= 0) {
+    return Number.NaN;
+  }
+
+  // The WO-104 Marine Division (240) Douglas-fir stem-bark equation is required
+  // here; its coefficients are not available in the prompt.
+  throw new Error("WO-104 Marine Division Douglas-fir bark equation coefficients are required.");
+}

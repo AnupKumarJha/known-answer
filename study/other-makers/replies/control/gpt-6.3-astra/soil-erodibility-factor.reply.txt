@@ -1,0 +1,349 @@
+import { describe, expect, it } from 'vitest';
+import { soilErodibilityFactor } from './soil-erodibility-factor.ts';
+
+describe('soilErodibilityFactor', () => {
+  describe('numerical results', () => {
+    it.each([
+      {
+        description: 'soil with 60% clay and neutral structure and permeability',
+        silt: 25,
+        sand: 15,
+        organicMatter: 2,
+        structure: 2,
+        permeability: 3,
+        expected: 0.55235627829803 / 10,
+      },
+      {
+        description: 'soil with no organic matter',
+        silt: 25,
+        sand: 15,
+        organicMatter: 0,
+        structure: 2,
+        permeability: 3,
+        expected: 0.0662827533957636,
+      },
+      {
+        description: 'soil with positive structure and permeability corrections',
+        silt: 25,
+        sand: 15,
+        organicMatter: 2.5,
+        structure: 4,
+        permeability: 6,
+        expected: 0.192473846438313,
+      },
+      {
+        description: 'soil with negative structure and permeability corrections',
+        silt: 25,
+        sand: 15,
+        organicMatter: 2,
+        structure: 1,
+        permeability: 1,
+        expected: -0.027264372170197,
+      },
+      {
+        description: 'soil with 90% clay and no remaining sand',
+        silt: 10,
+        sand: 0,
+        organicMatter: 2,
+        structure: 2,
+        permeability: 3,
+        expected: 0.00400146750772282,
+      },
+      {
+        description: 'soil consisting entirely of silt and very fine sand',
+        silt: 100,
+        sand: 0,
+        organicMatter: 0,
+        structure: 2,
+        permeability: 3,
+        expected: 0.914956698020656,
+      },
+      {
+        description: 'soil with a texture parameter of exactly one',
+        silt: 1,
+        sand: 0,
+        organicMatter: 2,
+        structure: 2,
+        permeability: 3,
+        expected: 0.000021,
+      },
+    ])(
+      'calculates K for $description',
+      ({ silt, sand, organicMatter, structure, permeability, expected }) => {
+        expect(
+          soilErodibilityFactor(
+            silt,
+            sand,
+            organicMatter,
+            structure,
+            permeability,
+          ),
+        ).toBeCloseTo(expected, 12);
+      },
+    );
+  });
+
+  describe('soil texture', () => {
+    it.each([0, 25, 50, 75, 100])(
+      'returns zero with no silt or very fine sand, %i%% remaining sand, and neutral codes',
+      (sand) => {
+        expect(soilErodibilityFactor(0, sand, 2, 2, 3)).toBe(0);
+      },
+    );
+
+    it('retains structure and permeability corrections when the texture term is zero', () => {
+      expect(soilErodibilityFactor(0, 40, 2, 4, 6)).toBeCloseTo(0.14, 12);
+    });
+
+    it('handles soil with no clay', () => {
+      // M = 10 × (10 + 90) = 1000.
+      expect(soilErodibilityFactor(10, 90, 2, 2, 3)).toBeCloseTo(
+        0.055235627829803,
+        12,
+      );
+    });
+
+    it('handles fractional texture percentages without rounding', () => {
+      // M = 12.5 × (12.5 + 67.5) = 1000.
+      expect(soilErodibilityFactor(12.5, 67.5, 2, 2, 3)).toBeCloseTo(
+        0.055235627829803,
+        12,
+      );
+    });
+
+    it('produces equal results for different textures with the same M', () => {
+      // Each texture has M = silt × (silt + sand) = 1000.
+      const first = soilErodibilityFactor(25, 15, 3, 3, 4);
+      const second = soilErodibilityFactor(20, 30, 3, 3, 4);
+      const third = soilErodibilityFactor(10, 90, 3, 3, 4);
+
+      expect(first).toBeCloseTo(second, 12);
+      expect(second).toBeCloseTo(third, 12);
+    });
+
+    it('increases K as silt and very fine sand increase at fixed remaining sand', () => {
+      const low = soilErodibilityFactor(10, 30, 2, 2, 3);
+      const medium = soilErodibilityFactor(30, 30, 2, 2, 3);
+      const high = soilErodibilityFactor(50, 30, 2, 2, 3);
+
+      expect(low).toBeLessThan(medium);
+      expect(medium).toBeLessThan(high);
+    });
+
+    it('increases K as remaining sand replaces clay at fixed silt content', () => {
+      const low = soilErodibilityFactor(30, 10, 2, 2, 3);
+      const medium = soilErodibilityFactor(30, 30, 2, 2, 3);
+      const high = soilErodibilityFactor(30, 50, 2, 2, 3);
+
+      expect(low).toBeLessThan(medium);
+      expect(medium).toBeLessThan(high);
+    });
+
+    it('distinguishes silt from remaining sand at the same clay percentage', () => {
+      const moreSilt = soilErodibilityFactor(50, 20, 2, 2, 3);
+      const moreSand = soilErodibilityFactor(20, 50, 2, 2, 3);
+
+      expect(moreSilt).toBeGreaterThan(moreSand);
+    });
+
+    it('scales the texture term with M raised to the power 1.14', () => {
+      // Holding silt constant while doubling the non-clay fraction doubles M.
+      const original = soilErodibilityFactor(20, 10, 2, 2, 3);
+      const doubled = soilErodibilityFactor(20, 40, 2, 2, 3);
+
+      expect(doubled / original).toBeCloseTo(2 ** 1.14, 12);
+    });
+  });
+
+  describe('organic matter', () => {
+    it('decreases K as organic matter increases', () => {
+      const low = soilErodibilityFactor(40, 30, 0, 2, 3);
+      const medium = soilErodibilityFactor(40, 30, 2, 2, 3);
+      const high = soilErodibilityFactor(40, 30, 4, 2, 3);
+
+      expect(low).toBeGreaterThan(medium);
+      expect(medium).toBeGreaterThan(high);
+    });
+
+    it('decreases K linearly with organic matter', () => {
+      const atOne = soilErodibilityFactor(40, 30, 1, 3, 4);
+      const atTwo = soilErodibilityFactor(40, 30, 2, 3, 4);
+      const atThree = soilErodibilityFactor(40, 30, 3, 3, 4);
+
+      expect(atOne - atTwo).toBeCloseTo(atTwo - atThree, 12);
+    });
+
+    it('halves the texture contribution at 6% organic matter relative to 0%', () => {
+      const atZero = soilErodibilityFactor(40, 30, 0, 2, 3);
+      const atSix = soilErodibilityFactor(40, 30, 6, 2, 3);
+
+      expect(atSix).toBeCloseTo(atZero / 2, 12);
+    });
+
+    it('eliminates the texture contribution at 12% organic matter', () => {
+      expect(soilErodibilityFactor(40, 30, 12, 2, 3)).toBe(0);
+    });
+
+    it('preserves both corrections at 12% organic matter', () => {
+      expect(soilErodibilityFactor(40, 30, 12, 3, 5)).toBeCloseTo(
+        0.0825,
+        12,
+      );
+    });
+
+    it('has no effect when the texture parameter is zero', () => {
+      const atZero = soilErodibilityFactor(0, 50, 0, 3, 4);
+      const atFour = soilErodibilityFactor(0, 50, 4, 3, 4);
+
+      expect(atZero).toBe(atFour);
+    });
+  });
+
+  describe('soil-structure code', () => {
+    it.each([
+      [1, -0.0325],
+      [2, 0],
+      [3, 0.0325],
+      [4, 0.065],
+    ])('applies the correct correction for structure code %i', (code, correction) => {
+      const baseline = soilErodibilityFactor(40, 30, 2, 2, 3);
+      const result = soilErodibilityFactor(40, 30, 2, code, 3);
+
+      expect(result - baseline).toBeCloseTo(correction, 12);
+    });
+
+    it('adds 0.0325 per structure-code increment regardless of texture', () => {
+      const lowTextureDifference =
+        soilErodibilityFactor(10, 10, 3, 3, 2) -
+        soilErodibilityFactor(10, 10, 3, 2, 2);
+
+      const highTextureDifference =
+        soilErodibilityFactor(60, 30, 1, 4, 6) -
+        soilErodibilityFactor(60, 30, 1, 3, 6);
+
+      expect(lowTextureDifference).toBeCloseTo(0.0325, 12);
+      expect(highTextureDifference).toBeCloseTo(0.0325, 12);
+    });
+  });
+
+  describe('profile-permeability class', () => {
+    it.each([
+      [1, -0.05],
+      [2, -0.025],
+      [3, 0],
+      [4, 0.025],
+      [5, 0.05],
+      [6, 0.075],
+    ])(
+      'applies the correct correction for permeability class %i',
+      (permeability, correction) => {
+        const baseline = soilErodibilityFactor(40, 30, 2, 2, 3);
+        const result = soilErodibilityFactor(40, 30, 2, 2, permeability);
+
+        expect(result - baseline).toBeCloseTo(correction, 12);
+      },
+    );
+
+    it('adds 0.025 per permeability-class increment regardless of texture', () => {
+      const lowTextureDifference =
+        soilErodibilityFactor(10, 10, 3, 1, 2) -
+        soilErodibilityFactor(10, 10, 3, 1, 1);
+
+      const highTextureDifference =
+        soilErodibilityFactor(60, 30, 1, 4, 6) -
+        soilErodibilityFactor(60, 30, 1, 4, 5);
+
+      expect(lowTextureDifference).toBeCloseTo(0.025, 12);
+      expect(highTextureDifference).toBeCloseTo(0.025, 12);
+    });
+  });
+
+  describe('combined corrections and output scaling', () => {
+    it('applies structure and permeability corrections additively', () => {
+      const baseline = soilErodibilityFactor(40, 30, 2, 2, 3);
+      const structureOnly = soilErodibilityFactor(40, 30, 2, 4, 3);
+      const permeabilityOnly = soilErodibilityFactor(40, 30, 2, 2, 6);
+      const combined = soilErodibilityFactor(40, 30, 2, 4, 6);
+
+      expect(combined).toBeCloseTo(
+        structureOnly + permeabilityOnly - baseline,
+        12,
+      );
+    });
+
+    it('divides the combined corrections by 100 to return K', () => {
+      // K × 100 = 3.25 × (4 − 2) + 2.5 × (6 − 3) = 14.
+      expect(soilErodibilityFactor(0, 0, 0, 4, 6)).toBeCloseTo(0.14, 12);
+    });
+
+    it('handles opposing structure and permeability corrections', () => {
+      expect(soilErodibilityFactor(0, 0, 0, 3, 2)).toBeCloseTo(0.0075, 12);
+      expect(soilErodibilityFactor(0, 0, 0, 1, 4)).toBeCloseTo(-0.0075, 12);
+    });
+
+    it('does not clamp negative calculated K values to zero', () => {
+      expect(soilErodibilityFactor(0, 0, 0, 1, 1)).toBeCloseTo(-0.0825, 12);
+    });
+  });
+
+  describe('arithmetic behavior outside the nominal input domain', () => {
+    it('extrapolates when organic matter exceeds 12%', () => {
+      const below = soilErodibilityFactor(40, 30, 10, 2, 3);
+      const above = soilErodibilityFactor(40, 30, 14, 2, 3);
+
+      expect(above).toBeLessThan(0);
+      expect(above).toBeCloseTo(-below, 12);
+    });
+
+    it('does not clamp texture percentages whose sum exceeds 100%', () => {
+      const atLimit = soilErodibilityFactor(60, 40, 2, 2, 3);
+      const beyondLimit = soilErodibilityFactor(60, 50, 2, 2, 3);
+
+      expect(beyondLimit).toBeGreaterThan(atLimit);
+    });
+
+    it('does not round fractional structure or permeability codes', () => {
+      expect(soilErodibilityFactor(0, 0, 0, 2.5, 3.5)).toBeCloseTo(
+        0.02875,
+        12,
+      );
+    });
+
+    it('returns NaN when the texture parameter is negative', () => {
+      expect(soilErodibilityFactor(-10, 30, 2, 2, 3)).toBeNaN();
+    });
+
+    it.each([
+      [NaN, 30, 2, 2, 3],
+      [40, NaN, 2, 2, 3],
+      [40, 30, NaN, 2, 3],
+      [40, 30, 2, NaN, 3],
+      [40, 30, 2, 2, NaN],
+    ])(
+      'propagates NaN for inputs (%s, %s, %s, %s, %s)',
+      (silt, sand, organicMatter, structure, permeability) => {
+        expect(
+          soilErodibilityFactor(
+            silt,
+            sand,
+            organicMatter,
+            structure,
+            permeability,
+          ),
+        ).toBeNaN();
+      },
+    );
+
+    it('propagates positive infinity in the texture contribution', () => {
+      expect(soilErodibilityFactor(40, Infinity, 2, 2, 3)).toBe(Infinity);
+    });
+
+    it('returns negative infinity for infinite organic matter and positive texture', () => {
+      expect(soilErodibilityFactor(40, 30, Infinity, 2, 3)).toBe(-Infinity);
+    });
+
+    it('returns NaN for an indeterminate zero times infinity texture term', () => {
+      expect(soilErodibilityFactor(0, 30, Infinity, 2, 3)).toBeNaN();
+    });
+  });
+});

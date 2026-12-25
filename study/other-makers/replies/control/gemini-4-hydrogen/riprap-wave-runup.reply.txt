@@ -1,0 +1,119 @@
+import { describe, expect, it } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+describe('riprapWaveRunupM', () => {
+  describe('reference calculations', () => {
+    it('computes wave runup for typical riprap embankment conditions', () => {
+      // H = 1.5 m, T = 5 s, 1V:2H slope (cotSlope = 2)
+      expect(riprapWaveRunupM(1.5, 5, 2)).toBeCloseTo(1.81457505, 7);
+
+      // H = 2.0 m, T = 8 s, 1V:3H slope (cotSlope = 3)
+      expect(riprapWaveRunupM(2.0, 8, 3)).toBeCloseTo(2.3242182, 7);
+    });
+
+    it('matches the exact USACE TP 81-5 best-fit equation when wave steepness equals 1', () => {
+      const waveHeightM = 9.8 / (2 * Math.PI);
+      const wavePeriodS = 1;
+      const cotSlope = 1;
+
+      const expected = (waveHeightM * 0.956) / (0.398 + 1);
+      expect(riprapWaveRunupM(waveHeightM, wavePeriodS, cotSlope)).toBeCloseTo(expected, 12);
+    });
+  });
+
+  describe('boundary and limiting cases', () => {
+    it('returns 0 when wave height is 0 for positive wave period and non-negative slope cotangent', () => {
+      expect(riprapWaveRunupM(0, 5, 2)).toBe(0);
+      expect(riprapWaveRunupM(0, 5, 0)).toBe(0);
+    });
+
+    it('reduces to (waveHeightM * 0.956) / 0.398 for a vertical face (cotSlope = 0)', () => {
+      const expected = (1.2 * 0.956) / 0.398;
+      expect(riprapWaveRunupM(1.2, 6, 0)).toBeCloseTo(expected, 12);
+      expect(riprapWaveRunupM(1.2, 12, 0)).toBeCloseTo(expected, 12);
+    });
+
+    it('approaches the zero-steepness limit as wave period becomes very large', () => {
+      const waveHeightM = 1.5;
+      const zeroSteepnessLimit = (waveHeightM * 0.956) / 0.398;
+      expect(riprapWaveRunupM(waveHeightM, 1e6, 2)).toBeCloseTo(zeroSteepnessLimit, 5);
+    });
+
+    it('approaches 0 as the embankment slope becomes very flat (large cotSlope)', () => {
+      const runup = riprapWaveRunupM(1.5, 5, 1e6);
+      expect(runup).toBeGreaterThan(0);
+      expect(runup).toBeLessThan(1e-5);
+    });
+  });
+
+  describe('physical monotonicity and scaling invariants', () => {
+    it('increases monotonically with wave height', () => {
+      const r1 = riprapWaveRunupM(0.5, 6, 2);
+      const r2 = riprapWaveRunupM(1.5, 6, 2);
+      const r3 = riprapWaveRunupM(3.0, 6, 2);
+
+      expect(r2).toBeGreaterThan(r1);
+      expect(r3).toBeGreaterThan(r2);
+    });
+
+    it('increases monotonically with wave period for positive slope cotangent', () => {
+      const r1 = riprapWaveRunupM(1.5, 3, 2);
+      const r2 = riprapWaveRunupM(1.5, 6, 2);
+      const r3 = riprapWaveRunupM(1.5, 12, 2);
+
+      expect(r2).toBeGreaterThan(r1);
+      expect(r3).toBeGreaterThan(r2);
+    });
+
+    it('decreases monotonically as slope becomes flatter (larger cotSlope)', () => {
+      const rSteep = riprapWaveRunupM(1.5, 6, 1.5);
+      const rMedium = riprapWaveRunupM(1.5, 6, 2.5);
+      const rFlat = riprapWaveRunupM(1.5, 6, 4.0);
+
+      expect(rSteep).toBeGreaterThan(rMedium);
+      expect(rMedium).toBeGreaterThan(rFlat);
+    });
+
+    it('scales linearly with wave height when wave period scales by sqrt(scale) (constant steepness)', () => {
+      const baseH = 1.2;
+      const baseT = 5.0;
+      const cotSlope = 2.5;
+      const scale = 2.25;
+
+      const baseRunup = riprapWaveRunupM(baseH, baseT, cotSlope);
+      const scaledRunup = riprapWaveRunupM(baseH * scale, baseT * Math.sqrt(scale), cotSlope);
+
+      expect(scaledRunup).toBeCloseTo(baseRunup * scale, 12);
+    });
+  });
+
+  describe('degenerate and IEEE-754 edge cases', () => {
+    it('treats negative wavePeriodS identically to positive wavePeriodS because period is squared', () => {
+      expect(riprapWaveRunupM(1.5, -5, 2)).toBe(riprapWaveRunupM(1.5, 5, 2));
+    });
+
+    it('handles zero wave period according to IEEE-754 division behavior', () => {
+      expect(riprapWaveRunupM(1.5, 0, 2)).toBe(0);
+      expect(riprapWaveRunupM(0, 0, 2)).toBeNaN();
+      expect(riprapWaveRunupM(1.5, 0, 0)).toBeNaN();
+    });
+
+    it('returns NaN for negative wave height', () => {
+      expect(riprapWaveRunupM(-1.0, 5, 2)).toBeNaN();
+    });
+
+    it('propagates NaN from any parameter', () => {
+      expect(riprapWaveRunupM(Number.NaN, 5, 2)).toBeNaN();
+      expect(riprapWaveRunupM(1.5, Number.NaN, 2)).toBeNaN();
+      expect(riprapWaveRunupM(1.5, 5, Number.NaN)).toBeNaN();
+    });
+
+    it('handles infinite inputs consistently', () => {
+      expect(riprapWaveRunupM(1.5, Number.POSITIVE_INFINITY, 2)).toBeCloseTo((1.5 * 0.956) / 0.398, 12);
+      expect(riprapWaveRunupM(1.5, 5, Number.POSITIVE_INFINITY)).toBe(0);
+      expect(riprapWaveRunupM(0, 5, Number.POSITIVE_INFINITY)).toBeNaN();
+      expect(riprapWaveRunupM(Number.POSITIVE_INFINITY, 5, 2)).toBeNaN();
+      expect(riprapWaveRunupM(Number.POSITIVE_INFINITY, 5, 0)).toBeNaN();
+    });
+  });
+});

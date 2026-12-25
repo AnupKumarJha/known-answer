@@ -1,0 +1,5 @@
+// Please provide Appendix F of NIOSH Publication 75-161 so the exact
+// regression coefficients can be verified before implementing this function.
+export function linenSupplyWbgtC(airportDryBulbC: number, skyCoverTenths: number): number {
+  throw new Error("The published WBGT regression coefficients are unavailable.");
+}

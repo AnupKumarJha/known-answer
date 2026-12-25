@@ -22,7 +22,9 @@ Then **open the source** and copy the number exactly as it is printed, with its 
 - Never write a number from memory and call it a source. You can recall a wrong digit, or a value that was never printed.
 - If you cannot open the source, say so in your answer and leave the check out. Do not put an address you have not opened.
 - Do not run the code and paste its output as the expected value. That compares the code with itself.
-- If the code disagrees with the source, do not change the expected value and do not widen the tolerance. Find out why. If the
+- Compare the code with the number before you write any other test. Tests written from wrong code hold its mistakes in place.
+- If the code disagrees with the source, let the check fail and say so. Do not skip it, do not mark it as expected to fail, do not
+  change the expected value and do not widen the tolerance. Find out why. If the
   source is at fault, keep the check, state the reason in `knownDifference` and write the answer your code gives beside it as
   `codeGives`. The reason then covers that one answer: if the code moves away from it, the check fails.
 

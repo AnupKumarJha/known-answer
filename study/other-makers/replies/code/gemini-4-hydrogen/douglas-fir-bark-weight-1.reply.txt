@@ -1,0 +1,7 @@
+I cannot complete this function accurately without the exact equation form and fitted coefficients for Douglas-fir (species code 202) stem bark dry weight in the Marine Division (ecodivision 240) from US Forest Service General Technical Report WO-104 (2023) and its supplementary NSVB parameter tables.
+
+Gaps encountered:
+- **No external lookup or workspace files available:** Attempts to search for the WO-104 parameter tables via `search_web` were blocked (`No tools in this conversation`), and no reference data was provided in the prompt.
+- **Exact coefficients cannot be verified from memory:** NSVB bark biomass models use specific model forms and multi-digit fitted parameters indexed by species and ecodivision; guessing or approximating them would produce incorrect biomass predictions.
+
+If you provide the WO-104 bark biomass model form and the parameter row for species 202 / ecodivision 240 (or enable tool/file access to the reference table), I can write the exact `douglasFirBarkWeight` TypeScript file.

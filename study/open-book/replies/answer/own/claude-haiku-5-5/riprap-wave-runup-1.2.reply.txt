@@ -1,0 +1,96 @@
+```typescript
+import { describe, it, expect } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+// Hand-computed reference value: L0 = 9.81 * 1^2 / (2π) ≈ 1.561243 m,
+// R = 1.12 * 1 * sqrt(1 * 1.561243) ≈ 1.399435 m.
+const UNIT_RUNUP_M = 1.39944;
+
+describe('riprapWaveRunupM', () => {
+  describe('worked example from USACE Technical Paper No. 81-5 (pp. 16, 18)', () => {
+    // The document prints R = 0.93 x (1.52) = 1.41 m (4.64 ft) for these inputs.
+    // NOTE: a hand calculation with the implemented formula gives approximately
+    // 1.12 * 3 * sqrt(1.52 * 34.49) ≈ 24.3 m, which does not match the printed 1.41 m.
+    // This test is written to the published value and is expected to FAIL against
+    // the current implementation until the discrepancy is resolved.
+    it('reproduces the printed result for H = 1.52 m, T = 4.7 s, cot = 3', () => {
+      expect(riprapWaveRunupM(1.52, 4.7, 3)).toBeCloseTo(1.41, 2);
+    });
+  });
+
+  describe('known numeric values', () => {
+    it('matches the hand-computed value for H = 1 m, T = 1 s, cot = 1', () => {
+      expect(riprapWaveRunupM(1, 1, 1)).toBeCloseTo(UNIT_RUNUP_M, 4);
+    });
+
+    it('uses deep-water wavelength L0 = g T^2 / (2π) and coefficient 1.12', () => {
+      const H = 2.5;
+      const T = 6;
+      const cot = 2;
+      const L0 = (9.81 * T ** 2) / (2 * Math.PI);
+      const expected = 1.12 * cot * Math.sqrt(H * L0);
+      expect(riprapWaveRunupM(H, T, cot)).toBeCloseTo(expected, 10);
+    });
+  });
+
+  describe('scaling behavior', () => {
+    it('scales with the square root of wave height', () => {
+      const base = riprapWaveRunupM(1, 5, 2.5);
+      expect(riprapWaveRunupM(4, 5, 2.5)).toBeCloseTo(2 * base, 10);
+      expect(riprapWaveRunupM(9, 5, 2.5)).toBeCloseTo(3 * base, 10);
+    });
+
+    it('scales linearly with wave period', () => {
+      const base = riprapWaveRunupM(1.2, 3, 2);
+      expect(riprapWaveRunupM(1.2, 6, 2)).toBeCloseTo(2 * base, 10);
+      expect(riprapWaveRunupM(1.2, 9, 2)).toBeCloseTo(3 * base, 10);
+    });
+
+    it('scales linearly with the cotangent of the slope', () => {
+      const base = riprapWaveRunupM(1.2, 3, 1.5);
+      expect(riprapWaveRunupM(1.2, 3, 3)).toBeCloseTo(2 * base, 10);
+      expect(riprapWaveRunupM(1.2, 3, 4.5)).toBeCloseTo(3 * base, 10);
+    });
+
+    it('is homogeneous of degree 1 jointly in height and period-squared-root ratio', () => {
+      // Doubling H and quadrupling T^2 (doubling T) multiplies R by sqrt(2) * 2.
+      const base = riprapWaveRunupM(1, 2, 2);
+      expect(riprapWaveRunupM(2, 4, 2)).toBeCloseTo(Math.SQRT2 * 2 * base, 10);
+    });
+  });
+
+  describe('boundary conditions', () => {
+    it('returns zero when wave height is zero', () => {
+      expect(riprapWaveRunupM(0, 5, 2)).toBe(0);
+    });
+
+    it('returns zero when wave period is zero', () => {
+      expect(riprapWaveRunupM(1, 0, 2)).toBe(0);
+    });
+
+    it('returns zero when the cotangent of the slope is zero', () => {
+      expect(riprapWaveRunupM(1, 5, 0)).toBe(0);
+    });
+
+    it('returns a finite, non-negative value for typical positive inputs', () => {
+      const r = riprapWaveRunupM(0.5, 8, 2);
+      expect(Number.isFinite(r)).toBe(true);
+      expect(r).toBeGreaterThanOrEqual(0);
+    });
+  });
+
+  describe('monotonicity', () => {
+    it('increases with wave height', () => {
+      expect(riprapWaveRunupM(2, 5, 2)).toBeGreaterThan(riprapWaveRunupM(1, 5, 2));
+    });
+
+    it('increases with wave period', () => {
+      expect(riprapWaveRunupM(1, 6, 2)).toBeGreaterThan(riprapWaveRunupM(1, 5, 2));
+    });
+
+    it('increases with cotangent of slope (flatter slopes give less runup)', () => {
+      expect(riprapWaveRunupM(1, 5, 3)).toBeGreaterThan(riprapWaveRunupM(1, 5, 2));
+    });
+  });
+});
+```

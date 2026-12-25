@@ -1,0 +1,138 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { turbulentLiquidMassTransferCoefficient as kL } from './aerated-liquid-mass-transfer.ts';
+
+// Note: the implementation uses 7.11e-13 as the leading constant, while the AP-42
+// equation quoted in the doc comment uses 8.22e-9. The active tests below pin the
+// implemented constant. The AP-42 value is covered by a skipped test at the end.
+
+const OXYGEN_DIFFUSIVITY_CM2_PER_S = 2.4e-5;
+
+/** Asserts that `actual` matches `expected` to within a relative tolerance of about 1e-10. */
+function expectRelativelyClose(actual: number, expected: number) {
+  if (expected === 0) {
+    expect(actual).toBe(0);
+    return;
+  }
+  expect(actual / expected).toBeCloseTo(1, 10);
+}
+
+describe('turbulentLiquidMassTransferCoefficient', () => {
+  describe('reference values', () => {
+    it('computes the expected value at a hand-checked operating point', () => {
+      // O = 2, P = 10, T = 20, Ot = 1, A = 1000, D = O2 diffusivity (ratio 1)
+      // k = 7.11e-13 * 1e6 * 2 * 10 * 1 * 1 * 18 / 1000 = 2.5596e-7
+      expectRelativelyClose(kL(2, 10, 20, 1, 1000, OXYGEN_DIFFUSIVITY_CM2_PER_S), 2.5596e-7);
+    });
+
+    it('computes the expected value when the diffusivity ratio is 0.25', () => {
+      // sqrt(0.25) = 0.5, so the result is half the reference value
+      expectRelativelyClose(kL(2, 10, 20, 1, 1000, 0.6e-5), 1.2798e-7);
+    });
+
+    it('returns a finite number for typical field values', () => {
+      const result = kL(1.8, 50, 25, 0.8, 2500, 2.1e-5);
+      expect(typeof result).toBe('number');
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+  });
+
+  describe('temperature dependence', () => {
+    it('scales by 1.024^(T - 20) relative to 20 °C', () => {
+      const base = kL(2, 10, 20, 1, 1000, OXYGEN_DIFFUSIVITY_CM2_PER_S);
+      const at30 = kL(2, 10, 30, 1, 1000, OXYGEN_DIFFUSIVITY_CM2_PER_S);
+      const at0 = kL(2, 10, 0, 1, 1000, OXYGEN_DIFFUSIVITY_CM2_PER_S);
+
+      expect(at30 / base).toBeCloseTo(1.024 ** 10, 10);
+      expect(at0 / base).toBeCloseTo(1.024 ** -20, 10);
+    });
+
+    it('is unchanged at exactly 20 °C compared with the reference value', () => {
+      expectRelativelyClose(kL(2, 10, 20, 1, 1000, OXYGEN_DIFFUSIVITY_CM2_PER_S), 2.5596e-7);
+    });
+
+    it('increases monotonically with temperature', () => {
+      const temps = [0, 5, 10, 15, 20, 25, 30, 35];
+      const values = temps.map((t) => kL(2, 10, t, 1, 1000, OXYGEN_DIFFUSIVITY_CM2_PER_S));
+      for (let i = 1; i < values.length; i++) {
+        expect(values[i]).toBeGreaterThan(values[i - 1]);
+      }
+    });
+  });
+
+  describe('linear proportionality', () => {
+    const base = kL(2, 10, 20, 1, 1000, OXYGEN_DIFFUSIVITY_CM2_PER_S);
+
+    it('is proportional to the oxygen transfer rating', () => {
+      expectRelativelyClose(kL(4, 10, 20, 1, 1000, OXYGEN_DIFFUSIVITY_CM2_PER_S), base * 2);
+    });
+
+    it('is proportional to aerator power', () => {
+      expectRelativelyClose(kL(2, 30, 20, 1, 1000, OXYGEN_DIFFUSIVITY_CM2_PER_S), base * 3);
+    });
+
+    it('is proportional to the oxygen correction factor', () => {
+      expectRelativelyClose(kL(2, 10, 20, 0.5, 1000, OXYGEN_DIFFUSIVITY_CM2_PER_S), base * 0.5);
+    });
+
+    it('is inversely proportional to turbulent area', () => {
+      expectRelativelyClose(kL(2, 10, 20, 1, 2000, OXYGEN_DIFFUSIVITY_CM2_PER_S), base / 2);
+      expectRelativelyClose(kL(2, 10, 20, 1, 500, OXYGEN_DIFFUSIVITY_CM2_PER_S), base * 2);
+    });
+  });
+
+  describe('diffusivity dependence', () => {
+    it('scales with the square root of the diffusivity ratio', () => {
+      const base = kL(2, 10, 20, 1, 1000, OXYGEN_DIFFUSIVITY_CM2_PER_S);
+      expectRelativelyClose(kL(2, 10, 20, 1, 1000, OXYGEN_DIFFUSIVITY_CM2_PER_S * 4), base * 2);
+      expectRelativelyClose(kL(2, 10, 20, 1, 1000, OXYGEN_DIFFUSIVITY_CM2_PER_S / 9), base / 3);
+    });
+
+    it('returns zero when the constituent diffusivity is zero', () => {
+      expect(kL(2, 10, 20, 1, 1000, 0)).toBe(0);
+    });
+  });
+
+  describe('zero inputs', () => {
+    it('returns zero when the oxygen transfer rating is zero', () => {
+      expect(kL(0, 10, 20, 1, 1000, OXYGEN_DIFFUSIVITY_CM2_PER_S)).toBe(0);
+    });
+
+    it('returns zero when aerator power is zero', () => {
+      expect(kL(2, 0, 20, 1, 1000, OXYGEN_DIFFUSIVITY_CM2_PER_S)).toBe(0);
+    });
+
+    it('returns zero when the oxygen correction factor is zero', () => {
+      expect(kL(2, 10, 20, 0, 1000, OXYGEN_DIFFUSIVITY_CM2_PER_S)).toBe(0);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns Infinity when turbulent area is zero', () => {
+      expect(kL(2, 10, 20, 1, 0, OXYGEN_DIFFUSIVITY_CM2_PER_S)).toBe(Infinity);
+    });
+
+    it('returns a finite value for very small but nonzero area', () => {
+      const result = kL(2, 10, 20, 1, 1e-6, OXYGEN_DIFFUSIVITY_CM2_PER_S);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+
+    it('propagates NaN from any NaN input', () => {
+      expect(Number.isNaN(kL(NaN, 10, 20, 1, 1000, OXYGEN_DIFFUSIVITY_CM2_PER_S))).toBe(true);
+      expect(Number.isNaN(kL(2, 10, NaN, 1, 1000, OXYGEN_DIFFUSIVITY_CM2_PER_S))).toBe(true);
+      expect(Number.isNaN(kL(2, 10, 20, 1, 1000, NaN))).toBe(true);
+    });
+  });
+
+  // Skipped: documents the AP-42 constant (8.22e-9) from the doc comment. The implementation
+  // uses 7.11e-13, so this test is expected to fail until the discrepancy is resolved.
+  describe.skip('AP-42 equation as printed in the source document', () => {
+    it('matches k_L = 8.22e-9 * J * POWR * 1.024^(T-20) * Ot * 1e6 * MW / A * sqrt(D / D_O2)', () => {
+      // 8.22e-9 * 2 * 10 * 1e6 * 18 / 1000 = 2.9592e-3
+      expectRelativelyClose(kL(2, 10, 20, 1, 1000, OXYGEN_DIFFUSIVITY_CM2_PER_S), 2.9592e-3);
+    });
+  });
+});
+```

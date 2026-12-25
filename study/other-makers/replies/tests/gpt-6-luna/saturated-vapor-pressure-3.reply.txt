@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest';
+import { saturatedVaporPressure } from './saturated-vapor-pressure.ts';
+
+describe('saturatedVaporPressure', () => {
+  it('returns the expected pressure at the freezing point', () => {
+    expect(saturatedVaporPressure(32)).toBeCloseTo(6.108, 10);
+  });
+
+  it('converts Fahrenheit to Celsius before calculating pressure', () => {
+    // 68°F is 20°C; the equation yields approximately 23.369 mbar.
+    expect(saturatedVaporPressure(68)).toBeCloseTo(23.369, 2);
+  });
+
+  it.each([
+    [-40, 0.189],
+    [50, 12.27],
+    [86, 57.82],
+    [104, 101.32],
+  ])('returns the expected pressure at %i°F', (temperatureF, expectedMbar) => {
+    expect(saturatedVaporPressure(temperatureF)).toBeCloseTo(expectedMbar, 1);
+  });
+
+  it('returns a finite positive value for ordinary temperatures', () => {
+    for (const temperatureF of [-40, 0, 32, 68, 100, 120]) {
+      const pressure = saturatedVaporPressure(temperatureF);
+
+      expect(Number.isFinite(pressure)).toBe(true);
+      expect(pressure).toBeGreaterThan(0);
+    }
+  });
+
+  it('increases as air temperature increases over a normal range', () => {
+    const temperaturesF = [-20, 0, 32, 68, 100, 120];
+    const pressures = temperaturesF.map(saturatedVaporPressure);
+
+    for (let index = 1; index < pressures.length; index += 1) {
+      expect(pressures[index]).toBeGreaterThan(pressures[index - 1]);
+    }
+  });
+
+  it('matches the equation for a non-round Fahrenheit temperature', () => {
+    const temperatureF = 73.4;
+    const temperatureC = (temperatureF - 32) * (5 / 9);
+    const expected = 6.108 * Math.exp((17.27 * temperatureC) / (temperatureC + 237.3));
+
+    expect(saturatedVaporPressure(temperatureF)).toBeCloseTo(expected, 12);
+  });
+});

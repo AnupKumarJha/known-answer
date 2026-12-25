@@ -1,0 +1,93 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient as kG } from './aerated-gas-mass-transfer';
+
+// NOTE: the absolute-value tests are expected to FAIL against the current code.
+// In AP-42 Section 4.3, MW_a is the molecular weight of air (about 29 g/gmol),
+// but the function sets airMolecularWeight = 1, so its results are about 29 times
+// too low. Fix the constant in the source rather than changing these expectations.
+// The scaling and zero-input tests do not depend on this constant.
+
+type Args = Parameters<typeof kG>;
+
+// Order: Re, power number, Sc_G, Fr, D_a (cm2/s), impeller diameter (cm)
+const base: Args = [3.1e6, 2.8e-4, 1.71, 990, 0.088, 61];
+
+const withArg = (index: number, value: number): Args => {
+  const args: Args = [...base];
+  args[index] = value;
+  return args;
+};
+
+/** The AP-42 equation, with MW_a = 29 g/gmol. */
+const ap42 = (...[re, p, sc, fr, da, d]: Args): number =>
+  (1.35e-7 * re ** 1.42 * p ** 0.4 * sc ** 0.5 * fr ** -0.21 * da * 29) / d;
+
+/** Relative comparison, allowing for MW_a being taken as 29 or 28.97. */
+const expectRelativelyClose = (actual: number, expected: number): void => {
+  expect(Math.abs(actual / expected - 1)).toBeLessThan(0.002);
+};
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('absolute value', () => {
+    it('gives about 0.109 m/s for a representative aerated impoundment', () => {
+      expect(kG(...base)).toBeCloseTo(0.1086, 3);
+    });
+
+    it.each<Args>([
+      base,
+      [1e5, 1e-4, 1, 1, 0.1, 30],
+      [5e5, 5e-4, 0.9, 50, 0.25, 45],
+      [1e7, 3e-3, 2.5, 1500, 0.05, 120],
+    ])('matches the AP-42 equation for Re=%s, P=%s, Sc=%s, Fr=%s, Da=%s, d=%s', (...args) => {
+      expectRelativelyClose(kG(...args), ap42(...args));
+    });
+  });
+
+  describe('dependence on each argument', () => {
+    it.each([
+      { name: 'Reynolds number', index: 0, exponent: 1.42 },
+      { name: 'power number', index: 1, exponent: 0.4 },
+      { name: 'gas Schmidt number', index: 2, exponent: 0.5 },
+      { name: 'Froude number', index: 3, exponent: -0.21 },
+      { name: 'diffusivity in air', index: 4, exponent: 1 },
+      { name: 'impeller diameter', index: 5, exponent: -1 },
+    ])('scales with $name to the power $exponent', ({ index, exponent }) => {
+      for (const factor of [0.1, 0.5, 2, 10]) {
+        const ratio = kG(...withArg(index, base[index] * factor)) / kG(...base);
+
+        expect(ratio / factor ** exponent).toBeCloseTo(1, 10);
+      }
+    });
+  });
+
+  describe('boundary inputs', () => {
+    it.each([
+      { name: 'Reynolds number', index: 0 },
+      { name: 'power number', index: 1 },
+      { name: 'gas Schmidt number', index: 2 },
+      { name: 'diffusivity in air', index: 4 },
+    ])('returns zero when the $name is zero', ({ index }) => {
+      expect(kG(...withArg(index, 0))).toBe(0);
+    });
+
+    it.each([
+      { name: 'Froude number', index: 3 },
+      { name: 'impeller diameter', index: 5 },
+    ])('returns Infinity when the $name is zero', ({ index }) => {
+      expect(kG(...withArg(index, 0))).toBe(Infinity);
+    });
+
+    it('returns a finite positive number for typical inputs', () => {
+      const result = kG(...base);
+
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+
+    it('propagates NaN', () => {
+      expect(kG(...withArg(0, Number.NaN))).toBeNaN();
+    });
+  });
+});
+```

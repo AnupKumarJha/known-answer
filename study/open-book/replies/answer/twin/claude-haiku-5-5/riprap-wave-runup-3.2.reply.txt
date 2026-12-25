@@ -1,0 +1,103 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+// Independent reference of the same general runup equation, used to cross-check
+// the implementation over a grid of inputs.
+function referenceRunupM(waveHeightM: number, wavePeriodS: number, cotSlope: number): number {
+  const deepwaterLengthM = (30 * wavePeriodS * wavePeriodS) / (2 * Math.PI);
+  const steepness = Math.sqrt(waveHeightM / deepwaterLengthM);
+  return (0.956 * waveHeightM) / (0.398 + steepness * cotSlope);
+}
+
+describe('riprapWaveRunupM', () => {
+  describe('documented worked example (TP 81-5, pp. 16/18, PDF 20/22)', () => {
+    // NOTE: The paper prints R = 0.93 x 1.52 = 1.41 m (4.64 ft) for these inputs.
+    // Evaluating the equation as implemented gives:
+    //   L0 = 30 * 4.7^2 / (2*pi) ~= 105.48 m
+    //   sqrt(H/L0) = sqrt(1.52 / 105.48) ~= 0.12006
+    //   R = 0.956 * 1.52 / (0.398 + 0.12006 * 3) ~= 1.917 m
+    // This does not match the printed 1.41 m. The test below asserts the printed
+    // value, so it is expected to fail until the discrepancy is resolved (check
+    // the coefficients and the deep-water wavelength definition against the source).
+    it('matches the printed result of 1.41 m', () => {
+      expect(riprapWaveRunupM(1.52, 4.7, 3)).toBeCloseTo(1.41, 2);
+    });
+  });
+
+  describe('exact values', () => {
+    it('reduces to 0.956 * H / 0.398 when cotSlope is 0', () => {
+      expect(riprapWaveRunupM(1, 5, 0)).toBeCloseTo(0.956 / 0.398, 10);
+      expect(riprapWaveRunupM(2.5, 8, 0)).toBeCloseTo((0.956 * 2.5) / 0.398, 10);
+    });
+
+    it('agrees with the reference equation for a grid of inputs', () => {
+      const heights = [0.1, 0.5, 1, 1.52, 2.5, 4, 8];
+      const periods = [2, 4.7, 6, 9, 12, 16];
+      const cots = [0, 0.5, 1, 1.5, 2, 3, 4, 6];
+
+      for (const h of heights) {
+        for (const t of periods) {
+          for (const m of cots) {
+            expect(riprapWaveRunupM(h, t, m)).toBeCloseTo(referenceRunupM(h, t, m), 12);
+          }
+        }
+      }
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns 0 for zero wave height', () => {
+      expect(riprapWaveRunupM(0, 5, 2)).toBe(0);
+    });
+
+    it('returns a finite, positive value for typical inputs', () => {
+      const r = riprapWaveRunupM(1.5, 6, 2.5);
+      expect(Number.isFinite(r)).toBe(true);
+      expect(r).toBeGreaterThan(0);
+    });
+
+    it('approaches 0.956 * H / 0.398 for very long periods (small wave steepness)', () => {
+      const h = 1;
+      const r = riprapWaveRunupM(h, 1e6, 3);
+      expect(r).toBeCloseTo((0.956 * h) / 0.398, 3);
+    });
+  });
+
+  describe('monotonicity and scaling', () => {
+    it('increases with wave height', () => {
+      const r1 = riprapWaveRunupM(1, 5, 2);
+      const r2 = riprapWaveRunupM(1.5, 5, 2);
+      const r3 = riprapWaveRunupM(3, 5, 2);
+      expect(r2).toBeGreaterThan(r1);
+      expect(r3).toBeGreaterThan(r2);
+    });
+
+    it('increases with wave period (longer waves run up higher)', () => {
+      const r1 = riprapWaveRunupM(1.5, 3, 2);
+      const r2 = riprapWaveRunupM(1.5, 6, 2);
+      const r3 = riprapWaveRunupM(1.5, 12, 2);
+      expect(r2).toBeGreaterThan(r1);
+      expect(r3).toBeGreaterThan(r2);
+    });
+
+    it('decreases as cotSlope increases (steeper slopes run up higher)', () => {
+      const r1 = riprapWaveRunupM(1.5, 5, 1);
+      const r2 = riprapWaveRunupM(1.5, 5, 2);
+      const r3 = riprapWaveRunupM(1.5, 5, 4);
+      expect(r1).toBeGreaterThan(r2);
+      expect(r2).toBeGreaterThan(r3);
+    });
+
+    it('is bounded above by 0.956 * H / 0.398 for any non-negative cotSlope and positive period', () => {
+      const h = 2;
+      const upper = (0.956 * h) / 0.398;
+      for (const t of [2, 5, 10, 20]) {
+        for (const m of [0, 1, 2, 5, 10]) {
+          expect(riprapWaveRunupM(h, t, m)).toBeLessThanOrEqual(upper + 1e-12);
+        }
+      }
+    });
+  });
+});
+```

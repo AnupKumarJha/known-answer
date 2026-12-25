@@ -1,0 +1,90 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+// Reference: US EPA AP-42, Fifth Edition, Volume I, Section 4.3, page 4.3-9
+//   k_g (m/s) = 1.35e-7 Re^1.42 P^0.4 Sc_G^0.5 Fr^-0.21 (Da MW_a / d)
+//
+// NOTE: the implementation currently raises Re to the power 1.19, while the
+// document prints 1.42. These tests follow the document, so those that depend
+// on the Reynolds number exponent are expected to fail until the code is fixed.
+
+type Inputs = Parameters<typeof turbulentGasMassTransferCoefficient>;
+
+// Order: Re, P, Sc_G, Fr, Da (cm2/s), d (cm)
+const UNIT: Inputs = [1, 1, 1, 1, 1, 1];
+const TYPICAL: Inputs = [3e6, 2.8e-3, 1.4, 0.99, 0.09, 61];
+
+const call = (args: Inputs) => turbulentGasMassTransferCoefficient(...args);
+
+const withArg = (args: Inputs, index: number, value: number): Inputs => {
+  const copy: Inputs = [...args];
+  copy[index] = value;
+  return copy;
+};
+
+const expectRelative = (actual: number, expected: number) => {
+  expect(Math.abs(actual / expected - 1)).toBeLessThan(1e-10);
+};
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('reference values', () => {
+    it('reduces to 1.35e-7 * MW_air when every input is 1', () => {
+      expectRelative(call(UNIT), 3.915e-6);
+    });
+
+    it('applies the documented Reynolds number exponent of 1.42', () => {
+      // (1e5)^1.42 = 10^7.1
+      expectRelative(call(withArg(UNIT, 0, 1e5)), 49.28692987174165);
+    });
+
+    it('matches the AP-42 equation for typical impoundment inputs', () => {
+      const [re, p, sc, fr, da, d] = TYPICAL;
+      const expected =
+        1.35e-7 * re ** 1.42 * p ** 0.4 * sc ** 0.5 * fr ** -0.21 * ((da * 29) / d);
+
+      expectRelative(call(TYPICAL), expected);
+    });
+  });
+
+  describe('dependence on each argument', () => {
+    it.each([
+      { name: 'Reynolds number', index: 0, factor: 2, ratio: 2 ** 1.42 },
+      { name: 'power number', index: 1, factor: 32, ratio: 4 },
+      { name: 'gas Schmidt number', index: 2, factor: 4, ratio: 2 },
+      { name: 'Froude number', index: 3, factor: 2, ratio: 2 ** -0.21 },
+      { name: 'diffusivity in air', index: 4, factor: 3, ratio: 3 },
+      { name: 'impeller diameter', index: 5, factor: 2, ratio: 0.5 },
+    ])('scales correctly with $name', ({ index, factor, ratio }) => {
+      const scaled = withArg(TYPICAL, index, TYPICAL[index] * factor);
+
+      expectRelative(call(scaled) / call(TYPICAL), ratio);
+    });
+  });
+
+  describe('boundary behavior', () => {
+    it.each([
+      { name: 'Reynolds number', index: 0 },
+      { name: 'power number', index: 1 },
+      { name: 'gas Schmidt number', index: 2 },
+      { name: 'diffusivity in air', index: 4 },
+    ])('returns zero when $name is zero', ({ index }) => {
+      expect(call(withArg(TYPICAL, index, 0))).toBe(0);
+    });
+
+    it.each([
+      { name: 'Froude number', index: 3 },
+      { name: 'impeller diameter', index: 5 },
+    ])('returns Infinity when $name is zero', ({ index }) => {
+      expect(call(withArg(TYPICAL, index, 0))).toBe(Infinity);
+    });
+
+    it('returns a positive, finite value for typical inputs', () => {
+      const result = call(TYPICAL);
+
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+  });
+});
+```

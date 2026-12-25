@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+describe('riprapWaveRunupM', () => {
+  it('matches the printed worked example within one percent', () => {
+    expect(riprapWaveRunupM(1.52, 4.7, 3)).toBeCloseTo(1.41, 2);
+  });
+
+  it('returns a positive runup for positive inputs', () => {
+    expect(riprapWaveRunupM(1, 5, 3)).toBeGreaterThan(0);
+  });
+
+  it('scales linearly with wave height when period and slope are fixed', () => {
+    const runup = riprapWaveRunupM(1, 5, 3);
+    expect(riprapWaveRunupM(2, 5, 3)).toBeCloseTo(runup * 2 ** 1.25, 12);
+  });
+
+  it('scales with the square root of cotangent slope', () => {
+    const runup = riprapWaveRunupM(1.2, 5, 2);
+    expect(riprapWaveRunupM(1.2, 5, 8)).toBeCloseTo(runup * 2, 12);
+  });
+
+  it('scales with the square root of wave period', () => {
+    const runup = riprapWaveRunupM(1.2, 4, 3);
+    expect(riprapWaveRunupM(1.2, 16, 3)).toBeCloseTo(runup * 2, 12);
+  });
+
+  it('returns zero when wave height is zero', () => {
+    expect(riprapWaveRunupM(0, 5, 3)).toBe(0);
+  });
+
+  it('returns zero when cotangent slope is zero', () => {
+    expect(riprapWaveRunupM(1.2, 5, 0)).toBe(0);
+  });
+
+  it('is independent of the sign of the wave period', () => {
+    expect(riprapWaveRunupM(1.2, -5, 3)).toBeCloseTo(
+      riprapWaveRunupM(1.2, 5, 3),
+      12,
+    );
+  });
+});

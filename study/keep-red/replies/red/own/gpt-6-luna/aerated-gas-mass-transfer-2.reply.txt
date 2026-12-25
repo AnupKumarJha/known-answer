@@ -1,0 +1,125 @@
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  it('matches the printed AP-42 worked example within one percent', () => {
+    const result = turbulentGasMassTransferCoefficient(
+      3_100_000,
+      0.00028,
+      1.71,
+      990,
+      0.088,
+      61,
+    );
+
+    expect(Math.abs(result - 0.109) / 0.109).toBeLessThanOrEqual(0.01);
+  });
+
+  it('matches the stated correlation for a representative input', () => {
+    const result = turbulentGasMassTransferCoefficient(
+      100_000,
+      0.5,
+      2,
+      10,
+      0.04,
+      20,
+    );
+
+    const expected =
+      (0.026 *
+        Math.pow(100_000, 0.4) *
+        Math.pow(0.5, 0.2) *
+        Math.pow(2, 0.5) *
+        Math.pow(10, 0.2) *
+        Math.pow(0.04, 0.5)) /
+      20 *
+      0.01;
+
+    expect(result).toBeCloseTo(expected, 12);
+  });
+
+  it('scales linearly with the 0.01 conversion factor', () => {
+    const result = turbulentGasMassTransferCoefficient(1, 1, 1, 1, 1, 1);
+
+    expect(result).toBeCloseTo(0.00026, 14);
+  });
+
+  it('halves when impeller diameter doubles', () => {
+    const smallerDiameter = turbulentGasMassTransferCoefficient(
+      100_000,
+      0.5,
+      2,
+      10,
+      0.04,
+      20,
+    );
+    const largerDiameter = turbulentGasMassTransferCoefficient(
+      100_000,
+      0.5,
+      2,
+      10,
+      0.04,
+      40,
+    );
+
+    expect(largerDiameter).toBeCloseTo(smallerDiameter / 2, 12);
+  });
+
+  it('scales with the square root of gas Schmidt number', () => {
+    const baseline = turbulentGasMassTransferCoefficient(
+      100_000,
+      0.5,
+      1,
+      10,
+      0.04,
+      20,
+    );
+    const quadrupledSchmidt = turbulentGasMassTransferCoefficient(
+      100_000,
+      0.5,
+      4,
+      10,
+      0.04,
+      20,
+    );
+
+    expect(quadrupledSchmidt).toBeCloseTo(baseline * 2, 12);
+  });
+
+  it('scales with the square root of diffusivity', () => {
+    const baseline = turbulentGasMassTransferCoefficient(
+      100_000,
+      0.5,
+      2,
+      10,
+      0.01,
+      20,
+    );
+    const quadrupledDiffusivity = turbulentGasMassTransferCoefficient(
+      100_000,
+      0.5,
+      2,
+      10,
+      0.04,
+      20,
+    );
+
+    expect(quadrupledDiffusivity).toBeCloseTo(baseline * 2, 12);
+  });
+
+  it('returns zero when a multiplicative input is zero', () => {
+    expect(turbulentGasMassTransferCoefficient(0, 1, 1, 1, 1, 1)).toBe(0);
+    expect(turbulentGasMassTransferCoefficient(1, 0, 1, 1, 1, 1)).toBe(0);
+    expect(turbulentGasMassTransferCoefficient(1, 1, 0, 1, 1, 1)).toBe(0);
+    expect(turbulentGasMassTransferCoefficient(1, 1, 1, 0, 1, 1)).toBe(0);
+    expect(turbulentGasMassTransferCoefficient(1, 1, 1, 1, 0, 1)).toBe(0);
+  });
+
+  it('returns Infinity when the impeller diameter is zero and the numerator is positive', () => {
+    expect(turbulentGasMassTransferCoefficient(1, 1, 1, 1, 1, 0)).toBe(Infinity);
+  });
+
+  it('returns NaN for a negative input raised to a fractional power', () => {
+    expect(turbulentGasMassTransferCoefficient(-1, 1, 1, 1, 1, 1)).toBeNaN();
+  });
+});

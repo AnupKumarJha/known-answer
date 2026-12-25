@@ -1,0 +1,73 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { soilErodibilityFactor } from './soil-erodibility-factor.ts';
+
+// NOTE: The implementation computes `Math.pow(12 - organicMatterPct, 1.14) * M`.
+// The Wischmeier/USLE equation is `2.1e-4 * Math.pow(M, 1.14) * (12 - organicMatterPct)`.
+// With the current code, the handbook example returns about 0.137 instead of about 0.31,
+// so the worked-example test below will fail until the implementation is corrected.
+// Also, M is computed with (100 - sandPct), but the standard equation uses percent clay
+// there. The handbook example is consistent with sandPct holding the clay percentage.
+
+describe('soilErodibilityFactor', () => {
+  describe('worked example (Agriculture Handbook No. 537, p. 11)', () => {
+    it('returns K ≈ 0.31 for the printed inputs', () => {
+      expect(soilErodibilityFactor(65, 5, 2.8, 2, 4)).toBeCloseTo(0.31, 2);
+    });
+  });
+
+  describe('neutral and boundary inputs', () => {
+    it('returns 0 when silt + very fine sand is 0 and structure/permeability are neutral', () => {
+      // Bracket term is 3.25*(2-2) + 2.5*(3-3) = 0 and M = 0, so K = 0.
+      expect(soilErodibilityFactor(0, 5, 2.8, 2, 3)).toBeCloseTo(0, 10);
+    });
+
+    it('returns 0 at organic matter = 12% with neutral structure/permeability', () => {
+      // (12 - 12) makes the silt/clay term vanish, and the bracket is 0.
+      expect(soilErodibilityFactor(65, 5, 12, 2, 3)).toBeCloseTo(0, 10);
+    });
+
+    it('returns a finite value at zero organic matter', () => {
+      expect(Number.isFinite(soilErodibilityFactor(65, 5, 0, 2, 4))).toBe(true);
+    });
+
+    it('returns a finite value at structure code 1 (structure term = 0)', () => {
+      expect(Number.isFinite(soilErodibilityFactor(65, 5, 2.8, 1, 4))).toBe(true);
+    });
+
+    it('returns a finite value at permeability class 1 (permeability term = 0)', () => {
+      expect(Number.isFinite(soilErodibilityFactor(65, 5, 2.8, 2, 1))).toBe(true);
+    });
+
+    it('returns a finite value for a high permeability class', () => {
+      expect(Number.isFinite(soilErodibilityFactor(65, 5, 2.8, 2, 6))).toBe(true);
+    });
+  });
+
+  describe('directional behavior', () => {
+    it('increases with silt + very fine sand content', () => {
+      const low = soilErodibilityFactor(50, 5, 2.8, 2, 4);
+      const high = soilErodibilityFactor(70, 5, 2.8, 2, 4);
+      expect(high).toBeGreaterThan(low);
+    });
+
+    it('increases with structure code across codes 2 to 4', () => {
+      const s2 = soilErodibilityFactor(65, 5, 2.8, 2, 4);
+      const s3 = soilErodibilityFactor(65, 5, 2.8, 3, 4);
+      const s4 = soilErodibilityFactor(65, 5, 2.8, 4, 4);
+      expect(s3).toBeGreaterThan(s2);
+      expect(s4).toBeGreaterThan(s3);
+    });
+
+    it('increases with permeability class across classes 2 to 6', () => {
+      const p2 = soilErodibilityFactor(65, 5, 2.8, 2, 2);
+      const p3 = soilErodibilityFactor(65, 5, 2.8, 2, 3);
+      const p4 = soilErodibilityFactor(65, 5, 2.8, 2, 4);
+      const p6 = soilErodibilityFactor(65, 5, 2.8, 2, 6);
+      expect(p3).toBeGreaterThan(p2);
+      expect(p4).toBeGreaterThan(p3);
+      expect(p6).toBeGreaterThan(p4);
+    });
+  });
+});
+```

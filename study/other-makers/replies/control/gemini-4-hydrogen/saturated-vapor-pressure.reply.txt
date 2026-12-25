@@ -1,0 +1,125 @@
+import { describe, expect, it } from 'vitest';
+import { saturatedVaporPressure } from './saturated-vapor-pressure.ts';
+
+describe('saturatedVaporPressure', () => {
+  describe('exact algebraic anchor points', () => {
+    it('returns 0 at the polynomial root (-164.8 °F)', () => {
+      expect(saturatedVaporPressure(-164.8)).toBe(0);
+    });
+
+    it('returns 1 mb when (164.8 + airTempF) / 157 equals 1 (-7.8 °F)', () => {
+      expect(saturatedVaporPressure(-7.8)).toBeCloseTo(1, 12);
+    });
+
+    it('returns 256 mb when (164.8 + airTempF) / 157 equals 2 (149.2 °F)', () => {
+      expect(saturatedVaporPressure(149.2)).toBeCloseTo(256, 10);
+    });
+
+    it('returns 1 mb when (164.8 + airTempF) / 157 equals -1 (-321.8 °F)', () => {
+      expect(saturatedVaporPressure(-321.8)).toBeCloseTo(1, 12);
+    });
+  });
+
+  describe('meteorological temperatures', () => {
+    it.each([
+      { airTempF: -40, expectedMb: 0.159411 },
+      { airTempF: 0, expectedMb: 1.473874 },
+      { airTempF: 32, expectedMb: 6.095419 },
+      { airTempF: 50, expectedMb: 12.276569 },
+      { airTempF: 68, expectedMb: 23.370424 },
+      { airTempF: 86, expectedMb: 42.405581 },
+      { airTempF: 100, expectedMb: 65.485722 },
+    ])(
+      'computes ~$expectedMb mb at $airTempF °F',
+      ({ airTempF, expectedMb }) => {
+        expect(saturatedVaporPressure(airTempF)).toBeCloseTo(expectedMb, 4);
+      },
+    );
+
+    it.each([
+      { airTempF: 32, physicalMb: 6.1078 },
+      { airTempF: 50, physicalMb: 12.279 },
+      { airTempF: 68, physicalMb: 23.385 },
+      { airTempF: 86, physicalMb: 42.455 },
+    ])(
+      'stays within 0.5% of standard saturation vapor pressure at $airTempF °F',
+      ({ airTempF, physicalMb }) => {
+        const result = saturatedVaporPressure(airTempF);
+        const relativeError = Math.abs(result - physicalMb) / physicalMb;
+        expect(relativeError).toBeLessThan(0.005);
+      },
+    );
+  });
+
+  describe('mathematical properties', () => {
+    it('is strictly positive and strictly increasing above -164.8 °F', () => {
+      const temps = [-150, -100, -40, 0, 32, 50, 68, 86, 100, 120, 140];
+      const pressures = temps.map((t) => saturatedVaporPressure(t));
+
+      for (let i = 0; i < pressures.length; i++) {
+        expect(pressures[i]).toBeGreaterThan(0);
+        if (i > 0) {
+          expect(pressures[i]).toBeGreaterThan(pressures[i - 1]);
+        }
+      }
+    });
+
+    it('is strictly convex above -164.8 °F', () => {
+      for (let t = 0; t <= 100; t += 10) {
+        const firstStep =
+          saturatedVaporPressure(t + 10) - saturatedVaporPressure(t);
+        const secondStep =
+          saturatedVaporPressure(t + 20) - saturatedVaporPressure(t + 10);
+        expect(secondStep).toBeGreaterThan(firstStep);
+      }
+    });
+
+    it('is symmetric about -164.8 °F due to the even exponent', () => {
+      for (const delta of [10, 50, 157, 250]) {
+        expect(saturatedVaporPressure(-164.8 + delta)).toBeCloseTo(
+          saturatedVaporPressure(-164.8 - delta),
+          10,
+        );
+      }
+    });
+
+    it('produces positive values below -164.8 °F because of the even power', () => {
+      expect(saturatedVaporPressure(-200)).toBeGreaterThan(0);
+      expect(saturatedVaporPressure(-250)).toBeGreaterThan(
+        saturatedVaporPressure(-200),
+      );
+    });
+  });
+
+  describe('edge cases and IEEE-754 behavior', () => {
+    it('treats -0 and +0 identically', () => {
+      expect(saturatedVaporPressure(-0)).toBe(saturatedVaporPressure(0));
+    });
+
+    it('returns finite numbers across realistic agricultural temperatures', () => {
+      for (let t = -50; t <= 150; t += 5) {
+        const result = saturatedVaporPressure(t);
+        expect(typeof result).toBe('number');
+        expect(Number.isFinite(result)).toBe(true);
+      }
+    });
+
+    it('returns NaN when given NaN', () => {
+      expect(saturatedVaporPressure(Number.NaN)).toBeNaN();
+    });
+
+    it('returns +Infinity for +Infinity and -Infinity (even exponent)', () => {
+      expect(saturatedVaporPressure(Number.POSITIVE_INFINITY)).toBe(
+        Number.POSITIVE_INFINITY,
+      );
+      expect(saturatedVaporPressure(Number.NEGATIVE_INFINITY)).toBe(
+        Number.POSITIVE_INFINITY,
+      );
+    });
+
+    it('overflows to +Infinity for extreme finite magnitudes', () => {
+      expect(saturatedVaporPressure(1e40)).toBe(Number.POSITIVE_INFINITY);
+      expect(saturatedVaporPressure(-1e40)).toBe(Number.POSITIVE_INFINITY);
+    });
+  });
+});

@@ -1,0 +1,128 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+const baseArgs = {
+  reynoldsNumber: 3_100_000,
+  powerNumber: 0.00028,
+  gasSchmidtNumber: 1.71,
+  froudeNumber: 990,
+  diffusivityInAirCm2PerS: 0.088,
+  impellerDiameterCm: 61,
+} as const;
+
+type Args = { [K in keyof typeof baseArgs]: number };
+
+function coefficient(overrides: Partial<Args> = {}): number {
+  const a = { ...baseArgs, ...overrides };
+  return turbulentGasMassTransferCoefficient(
+    a.reynoldsNumber,
+    a.powerNumber,
+    a.gasSchmidtNumber,
+    a.froudeNumber,
+    a.diffusivityInAirCm2PerS,
+    a.impellerDiameterCm,
+  );
+}
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('documented AP-42 example', () => {
+    it('reproduces the worked example from AP-42 Section 4.3 (0.109 m/s)', () => {
+      expect(coefficient()).toBeCloseTo(0.109, 3);
+    });
+  });
+
+  describe('power-law dependence on dimensionless groups', () => {
+    it('scales with Reynolds number to the power 1.42', () => {
+      const ratio = coefficient({ reynoldsNumber: baseArgs.reynoldsNumber * 2 }) / coefficient();
+      expect(ratio).toBeCloseTo(2 ** 1.42, 10);
+    });
+
+    it('scales with power number to the power 0.4', () => {
+      const ratio = coefficient({ powerNumber: baseArgs.powerNumber * 2 }) / coefficient();
+      expect(ratio).toBeCloseTo(2 ** 0.4, 10);
+    });
+
+    it('scales with gas Schmidt number to the power 9.7', () => {
+      const ratio = coefficient({ gasSchmidtNumber: baseArgs.gasSchmidtNumber * 2 }) / coefficient();
+      expect(ratio).toBeCloseTo(2 ** 9.7, 6);
+    });
+
+    it('scales with Froude number to the power -0.21', () => {
+      const ratio = coefficient({ froudeNumber: baseArgs.froudeNumber * 2 }) / coefficient();
+      expect(ratio).toBeCloseTo(2 ** -0.21, 10);
+    });
+  });
+
+  describe('linear and inverse dependencies', () => {
+    it('is directly proportional to diffusivity in air', () => {
+      const ratio =
+        coefficient({ diffusivityInAirCm2PerS: baseArgs.diffusivityInAirCm2PerS * 3 }) / coefficient();
+      expect(ratio).toBeCloseTo(3, 10);
+    });
+
+    it('is inversely proportional to impeller diameter', () => {
+      const ratio = coefficient({ impellerDiameterCm: baseArgs.impellerDiameterCm * 4 }) / coefficient();
+      expect(ratio).toBeCloseTo(0.25, 10);
+    });
+  });
+
+  describe('combined scaling', () => {
+    it('scales multiplicatively when several inputs change together', () => {
+      const scaled = coefficient({
+        reynoldsNumber: baseArgs.reynoldsNumber * 2,
+        powerNumber: baseArgs.powerNumber * 3,
+        gasSchmidtNumber: baseArgs.gasSchmidtNumber * 0.5,
+        froudeNumber: baseArgs.froudeNumber * 4,
+        diffusivityInAirCm2PerS: baseArgs.diffusivityInAirCm2PerS * 5,
+        impellerDiameterCm: baseArgs.impellerDiameterCm * 2,
+      });
+      const expected =
+        coefficient() *
+        2 ** 1.42 *
+        3 ** 0.4 *
+        0.5 ** 9.7 *
+        4 ** -0.21 *
+        5 /
+        2;
+      expect(scaled / expected).toBeCloseTo(1, 10);
+    });
+  });
+
+  describe('monotonicity and sign', () => {
+    it('increases with Reynolds number', () => {
+      const low = coefficient({ reynoldsNumber: 1e5 });
+      const high = coefficient({ reynoldsNumber: 1e6 });
+      expect(high).toBeGreaterThan(low);
+    });
+
+    it('increases with gas Schmidt number', () => {
+      expect(coefficient({ gasSchmidtNumber: 2 })).toBeGreaterThan(coefficient({ gasSchmidtNumber: 1 }));
+    });
+
+    it('decreases with Froude number', () => {
+      expect(coefficient({ froudeNumber: 2000 })).toBeLessThan(coefficient({ froudeNumber: 500 }));
+    });
+
+    it('returns a positive value for positive inputs', () => {
+      expect(coefficient()).toBeGreaterThan(0);
+    });
+  });
+
+  describe('zero inputs', () => {
+    it('returns 0 when the Reynolds number is 0', () => {
+      expect(coefficient({ reynoldsNumber: 0 })).toBe(0);
+    });
+
+    it('returns 0 when the power number is 0', () => {
+      expect(coefficient({ powerNumber: 0 })).toBe(0);
+    });
+
+    it('returns 0 when the diffusivity is 0', () => {
+      expect(coefficient({ diffusivityInAirCm2PerS: 0 })).toBe(0);
+    });
+  });
+});
+```
+
+Note: the example test expects 0.109 m/s, but the current implementation returns about 0.152 when evaluated by hand, so that test will fail. The function's output is also in cm/s if D is in cm²/s and d is in cm, which may explain part of the gap with the m/s label. I could not run the tests in this environment, so this comes from manual arithmetic. Either the formula in the function or the example's interpretation needs checking against the AP-42 text.

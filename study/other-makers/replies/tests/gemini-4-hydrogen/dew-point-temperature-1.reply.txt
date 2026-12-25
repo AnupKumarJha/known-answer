@@ -1,0 +1,150 @@
+import { describe, expect, it } from 'vitest';
+import { dewPointTemperature } from './dew-point-temperature.ts';
+
+describe('dewPointTemperature', () => {
+  describe('analytical reference values', () => {
+    it('computes the exact expected temperature at 10 mb (1.0 kPa, ln = 0)', () => {
+      // (116.9 / 16.78) * 1.8 + 32 = 44.53992848629321
+      expect(dewPointTemperature(10)).toBeCloseTo(44.5399284863, 10);
+    });
+
+    it('computes the expected temperature when vapor pressure is 10 * e mb (ln = 1)', () => {
+      // ((116.9 + 237.3) / (16.78 - 1)) * 1.8 + 32 = 72.40304182509506
+      expect(dewPointTemperature(10 * Math.E)).toBeCloseTo(72.4030418251, 8);
+    });
+
+    it('computes the expected temperature when vapor pressure is 10 / e mb (ln = -1)', () => {
+      // ((116.9 - 237.3) / (16.78 + 1)) * 1.8 + 32 = 19.811023622047244
+      expect(dewPointTemperature(10 / Math.E)).toBeCloseTo(19.811023622, 8);
+    });
+
+    it('computes the expected temperature when vapor pressure is 10 * e^2 mb (ln = 2)', () => {
+      // ((116.9 + 474.6) / (16.78 - 2)) * 1.8 + 32 = 104.03653585926928
+      expect(dewPointTemperature(10 * Math.exp(2))).toBeCloseTo(
+        104.0365358593,
+        8,
+      );
+    });
+
+    it('computes the expected temperature when vapor pressure is 10 * e^-2 mb (ln = -2)', () => {
+      // ((116.9 - 474.6) / (16.78 + 2)) * 1.8 + 32 = -2.2843450479233227
+      expect(dewPointTemperature(10 * Math.exp(-2))).toBeCloseTo(
+        -2.2843450479,
+        8,
+      );
+    });
+  });
+
+  describe('temperature scale landmarks', () => {
+    it('returns 32 °F (0 °C) at the freezing-point root of the equation', () => {
+      const freezingVaporPressureMb = 10 * Math.exp(-116.9 / 237.3);
+      expect(dewPointTemperature(freezingVaporPressureMb)).toBeCloseTo(32, 10);
+    });
+
+    it('returns 0 °F at the Fahrenheit zero root of the equation', () => {
+      const zeroFahrenheitVaporPressureMb = 10 * Math.exp(-37369 / 19757);
+      expect(dewPointTemperature(zeroFahrenheitVaporPressureMb)).toBeCloseTo(
+        0,
+        10,
+      );
+    });
+
+    it('returns a realistic near-boiling-point value at standard atmospheric pressure (1013.25 mb)', () => {
+      const result = dewPointTemperature(1013.25);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(210);
+      expect(result).toBeLessThan(215);
+    });
+  });
+
+  describe('meteorological range and mathematical properties', () => {
+    it.each([
+      { vaporPressureMb: 0.5 },
+      { vaporPressureMb: 1 },
+      { vaporPressureMb: 3 },
+      { vaporPressureMb: 6.11 },
+      { vaporPressureMb: 12 },
+      { vaporPressureMb: 23.38 },
+      { vaporPressureMb: 42.43 },
+      { vaporPressureMb: 75 },
+    ])(
+      'matches equation 2-13 at $vaporPressureMb mb',
+      ({ vaporPressureMb }) => {
+        const lnKpa = Math.log(vaporPressureMb * 0.1);
+        const expected =
+          ((116.9 + 237.3 * lnKpa) / (16.78 - lnKpa)) * 1.8 + 32;
+
+        const actual = dewPointTemperature(vaporPressureMb);
+        expect(Number.isFinite(actual)).toBe(true);
+        expect(actual).toBeCloseTo(expected, 12);
+      },
+    );
+
+    it('is strictly monotonically increasing across realistic vapor pressures', () => {
+      const pressuresMb = [
+        0.01, 0.1, 1, 5, 6.11, 10, 20, 30, 50, 100, 1013.25,
+      ];
+      const temperaturesF = pressuresMb.map((p) => dewPointTemperature(p));
+
+      for (let i = 1; i < temperaturesF.length; i += 1) {
+        expect(temperaturesF[i]).toBeGreaterThan(temperaturesF[i - 1]);
+      }
+    });
+
+    it('approaches the lower asymptote (-395.14 °F) from above for tiny positive pressures', () => {
+      const lowerAsymptoteF = -237.3 * 1.8 + 32; // -395.14 °F
+      const t1 = dewPointTemperature(1e-10);
+      const t2 = dewPointTemperature(1e-50);
+      const t3 = dewPointTemperature(1e-300);
+
+      expect(t1).toBeGreaterThan(t2);
+      expect(t2).toBeGreaterThan(t3);
+      expect(t3).toBeGreaterThan(lowerAsymptoteF);
+      expect(t3).toBeLessThan(-380);
+    });
+  });
+
+  describe('non-positive and non-finite inputs', () => {
+    it.each([
+      { label: '0', value: 0 },
+      { label: '-0', value: -0 },
+      { label: '-0.0001', value: -0.0001 },
+      { label: '-1', value: -1 },
+      { label: '-10', value: -10 },
+      { label: '-1013.25', value: -1013.25 },
+      { label: '-Number.MIN_VALUE', value: -Number.MIN_VALUE },
+      { label: '-Number.MAX_VALUE', value: -Number.MAX_VALUE },
+      { label: 'Number.NEGATIVE_INFINITY', value: Number.NEGATIVE_INFINITY },
+      { label: 'Number.POSITIVE_INFINITY', value: Number.POSITIVE_INFINITY },
+      { label: 'Number.NaN', value: Number.NaN },
+    ])('returns NaN for $label', ({ value }) => {
+      expect(dewPointTemperature(value)).toBeNaN();
+    });
+  });
+
+  describe('floating-point and domain edge cases', () => {
+    it('returns NaN for Number.MIN_VALUE because multiplying by 0.1 underflows to 0', () => {
+      expect(dewPointTemperature(Number.MIN_VALUE)).toBeNaN();
+    });
+
+    it('returns a large positive temperature just below the denominator singularity (ln < 16.78)', () => {
+      const belowPole = 10 * Math.exp(16);
+      const result = dewPointTemperature(belowPole);
+
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(1000);
+    });
+
+    it('flips negative beyond the denominator singularity (ln > 16.78)', () => {
+      const abovePole = 10 * Math.exp(17);
+      const abovePoleResult = dewPointTemperature(abovePole);
+      const maxValueResult = dewPointTemperature(Number.MAX_VALUE);
+
+      expect(Number.isFinite(abovePoleResult)).toBe(true);
+      expect(abovePoleResult).toBeLessThan(0);
+
+      expect(Number.isFinite(maxValueResult)).toBe(true);
+      expect(maxValueResult).toBeLessThan(-395.14);
+    });
+  });
+});

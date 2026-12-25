@@ -1,0 +1,200 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { carbonAdsorberSystemPressureDrop } from './carbon-bed-system-pressure-drop.ts';
+
+describe('carbonAdsorberSystemPressureDrop', () => {
+  describe('reference calculations across typical operating ranges', () => {
+    it.each([
+      { bedThicknessFt: 1, velocityFtPerMin: 1, expected: 1.0369007 },
+      { bedThicknessFt: 0.5, velocityFtPerMin: 10, expected: 1.189485 },
+      { bedThicknessFt: 1.5, velocityFtPerMin: 20, expected: 2.17012 },
+      { bedThicknessFt: 3, velocityFtPerMin: 50, expected: 7.34875 },
+      { bedThicknessFt: 2, velocityFtPerMin: 60, expected: 6.21184 },
+      { bedThicknessFt: 2.5, velocityFtPerMin: 80, expected: 10.1292 },
+      { bedThicknessFt: 1, velocityFtPerMin: 100, expected: 5.786 },
+      { bedThicknessFt: 4, velocityFtPerMin: 100, expected: 20.144 },
+      { bedThicknessFt: 1, velocityFtPerMin: 400, expected: 33.428 },
+      { bedThicknessFt: 1, velocityFtPerMin: 1000, expected: 148.49 },
+    ])(
+      'returns $expected in. H2O for bedThicknessFt=$bedThicknessFt ft and superficialBedVelocityFtPerMin=$velocityFtPerMin ft/min',
+      ({ bedThicknessFt, velocityFtPerMin, expected }) => {
+        expect(carbonAdsorberSystemPressureDrop(bedThicknessFt, velocityFtPerMin)).toBeCloseTo(
+          expected,
+          10,
+        );
+      },
+    );
+  });
+
+  describe('miscellaneous loss allowance and zero boundaries', () => {
+    it('returns the 1 in. H2O miscellaneous loss allowance when both inputs are zero', () => {
+      expect(carbonAdsorberSystemPressureDrop(0, 0)).toBe(1);
+    });
+
+    it('returns 1 in. H2O when bed thickness is zero regardless of finite velocity', () => {
+      expect(carbonAdsorberSystemPressureDrop(0, 25)).toBe(1);
+      expect(carbonAdsorberSystemPressureDrop(0, 100)).toBe(1);
+      expect(carbonAdsorberSystemPressureDrop(0, -50)).toBe(1);
+    });
+
+    it('returns 1 in. H2O when superficial bed velocity is zero regardless of finite thickness', () => {
+      expect(carbonAdsorberSystemPressureDrop(1, 0)).toBe(1);
+      expect(carbonAdsorberSystemPressureDrop(5.5, 0)).toBe(1);
+      expect(carbonAdsorberSystemPressureDrop(-3, 0)).toBe(1);
+    });
+
+    it('treats negative zero identically to positive zero', () => {
+      expect(carbonAdsorberSystemPressureDrop(-0, 0)).toBe(1);
+      expect(carbonAdsorberSystemPressureDrop(0, -0)).toBe(1);
+      expect(carbonAdsorberSystemPressureDrop(-0, -0)).toBe(1);
+    });
+  });
+
+  describe('mathematical and physical properties', () => {
+    it('scales the bed pressure drop component linearly with bed thickness', () => {
+      const velocity = 75;
+      const unitBedDrop = carbonAdsorberSystemPressureDrop(1, velocity) - 1;
+
+      for (const thickness of [0.25, 0.5, 2, 3.5, 10]) {
+        const bedDrop = carbonAdsorberSystemPressureDrop(thickness, velocity) - 1;
+        expect(bedDrop).toBeCloseTo(thickness * unitBedDrop, 10);
+      }
+    });
+
+    it('adds the 1 in. H2O miscellaneous allowance only once when combining bed sections', () => {
+      const velocity = 60;
+      const l1 = 1.5;
+      const l2 = 2.5;
+
+      const combined = carbonAdsorberSystemPressureDrop(l1 + l2, velocity);
+      const drop1 = carbonAdsorberSystemPressureDrop(l1, velocity);
+      const drop2 = carbonAdsorberSystemPressureDrop(l2, velocity);
+
+      expect(combined).toBeCloseTo(drop1 + drop2 - 1, 10);
+    });
+
+    it('has a constant second finite difference in velocity matching the quadratic coefficient', () => {
+      const bedThicknessFt = 2.5;
+      const step = 15;
+      const expectedSecondDifference = 2 * bedThicknessFt * 1.107e-4 * step ** 2;
+
+      for (const v of [0, 20, 50, 85, 150]) {
+        const d2 =
+          carbonAdsorberSystemPressureDrop(bedThicknessFt, v + 2 * step) -
+          2 * carbonAdsorberSystemPressureDrop(bedThicknessFt, v + step) +
+          carbonAdsorberSystemPressureDrop(bedThicknessFt, v);
+        expect(d2).toBeCloseTo(expectedSecondDifference, 10);
+      }
+    });
+
+    it('grows superlinearly with superficial bed velocity for positive bed thickness', () => {
+      const bedThicknessFt = 2;
+      const bedDropAt40 = carbonAdsorberSystemPressureDrop(bedThicknessFt, 40) - 1;
+      const bedDropAt80 = carbonAdsorberSystemPressureDrop(bedThicknessFt, 80) - 1;
+
+      expect(bedDropAt80).toBeGreaterThan(2 * bedDropAt40);
+    });
+
+    it('is strictly increasing with bed thickness for any fixed positive velocity', () => {
+      const velocity = 50;
+      const thicknesses = [0, 0.5, 1, 2, 4, 8];
+
+      for (let i = 1; i < thicknesses.length; i++) {
+        expect(carbonAdsorberSystemPressureDrop(thicknesses[i], velocity)).toBeGreaterThan(
+          carbonAdsorberSystemPressureDrop(thicknesses[i - 1], velocity),
+        );
+      }
+    });
+
+    it('is strictly increasing with non-negative velocity for any fixed positive thickness', () => {
+      const bedThicknessFt = 3;
+      const velocities = [0, 10, 20, 40, 60, 80, 100];
+
+      for (let i = 1; i < velocities.length; i++) {
+        expect(carbonAdsorberSystemPressureDrop(bedThicknessFt, velocities[i])).toBeGreaterThan(
+          carbonAdsorberSystemPressureDrop(bedThicknessFt, velocities[i - 1]),
+        );
+      }
+    });
+
+    it('balances the linear and quadratic velocity terms at their crossover velocity', () => {
+      const crossoverVelocity = 0.03679 / 1.107e-4;
+      const bedDropPerFoot = carbonAdsorberSystemPressureDrop(1, crossoverVelocity) - 1;
+      const expectedLinearContribution = 0.03679 * crossoverVelocity;
+
+      expect(bedDropPerFoot).toBeCloseTo(2 * expectedLinearContribution, 10);
+    });
+
+    it('is not symmetric in its two arguments', () => {
+      const d1 = carbonAdsorberSystemPressureDrop(2, 50);
+      const d2 = carbonAdsorberSystemPressureDrop(50, 2);
+
+      expect(d1).toBeCloseTo(5.2325, 10);
+      expect(d2).toBeCloseTo(4.70114, 10);
+      expect(d1).not.toBe(d2);
+    });
+  });
+
+  describe('negative inputs', () => {
+    it('evaluates algebraically for negative bed thickness', () => {
+      expect(carbonAdsorberSystemPressureDrop(-2, 100)).toBeCloseTo(-8.572, 10);
+    });
+
+    it('evaluates algebraically for negative velocity where the linear term dominates', () => {
+      expect(carbonAdsorberSystemPressureDrop(1, -100)).toBeCloseTo(-1.572, 10);
+    });
+
+    it('evaluates algebraically for large negative velocity where the quadratic term dominates', () => {
+      expect(carbonAdsorberSystemPressureDrop(1, -500)).toBeCloseTo(10.28, 10);
+    });
+
+    it('evaluates algebraically when both inputs are negative', () => {
+      expect(carbonAdsorberSystemPressureDrop(-1, -100)).toBeCloseTo(3.572, 10);
+    });
+
+    it('returns 1 in. H2O at the non-zero root of the bed pressure drop polynomial', () => {
+      const nonZeroRoot = -0.03679 / 1.107e-4;
+      expect(carbonAdsorberSystemPressureDrop(5, nonZeroRoot)).toBeCloseTo(1, 10);
+    });
+  });
+
+  describe('floating-point and non-finite edge cases', () => {
+    it('handles very small positive values accurately', () => {
+      const result = carbonAdsorberSystemPressureDrop(1e-6, 1e-6);
+      expect(result).toBeGreaterThan(1);
+      expect(result).toBeCloseTo(1, 12);
+    });
+
+    it('underflows bed drop to 1 for Number.MIN_VALUE inputs', () => {
+      expect(carbonAdsorberSystemPressureDrop(Number.MIN_VALUE, 1)).toBe(1);
+      expect(carbonAdsorberSystemPressureDrop(1, Number.MIN_VALUE)).toBe(1);
+    });
+
+    it('overflows to Infinity for extremely large positive inputs', () => {
+      expect(carbonAdsorberSystemPressureDrop(1, 1e200)).toBe(Infinity);
+      expect(carbonAdsorberSystemPressureDrop(Number.MAX_VALUE, 100)).toBe(Infinity);
+    });
+
+    it('propagates NaN from either or both arguments', () => {
+      expect(carbonAdsorberSystemPressureDrop(Number.NaN, 50)).toBeNaN();
+      expect(carbonAdsorberSystemPressureDrop(3, Number.NaN)).toBeNaN();
+      expect(carbonAdsorberSystemPressureDrop(Number.NaN, Number.NaN)).toBeNaN();
+    });
+
+    it('handles positive and negative Infinity according to IEEE 754 arithmetic', () => {
+      expect(carbonAdsorberSystemPressureDrop(Infinity, 50)).toBe(Infinity);
+      expect(carbonAdsorberSystemPressureDrop(-Infinity, 50)).toBe(-Infinity);
+      expect(carbonAdsorberSystemPressureDrop(Infinity, 0)).toBeNaN();
+      expect(carbonAdsorberSystemPressureDrop(-Infinity, 0)).toBeNaN();
+
+      expect(carbonAdsorberSystemPressureDrop(2, Infinity)).toBe(Infinity);
+      expect(carbonAdsorberSystemPressureDrop(-2, Infinity)).toBe(-Infinity);
+      expect(carbonAdsorberSystemPressureDrop(0, Infinity)).toBeNaN();
+
+      // -Infinity in velocity produces (-Infinity + Infinity) = NaN in bedDropPerFoot
+      expect(carbonAdsorberSystemPressureDrop(2, -Infinity)).toBeNaN();
+      expect(carbonAdsorberSystemPressureDrop(0, -Infinity)).toBeNaN();
+    });
+  });
+});
+```

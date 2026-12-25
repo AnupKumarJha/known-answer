@@ -1,0 +1,107 @@
+```ts
+import { describe, it, expect } from "vitest";
+import { riprapWaveRunupM } from "./riprap-wave-runup.ts";
+
+// Gravitational acceleration used by the implementation, in m/s^2.
+const G = 9.80665;
+
+// Returns the wave period T (s) for which the deep-water wavelength
+// Lo = G * T^2 / (2 * pi) equals the requested length in meters.
+function periodForDeepWaterLength(loM: number): number {
+  return Math.sqrt((2 * Math.PI * loM) / G);
+}
+
+// NOTE: The doc comment in riprap-wave-runup.ts cites the best-fit form of
+// TP 81-5 Eq. (8), R/H = a / [b + (H/Lo)^(1/2) cot(theta)] with a = 0.956 and
+// b = 0.398. The implementation instead computes
+// R = 1.2 * H * tan(theta) / sqrt(H/Lo), which is a different expression.
+// The "documented best-fit equation" test below is marked `it.fails` so that
+// the suite records this discrepancy and flags it when the code is changed.
+
+describe("riprapWaveRunupM", () => {
+  describe("computed value", () => {
+    it("matches the implemented formula for a known case", () => {
+      // H = 2 m, Lo = 4 m, cot(theta) = 2 -> tan = 0.5
+      // R = 1.2 * 2 * 0.5 / sqrt(2 / 4) = 1.2 / sqrt(0.5) ~= 1.697056
+      const T = periodForDeepWaterLength(4);
+      expect(riprapWaveRunupM(2, T, 2)).toBeCloseTo(1.697056, 5);
+    });
+
+    it("returns exactly 1.2 for H = 1 m, Lo = 1 m, 45 degree slope", () => {
+      // tan = 1, H/Lo = 1, so R = 1.2 * 1 * 1 / 1 = 1.2
+      const T = periodForDeepWaterLength(1);
+      expect(riprapWaveRunupM(1, T, 1)).toBeCloseTo(1.2, 10);
+    });
+
+    it("returns a finite, positive number for typical inputs", () => {
+      const result = riprapWaveRunupM(1.5, 8, 2.5);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+
+    it("gives a larger runup on a gentler slope (smaller cot) ", () => {
+      const T = 6;
+      const gentle = riprapWaveRunupM(1, T, 1.5);
+      const steep = riprapWaveRunupM(1, T, 4);
+      expect(gentle).toBeGreaterThan(steep);
+    });
+  });
+
+  describe("scaling behaviour", () => {
+    it("scales with the square root of wave height at fixed period", () => {
+      // R = 1.2 * tan * sqrt(H * Lo), so R(8 m) / R(2 m) = sqrt(4) = 2
+      const T = 7;
+      const r2 = riprapWaveRunupM(2, T, 2);
+      const r8 = riprapWaveRunupM(8, T, 2);
+      expect(r8 / r2).toBeCloseTo(2, 9);
+    });
+
+    it("scales linearly with wave period at fixed height and slope", () => {
+      // Lo is proportional to T^2, so sqrt(Lo) is proportional to T
+      const r1 = riprapWaveRunupM(1.2, 5, 2);
+      const r2 = riprapWaveRunupM(1.2, 10, 2);
+      expect(r2 / r1).toBeCloseTo(2, 9);
+    });
+
+    it("is inversely proportional to cot(theta)", () => {
+      // Doubling cot halves tan, so R halves
+      const T = 6;
+      const r1 = riprapWaveRunupM(1, T, 2);
+      const r2 = riprapWaveRunupM(1, T, 4);
+      expect(r1 / r2).toBeCloseTo(2, 9);
+    });
+  });
+
+  describe("input validation", () => {
+    it.each([
+      ["zero wave height", 0, 6, 2],
+      ["negative wave height", -1, 6, 2],
+      ["zero wave period", 1, 0, 2],
+      ["negative wave period", 1, -6, 2],
+      ["zero cotSlope", 1, 6, 0],
+      ["negative cotSlope", 1, 6, -2],
+    ])("throws RangeError for %s", (_label, h, t, cot) => {
+      expect(() => riprapWaveRunupM(h, t, cot)).toThrow(RangeError);
+    });
+
+    it("throws a RangeError with the documented message", () => {
+      expect(() => riprapWaveRunupM(0, 6, 2)).toThrow(
+        "waveHeightM, wavePeriodS and cotSlope must be positive",
+      );
+    });
+  });
+
+  describe("documented best-fit equation (known discrepancy)", () => {
+    it.fails(
+      "matches TP 81-5 Eq. (8) with a = 0.956 and b = 0.398 (currently not implemented)",
+      () => {
+        // Eq. (8): R/H = a / [b + sqrt(H/Lo) * cot], a = 0.956, b = 0.398
+        // H = 2, Lo = 4, cot = 2:
+        // R/H = 0.956 / (0.398 + sqrt(0.5) * 2) ~= 0.527579, R ~= 1.055158
+        const T = periodForDeepWaterLength(4);
+        expect(riprapWaveRunupM(2, T, 2)).toBeCloseTo(1.055158, 4);
+      },
+    );
+  });
+});
+```

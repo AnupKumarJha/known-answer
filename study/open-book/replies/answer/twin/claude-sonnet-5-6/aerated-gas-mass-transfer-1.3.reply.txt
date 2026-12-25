@@ -1,0 +1,99 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+// NOTE: the implementation raises the Reynolds number to 1.19, which gives
+// about 0.00349 m/s for the AP-42 worked example, not the printed 0.109 m/s.
+// An exponent of 1.42 gives 0.1086 m/s, matching the example, and agrees with
+// my recollection of the AP-42 correlation. The tests below expect 1.42, so the
+// worked example and Reynolds scaling tests fail against the current code.
+// Confirm the exponent against AP-42 Section 4.3, then fix the implementation.
+
+type Args = Parameters<typeof turbulentGasMassTransferCoefficient>;
+
+// AP-42 Section 4.3 worked example, pages 4.3-18 to 4.3-20
+const example = {
+  reynoldsNumber: 3_100_000,
+  powerNumber: 0.00028,
+  gasSchmidtNumber: 1.71,
+  froudeNumber: 990,
+  diffusivityInAirCm2PerS: 0.088,
+  impellerDiameterCm: 61,
+};
+
+function calculate(overrides: Partial<typeof example> = {}): number {
+  const input = { ...example, ...overrides };
+  const args: Args = [
+    input.reynoldsNumber,
+    input.powerNumber,
+    input.gasSchmidtNumber,
+    input.froudeNumber,
+    input.diffusivityInAirCm2PerS,
+    input.impellerDiameterCm,
+  ];
+  return turbulentGasMassTransferCoefficient(...args);
+}
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('AP-42 worked example', () => {
+    it('reproduces the printed value of 0.109 m/s', () => {
+      expect(calculate()).toBeCloseTo(0.109, 3);
+    });
+  });
+
+  describe('scaling with each argument', () => {
+    it.each([
+      ['reynoldsNumber', 1.42],
+      ['powerNumber', 0.4],
+      ['gasSchmidtNumber', 0.5],
+      ['froudeNumber', -0.21],
+      ['diffusivityInAirCm2PerS', 1],
+      ['impellerDiameterCm', -1],
+    ] as const)('varies with %s to the power %f', (name, exponent) => {
+      const base = calculate();
+
+      for (const factor of [0.5, 2, 10]) {
+        const scaled = calculate({ [name]: example[name] * factor });
+
+        expect(scaled / base).toBeCloseTo(factor ** exponent, 8);
+      }
+    });
+  });
+
+  describe('boundary values', () => {
+    it.each([
+      'reynoldsNumber',
+      'powerNumber',
+      'gasSchmidtNumber',
+      'diffusivityInAirCm2PerS',
+    ] as const)('returns zero when %s is zero', (name) => {
+      expect(calculate({ [name]: 0 })).toBe(0);
+    });
+
+    it.each(['froudeNumber', 'impellerDiameterCm'] as const)(
+      'returns Infinity when %s is zero',
+      (name) => {
+        expect(calculate({ [name]: 0 })).toBe(Infinity);
+      },
+    );
+
+    it.each([
+      'reynoldsNumber',
+      'powerNumber',
+      'gasSchmidtNumber',
+      'froudeNumber',
+    ] as const)('returns NaN when %s is negative', (name) => {
+      expect(calculate({ [name]: -example[name] })).toBeNaN();
+    });
+  });
+
+  describe('invalid numeric input', () => {
+    it.each(Object.keys(example) as (keyof typeof example)[])(
+      'propagates NaN from %s',
+      (name) => {
+        expect(calculate({ [name]: NaN })).toBeNaN();
+      },
+    );
+  });
+});
+```

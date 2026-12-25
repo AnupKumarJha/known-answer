@@ -1,0 +1,110 @@
+```ts
+import { describe, it, expect } from "vitest";
+import { riprapWaveRunupM } from "./riprap-wave-runup.ts";
+
+// NOTE: The equation-value tests below check against the documented best-fit
+// form of Technical Paper No. 81-5, Eq. (8):
+//   R/H = a / [b + (H/Lo)^(1/2) cot(theta)],  Lo = g T^2 / (2 pi),  a = 0.956, b = 0.398
+// The current implementation instead computes R = 1.2 * H * xi, with
+// xi = tan(theta) / sqrt(H/Lo), which does not match Eq. (8). Those value
+// tests are expected to fail until the implementation is reconciled with the
+// documented equation. Validation and property tests are independent of this.
+
+const G = 9.80665;
+
+function deepWaterLengthM(periodS: number): number {
+  return (G * periodS * periodS) / (2 * Math.PI);
+}
+
+/** Reference implementation of the documented best-fit Eq. (8). */
+function paperRunupM(waveHeightM: number, periodS: number, cotSlope: number): number {
+  const a = 0.956;
+  const b = 0.398;
+  const lo = deepWaterLengthM(periodS);
+  return waveHeightM * (a / (b + Math.sqrt(waveHeightM / lo) * cotSlope));
+}
+
+describe("riprapWaveRunupM", () => {
+  describe("input validation", () => {
+    it.each([
+      ["zero wave height", [0, 10, 2]],
+      ["negative wave height", [-1, 10, 2]],
+      ["zero wave period", [1, 0, 2]],
+      ["negative wave period", [1, -10, 2]],
+      ["zero cotangent", [1, 10, 0]],
+      ["negative cotangent", [1, 10, -2]],
+    ])("throws RangeError for %s", (_label, [h, t, cot]) => {
+      expect(() => riprapWaveRunupM(h, t, cot)).toThrow(RangeError);
+    });
+
+    it("uses a message naming the offending parameters", () => {
+      expect(() => riprapWaveRunupM(0, 10, 2)).toThrow(
+        "waveHeightM, wavePeriodS and cotSlope must be positive",
+      );
+    });
+
+    it("returns a finite positive number for valid inputs", () => {
+      const r = riprapWaveRunupM(1, 10, 2);
+      expect(Number.isFinite(r)).toBe(true);
+      expect(r).toBeGreaterThan(0);
+    });
+  });
+
+  describe("documented best-fit equation (Eq. 8)", () => {
+    it("matches a hand-computed value: H=1 m, T=10 s, cot=2", () => {
+      // Lo = 156.0777 m, sqrt(H/Lo) * cot = 0.160088,
+      // R = 1 * 0.956 / (0.398 + 0.160088) = 1.71299 m
+      expect(riprapWaveRunupM(1, 10, 2)).toBeCloseTo(1.713, 3);
+    });
+
+    it.each([
+      [0.5, 6, 1.5],
+      [1, 10, 2],
+      [2.5, 8, 3],
+      [3, 12, 4],
+      [0.8, 5, 1],
+    ])("matches the reference for H=%f, T=%f, cot=%f", (h, t, cot) => {
+      expect(riprapWaveRunupM(h, t, cot)).toBeCloseTo(paperRunupM(h, t, cot), 6);
+    });
+
+    it("approaches a * H / b as the slope becomes very gentle", () => {
+      const r = riprapWaveRunupM(1, 10, 1e6);
+      expect(r).toBeCloseTo(0.956 / 0.398, 3);
+    });
+  });
+
+  describe("physical trends", () => {
+    it("decreases as cotangent increases (gentler slope gives less runup)", () => {
+      const steep = riprapWaveRunupM(1, 10, 1.5);
+      const mid = riprapWaveRunupM(1, 10, 2.5);
+      const gentle = riprapWaveRunupM(1, 10, 4);
+      expect(steep).toBeGreaterThan(mid);
+      expect(mid).toBeGreaterThan(gentle);
+    });
+
+    it("increases with wave height for fixed period and slope", () => {
+      expect(riprapWaveRunupM(2, 10, 2)).toBeGreaterThan(riprapWaveRunupM(1, 10, 2));
+    });
+
+    it("increases with wave period for fixed height and slope", () => {
+      expect(riprapWaveRunupM(1, 14, 2)).toBeGreaterThan(riprapWaveRunupM(1, 8, 2));
+    });
+  });
+
+  describe("scaling", () => {
+    it("scales linearly with length when height and period scale together", () => {
+      // Scaling H by k and T by sqrt(k) keeps H/Lo fixed, so R scales by k.
+      const k = 2;
+      const base = riprapWaveRunupM(1, 10, 2);
+      const scaled = riprapWaveRunupM(k, Math.sqrt(k) * 10, 2);
+      expect(scaled).toBeCloseTo(k * base, 6);
+    });
+
+    it("is unchanged by simultaneous scaling of H and T that preserves H/Lo", () => {
+      const base = paperRunupM(1, 10, 2);
+      const scaled = paperRunupM(3, Math.sqrt(3) * 10, 2);
+      expect(scaled / 3).toBeCloseTo(base, 6);
+    });
+  });
+});
+```

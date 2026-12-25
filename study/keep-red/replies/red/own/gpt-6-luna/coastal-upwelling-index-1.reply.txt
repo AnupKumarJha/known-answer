@@ -1,0 +1,59 @@
+import { describe, expect, it } from 'vitest';
+import { upwellingIndex } from './coastal-upwelling-index.ts';
+
+describe('upwellingIndex', () => {
+  it('matches the NOAA worked example within one percent', () => {
+    const result = upwellingIndex(47, 265, 25, 330);
+    const printedAnswer = 223.21;
+
+    expect(Math.abs(result - printedAnswer) / printedAnswer).toBeLessThanOrEqual(
+      0.01,
+    );
+  });
+
+  it('returns NaN at the equator, where the Coriolis parameter is zero', () => {
+    expect(upwellingIndex(0, 265, 25, 330)).toBeNaN();
+  });
+
+  it('returns zero when wind speed is zero', () => {
+    expect(upwellingIndex(47, 265, 0, 330)).toBe(0);
+  });
+
+  it('scales with the square of wind speed', () => {
+    const at10Knots = upwellingIndex(47, 265, 10, 330);
+    const at20Knots = upwellingIndex(47, 265, 20, 330);
+
+    expect(at20Knots).toBeCloseTo(at10Knots * 4, 10);
+  });
+
+  it('reverses sign when the offshore component is reversed by 180 degrees', () => {
+    const offshore = upwellingIndex(47, 265, 25, 330);
+    const onshore = upwellingIndex(47, 85, 25, 330);
+
+    expect(onshore).toBeCloseTo(-offshore, 10);
+  });
+
+  it('returns zero when Ekman transport is parallel to the coastline', () => {
+    const result = upwellingIndex(47, 240, 25, 330);
+
+    expect(result).toBeCloseTo(0, 10);
+  });
+
+  it('changes sign between the Northern and Southern Hemispheres', () => {
+    const northern = upwellingIndex(47, 265, 25, 330);
+    const southern = upwellingIndex(-47, 265, 25, 330);
+
+    expect(southern).toBeCloseTo(-northern, 10);
+  });
+
+  it('is invariant to adding full rotations to angular inputs', () => {
+    const baseline = upwellingIndex(47, 265, 25, 330);
+    const rotated = upwellingIndex(47 + 360, 265 + 720, 25, 330 - 360);
+
+    expect(rotated).toBeCloseTo(baseline, 10);
+  });
+
+  it('returns a finite result for ordinary non-equatorial inputs', () => {
+    expect(Number.isFinite(upwellingIndex(47, 265, 25, 330))).toBe(true);
+  });
+});

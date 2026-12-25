@@ -1,0 +1,45 @@
+import { describe, expect, it } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+describe('riprapWaveRunupM', () => {
+  it('matches the published worked example', () => {
+    expect(riprapWaveRunupM(1.52, 4.7, 3)).toBeCloseTo(1.41, 2);
+  });
+
+  it('scales linearly with wave height when period and slope are fixed', () => {
+    const runup = riprapWaveRunupM(1.2, 5, 3);
+    const doubledHeightRunup = riprapWaveRunupM(2.4, 5, 3);
+
+    expect(doubledHeightRunup).toBeCloseTo(2 * runup, 12);
+  });
+
+  it('scales with the square root of cotSlope when wave height and period are fixed', () => {
+    const runup = riprapWaveRunupM(1.2, 5, 2);
+    const quadrupledCotSlopeRunup = riprapWaveRunupM(1.2, 5, 8);
+
+    expect(quadrupledCotSlopeRunup).toBeCloseTo(2 * runup, 12);
+  });
+
+  it('scales with the fourth root of wave period when wave height and slope are fixed', () => {
+    const runup = riprapWaveRunupM(1.2, 4, 3);
+    const doubledPeriodRunup = riprapWaveRunupM(1.2, 8, 3);
+
+    expect(doubledPeriodRunup).toBeCloseTo(Math.sqrt(Math.sqrt(2)) * runup, 12);
+  });
+
+  it('returns zero for zero wave height', () => {
+    expect(riprapWaveRunupM(0, 5, 3)).toBe(0);
+  });
+
+  it('returns zero for a flat slope parameter of zero', () => {
+    expect(riprapWaveRunupM(1.2, 5, 0)).toBe(0);
+  });
+
+  it('returns NaN for a negative cotSlope because its square root is undefined', () => {
+    expect(riprapWaveRunupM(1.2, 5, -1)).toBeNaN();
+  });
+
+  it('returns positive infinity for a positive wave height and zero period', () => {
+    expect(riprapWaveRunupM(1.2, 0, 3)).toBe(Infinity);
+  });
+});

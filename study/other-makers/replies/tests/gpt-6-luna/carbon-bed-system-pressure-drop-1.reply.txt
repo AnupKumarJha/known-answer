@@ -1,0 +1,54 @@
+import { describe, expect, it } from 'vitest';
+import { carbonAdsorberSystemPressureDrop } from './carbon-bed-system-pressure-drop.ts';
+
+describe('carbonAdsorberSystemPressureDrop', () => {
+  it('adds the 1 in H₂O system pressure drop to the bed pressure drop', () => {
+    expect(carbonAdsorberSystemPressureDrop(10, 20)).toBeCloseTo(1.38);
+  });
+
+  it('returns 1 when bed thickness is zero', () => {
+    expect(carbonAdsorberSystemPressureDrop(0, 100)).toBe(1);
+  });
+
+  it('returns 1 when superficial bed velocity is zero', () => {
+    expect(carbonAdsorberSystemPressureDrop(10, 0)).toBe(1);
+  });
+
+  it('scales linearly with bed thickness', () => {
+    const atFiveFeet = carbonAdsorberSystemPressureDrop(5, 40);
+    const atTenFeet = carbonAdsorberSystemPressureDrop(10, 40);
+
+    expect(atTenFeet - 1).toBeCloseTo(2 * (atFiveFeet - 1));
+  });
+
+  it('scales with the square of superficial bed velocity', () => {
+    const atTwenty = carbonAdsorberSystemPressureDrop(10, 20);
+    const atForty = carbonAdsorberSystemPressureDrop(10, 40);
+
+    expect(atForty - 1).toBeCloseTo(4 * (atTwenty - 1));
+  });
+
+  it('matches the formula for representative inputs', () => {
+    const bedThicknessFt = 8;
+    const superficialBedVelocityFtPerMin = 30;
+    const expected =
+      0.000095 * bedThicknessFt * superficialBedVelocityFtPerMin ** 2 + 1;
+
+    expect(
+      carbonAdsorberSystemPressureDrop(
+        bedThicknessFt,
+        superficialBedVelocityFtPerMin,
+      ),
+    ).toBeCloseTo(expected);
+  });
+
+  it('accepts fractional inputs', () => {
+    expect(carbonAdsorberSystemPressureDrop(2.5, 12.5)).toBeCloseTo(
+      1 + 0.000095 * 2.5 * 12.5 ** 2,
+    );
+  });
+
+  it('returns 1 for negative bed thickness when velocity is finite', () => {
+    expect(carbonAdsorberSystemPressureDrop(-10, 0)).toBe(1);
+  });
+});

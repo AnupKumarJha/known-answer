@@ -1,0 +1,145 @@
+import { describe, expect, it } from 'vitest';
+import { carbonAdsorberSystemPressureDrop } from './carbon-bed-system-pressure-drop.ts';
+
+describe('carbonAdsorberSystemPressureDrop', () => {
+  describe('baseline miscellaneous losses allowance', () => {
+    it('returns 1 in. H2O when both bed thickness and velocity are zero', () => {
+      expect(carbonAdsorberSystemPressureDrop(0, 0)).toBe(1);
+    });
+
+    it.each([0.5, 1, 3, 10])(
+      'returns 1 in. H2O for bed thickness %s ft when superficial velocity is 0',
+      (bedThicknessFt) => {
+        expect(carbonAdsorberSystemPressureDrop(bedThicknessFt, 0)).toBe(1);
+      },
+    );
+
+    it.each([10, 50, 100, 250])(
+      'returns 1 in. H2O when bed thickness is 0 ft for velocity %s ft/min',
+      (velocityFtPerMin) => {
+        expect(carbonAdsorberSystemPressureDrop(0, velocityFtPerMin)).toBe(1);
+      },
+    );
+
+    it('handles negative zero inputs cleanly', () => {
+      expect(Object.is(carbonAdsorberSystemPressureDrop(-0, 0), 1)).toBe(true);
+      expect(Object.is(carbonAdsorberSystemPressureDrop(2, -0), 1)).toBe(true);
+      expect(Object.is(carbonAdsorberSystemPressureDrop(-0, -0), 1)).toBe(true);
+    });
+  });
+
+  describe('calculated pressure drops', () => {
+    it.each([
+      { bedThicknessFt: 1, velocityFtPerMin: 1, expected: 1.0369007 },
+      { bedThicknessFt: 1, velocityFtPerMin: 10, expected: 1.37897 },
+      { bedThicknessFt: 1, velocityFtPerMin: 100, expected: 5.786 },
+      { bedThicknessFt: 2, velocityFtPerMin: 50, expected: 5.2325 },
+      { bedThicknessFt: 3, velocityFtPerMin: 60, expected: 8.81776 },
+      { bedThicknessFt: 4, velocityFtPerMin: 80, expected: 15.60672 },
+      { bedThicknessFt: 5, velocityFtPerMin: 100, expected: 24.93 },
+    ])(
+      'computes total pressure drop for $bedThicknessFt ft bed at $velocityFtPerMin ft/min',
+      ({ bedThicknessFt, velocityFtPerMin, expected }) => {
+        const result = carbonAdsorberSystemPressureDrop(bedThicknessFt, velocityFtPerMin);
+        expect(typeof result).toBe('number');
+        expect(result).toBeCloseTo(expected, 10);
+      },
+    );
+
+    it('handles fractional bed thickness and velocity', () => {
+      expect(carbonAdsorberSystemPressureDrop(1.5, 40)).toBeCloseTo(3.47308, 10);
+    });
+
+    it('handles very small positive values accurately', () => {
+      expect(carbonAdsorberSystemPressureDrop(0.01, 0.1)).toBeCloseTo(1.00003680107, 12);
+    });
+
+    it('handles high velocities where the quadratic term dominates the linear term', () => {
+      expect(carbonAdsorberSystemPressureDrop(2, 500)).toBeCloseTo(93.14, 10);
+    });
+  });
+
+  describe('mathematical properties', () => {
+    it('scales bed pressure drop (result minus 1) linearly with bed thickness', () => {
+      const velocity = 65;
+      const single = carbonAdsorberSystemPressureDrop(1, velocity) - 1;
+      const triple = carbonAdsorberSystemPressureDrop(3, velocity) - 1;
+      const sum =
+        (carbonAdsorberSystemPressureDrop(1.25, velocity) - 1) +
+        (carbonAdsorberSystemPressureDrop(1.75, velocity) - 1);
+
+      expect(triple).toBeCloseTo(3 * single, 10);
+      expect(sum).toBeCloseTo(triple, 10);
+    });
+
+    it('exhibits constant second finite difference with respect to velocity', () => {
+      const bedThickness = 2.5;
+      const step = 15;
+      const expectedSecondDiff = 2 * bedThickness * 1.107e-4 * step ** 2;
+
+      for (const baseVelocity of [0, 20, 75, 150]) {
+        const f0 = carbonAdsorberSystemPressureDrop(bedThickness, baseVelocity);
+        const f1 = carbonAdsorberSystemPressureDrop(bedThickness, baseVelocity + step);
+        const f2 = carbonAdsorberSystemPressureDrop(bedThickness, baseVelocity + 2 * step);
+        expect(f2 - 2 * f1 + f0).toBeCloseTo(expectedSecondDiff, 10);
+      }
+    });
+
+    it('is strictly increasing with bed thickness for positive velocity', () => {
+      const velocity = 45;
+      const thicknesses = [0, 0.5, 1, 2, 5, 10];
+      const drops = thicknesses.map((t) => carbonAdsorberSystemPressureDrop(t, velocity));
+
+      for (let i = 1; i < drops.length; i += 1) {
+        expect(drops[i]).toBeGreaterThan(drops[i - 1]);
+      }
+    });
+
+    it('is strictly increasing and superlinear with non-negative velocity for positive bed thickness', () => {
+      const bedThickness = 2;
+      const velocities = [0, 10, 25, 50, 100, 200];
+      const drops = velocities.map((v) => carbonAdsorberSystemPressureDrop(bedThickness, v));
+
+      for (let i = 1; i < drops.length; i += 1) {
+        expect(drops[i]).toBeGreaterThan(drops[i - 1]);
+      }
+
+      const bedDropAt50 = carbonAdsorberSystemPressureDrop(bedThickness, 50) - 1;
+      const bedDropAt100 = carbonAdsorberSystemPressureDrop(bedThickness, 100) - 1;
+      expect(bedDropAt100).toBeGreaterThan(2 * bedDropAt50);
+    });
+  });
+
+  describe('negative and non-finite inputs', () => {
+    it('applies the formula without throwing for negative inputs', () => {
+      expect(carbonAdsorberSystemPressureDrop(-2, 10)).toBeCloseTo(0.24206, 10);
+      expect(carbonAdsorberSystemPressureDrop(1, -10)).toBeCloseTo(0.64317, 10);
+
+      const pos = carbonAdsorberSystemPressureDrop(3, 20);
+      const neg = carbonAdsorberSystemPressureDrop(3, -20);
+      expect(pos - neg).toBeCloseTo(2 * 3 * 0.03679 * 20, 10);
+    });
+
+    it('propagates NaN when either argument is NaN', () => {
+      expect(carbonAdsorberSystemPressureDrop(Number.NaN, 50)).toBeNaN();
+      expect(carbonAdsorberSystemPressureDrop(2, Number.NaN)).toBeNaN();
+      expect(carbonAdsorberSystemPressureDrop(0, Number.NaN)).toBeNaN();
+      expect(carbonAdsorberSystemPressureDrop(Number.NaN, 0)).toBeNaN();
+    });
+
+    it('handles Infinity and -Infinity according to IEEE 754 arithmetic', () => {
+      expect(carbonAdsorberSystemPressureDrop(Number.POSITIVE_INFINITY, 50)).toBe(
+        Number.POSITIVE_INFINITY,
+      );
+      expect(carbonAdsorberSystemPressureDrop(2, Number.POSITIVE_INFINITY)).toBe(
+        Number.POSITIVE_INFINITY,
+      );
+      expect(carbonAdsorberSystemPressureDrop(Number.NEGATIVE_INFINITY, 50)).toBe(
+        Number.NEGATIVE_INFINITY,
+      );
+      expect(carbonAdsorberSystemPressureDrop(Number.POSITIVE_INFINITY, 0)).toBeNaN();
+      expect(carbonAdsorberSystemPressureDrop(0, Number.POSITIVE_INFINITY)).toBeNaN();
+      expect(carbonAdsorberSystemPressureDrop(2, Number.NEGATIVE_INFINITY)).toBeNaN();
+    });
+  });
+});

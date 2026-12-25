@@ -1,0 +1,185 @@
+import { describe, expect, it } from 'vitest';
+import { wisconsinPeakFlow } from './wisconsin-peak-flow.ts';
+
+describe('wisconsinPeakFlow', () => {
+  describe('reference values and regression formula', () => {
+    it('computes the baseline flow for 1 sq mi with 0% open water and 0% wetland', () => {
+      const flow = wisconsinPeakFlow(1, 0, 0);
+
+      expect(flow).toBeCloseTo(10 ** 2.31, 10);
+      expect(flow).toBeCloseTo(204.1738, 3);
+    });
+
+    it('computes flow when only drainage area varies', () => {
+      expect(wisconsinPeakFlow(10, 0, 0)).toBeCloseTo(1166.8096, 3);
+      expect(wisconsinPeakFlow(100, 0, 0)).toBeCloseTo(6668.066, 2);
+    });
+
+    it('computes flow when only open water percentage varies (including the +1 offset)', () => {
+      expect(wisconsinPeakFlow(1, 9, 0)).toBeCloseTo(47.863, 3);
+      expect(wisconsinPeakFlow(1, 99, 0)).toBeCloseTo(11.2202, 3);
+    });
+
+    it('computes flow when only wetland percentage varies', () => {
+      expect(wisconsinPeakFlow(1, 0, 100)).toBeCloseTo(3.7154, 3);
+    });
+
+    it('computes exact combined-input cases', () => {
+      expect(wisconsinPeakFlow(10, 9, 50)).toBeCloseTo(36.8978, 3);
+      expect(wisconsinPeakFlow(100, 99, 100)).toBeCloseTo(6.6681, 3);
+    });
+
+    it.each([
+      { areaSqMi: 0.25, openWaterPct: 0.5, wetlandPct: 3.2 },
+      { areaSqMi: 12.4, openWaterPct: 2.75, wetlandPct: 18.5 },
+      { areaSqMi: 250.8, openWaterPct: 14.2, wetlandPct: 42.1 },
+      { areaSqMi: 1450, openWaterPct: 0, wetlandPct: 0.75 },
+    ])(
+      'matches the USGS Region 3 log10 regression equation for area=$areaSqMi, openWater=$openWaterPct, wetland=$wetlandPct',
+      ({ areaSqMi, openWaterPct, wetlandPct }) => {
+        const expectedLogFlow =
+          2.31 +
+          0.757 * Math.log10(areaSqMi) -
+          0.63 * Math.log10(openWaterPct + 1) -
+          0.0174 * wetlandPct;
+
+        expect(wisconsinPeakFlow(areaSqMi, openWaterPct, wetlandPct)).toBeCloseTo(
+          10 ** expectedLogFlow,
+          10,
+        );
+      },
+    );
+  });
+
+  describe('mathematical properties and parameter sensitivities', () => {
+    it('scales with drainage area to the 0.757 power', () => {
+      const base = wisconsinPeakFlow(15, 3, 20);
+
+      expect(wisconsinPeakFlow(30, 3, 20) / base).toBeCloseTo(2 ** 0.757, 12);
+      expect(wisconsinPeakFlow(150, 3, 20) / base).toBeCloseTo(10 ** 0.757, 12);
+      expect(wisconsinPeakFlow(7.5, 3, 20) / base).toBeCloseTo(0.5 ** 0.757, 12);
+    });
+
+    it('scales inversely with (openWaterPct + 1) to the 0.63 power', () => {
+      const atZero = wisconsinPeakFlow(40, 0, 10);
+      const atFour = wisconsinPeakFlow(40, 4, 10);
+      const atNine = wisconsinPeakFlow(40, 9, 10);
+
+      expect(atFour / atZero).toBeCloseTo(5 ** -0.63, 12);
+      expect(atNine / atZero).toBeCloseTo(10 ** -0.63, 12);
+      expect(atNine / atFour).toBeCloseTo(2 ** -0.63, 12);
+    });
+
+    it('attenuates exponentially with increasing wetland percentage', () => {
+      const atTen = wisconsinPeakFlow(40, 5, 10);
+      const atTwenty = wisconsinPeakFlow(40, 5, 20);
+      const atFifty = wisconsinPeakFlow(40, 5, 50);
+
+      expect(atTwenty / atTen).toBeCloseTo(10 ** -0.174, 12);
+      expect(atFifty / atTen).toBeCloseTo(10 ** -0.696, 12);
+    });
+
+    it('is strictly increasing with drainage area', () => {
+      const areas = [0.01, 0.5, 1, 5, 50, 500, 5000];
+      const flows = areas.map((area) => wisconsinPeakFlow(area, 4, 15));
+
+      for (let i = 1; i < flows.length; i++) {
+        expect(flows[i]).toBeGreaterThan(flows[i - 1]);
+      }
+    });
+
+    it('is strictly decreasing with open water percentage', () => {
+      const openWaterPcts = [0, 0.1, 1, 5, 25, 50, 100];
+      const flows = openWaterPcts.map((pct) => wisconsinPeakFlow(25, pct, 15));
+
+      for (let i = 1; i < flows.length; i++) {
+        expect(flows[i]).toBeLessThan(flows[i - 1]);
+      }
+    });
+
+    it('is strictly decreasing with wetland percentage', () => {
+      const wetlandPcts = [0, 0.5, 5, 20, 50, 80, 100];
+      const flows = wetlandPcts.map((pct) => wisconsinPeakFlow(25, 5, pct));
+
+      for (let i = 1; i < flows.length; i++) {
+        expect(flows[i]).toBeLessThan(flows[i - 1]);
+      }
+    });
+
+    it('always returns a positive finite number for valid physical watershed inputs', () => {
+      const areas = [0.001, 1, 500];
+      const openWaters = [0, 10, 100];
+      const wetlands = [0, 25, 100];
+
+      for (const area of areas) {
+        for (const openWater of openWaters) {
+          for (const wetland of wetlands) {
+            const flow = wisconsinPeakFlow(area, openWater, wetland);
+            expect(Number.isFinite(flow)).toBe(true);
+            expect(flow).toBeGreaterThan(0);
+          }
+        }
+      }
+    });
+  });
+
+  describe('boundary conditions and IEEE-754 edge cases', () => {
+    it('returns 0 when drainage area is 0 or -0', () => {
+      expect(wisconsinPeakFlow(0, 0, 0)).toBe(0);
+      expect(wisconsinPeakFlow(-0, 5, 10)).toBe(0);
+    });
+
+    it('returns NaN when drainage area is negative', () => {
+      expect(wisconsinPeakFlow(-1, 0, 0)).toBeNaN();
+      expect(wisconsinPeakFlow(-0.0001, 10, 20)).toBeNaN();
+    });
+
+    it('treats -0 identically to +0 for open water and wetland percentages', () => {
+      expect(wisconsinPeakFlow(10, -0, -0)).toBe(wisconsinPeakFlow(10, 0, 0));
+    });
+
+    it('handles extreme positive finite drainage areas without premature overflow', () => {
+      const minFlow = wisconsinPeakFlow(Number.MIN_VALUE, 0, 0);
+      const maxFlow = wisconsinPeakFlow(Number.MAX_VALUE, 0, 0);
+
+      expect(Number.isFinite(minFlow)).toBe(true);
+      expect(minFlow).toBeGreaterThan(0);
+      expect(Number.isFinite(maxFlow)).toBe(true);
+      expect(maxFlow).toBeGreaterThan(0);
+    });
+
+    it('returns Infinity when drainage area is Infinity', () => {
+      expect(wisconsinPeakFlow(Number.POSITIVE_INFINITY, 10, 20)).toBe(
+        Number.POSITIVE_INFINITY,
+      );
+    });
+
+    it('handles openWaterPct at or below the -1 logarithm singularity', () => {
+      expect(wisconsinPeakFlow(10, -1, 0)).toBe(Number.POSITIVE_INFINITY);
+      expect(wisconsinPeakFlow(10, -1.5, 0)).toBeNaN();
+    });
+
+    it('returns 0 when openWaterPct is Infinity', () => {
+      expect(wisconsinPeakFlow(10, Number.POSITIVE_INFINITY, 0)).toBe(0);
+    });
+
+    it('handles extreme wetlandPct values', () => {
+      expect(wisconsinPeakFlow(10, 0, Number.POSITIVE_INFINITY)).toBe(0);
+      expect(wisconsinPeakFlow(10, 0, Number.NEGATIVE_INFINITY)).toBe(
+        Number.POSITIVE_INFINITY,
+      );
+      expect(wisconsinPeakFlow(10, 0, -20000)).toBe(Number.POSITIVE_INFINITY);
+    });
+
+    it.each([
+      { areaSqMi: Number.NaN, openWaterPct: 5, wetlandPct: 10 },
+      { areaSqMi: 10, openWaterPct: Number.NaN, wetlandPct: 10 },
+      { areaSqMi: 10, openWaterPct: 5, wetlandPct: Number.NaN },
+    ])(
+      'propagates NaN when any argument is NaN ($areaSqMi, $openWaterPct, $wetlandPct)',
+      ({ areaSqMi, openWaterPct, wetlandPct }) => {
+        expect(wisconsinPeakFlow(areaSqMi, openWaterPct, wetlandPct)).toBeNaN();
+      },
+    );
+  });
+});

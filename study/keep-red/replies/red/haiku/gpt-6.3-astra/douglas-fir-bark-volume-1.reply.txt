@@ -1,0 +1,123 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { douglasFirBarkVolume } from './douglas-fir-bark-volume.ts';
+
+/**
+ * Relative error helper. Returns |actual - expected| / |expected|.
+ */
+function relativeError(actual: number, expected: number): number {
+  return Math.abs(actual - expected) / Math.abs(expected);
+}
+
+describe('douglasFirBarkVolume', () => {
+  describe('printed reference example (GTR WO-104, p. 15 [PDF 15])', () => {
+    it('matches the printed answer for DBH = 20 in, height = 110 ft within 1%', () => {
+      const printed = 13.191436232306;
+      const actual = douglasFirBarkVolume(20, 110);
+      expect(relativeError(actual, printed)).toBeLessThanOrEqual(0.01);
+    });
+  });
+
+  describe('hand-computed values', () => {
+    it('returns 0.00039 for DBH = 1 in and height = 1 ft', () => {
+      expect(douglasFirBarkVolume(1, 1)).toBeCloseTo(0.00039, 12);
+    });
+
+    it('returns 1.95 for DBH = 10 in and height = 50 ft', () => {
+      // 0.00039 * 10^2 * 50 = 1.95
+      expect(douglasFirBarkVolume(10, 50)).toBeCloseTo(1.95, 12);
+    });
+
+    it('returns 0.39 for DBH = 10 in and height = 10 ft', () => {
+      // 0.00039 * 100 * 10 = 0.39
+      expect(douglasFirBarkVolume(10, 10)).toBeCloseTo(0.39, 12);
+    });
+
+    it('returns 3.9 for DBH = 100 in and height = 10 ft', () => {
+      // 0.00039 * 10000 * 10 = 39 -> check a different combination:
+      // 0.00039 * 100^2 * 1 = 3.9
+      expect(douglasFirBarkVolume(100, 1)).toBeCloseTo(3.9, 12);
+    });
+  });
+
+  describe('scaling behavior', () => {
+    it('scales linearly with height', () => {
+      const base = douglasFirBarkVolume(12, 40);
+      expect(douglasFirBarkVolume(12, 80)).toBeCloseTo(2 * base, 12);
+      expect(douglasFirBarkVolume(12, 120)).toBeCloseTo(3 * base, 12);
+    });
+
+    it('scales with the square of DBH', () => {
+      const base = douglasFirBarkVolume(8, 60);
+      expect(douglasFirBarkVolume(16, 60)).toBeCloseTo(4 * base, 12);
+      expect(douglasFirBarkVolume(24, 60)).toBeCloseTo(9 * base, 12);
+    });
+
+    it('scales by k^3 when DBH and height are both multiplied by k', () => {
+      const base = douglasFirBarkVolume(5, 30);
+      expect(douglasFirBarkVolume(10, 60)).toBeCloseTo(8 * base, 12);
+    });
+
+    it('is strictly increasing in DBH for fixed positive height', () => {
+      const height = 75;
+      let previous = douglasFirBarkVolume(1, height);
+      for (const dbh of [2, 5, 10, 20, 40]) {
+        const current = douglasFirBarkVolume(dbh, height);
+        expect(current).toBeGreaterThan(previous);
+        previous = current;
+      }
+    });
+
+    it('is strictly increasing in height for fixed positive DBH', () => {
+      const dbh = 15;
+      let previous = douglasFirBarkVolume(dbh, 1);
+      for (const height of [2, 10, 50, 100, 200]) {
+        const current = douglasFirBarkVolume(dbh, height);
+        expect(current).toBeGreaterThan(previous);
+        previous = current;
+      }
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns 0 when DBH is 0', () => {
+      expect(douglasFirBarkVolume(0, 100)).toBe(0);
+    });
+
+    it('returns 0 when height is 0', () => {
+      expect(douglasFirBarkVolume(20, 0)).toBe(0);
+    });
+
+    it('returns 0 when both DBH and height are 0', () => {
+      expect(douglasFirBarkVolume(0, 0)).toBe(0);
+    });
+
+    it('returns a finite number for large but reasonable inputs', () => {
+      const result = douglasFirBarkVolume(300, 400);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+
+    it('returns a non-negative value for nonnegative inputs', () => {
+      expect(douglasFirBarkVolume(0.5, 0.5)).toBeGreaterThanOrEqual(0);
+      expect(douglasFirBarkVolume(45, 180)).toBeGreaterThanOrEqual(0);
+    });
+
+    it('propagates NaN when an input is NaN', () => {
+      expect(Number.isNaN(douglasFirBarkVolume(NaN, 100))).toBe(true);
+      expect(Number.isNaN(douglasFirBarkVolume(20, NaN))).toBe(true);
+    });
+
+    it('returns Infinity when an input is Infinity and the other is positive', () => {
+      expect(douglasFirBarkVolume(Infinity, 100)).toBe(Infinity);
+      expect(douglasFirBarkVolume(20, Infinity)).toBe(Infinity);
+    });
+  });
+
+  describe('return type', () => {
+    it('returns a number', () => {
+      expect(typeof douglasFirBarkVolume(20, 110)).toBe('number');
+    });
+  });
+});
+```

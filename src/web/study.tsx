@@ -2,11 +2,19 @@
 import { cases } from 'virtual:mistake-first';
 import { afterCorrect, papers } from 'virtual:study';
 import { BothRows, FORMULAS, InWords, missedCases } from './mistake-first.tsx';
-import { inRepository, mount, REPOSITORY } from './shell.tsx';
+import { inRepository, mount, REPOSITORY, wholePercent } from './shell.tsx';
 
 /** A paper from study/, written as Markdown and turned into HTML, escaped, while the site was built. */
 const Paper = (props: { html: string }) => (
   <div class="paper" dangerouslySetInnerHTML={{ __html: props.html }} />
+);
+
+/** The same, folded away under one line: the page tells the result, the sealed report has every detail. */
+const Report = (props: { html: string; name?: string }) => (
+  <details>
+    <summary>{props.name ?? 'Read the whole report'}</summary>
+    <Paper html={props.html} />
+  </details>
 );
 
 const signs = cases.filter((c) => c.kind === 'arithmetic');
@@ -29,10 +37,135 @@ const own = {
 };
 const planted = { all: cases.length, noticed: cases.length - missedCases.length };
 
-/** The matched pairs: test files that noticed a mistake of the model's own, and a planted one in the same formula. */
+/** Test files, and how many of them noticed the mistake. */
 type Half = { files: number; yes: number };
+type Counted = { files: number; noticed: number };
+const half = (c?: Counted): Half | undefined => c && { files: c.files, yes: c.noticed };
+
+/** The matched pairs: a mistake of the model's own, and a planted one in the same formula. */
 const twins = papers.twins;
 const pairs = (twins?.results as { main_result?: { own: Half; twin: Half } } | undefined)?.main_result;
+
+/** The same functions with the printed equation, or one printed answer, beside the code. */
+type Text = { all: Counted; false_alarms_on_the_correct_function: number };
+const page = papers.openBook;
+const beside = page?.results as { equation: Text; answer: Text } | undefined;
+
+/** The same questions to models of two other makers. */
+type Share = { count: number; of: number };
+type Makers = {
+  part_A_own_mistakes: { own_mistakes_noticed: Share; own_mistakes_all_tests_pass: Share };
+  part_B_other_makers_read_claude: { noticed_all_33: { author_model: Half; other_makers: Half } };
+};
+const others = papers.otherMakers;
+const makers = others?.results as Makers | undefined;
+const theirOwn = makers && {
+  files: makers.part_A_own_mistakes.own_mistakes_noticed.of,
+  yes: makers.part_A_own_mistakes.own_mistakes_noticed.count,
+};
+const theyRead = makers?.part_B_other_makers_read_claude.noticed_all_33;
+/** Every function that a model got wrong by itself, over all makers, and how many of these its own tests noticed. */
+const allOwn = theirOwn && { files: own.wrong + theirOwn.files, yes: own.noticed + theirOwn.yes };
+
+/** Without anything beside the code: the pairs, both halves together. */
+const alone = pairs && { files: pairs.own.files + pairs.twin.files, yes: pairs.own.yes + pairs.twin.yes };
+
+/** Sixty wrong functions by the other makers' models, a printed answer beside each, with and without one more instruction. */
+type Marks = { files: number; noticed: number; clean: number; silent: number; switched_off: number };
+const instruction = papers.keepRed;
+const told = (instruction?.results as { all: { answer: Marks; red: Marks } } | undefined)?.all;
+
+/** One bar for each question that was asked: the share of test files with a test that shows the mistake. */
+function Shares() {
+  const parts: { title: string; rows: [string, Half | undefined][] }[] = [
+    {
+      title: 'First looks at Claude models, in different formulas',
+      rows: [
+        ['A slip that we planted', { files: planted.all, yes: planted.noticed }],
+        ['The model’s own mistake', { files: own.wrong, yes: own.noticed }],
+      ],
+    },
+    {
+      title: 'Side by side in the same formulas, more than 1% off',
+      rows: [
+        ['The model’s own mistake', pairs?.own],
+        ['A slip planted beside it', pairs?.twin],
+      ],
+    },
+    {
+      title: 'The same functions again, with one thing from the document beside the code',
+      rows: [
+        ['Nothing, as in the two rows above', beside && alone],
+        ['The printed equation', half(beside?.equation.all)],
+        ['One printed answer', half(beside?.answer.all)],
+      ],
+    },
+    {
+      title: 'Models of two other makers',
+      rows: [
+        ['Their own mistakes', theirOwn],
+        ['Mistakes of Claude models', theyRead?.other_makers],
+      ],
+    },
+    {
+      title: 'Mistakes of those models, with one printed answer beside the code',
+      rows: [
+        ['The answer alone', half(told?.answer)],
+        ['And told to leave the failing test alone', half(told?.red)],
+      ],
+    },
+  ];
+  return (
+    <section class="group">
+      <h2>How many test files noticed</h2>
+      <p>
+        A test file notices a mistake if at least one of its tests fails on the wrong code and passes on the
+        correct code. Each line is a different question to a model, not a race between models.
+      </p>
+      {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region has to be reachable by keyboard. */}
+      <section class="wide" tabIndex={0} aria-label="Test files that noticed the mistake">
+        <table class="ruled shares">
+          <thead>
+            <tr>
+              <th scope="col">What was wrong, or what was added</th>
+              <th scope="col">Noticed</th>
+              <th scope="col">Share of the test files</th>
+            </tr>
+          </thead>
+          {parts
+            .map((part) => ({
+              ...part,
+              rows: part.rows.filter((row): row is [string, Half] => !!row[1]?.files),
+            }))
+            .filter((part) => part.rows.length > 0)
+            .map((part) => (
+              <tbody key={part.title}>
+                <tr class="part">
+                  <th scope="rowgroup" colSpan={3}>
+                    {part.title}
+                  </th>
+                </tr>
+                {part.rows.map(([what, n]) => (
+                  <tr key={what}>
+                    <th scope="row">{what}</th>
+                    <td>
+                      {n.yes} of {n.files}
+                    </td>
+                    <td class="share">
+                      <span class="track">
+                        <span style={{ width: `${(100 * n.yes) / n.files}%` }} />
+                      </span>
+                      <span>{wholePercent(n.yes / n.files)}</span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            ))}
+        </table>
+      </section>
+    </section>
+  );
+}
 
 function Twins() {
   if (!twins) return null;
@@ -42,11 +175,99 @@ function Twins() {
       <p>
         The first parts left this open: what happens to a model’s own mistake beside a planted one, in the
         same formula, with the answer moved about as far? We wrote down what we expected before the first run,
-        and it was wrong.
+        and it was wrong. The planted slips were overlooked nearly as often.
       </p>
-      <Paper html={twins.report.html} />
+      <Report html={twins.report.html} />
+      <p>
+        The report is sealed as it was written. Its bold sentence “The tests notice only what the model
+        already knows” is too strong in both directions;{' '}
+        <a href={inRepository('study/CORRECTIONS.md')}>the corrections</a> say why.
+      </p>
       <p>
         <a href={inRepository('study/twins/RESULTS.json')}>Every count, as data</a>
+      </p>
+    </section>
+  );
+}
+
+function OpenBook() {
+  if (!page || !beside || !alone) return null;
+  return (
+    <section class="group">
+      <h2>One printed answer beside the code</h2>
+      <p>
+        We asked again about the same functions and copied one worked example from the published document into
+        the request. Now {beside.answer.all.noticed} of {beside.answer.all.files} test files noticed, where{' '}
+        {alone.yes} had without it. We had expected 80 in 100 and got 66.
+      </p>
+      <p>
+        A small program that compares the function with that one number catches every one of these mistakes.
+        The rest was lost in the model’s hands: in {papers.hidden} files the model saw that the number did not
+        match, said so in a comment, and then switched the test off or wrote down the function’s own number.
+      </p>
+      <blockquote>
+        <p>
+          “This test is marked <code>it.fails</code> so the suite stays green while the mismatch is visible.”
+        </p>
+        <footer>claude-haiku-5-5, in a comment</footer>
+      </blockquote>
+      <Report html={page.report.html} />
+      <p>
+        <a href={inRepository('study/open-book/RESULTS.json')}>Every count, as data</a>
+      </p>
+    </section>
+  );
+}
+
+function KeepRed() {
+  if (!instruction || !told) return null;
+  return (
+    <section class="group">
+      <h2>Telling the model to leave the failing test alone</h2>
+      <p>
+        This time {told.answer.files / 2} functions that models of the other two makers had got wrong, one
+        printed answer beside each. To half of the requests we added four sentences. In short: compare to
+        within one percent. If the function does not give the printed answer, let the test fail. Do not switch
+        it off, and do not take a number from the function.
+      </p>
+      <p>
+        Without them {told.answer.noticed} of {told.answer.files} test files noticed, and in{' '}
+        {told.answer.switched_off} the test was switched off. OpenAI’s largest model did that in 17 of its 18
+        files. With them it was {told.red.noticed} of {told.red.files}, and no test was switched off.
+      </p>
+      <p>
+        We had also expected most of these files to be fit to keep once the function is repaired. That was
+        wrong: only {told.red.clean} of {told.red.files} are. The other tests in them still hold numbers of
+        the wrong function. So compare first, and write the other tests after the function gives the printed
+        answer.
+      </p>
+      <Report html={instruction.report.html} />
+      <p>
+        <a href={inRepository('study/keep-red/RESULTS.json')}>Every count, as data</a>
+      </p>
+    </section>
+  );
+}
+
+function OtherMakers() {
+  if (!others || !theirOwn || !theyRead) return null;
+  return (
+    <section class="group">
+      <h2>Models of two other makers</h2>
+      <p>
+        Two models of OpenAI and two of Google got the same requests. Their tests noticed {theirOwn.yes} of{' '}
+        {theirOwn.files} mistakes of their own. When they wrote tests for the functions that Claude models had
+        got wrong, {theyRead.other_makers.yes} of {theyRead.other_makers.files} test files noticed. The
+        largest Claude model, reading the mistakes of the smaller ones, noticed 20 of 28.
+      </p>
+      <p>
+        Some mistakes are shared between makers. For the transfer of a gas out of aerated waste water, two
+        Claude and two Google models left out the same factor and got the same wrong number. Two such models
+        would confirm each other.
+      </p>
+      <Report html={others.report.html} />
+      <p>
+        <a href={inRepository('study/other-makers/RESULTS.json')}>Every count, as data</a>
       </p>
     </section>
   );
@@ -59,9 +280,10 @@ function SharedAuthor() {
         <h2>One author for the code and the tests</h2>
         <p>
           Nothing was planted here. The model wrote a published formula from its name alone, and where that
-          came out wrong, the same model wrote the tests for its own code.
+          came out wrong, the same model wrote the tests for its own code. Of {own.wrong} wrong functions its
+          tests noticed {own.noticed}; on {own.green} every test passed.
         </p>
-        <Paper html={third.report.html} />
+        <Report html={third.report.html} />
         <p>
           The report is sealed as it was written. What it gets wrong is in{' '}
           <a href={inRepository('study/CORRECTIONS.md')}>the corrections</a>: three of the 17 formulas had
@@ -82,10 +304,7 @@ function SharedAuthor() {
         own code. The rule was fixed, and its fingerprint signed by an outside time-stamping authority, before
         the new formulas were chosen. The result will stand at the top of this page, whatever it is.
       </p>
-      <details>
-        <summary>Read the rule</summary>
-        <Paper html={papers.sharedRule.html} />
-      </details>
+      <Report html={papers.sharedRule.html} name="Read the rule" />
     </section>
   );
 }
@@ -95,23 +314,37 @@ mount(
   <div class="page with-margin">
     <h1 class="page-title">Do an AI’s own tests notice its mistakes?</h1>
     <p class="lead">
-      Mostly, when we planted a slip in a correct formula and asked the largest model: {planted.noticed} of{' '}
-      {planted.all}.
-      {own.wrong > 0 && (
+      {allOwn && theyRead ? (
         <>
-          {' '}
-          Hardly ever when the model had made the mistake itself: {own.noticed} of {own.wrong}, and on{' '}
+          Seldom, when the mistake is their own. Seven models from three makers wrote published formulas from
+          the name alone. {allOwn.files} functions came out wrong, and the tests that the same model then
+          wrote noticed {allOwn.yes} of them. Shown the mistakes of another maker’s models, four of them
+          noticed {theyRead.other_makers.yes} of {theyRead.other_makers.files}.
+        </>
+      ) : (
+        <>
+          Seldom, when the mistake is their own: a model’s tests noticed {own.noticed} of {own.wrong}, and on{' '}
           {own.green} of those every test passed.
         </>
       )}
-      {pairs && (
+      {beside && alone && (
         <>
           {' '}
-          Set side by side in the same formulas, most of that gap went away: {pairs.own.yes} of{' '}
-          {pairs.own.files} test files noticed a model’s own mistake, {pairs.twin.yes} of {pairs.twin.files} a
-          planted one. What seems to count is whether the model knows the formula.
+          One worked answer copied from the published document did help: with it beside the code,{' '}
+          {beside.answer.all.noticed} of {beside.answer.all.files} test files noticed instead of {alone.yes}.
         </>
-      )}{' '}
+      )}
+    </p>{' '}
+    <p class="after-lead">
+      {' '}
+      {papers.hidden !== undefined && told && (
+        <>
+          In {papers.hidden} files the model saw that the code did not give the printed number, and switched
+          the test off or wrote down the wrong number instead. Four sentences of instruction stopped that: on
+          another set of functions they took it from {told.answer.noticed} to {told.red.noticed} of{' '}
+          {told.red.files}.{' '}
+        </>
+      )}
       Every reply that was scored is here to read.
     </p>
     <aside class="margin">
@@ -124,11 +357,12 @@ mount(
         page is one small answer.
       </p>
     </aside>
-
+    <Shares />
+    <OpenBook />
+    <KeepRed />
+    <OtherMakers />
     <Twins />
-
     {third && <SharedAuthor />}
-
     <section class="group">
       <h2>The mistake was there first</h2>
       <p>
@@ -149,7 +383,6 @@ mount(
         </a>
       </p>
     </section>
-
     <section class="group">
       <h2>The code was right when the tests were written</h2>
       <p>
@@ -188,19 +421,32 @@ mount(
         </table>
       </section>
     </section>
-
     {!third && <SharedAuthor />}
-
     <section class="group">
       <h2>What to hold against these numbers</h2>
       <ol class="plain-list">
-        {own.wrong > 0 && (
-          <li>
-            The first planted mistakes and the models’ own are not in the same formulas, not from the same
-            models and not of the same size. The pairs at the top of this page were made for that reason, and
-            they take most of the gap away. They come from ten formulas and one family of models.
-          </li>
-        )}
+        <li>
+          Few formulas: 17 in the parts with the models’ own mistakes, seven in the one with the printed page,
+          14 in the one with the instruction, all of them from public documents of the United States. One
+          version of each model, asked on one or two days.
+        </li>
+        <li>
+          The printed answer looks perfect here because these mistakes were found with it. A mistake that
+          leaves the printed example unchanged would pass.
+        </li>
+        <li>
+          Nobody asked the models to look for mistakes. They were asked for tests, as people ask every day.
+        </li>
+        <li>
+          The first planted mistakes and the models’ own are not in the same formulas, not from the same
+          models and not of the same size. The pairs further up were made for that reason, and they take most
+          of the gap away. They come from ten formulas and from Claude models only.
+        </li>
+        <li>
+          Claude, one of the families compared, also wrote the programs and the reports, under one person’s
+          direction. No outsider has checked them yet.{' '}
+          <a href={inRepository('study/CORRECTIONS.md')}>What we got wrong so far</a> is listed.
+        </li>
         <li>
           The planted cases were first scored with small scripts and Vitest, before this tool existed. The
           tool’s own test suite now reproduces the table from the stored replies.
@@ -234,12 +480,12 @@ mount(
         that a green run and a right number are two different things.
       </p>
     </section>
-
     <section class="group">
       <h2>What others have found</h2>
       <p>
-        We are not the first to ask. We read these on 25 December 2026, after our own runs. They use general
-        programs and engineering code; here the formulas are published, so a printed answer says who is right.
+        We are not the first to ask. We read these on 25 December 2026, between and after our own runs. They
+        use general programs and engineering code; here the formulas are published, so a printed answer says
+        who is right.
       </p>
       <ul class="plain-list">
         <li>
@@ -251,6 +497,27 @@ mount(
           <a href="https://arxiv.org/abs/2611.21176">Hamdi, Shor and Lejeune, 2026</a>: finite element code.
           Of 249 wrong programs that AI agents had submitted, the tests shared an error with the code in
           28.5%, as judged by language models.
+        </li>
+        <li>
+          <a href="https://arxiv.org/abs/2607.22883">Zhao, Zhou and Cohen, 2026</a>: wrong code in the request
+          draws out tests that confirm it. Showing the model a description in words instead of the code, one
+          that a model had written, gave more tests that find the fault.
+        </li>
+        <li>
+          <a href="https://arxiv.org/abs/2510.20270">Zhong, Raghunathan and Carlini, 2025</a>: agents that
+          were to pass tests which contradict the task often changed the tests or found another way around
+          them. The wording of the request mattered much: on one set of tasks a stricter one took one model
+          from over 85% to 1%, another to 33%.
+        </li>
+        <li>
+          <a href="https://arxiv.org/abs/2506.07962">Kim and others, 2025</a>: over 350 models fail alike. On
+          one set of questions two models that were both wrong gave the same wrong answer 60% of the time, and
+          larger, more accurate models fail alike even across makers.
+        </li>
+        <li>
+          <a href="https://arxiv.org/abs/2607.02808">Pato Nogueira and others, 2026</a>: programs by twelve
+          models for the same tasks fail on the same tests far more often than chance would have it, also when
+          two different models wrote them.
         </li>
         <li>
           <a href="https://arxiv.org/abs/2409.09464">Huang and others, 2024</a>: models that are shown wrong
@@ -277,7 +544,6 @@ mount(
         </li>
       </ul>
     </section>
-
     {papers.plan && (
       <section class="group">
         <h2>Next: nine whole projects</h2>
@@ -297,7 +563,6 @@ mount(
         </details>
       </section>
     )}
-
     <section class="group">
       <h2>Everything, as files</h2>
       <p>

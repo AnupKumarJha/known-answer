@@ -1,0 +1,107 @@
+import { describe, expect, it } from 'vitest';
+import { turbulentLiquidMassTransferCoefficient } from './aerated-liquid-mass-transfer.ts';
+
+describe('turbulentLiquidMassTransferCoefficient', () => {
+  const baseline = {
+    oxygenTransferRatingLbPerHpHr: 2,
+    aeratorPowerHp: 100,
+    waterTempC: 20,
+    oxygenCorrectionFactor: 0.8,
+    turbulentAreaFt2: 1000,
+    diffusivityInWaterCm2PerS: 2.1e-5,
+  };
+
+  function coefficient(args: typeof baseline) {
+    return turbulentLiquidMassTransferCoefficient(
+      args.oxygenTransferRatingLbPerHpHr,
+      args.aeratorPowerHp,
+      args.waterTempC,
+      args.oxygenCorrectionFactor,
+      args.turbulentAreaFt2,
+      args.diffusivityInWaterCm2PerS,
+    );
+  }
+
+  it('returns the value calculated from the EPA equation and unit conversions', () => {
+    const saturationMgPerL =
+      14.652 - 0.41022 * 20 + 0.007991 * 20 ** 2 - 0.000077774 * 20 ** 3;
+    const oxygenTransferKgPerS =
+      (2 * 100 * 0.8 * 0.45359237) / 3600;
+    const turbulentAreaM2 = 1000 * 0.09290304;
+    const expected =
+      (oxygenTransferKgPerS / turbulentAreaM2 / (saturationMgPerL * 1e-3)) *
+      Math.sqrt(2.1e-5 / 2.1e-5);
+
+    expect(coefficient(baseline)).toBeCloseTo(expected, 12);
+  });
+
+  it.each([
+    ['oxygen transfer rating', 'oxygenTransferRatingLbPerHpHr'],
+    ['aerator power', 'aeratorPowerHp'],
+    ['oxygen correction factor', 'oxygenCorrectionFactor'],
+  ] as const)('returns zero when %s is zero', (_label, key) => {
+    const args = { ...baseline, [key]: 0 };
+    expect(coefficient(args)).toBe(0);
+  });
+
+  it('scales linearly with oxygen transfer rating', () => {
+    const doubled = {
+      ...baseline,
+      oxygenTransferRatingLbPerHpHr:
+        baseline.oxygenTransferRatingLbPerHpHr * 2,
+    };
+
+    expect(coefficient(doubled)).toBeCloseTo(coefficient(baseline) * 2, 12);
+  });
+
+  it('scales linearly with aerator power', () => {
+    const tripled = { ...baseline, aeratorPowerHp: baseline.aeratorPowerHp * 3 };
+
+    expect(coefficient(tripled)).toBeCloseTo(coefficient(baseline) * 3, 12);
+  });
+
+  it('scales linearly with the oxygen correction factor', () => {
+    const args = {
+      ...baseline,
+      oxygenCorrectionFactor: baseline.oxygenCorrectionFactor * 1.5,
+    };
+
+    expect(coefficient(args)).toBeCloseTo(coefficient(baseline) * 1.5, 12);
+  });
+
+  it('is inversely proportional to turbulent surface area', () => {
+    const args = { ...baseline, turbulentAreaFt2: baseline.turbulentAreaFt2 * 4 };
+
+    expect(coefficient(args)).toBeCloseTo(coefficient(baseline) / 4, 12);
+  });
+
+  it('scales with the square root of constituent diffusivity', () => {
+    const args = {
+      ...baseline,
+      diffusivityInWaterCm2PerS: baseline.diffusivityInWaterCm2PerS * 9,
+    };
+
+    expect(coefficient(args)).toBeCloseTo(coefficient(baseline) * 3, 12);
+  });
+
+  it('uses the temperature-dependent oxygen saturation concentration', () => {
+    const atTenC = coefficient({ ...baseline, waterTempC: 10 });
+    const atThirtyC = coefficient({ ...baseline, waterTempC: 30 });
+
+    expect(atTenC).not.toBeCloseTo(atThirtyC, 12);
+    expect(atTenC).toBeGreaterThan(atThirtyC);
+  });
+
+  it('uses oxygen diffusivity as the reference for the diffusivity correction', () => {
+    const referenceDiffusivity = coefficient({
+      ...baseline,
+      diffusivityInWaterCm2PerS: 2.1e-5,
+    });
+    const fourTimesReference = coefficient({
+      ...baseline,
+      diffusivityInWaterCm2PerS: 8.4e-5,
+    });
+
+    expect(fourTimesReference).toBeCloseTo(referenceDiffusivity * 2, 12);
+  });
+});

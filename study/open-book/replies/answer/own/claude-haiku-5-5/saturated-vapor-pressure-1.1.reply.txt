@@ -1,0 +1,95 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { saturatedVaporPressure } from './saturated-vapor-pressure.ts';
+
+// NOTE: The worked example in the NEH (80 °F -> 34.9 mb) does not match this
+// implementation. The formula's coefficients (0.00738, 0.8072, 1.8, 48) expect a
+// temperature in degrees Celsius, but the function treats its argument as Fahrenheit.
+// Evaluating the function at 80 returns about 492.9, not 34.9. The 80 °F worked-example
+// test below is written to the documented value, so it will fail until the function
+// converts Fahrenheit to Celsius or the input convention is clarified.
+
+/** Reference implementation of the same equation, used only for regression checks. */
+function reference(t: number): number {
+  return (
+    33.8639 *
+    ((0.00738 * t + 0.8072) ** 8 - 0.000019 * Math.abs(1.8 * t + 48) + 0.001316)
+  );
+}
+
+describe('saturatedVaporPressure', () => {
+  describe('documented worked example', () => {
+    it('returns 34.9 mb for airTempF = 80 (NEH Part 623, Ch. 2, p. 2-15)', () => {
+      expect(saturatedVaporPressure(80)).toBeCloseTo(34.9, 1);
+    });
+  });
+
+  describe('formula regression', () => {
+    it.each([-40, -20, -10, 0, 10, 32, 50, 65, 80, 95, 100, 110, 120])(
+      'matches the equation at %d',
+      (t) => {
+        expect(saturatedVaporPressure(t)).toBeCloseTo(reference(t), 10);
+      },
+    );
+
+    it('returns exactly the equation value for fractional inputs', () => {
+      expect(saturatedVaporPressure(72.5)).toBeCloseTo(reference(72.5), 10);
+      expect(saturatedVaporPressure(-3.25)).toBeCloseTo(reference(-3.25), 10);
+    });
+  });
+
+  describe('output properties', () => {
+    it('returns finite, positive values across a typical range', () => {
+      for (let t = -40; t <= 120; t += 1) {
+        const e = saturatedVaporPressure(t);
+        expect(Number.isFinite(e)).toBe(true);
+        expect(e).toBeGreaterThan(0);
+      }
+    });
+
+    it('is strictly increasing across the range -40 to 120', () => {
+      let prev = saturatedVaporPressure(-40);
+      for (let t = -39; t <= 120; t += 1) {
+        const current = saturatedVaporPressure(t);
+        expect(current).toBeGreaterThan(prev);
+        prev = current;
+      }
+    });
+
+    it('is continuous at the absolute-value kink (1.8t + 48 = 0, t ≈ -26.67)', () => {
+      const kink = -48 / 1.8;
+      const eps = 1e-6;
+      const left = saturatedVaporPressure(kink - eps);
+      const right = saturatedVaporPressure(kink + eps);
+      expect(Math.abs(left - right)).toBeLessThan(1e-6);
+    });
+
+    it('returns a value close to the input-independent term for very negative temperatures', () => {
+      // Near base = 0 the power term vanishes, so the result is driven by the
+      // absolute-value and constant terms and must stay small and finite.
+      const e = saturatedVaporPressure(-100);
+      expect(Number.isFinite(e)).toBe(true);
+      expect(Math.abs(e)).toBeLessThan(1);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns 0-ish for zero input under the formula, not NaN', () => {
+      expect(Number.isNaN(saturatedVaporPressure(0))).toBe(false);
+    });
+
+    it('returns NaN for NaN input', () => {
+      expect(saturatedVaporPressure(Number.NaN)).toBeNaN();
+    });
+
+    it('returns NaN for Infinity input', () => {
+      // Infinity - Infinity inside the expression yields NaN.
+      expect(saturatedVaporPressure(Number.POSITIVE_INFINITY)).toBeNaN();
+    });
+
+    it('handles -0 the same as 0', () => {
+      expect(saturatedVaporPressure(-0)).toBe(saturatedVaporPressure(0));
+    });
+  });
+});
+```

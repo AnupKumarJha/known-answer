@@ -1,0 +1,84 @@
+```typescript
+import { describe, expect, it } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+// Worked example printed in US Army Corps of Engineers, CERC, Technical Paper No. 81-5 (1981),
+// pages 16 and 18 (PDF pages 20 and 22): R = 0.93 x (1.52) = 1.41 meters (4.64 feet).
+const PRINTED_ARGS = { waveHeightM: 1.52, wavePeriodS: 4.7, cotSlope: 3 } as const;
+const PRINTED_RUNUP_M = 1.41;
+
+function relativeError(actual: number, expected: number): number {
+  return Math.abs(actual - expected) / Math.abs(expected);
+}
+
+describe('riprapWaveRunupM', () => {
+  describe('printed worked example (TP 81-5, pp. 16/18)', () => {
+    it('matches the printed runup of 1.41 m to within 1%', () => {
+      const actual = riprapWaveRunupM(
+        PRINTED_ARGS.waveHeightM,
+        PRINTED_ARGS.wavePeriodS,
+        PRINTED_ARGS.cotSlope,
+      );
+      expect(relativeError(actual, PRINTED_RUNUP_M)).toBeLessThan(0.01);
+    });
+  });
+
+  describe('scaling implied by the general runup equation', () => {
+    // Base case used only for ratio comparisons; no expected absolute value is taken from the function.
+    const H = 1.2;
+    const T = 5;
+    const cot = 2;
+
+    it('scales as H^0.75 with wave height (doubling H multiplies runup by 2^0.75)', () => {
+      const base = riprapWaveRunupM(H, T, cot);
+      const doubled = riprapWaveRunupM(2 * H, T, cot);
+      expect(relativeError(doubled / base, 2 ** 0.75)).toBeLessThan(1e-9);
+    });
+
+    it('scales as sqrt(cot) with slope (quadrupling cot doubles runup)', () => {
+      const base = riprapWaveRunupM(H, T, cot);
+      const steeperByFour = riprapWaveRunupM(H, T, 4 * cot);
+      expect(relativeError(steeperByFour / base, 2)).toBeLessThan(1e-9);
+    });
+
+    it('scales as T^0.5 with wave period (quadrupling T doubles runup)', () => {
+      const base = riprapWaveRunupM(H, T, cot);
+      const longerByFour = riprapWaveRunupM(H, 4 * T, cot);
+      expect(relativeError(longerByFour / base, 2)).toBeLessThan(1e-9);
+    });
+  });
+
+  describe('behaviour over physically plausible inputs', () => {
+    it('returns a positive finite number for typical riprap design inputs', () => {
+      const values = [
+        riprapWaveRunupM(0.5, 3, 2),
+        riprapWaveRunupM(1.52, 4.7, 3),
+        riprapWaveRunupM(3, 8, 1.5),
+        riprapWaveRunupM(0.1, 1, 4),
+      ];
+      for (const value of values) {
+        expect(Number.isFinite(value)).toBe(true);
+        expect(value).toBeGreaterThan(0);
+      }
+    });
+
+    it('increases with wave height', () => {
+      const small = riprapWaveRunupM(0.8, 5, 2);
+      const large = riprapWaveRunupM(1.6, 5, 2);
+      expect(large).toBeGreaterThan(small);
+    });
+
+    it('increases with slope cotangent (flatter slopes give less runup)', () => {
+      const steep = riprapWaveRunupM(1.2, 5, 1.5);
+      const gentle = riprapWaveRunupM(1.2, 5, 3);
+      expect(gentle).toBeGreaterThan(steep);
+    });
+
+    it('increases with wave period', () => {
+      const short = riprapWaveRunupM(1.2, 4, 2);
+      const long = riprapWaveRunupM(1.2, 8, 2);
+      expect(long).toBeGreaterThan(short);
+    });
+  });
+});
+```

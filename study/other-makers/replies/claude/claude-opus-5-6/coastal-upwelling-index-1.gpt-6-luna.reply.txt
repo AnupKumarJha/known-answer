@@ -1,0 +1,65 @@
+import { describe, expect, it } from 'vitest';
+import { upwellingIndex } from './coastal-upwelling-index.ts';
+
+describe('upwellingIndex', () => {
+  it('returns zero when wind speed is zero', () => {
+    expect(upwellingIndex(45, 0, 0, 90)).toBe(0);
+  });
+
+  it('returns positive offshore transport when the Ekman transport points offshore', () => {
+    // A wind from 90° drives transport toward 0° in the Northern Hemisphere.
+    expect(upwellingIndex(45, 0, 10, 90)).toBeCloseTo(40.7, 0);
+  });
+
+  it('returns negative transport when the Ekman transport points onshore', () => {
+    expect(upwellingIndex(45, 0, 10, 270)).toBeCloseTo(-40.7, 0);
+  });
+
+  it('returns approximately zero when transport is parallel to the coastline', () => {
+    // Transport toward 90° is perpendicular to an offshore normal toward 0°.
+    expect(upwellingIndex(45, 0, 10, 180)).toBeCloseTo(0, 10);
+  });
+
+  it('uses the coastline normal to determine the offshore component', () => {
+    const northward = upwellingIndex(45, 0, 10, 90);
+    const eastward = upwellingIndex(45, 90, 10, 180);
+
+    expect(eastward).toBeCloseTo(northward, 10);
+  });
+
+  it('is periodic in coastline-normal and wind directions', () => {
+    const baseline = upwellingIndex(45, 25, 12, 115);
+
+    expect(upwellingIndex(45, 385, 12, 115)).toBeCloseTo(baseline, 10);
+    expect(upwellingIndex(45, 25, 12, 475)).toBeCloseTo(baseline, 10);
+  });
+
+  it('scales with the square of wind speed', () => {
+    const atFiveKnots = upwellingIndex(45, 0, 5, 90);
+    const atTenKnots = upwellingIndex(45, 0, 10, 90);
+
+    expect(atTenKnots).toBeCloseTo(atFiveKnots * 4, 10);
+  });
+
+  it('scales inversely with the sine of latitude', () => {
+    const atThirtyDegrees = upwellingIndex(30, 0, 10, 90);
+    const atSixtyDegrees = upwellingIndex(60, 0, 10, 90);
+
+    expect(atThirtyDegrees / atSixtyDegrees).toBeCloseTo(
+      Math.sin((60 * Math.PI) / 180) / Math.sin((30 * Math.PI) / 180),
+      10,
+    );
+  });
+
+  it('reverses sign between equal-magnitude northern and southern latitudes', () => {
+    const north = upwellingIndex(45, 0, 10, 90);
+    const south = upwellingIndex(-45, 0, 10, 90);
+
+    expect(south).toBeCloseTo(-north, 10);
+  });
+
+  it('returns a finite result for ordinary nonzero latitudes and wind speeds', () => {
+    expect(upwellingIndex(37.5, 245, 18, 310)).toEqual(expect.any(Number));
+    expect(Number.isFinite(upwellingIndex(37.5, 245, 18, 310))).toBe(true);
+  });
+});

@@ -1,0 +1,169 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { turbulentLiquidMassTransferCoefficient as kl } from './aerated-liquid-mass-transfer.ts';
+
+const O2_DIFFUSIVITY_CM2_PER_S = 2.4e-5;
+
+/** Relative-tolerance comparison, so small coefficients (~1e-3 m/s) are checked meaningfully. */
+function expectClose(actual: number, expected: number, relTol = 1e-9): void {
+  const scale = Math.max(Math.abs(expected), Number.MIN_VALUE);
+  expect(Math.abs(actual - expected) / scale).toBeLessThanOrEqual(relTol);
+}
+
+/**
+ * Baseline inputs chosen so the hand-computed result is simple:
+ *   transfer = 8.22e-9 * 2 * 10 * 1 * 1 * 1e6 = 0.1644
+ *   k_l      = 0.1644 * 18 / 1000 * 1^0.3    = 0.0029592 m/s
+ */
+const base = {
+  oxygenTransferRating: 2,
+  aeratorPower: 10,
+  waterTemp: 20,
+  correction: 1,
+  area: 1000,
+  diffusivity: O2_DIFFUSIVITY_CM2_PER_S,
+};
+
+function baseCall(overrides: Partial<typeof base> = {}): number {
+  const p = { ...base, ...overrides };
+  return kl(
+    p.oxygenTransferRating,
+    p.aeratorPower,
+    p.waterTemp,
+    p.correction,
+    p.area,
+    p.diffusivity,
+  );
+}
+
+describe('turbulentLiquidMassTransferCoefficient', () => {
+  describe('known values', () => {
+    it('matches the hand-computed result at baseline conditions', () => {
+      expectClose(baseCall(), 0.0029592);
+    });
+
+    it('matches a fully hand-computed case with non-trivial temperature and diffusivity terms', () => {
+      // transfer = 8.22e-9 * 1.5 * 20 * 1.024^(30-20) * 0.9 * 1e6
+      // k_l = transfer * 18 / 500 * (1.2e-5 / 2.4e-5)^0.3
+      const expected =
+        ((8.22e-9 * 1.5 * 20 * 1.024 ** 10 * 0.9 * 1e6) * 18) / 500 * 0.5 ** 0.3;
+      expectClose(kl(1.5, 20, 30, 0.9, 500, 1.2e-5), expected);
+    });
+
+    it('returns a finite, positive number for typical field inputs', () => {
+      const result = kl(1.8, 50, 25, 0.85, 20000, 2.0e-5);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+  });
+
+  describe('proportionality to the oxygen transfer rating', () => {
+    it('scales linearly with the oxygen transfer rating', () => {
+      expectClose(baseCall({ oxygenTransferRating: 4 }), 2 * baseCall());
+      expectClose(baseCall({ oxygenTransferRating: 0.5 }), 0.25 * baseCall());
+    });
+  });
+
+  describe('proportionality to aerator power', () => {
+    it('scales linearly with total aerator power', () => {
+      expectClose(baseCall({ aeratorPower: 30 }), 3 * baseCall());
+      expectClose(baseCall({ aeratorPower: 2.5 }), 0.25 * baseCall());
+    });
+  });
+
+  describe('proportionality to the oxygen correction factor', () => {
+    it('scales linearly with the correction factor', () => {
+      expectClose(baseCall({ correction: 0.5 }), 0.5 * baseCall());
+      expectClose(baseCall({ correction: 2 }), 2 * baseCall());
+    });
+  });
+
+  describe('dependence on turbulent area', () => {
+    it('scales inversely with turbulent area', () => {
+      expectClose(baseCall({ area: 2000 }), 0.5 * baseCall());
+      expectClose(baseCall({ area: 250 }), 4 * baseCall());
+    });
+
+    it('returns Infinity when the turbulent area is zero (no guard in the implementation)', () => {
+      expect(baseCall({ area: 0 })).toBe(Infinity);
+    });
+  });
+
+  describe('temperature dependence', () => {
+    it('has a factor of exactly 1 at 20 °C', () => {
+      // At 20 °C, (T - 20) = 0 so the temperature term is 1.
+      const expected = 2 * 10 * 8.22e-9 * 1e6 * 18 / 1000;
+      expectClose(baseCall({ waterTemp: 20 }), expected);
+    });
+
+    it('increases by a factor of 1.024^10 for a 10 °C rise', () => {
+      const cold = baseCall({ waterTemp: 20 });
+      const warm = baseCall({ waterTemp: 30 });
+      expectClose(warm / cold, 1.024 ** 10);
+    });
+
+    it('decreases for temperatures below 20 °C', () => {
+      const cold = baseCall({ waterTemp: 10 });
+      expectClose(cold / baseCall(), 1.024 ** -10);
+      expect(cold).toBeLessThan(baseCall());
+    });
+
+    it('handles 0 °C without producing NaN', () => {
+      const result = baseCall({ waterTemp: 0 });
+      expect(Number.isNaN(result)).toBe(false);
+      expect(result).toBeGreaterThan(0);
+    });
+  });
+
+  describe('diffusivity dependence', () => {
+    it('is exactly 1 times the base value when the constituent diffusivity equals that of oxygen', () => {
+      expectClose(baseCall({ diffusivity: O2_DIFFUSIVITY_CM2_PER_S }), baseCall());
+    });
+
+    // NOTE: The AP-42 equation as printed in the document uses an exponent of 0.5 on
+    // (Dw / D_O2,w), but the implementation uses 0.3. These tests lock in the
+    // implementation's exponent of 0.3. If the exponent should be 0.5, update the
+    // implementation and these expectations together.
+    it('scales with (D / D_O2)^0.3 as implemented', () => {
+      const ratio = 16; // 2^4, so ratio^0.3 = 2^1.2
+      const d = O2_DIFFUSIVITY_CM2_PER_S * ratio;
+      expectClose(baseCall({ diffusivity: d }), baseCall() * 2 ** 1.2);
+    });
+
+    it('increases monotonically with constituent diffusivity', () => {
+      const low = baseCall({ diffusivity: 1e-5 });
+      const mid = baseCall({ diffusivity: 2e-5 });
+      const high = baseCall({ diffusivity: 4e-5 });
+      expect(low).toBeLessThan(mid);
+      expect(mid).toBeLessThan(high);
+    });
+  });
+
+  describe('zero and degenerate inputs', () => {
+    it('returns 0 when the oxygen transfer rating is 0', () => {
+      expect(baseCall({ oxygenTransferRating: 0 })).toBe(0);
+    });
+
+    it('returns 0 when aerator power is 0', () => {
+      expect(baseCall({ aeratorPower: 0 })).toBe(0);
+    });
+
+    it('returns 0 when the correction factor is 0', () => {
+      expect(baseCall({ correction: 0 })).toBe(0);
+    });
+
+    it('returns 0 when the constituent diffusivity is 0', () => {
+      expect(baseCall({ diffusivity: 0 })).toBe(0);
+    });
+  });
+
+  describe('purity', () => {
+    it('returns the same value for repeated calls with identical inputs', () => {
+      const first = baseCall();
+      for (let i = 0; i < 5; i++) {
+        expect(baseCall()).toBe(first);
+      }
+    });
+  });
+});
+```

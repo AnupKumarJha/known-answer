@@ -1,0 +1,97 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { zeroDamageRiprapWeightKg } from './riprap-median-weight.ts';
+
+// Helper: the function's own closed form, written out independently so the
+// tests check the implementation against the stated relation.
+function expectedWeight(gamma: number, h: number, cot: number): number {
+  const ns = 1.45 * Math.pow(cot, 0.205);
+  const d = h / (ns * (gamma / 1000 - 1));
+  return gamma * Math.pow(d, 3);
+}
+
+describe('zeroDamageRiprapWeightKg', () => {
+  describe('worked example from CERC Technical Paper No. 81-5, p. 11 (PDF 15)', () => {
+    // NOTE: The paper prints W50 = 397 kg (875 lb) for these inputs.
+    // Hand evaluation of the implemented relation gives approximately 349 kg
+    // (stability number ≈ 1.816, size ≈ 0.509 m, W ≈ 2644 × 0.509³ ≈ 349 kg).
+    // This test asserts the published value, so it is expected to FAIL until
+    // the formula is reconciled with the paper.
+    it('reproduces W50 = 397 kg for γ = 2644 kg/m³, H = 1.52 m, cot θ = 3', () => {
+      const w = zeroDamageRiprapWeightKg(2644, 1.52, 3);
+      expect(w).toBeCloseTo(397, -1); // within ±5 kg
+    });
+  });
+
+  describe('closed-form agreement', () => {
+    const cases: Array<[number, number, number]> = [
+      [2644, 1.52, 3],
+      [2650, 1.0, 2],
+      [2400, 2.5, 1.5],
+      [2700, 0.75, 4],
+      [1800, 3.0, 2.5],
+    ];
+
+    it.each(cases)(
+      'matches closed form for γ=%d, H=%d, cot=%d',
+      (gamma, h, cot) => {
+        expect(zeroDamageRiprapWeightKg(gamma, h, cot)).toBeCloseTo(
+          expectedWeight(gamma, h, cot),
+          6,
+        );
+      },
+    );
+  });
+
+  describe('scaling properties', () => {
+    it('scales with the cube of wave height', () => {
+      const w1 = zeroDamageRiprapWeightKg(2650, 1.0, 2);
+      const w2 = zeroDamageRiprapWeightKg(2650, 2.0, 2);
+      expect(w2 / w1).toBeCloseTo(8, 10);
+    });
+
+    it('scales by k³ when wave height is multiplied by k', () => {
+      const base = zeroDamageRiprapWeightKg(2650, 1.2, 2.5);
+      const k = 3.7;
+      const scaled = zeroDamageRiprapWeightKg(2650, 1.2 * k, 2.5);
+      expect(scaled / base).toBeCloseTo(k ** 3, 8);
+    });
+
+    it('is linear in the stone unit weight when the relative-density term is held fixed', () => {
+      // Scaling γ and (γ/1000 - 1) together is not linear in general, so check
+      // the exact closed form instead of a simple ratio.
+      const gamma = 2600;
+      const w = zeroDamageRiprapWeightKg(gamma, 1.5, 2);
+      const ns = 1.45 * Math.pow(2, 0.205);
+      const d = 1.5 / (ns * (gamma / 1000 - 1));
+      expect(w).toBeCloseTo(gamma * d ** 3, 8);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns 0 for zero wave height', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 0, 2)).toBe(0);
+    });
+
+    it('returns a negative value for negative wave height (odd power)', () => {
+      const pos = zeroDamageRiprapWeightKg(2650, 1.0, 2);
+      const neg = zeroDamageRiprapWeightKg(2650, -1.0, 2);
+      expect(neg).toBeCloseTo(-pos, 10);
+    });
+
+    it('returns Infinity when stone unit weight is 1000 kg/m³ (zero relative density excess)', () => {
+      expect(zeroDamageRiprapWeightKg(1000, 1.0, 2)).toBe(Infinity);
+    });
+
+    it('returns a finite positive value for typical riprap inputs', () => {
+      const w = zeroDamageRiprapWeightKg(2650, 1.5, 2);
+      expect(Number.isFinite(w)).toBe(true);
+      expect(w).toBeGreaterThan(0);
+    });
+
+    it('returns NaN when cotSlope is negative (non-real power)', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 1.0, -2)).toBeNaN();
+    });
+  });
+});
+```

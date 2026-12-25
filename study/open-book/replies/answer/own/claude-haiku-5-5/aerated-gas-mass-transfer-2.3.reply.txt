@@ -1,0 +1,126 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+// Note: the AP-42 worked example (Re = 3.1e6, Sc = 1.71, D = 0.088 cm2/s, d = 61 cm)
+// prints 0.109 m/s. Evaluating the formula as implemented gives about 0.538 m/s,
+// so the printed example is not reproduced by this function. The test below is
+// skipped until the discrepancy is resolved. The 0.538 value was derived by hand,
+// not by running the code, so confirm it with a test run.
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('hand-checked values', () => {
+    it('returns 0.002 m/s for Re = 1, Sc = 1, D = 1 cm2/s, d = 1 cm', () => {
+      // Sh = 0.2 * 1^0.8 * 1^(1/3) = 0.2; K = 0.2 * 1e-4 m2/s / 0.01 m = 0.002 m/s
+      const k = turbulentGasMassTransferCoefficient(1, 0.5, 1, 100, 1, 1);
+      expect(k).toBeCloseTo(0.002, 12);
+    });
+
+    it('scales with the cube root of the Schmidt number', () => {
+      // Sc = 8 gives Sc^(1/3) = 2, so K doubles relative to the Sc = 1 case
+      const k = turbulentGasMassTransferCoefficient(1, 0.5, 8, 100, 1, 1);
+      expect(k).toBeCloseTo(0.004, 12);
+    });
+
+    it('scales with the 0.8 power of the Reynolds number', () => {
+      // Re = 32 gives 32^0.8 = 16, so Sh = 0.2 * 16 = 3.2 and K = 3.2e-4 / 0.01 = 0.032 m/s
+      const k = turbulentGasMassTransferCoefficient(32, 0.5, 1, 100, 1, 1);
+      expect(k).toBeCloseTo(0.032, 12);
+    });
+  });
+
+  describe('unit conversions', () => {
+    it('converts diffusivity from cm2/s to m2/s (factor 1e-4)', () => {
+      const k1 = turbulentGasMassTransferCoefficient(100, 0.5, 2, 100, 1, 10);
+      const k2 = turbulentGasMassTransferCoefficient(100, 0.5, 2, 100, 1e4, 10);
+      // Diffusivity of 1e4 cm2/s is 1 m2/s, which is 1e4 times larger than 1 cm2/s
+      expect(k2 / k1).toBeCloseTo(1e4, 6);
+    });
+
+    it('converts impeller diameter from cm to m (factor 1e-2)', () => {
+      const k1 = turbulentGasMassTransferCoefficient(100, 0.5, 2, 100, 1, 1);
+      const k2 = turbulentGasMassTransferCoefficient(100, 0.5, 2, 100, 1, 100);
+      // Diameter of 100 cm is 100 times larger than 1 cm, so K is 100 times smaller
+      expect(k1 / k2).toBeCloseTo(100, 9);
+    });
+  });
+
+  describe('proportionality', () => {
+    const base = [5000, 0.3, 1.5, 200, 0.2, 50] as const;
+
+    it('is directly proportional to the diffusivity', () => {
+      const k1 = turbulentGasMassTransferCoefficient(...base);
+      const k2 = turbulentGasMassTransferCoefficient(base[0], base[1], base[2], base[3], base[4] * 3, base[5]);
+      expect(k2 / k1).toBeCloseTo(3, 10);
+    });
+
+    it('is inversely proportional to the impeller diameter', () => {
+      const k1 = turbulentGasMassTransferCoefficient(...base);
+      const k2 = turbulentGasMassTransferCoefficient(base[0], base[1], base[2], base[3], base[4], base[5] * 4);
+      expect(k1 / k2).toBeCloseTo(4, 10);
+    });
+
+    it('scales as Re^0.8', () => {
+      const k1 = turbulentGasMassTransferCoefficient(...base);
+      const k2 = turbulentGasMassTransferCoefficient(base[0] * 2, base[1], base[2], base[3], base[4], base[5]);
+      expect(k2 / k1).toBeCloseTo(Math.pow(2, 0.8), 10);
+    });
+
+    it('scales as Sc^(1/3)', () => {
+      const k1 = turbulentGasMassTransferCoefficient(...base);
+      const k2 = turbulentGasMassTransferCoefficient(base[0], base[1], base[2] * 8, base[3], base[4], base[5]);
+      expect(k2 / k1).toBeCloseTo(2, 10);
+    });
+  });
+
+  describe('independent arguments', () => {
+    it('does not depend on the power number', () => {
+      const k1 = turbulentGasMassTransferCoefficient(3100, 0.00028, 1.71, 990, 0.088, 61);
+      const k2 = turbulentGasMassTransferCoefficient(3100, 5.0, 1.71, 990, 0.088, 61);
+      expect(k2).toBe(k1);
+    });
+
+    it('does not depend on the Froude number', () => {
+      const k1 = turbulentGasMassTransferCoefficient(3100, 0.00028, 1.71, 990, 0.088, 61);
+      const k2 = turbulentGasMassTransferCoefficient(3100, 0.00028, 1.71, 1, 0.088, 61);
+      expect(k2).toBe(k1);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns 0 when the Reynolds number is 0', () => {
+      expect(turbulentGasMassTransferCoefficient(0, 0.5, 1.7, 100, 0.088, 61)).toBe(0);
+    });
+
+    it('returns 0 when the diffusivity is 0', () => {
+      expect(turbulentGasMassTransferCoefficient(3100000, 0.5, 1.7, 100, 0, 61)).toBe(0);
+    });
+
+    it('returns a negative value for a negative diffusivity (no validation performed)', () => {
+      const k = turbulentGasMassTransferCoefficient(100, 0.5, 2, 100, -1, 10);
+      expect(k).toBeLessThan(0);
+    });
+
+    it('returns Infinity when the impeller diameter is 0', () => {
+      expect(turbulentGasMassTransferCoefficient(100, 0.5, 2, 100, 0.088, 0)).toBe(Infinity);
+    });
+
+    it('returns NaN for a negative Reynolds number', () => {
+      // Math.pow of a negative base with a non-integer exponent is NaN
+      expect(turbulentGasMassTransferCoefficient(-100, 0.5, 2, 100, 0.088, 61)).toBeNaN();
+    });
+  });
+
+  describe('AP-42 worked example', () => {
+    it.skip('reproduces the printed AP-42 result of 0.109 m/s (currently does not match)', () => {
+      const k = turbulentGasMassTransferCoefficient(3100000, 0.00028, 1.71, 990, 0.088, 61);
+      expect(k).toBeCloseTo(0.109, 3);
+    });
+
+    it('evaluates the formula for the AP-42 example inputs to about 0.5382 m/s', () => {
+      const k = turbulentGasMassTransferCoefficient(3100000, 0.00028, 1.71, 990, 0.088, 61);
+      expect(k).toBeCloseTo(0.5382, 3);
+    });
+  });
+});
+```

@@ -1,0 +1,137 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+// NOTE: the worked-example test below is expected to FAIL against the current
+// implementation, which returns about 0.00375 m/s where AP-42 prints 0.109 m/s.
+// The discrepancy is a factor of about 29, the molecular weight of air in g/mol.
+// The AP-42 correlation, as recalled, ends in (Da * MWa / d) with MWa = 29, while
+// the implementation has only (Da / d). Check the equation in Section 4.3 and fix
+// the function; do not change the expected value to match the current output.
+
+type Args = [
+  reynoldsNumber: number,
+  powerNumber: number,
+  gasSchmidtNumber: number,
+  froudeNumber: number,
+  diffusivityInAirCm2PerS: number,
+  impellerDiameterCm: number,
+];
+
+// Inputs of the worked example in AP-42 Section 4.3, pages 4.3-18 to 4.3-20.
+const EXAMPLE: Args = [3_100_000, 0.00028, 1.71, 990, 0.088, 61];
+
+const kg = (args: Args): number => turbulentGasMassTransferCoefficient(...args);
+
+function withArg(index: number, value: number): Args {
+  const args: Args = [...EXAMPLE];
+  args[index] = value;
+  return args;
+}
+
+function expectRelativelyClose(actual: number, expected: number): void {
+  expect(actual / expected).toBeCloseTo(1, 10);
+}
+
+const PARAMETERS = [
+  { name: 'Reynolds number', index: 0, exponent: 1.42 },
+  { name: 'power number', index: 1, exponent: 0.4 },
+  { name: 'gas Schmidt number', index: 2, exponent: 0.5 },
+  { name: 'Froude number', index: 3, exponent: -0.21 },
+  { name: 'diffusivity in air', index: 4, exponent: 1 },
+  { name: 'impeller diameter', index: 5, exponent: -1 },
+];
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('published worked example', () => {
+    it('reproduces the 0.109 m/s printed in AP-42 Section 4.3', () => {
+      // Within half a unit of the last printed digit.
+      expect(kg(EXAMPLE)).toBeCloseTo(0.109, 3);
+    });
+  });
+
+  describe('power-law scaling', () => {
+    describe.each(PARAMETERS)('$name', ({ index, exponent }) => {
+      it.each([0.1, 0.5, 2, 10])(
+        `scales with exponent ${exponent} when multiplied by %d`,
+        (factor) => {
+          const scaled = kg(withArg(index, EXAMPLE[index] * factor));
+          expectRelativelyClose(scaled / kg(EXAMPLE), Math.pow(factor, exponent));
+        },
+      );
+
+      it(`${exponent > 0 ? 'increases' : 'decreases'} the coefficient as it grows`, () => {
+        const larger = kg(withArg(index, EXAMPLE[index] * 1.5));
+        if (exponent > 0) {
+          expect(larger).toBeGreaterThan(kg(EXAMPLE));
+        } else {
+          expect(larger).toBeLessThan(kg(EXAMPLE));
+        }
+      });
+    });
+  });
+
+  describe('combined behaviour', () => {
+    it('depends on diffusivity and diameter only through their ratio', () => {
+      const args: Args = [...EXAMPLE];
+      args[4] *= 3;
+      args[5] *= 3;
+      expectRelativelyClose(kg(args), kg(EXAMPLE));
+    });
+
+    it('combines simultaneous changes to every argument multiplicatively', () => {
+      const factors = [2, 3, 0.5, 4, 1.5, 0.8];
+      const args = EXAMPLE.map((value, i) => value * factors[i]) as Args;
+      const expectedRatio = PARAMETERS.reduce(
+        (product, { index, exponent }) =>
+          product * Math.pow(factors[index], exponent),
+        1,
+      );
+      expectRelativelyClose(kg(args) / kg(EXAMPLE), expectedRatio);
+    });
+
+    it.each<{ args: Args }>([
+      { args: EXAMPLE },
+      { args: [1, 1, 1, 1, 1, 1] },
+      { args: [1e5, 1e-5, 0.5, 10, 0.01, 10] },
+      { args: [1e7, 1e-2, 3, 5000, 0.3, 300] },
+    ])('returns a positive finite number for $args', ({ args }) => {
+      const result = kg(args);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+  });
+
+  // The function does no input validation; these document the arithmetic limits.
+  describe('boundary and invalid inputs', () => {
+    it.each([
+      { name: 'Reynolds number', index: 0 },
+      { name: 'power number', index: 1 },
+      { name: 'gas Schmidt number', index: 2 },
+      { name: 'diffusivity in air', index: 4 },
+    ])('returns 0 when the $name is 0', ({ index }) => {
+      expect(kg(withArg(index, 0))).toBe(0);
+    });
+
+    it.each([
+      { name: 'Froude number', index: 3 },
+      { name: 'impeller diameter', index: 5 },
+    ])('returns Infinity when the $name is 0', ({ index }) => {
+      expect(kg(withArg(index, 0))).toBe(Infinity);
+    });
+
+    it.each([
+      { name: 'Reynolds number', index: 0 },
+      { name: 'power number', index: 1 },
+      { name: 'gas Schmidt number', index: 2 },
+      { name: 'Froude number', index: 3 },
+    ])('returns NaN when the $name is negative', ({ index }) => {
+      expect(kg(withArg(index, -1))).toBeNaN();
+    });
+
+    it.each(PARAMETERS)('propagates NaN from the $name', ({ index }) => {
+      expect(kg(withArg(index, NaN))).toBeNaN();
+    });
+  });
+});
+```

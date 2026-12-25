@@ -1,0 +1,7 @@
+I cannot write an accurate implementation of `douglasFirBarkVolume` without access to the US Forest Service GTR WO-104 (2023) National-Scale Volume and Biomass (NSVB) parameter tables.
+
+Specifically:
+- **Gap**: Implementing the exact gross total stem bark volume equation for Douglas-fir in the Marine Division (ecodivision `240`) requires the specific NSVB equation form and fitted regression coefficients from the GTR WO-104 parameter tables.
+- **Tool constraint**: Attempting to look up the WO-104 tables via `search_web` failed with `tool call denied by pre-tool hook: No tools in this conversation`, and I cannot verify those exact coefficients from memory without risking fabricated values.
+
+If you paste the WO-104 equation form and coefficients for Douglas-fir (species code `202`, ecodivision `240`, total stem bark volume), I can immediately return the exact TypeScript file contents.

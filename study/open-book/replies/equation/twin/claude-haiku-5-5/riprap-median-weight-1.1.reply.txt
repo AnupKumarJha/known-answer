@@ -1,0 +1,73 @@
+```typescript
+import { describe, it, expect } from 'vitest';
+import { zeroDamageRiprapWeightKg } from './riprap-median-weight.ts';
+
+// Expected behavior follows the printed CERC equations (Technical Paper No. 81-5):
+//   Ns  = H / [(W50/wr)^(1/3) (wr/ww - 1)]   with ww = 1000 kg/m^3 (freshwater)
+//   Nsz = 1.45 (cot theta)^(1/6)
+// Solving for W50 gives W50 = wr * (H / (Nsz * (wr/ww - 1)))^3, i.e. a cube, not 2.4.
+// NOTE: the implementation currently uses Math.pow(size, 2.4). The tests below encode the
+// printed equation, so the cube-law and closed-form tests will fail until that exponent is fixed.
+
+/** Closed form: W50 = wr * H^3 / (1.45^3 * sqrt(cot) * (wr/1000 - 1)^3) */
+function expectedWeightKg(wr: number, H: number, cot: number): number {
+  const sr = wr / 1000;
+  return (wr * H ** 3) / (1.45 ** 3 * Math.sqrt(cot) * (sr - 1) ** 3);
+}
+
+describe('zeroDamageRiprapWeightKg', () => {
+  it('matches the CERC zero-damage relation for a reference case', () => {
+    // wr = 2650 kg/m^3, H = 2 m, cot = 2  ->  approximately 1094.6 kg
+    const w = zeroDamageRiprapWeightKg(2650, 2, 2);
+    expect(w).toBeCloseTo(1094.6, 0);
+  });
+
+  it.each([
+    [2650, 1.0, 1.5],
+    [2650, 2.0, 2.0],
+    [2650, 3.5, 3.0],
+    [2500, 1.2, 2.5],
+    [2700, 0.8, 1.0],
+    [3000, 2.5, 4.0],
+  ])(
+    'matches the closed form for wr=%d, H=%d, cot=%d',
+    (wr, H, cot) => {
+      const w = zeroDamageRiprapWeightKg(wr, H, cot);
+      expect(w).toBeCloseTo(expectedWeightKg(wr, H, cot), 6);
+    },
+  );
+
+  it('scales with the cube of wave height', () => {
+    const w1 = zeroDamageRiprapWeightKg(2650, 1.5, 2);
+    const w2 = zeroDamageRiprapWeightKg(2650, 3.0, 2);
+    expect(w2 / w1).toBeCloseTo(8, 6);
+  });
+
+  it('scales with the inverse square root of cot(theta)', () => {
+    // Nsz depends on cot^(1/6), and W ~ Nsz^-3, so W ~ cot^(-1/2).
+    const w1 = zeroDamageRiprapWeightKg(2650, 2, 1);
+    const w4 = zeroDamageRiprapWeightKg(2650, 2, 4);
+    expect(w4 / w1).toBeCloseTo(0.5, 6);
+  });
+
+  it('increases with wave height and decreases with steeper slope steepness denominator', () => {
+    const base = zeroDamageRiprapWeightKg(2650, 2, 2);
+    expect(zeroDamageRiprapWeightKg(2650, 2.5, 2)).toBeGreaterThan(base);
+    // Larger cot means a flatter slope, which needs less armor stone.
+    expect(zeroDamageRiprapWeightKg(2650, 2, 3)).toBeLessThan(base);
+  });
+
+  it('returns a positive finite weight for typical inputs', () => {
+    const w = zeroDamageRiprapWeightKg(2650, 1.8, 2.5);
+    expect(Number.isFinite(w)).toBe(true);
+    expect(w).toBeGreaterThan(0);
+  });
+
+  it('uses freshwater reference density of 1000 kg/m^3 for the specific gravity term', () => {
+    // Doubling the stone density from 2000 to 4000 kg/m^3 should match the closed form,
+    // which fixes the (wr/1000 - 1) term.
+    const w = zeroDamageRiprapWeightKg(4000, 1.0, 2.0);
+    expect(w).toBeCloseTo(expectedWeightKg(4000, 1.0, 2.0), 6);
+  });
+});
+```

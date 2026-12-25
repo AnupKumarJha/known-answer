@@ -1,0 +1,133 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { upwellingIndex } from './coastal-upwelling-index.ts';
+
+// Relative comparison that avoids hard-coding the function's own output.
+function expectRelativelyClose(actual: number, expected: number, relTol = 1e-9): void {
+  expect(Math.abs(actual - expected)).toBeLessThanOrEqual(Math.abs(expected) * relTol);
+}
+
+describe('upwellingIndex', () => {
+  describe('worked example from NOAA NWS WRCP No. 15 (p. 5, PDF p. 9)', () => {
+    it('matches the printed upwelling index of 223.21 M/TONS/SEC/100M within 1%', () => {
+      const printed = 223.21;
+      const actual = upwellingIndex(47, 265, 25, 330);
+
+      expect(Number.isFinite(actual)).toBe(true);
+      expect(Math.abs(actual - printed) / printed).toBeLessThanOrEqual(0.01);
+    });
+  });
+
+  describe('special and degenerate inputs', () => {
+    it('returns NaN at the equator, where the Coriolis parameter is zero', () => {
+      expect(upwellingIndex(0, 265, 25, 330)).toBeNaN();
+    });
+
+    it('returns NaN at the equator for negative zero latitude', () => {
+      expect(upwellingIndex(-0, 265, 25, 330)).toBeNaN();
+    });
+
+    it('returns zero when wind speed is zero', () => {
+      expect(upwellingIndex(47, 265, 0, 330)).toBe(0);
+    });
+
+    it('returns zero when the coastline is perpendicular to the Ekman transport', () => {
+      // Transport direction for windDirection 330 is 240 degrees.
+      // A coastline normal of 330 gives a projection of cos(-90 deg) = 0.
+      const result = upwellingIndex(47, 330, 25, 330);
+      expect(Math.abs(result)).toBeLessThan(1e-9);
+    });
+  });
+
+  describe('sign conventions', () => {
+    it('is positive when the coast normal aligns with the Ekman transport (Northern Hemisphere)', () => {
+      // Wind from north (0 deg) gives transport toward 270 deg (west).
+      // A coastline normal of 270 deg is fully aligned, so the projection is 1.
+      expect(upwellingIndex(45, 270, 15, 0)).toBeGreaterThan(0);
+    });
+
+    it('is negative when the coast normal points opposite to the Ekman transport', () => {
+      // Same wind as above, coastline normal reversed by 180 degrees.
+      expect(upwellingIndex(45, 90, 15, 0)).toBeLessThan(0);
+    });
+
+    it('reverses sign when the coast normal is reversed by 180 degrees', () => {
+      const forward = upwellingIndex(45, 270, 15, 0);
+      const reversed = upwellingIndex(45, 90, 15, 0);
+      expectRelativelyClose(reversed, -forward);
+    });
+
+    it('flips sign between the Northern and Southern Hemispheres for identical inputs', () => {
+      const north = upwellingIndex(47, 265, 25, 330);
+      const south = upwellingIndex(-47, 265, 25, 330);
+      expectRelativelyClose(south, -north);
+    });
+  });
+
+  describe('scaling behavior', () => {
+    it('scales with the square of wind speed', () => {
+      const slow = upwellingIndex(47, 265, 10, 330);
+      const fast = upwellingIndex(47, 265, 20, 330);
+      expectRelativelyClose(fast / slow, 4);
+    });
+
+    it('scales linearly with the cosine of the angle between transport and coast normal', () => {
+      // Transport direction is 240 deg for windDirection 330.
+      // Coast normal 265 gives cos(-25 deg); coast normal 240 gives cos(0) = 1.
+      const oblique = upwellingIndex(47, 265, 25, 330);
+      const aligned = upwellingIndex(47, 240, 25, 330);
+      const cosOblique = Math.cos((-25 * Math.PI) / 180);
+      expectRelativelyClose(oblique / aligned, cosOblique);
+    });
+
+    it('scales inversely with the sine of latitude', () => {
+      // Output is proportional to 1 / sin(latitude) for identical other inputs.
+      const at30 = upwellingIndex(30, 265, 25, 330);
+      const at60 = upwellingIndex(60, 265, 25, 330);
+      const expectedRatio = Math.sin((60 * Math.PI) / 180) / Math.sin((30 * Math.PI) / 180);
+      expectRelativelyClose(at30 / at60, expectedRatio);
+    });
+
+    it('produces larger magnitudes at higher wind speeds in the same direction', () => {
+      const weak = Math.abs(upwellingIndex(40, 270, 5, 0));
+      const strong = Math.abs(upwellingIndex(40, 270, 30, 0));
+      expect(strong).toBeGreaterThan(weak);
+    });
+  });
+
+  describe('angle handling', () => {
+    it('treats wind directions that differ by 360 degrees identically', () => {
+      const base = upwellingIndex(47, 265, 25, 330);
+      const wrapped = upwellingIndex(47, 265, 25, 330 - 360);
+      expectRelativelyClose(wrapped, base);
+    });
+
+    it('treats coast normals that differ by 360 degrees identically', () => {
+      const base = upwellingIndex(47, 25, 25, 330);
+      const wrapped = upwellingIndex(47, 25 + 360, 25, 330);
+      expectRelativelyClose(wrapped, base);
+    });
+
+    it('treats coast normals that differ by 360 degrees identically in the other direction', () => {
+      const base = upwellingIndex(47, 265, 25, 330);
+      const wrapped = upwellingIndex(47, 265 - 360, 25, 330);
+      expectRelativelyClose(wrapped, base);
+    });
+  });
+
+  describe('finite output for ordinary inputs', () => {
+    it.each([
+      [10, 0, 5, 0],
+      [35, 180, 12, 90],
+      [60, 270, 20, 225],
+      [-33, 100, 8, 45],
+      [89, 359, 40, 180],
+    ])(
+      'returns a finite number for lat=%s, coast=%s, speed=%s kt, dir=%s deg',
+      (lat, coast, speed, dir) => {
+        expect(Number.isFinite(upwellingIndex(lat, coast, speed, dir))).toBe(true);
+      },
+    );
+  });
+});
+```

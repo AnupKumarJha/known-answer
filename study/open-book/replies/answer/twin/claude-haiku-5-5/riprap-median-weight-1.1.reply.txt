@@ -1,0 +1,78 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { zeroDamageRiprapWeightKg } from './riprap-median-weight.ts';
+
+// Note: the worked-example and wave-height-scaling tests below are expected to
+// fail against the current implementation. That implementation raises the size
+// term to the 2.4 power, while the zero-damage riprap relation (Hudson form,
+// W50 = gamma * H^3 / (KD * (Sr - 1)^3 * cot)) is cubic in wave height. With the
+// document's inputs, the current code returns about 579 kg, not 397 kg. The
+// cubic form (size^3 with the same size expression) gives about 396 kg, which
+// matches the document to rounding.
+
+const WORKED_EXAMPLE = {
+  stoneUnitWeightKgM3: 2644,
+  waveHeightM: 1.52,
+  cotSlope: 3,
+};
+
+describe('zeroDamageRiprapWeightKg', () => {
+  describe('worked example (Technical Paper No. 81-5, p. 11)', () => {
+    it('reproduces the published W50 of 397 kg within 1%', () => {
+      const { stoneUnitWeightKgM3, waveHeightM, cotSlope } = WORKED_EXAMPLE;
+      const result = zeroDamageRiprapWeightKg(stoneUnitWeightKgM3, waveHeightM, cotSlope);
+      const expected = 397;
+
+      expect(Math.abs(result - expected) / expected).toBeLessThan(0.01);
+    });
+  });
+
+  describe('basic behavior', () => {
+    it('returns a positive, finite weight for typical inputs', () => {
+      const result = zeroDamageRiprapWeightKg(2650, 1.0, 2);
+
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+
+    it('returns 0 when the wave height is 0', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 0, 2)).toBe(0);
+    });
+
+    it('returns a non-finite value when stone density equals water density', () => {
+      // Denominator (gamma / 1000 - 1) is zero, so the size term diverges.
+      const result = zeroDamageRiprapWeightKg(1000, 1.0, 2);
+
+      expect(Number.isFinite(result)).toBe(false);
+    });
+  });
+
+  describe('monotonicity and scaling', () => {
+    it('increases with wave height', () => {
+      const low = zeroDamageRiprapWeightKg(2650, 0.8, 2);
+      const mid = zeroDamageRiprapWeightKg(2650, 1.2, 2);
+      const high = zeroDamageRiprapWeightKg(2650, 1.6, 2);
+
+      expect(mid).toBeGreaterThan(low);
+      expect(high).toBeGreaterThan(mid);
+    });
+
+    it('decreases as the cotangent of the slope increases (flatter slope needs lighter stone)', () => {
+      const steep = zeroDamageRiprapWeightKg(2650, 1.0, 1.5);
+      const medium = zeroDamageRiprapWeightKg(2650, 1.0, 2.5);
+      const flat = zeroDamageRiprapWeightKg(2650, 1.0, 4);
+
+      expect(medium).toBeLessThan(steep);
+      expect(flat).toBeLessThan(medium);
+    });
+
+    it('scales with the cube of wave height', () => {
+      // Hudson-type relation: doubling H multiplies W50 by 2^3 = 8.
+      const base = zeroDamageRiprapWeightKg(2650, 1.0, 2);
+      const doubled = zeroDamageRiprapWeightKg(2650, 2.0, 2);
+
+      expect(doubled / base).toBeCloseTo(8, 6);
+    });
+  });
+});
+```

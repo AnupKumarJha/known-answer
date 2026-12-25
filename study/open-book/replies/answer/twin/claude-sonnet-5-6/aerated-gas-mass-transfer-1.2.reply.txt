@@ -1,0 +1,89 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+// NOTE: the worked-example and Reynolds-exponent tests are expected to FAIL
+// against the current implementation, which uses reynoldsNumber ** 1.19.
+// By hand calculation, 1.19 gives about 0.00349 m/s for the AP-42 example,
+// while the printed answer is 0.109 m/s. An exponent of 1.42 (which I recall
+// as the AP-42 value) gives about 0.1086 m/s. Fix the source after checking it
+// against the document; don't change these expectations to match the code.
+// These tests have not been run.
+
+type Args = Parameters<typeof turbulentGasMassTransferCoefficient>;
+
+// AP-42 Section 4.3, pages 4.3-18 to 4.3-20
+const example = {
+  reynoldsNumber: 3_100_000,
+  powerNumber: 0.00028,
+  gasSchmidtNumber: 1.71,
+  froudeNumber: 990,
+  diffusivityInAirCm2PerS: 0.088,
+  impellerDiameterCm: 61,
+};
+
+function calculate(overrides: Partial<typeof example> = {}): number {
+  const input = { ...example, ...overrides };
+  const args: Args = [
+    input.reynoldsNumber,
+    input.powerNumber,
+    input.gasSchmidtNumber,
+    input.froudeNumber,
+    input.diffusivityInAirCm2PerS,
+    input.impellerDiameterCm,
+  ];
+  return turbulentGasMassTransferCoefficient(...args);
+}
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('reference values', () => {
+    it('reproduces the AP-42 worked example', () => {
+      // Printed to three decimal places
+      expect(calculate()).toBeCloseTo(0.109, 3);
+    });
+
+    it('reduces to the leading constant times the molecular weight of air for unit inputs', () => {
+      expect(turbulentGasMassTransferCoefficient(1, 1, 1, 1, 1, 1)).toBeCloseTo(1.35e-7 * 29, 15);
+    });
+  });
+
+  describe('dependence on each argument', () => {
+    it.each([
+      ['reynoldsNumber', 1.42],
+      ['powerNumber', 0.4],
+      ['gasSchmidtNumber', 0.5],
+      ['froudeNumber', -0.21],
+      ['diffusivityInAirCm2PerS', 1],
+      ['impellerDiameterCm', -1],
+    ] as const)('scales with %s raised to the power %f', (name, exponent) => {
+      const scaled = calculate({ [name]: example[name] * 10 });
+
+      expect(scaled / calculate()).toBeCloseTo(10 ** exponent, 10);
+    });
+  });
+
+  describe('boundary behavior', () => {
+    it.each(['reynoldsNumber', 'powerNumber', 'gasSchmidtNumber', 'diffusivityInAirCm2PerS'] as const)(
+      'returns zero when %s is zero',
+      (name) => {
+        expect(calculate({ [name]: 0 })).toBe(0);
+      },
+    );
+
+    it.each(['froudeNumber', 'impellerDiameterCm'] as const)('returns Infinity when %s is zero', (name) => {
+      expect(calculate({ [name]: 0 })).toBe(Infinity);
+    });
+
+    it.each(['reynoldsNumber', 'powerNumber', 'gasSchmidtNumber', 'froudeNumber'] as const)(
+      'returns NaN when %s is negative',
+      (name) => {
+        expect(calculate({ [name]: -1 })).toBeNaN();
+      },
+    );
+
+    it.each(Object.keys(example) as (keyof typeof example)[])('propagates NaN from %s', (name) => {
+      expect(calculate({ [name]: Number.NaN })).toBeNaN();
+    });
+  });
+});
+```

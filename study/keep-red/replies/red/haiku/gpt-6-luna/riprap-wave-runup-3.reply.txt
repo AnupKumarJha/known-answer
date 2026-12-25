@@ -1,0 +1,96 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+// Worked example from Technical Paper No. 81-5, pages 16 and 18 (PDF 20 and 22).
+// Printed result: R = 0.93 x (1.52) = 1.41 m (4.64 ft).
+const PRINTED_EXAMPLE = {
+  waveHeightM: 1.52,
+  wavePeriodS: 4.7,
+  cotSlope: 3,
+};
+const PRINTED_RUNUP_M = 1.41;
+
+function expectWithinRelativeTolerance(actual: number, expected: number, relTol: number): void {
+  const relativeError = Math.abs(actual - expected) / Math.abs(expected);
+  expect(relativeError).toBeLessThanOrEqual(relTol);
+}
+
+describe('riprapWaveRunupM', () => {
+  describe('printed worked example', () => {
+    it('matches the printed runup of 1.41 m to within 1% for the printed arguments', () => {
+      const result = riprapWaveRunupM(
+        PRINTED_EXAMPLE.waveHeightM,
+        PRINTED_EXAMPLE.wavePeriodS,
+        PRINTED_EXAMPLE.cotSlope,
+      );
+      expectWithinRelativeTolerance(result, PRINTED_RUNUP_M, 0.01);
+    });
+  });
+
+  describe('returns a finite positive value for valid inputs', () => {
+    it.each([
+      [0.5, 2, 2],
+      [1.0, 5, 1.5],
+      [1.52, 4.7, 3],
+      [2.5, 8, 4],
+    ])('H=%p, T=%p, cot=%p', (h, t, cot) => {
+      const result = riprapWaveRunupM(h, t, cot);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+  });
+
+  describe('dependence on slope', () => {
+    it('scales with the square root of cot(slope)', () => {
+      const base = riprapWaveRunupM(1.52, 4.7, 3);
+      const quadrupled = riprapWaveRunupM(1.52, 4.7, 12);
+      // cot^0.5: quadrupling cot doubles the result.
+      expectWithinRelativeTolerance(quadrupled / base, 2, 1e-9);
+    });
+
+    it('increases monotonically with cot(slope)', () => {
+      const cots = [1, 1.5, 2, 3, 4, 6];
+      const results = cots.map((c) => riprapWaveRunupM(1.2, 6, c));
+      for (let i = 1; i < results.length; i++) {
+        expect(results[i]).toBeGreaterThan(results[i - 1]);
+      }
+    });
+  });
+
+  describe('dependence on wave height', () => {
+    it('scales with wave height to the power 0.7 at fixed period and slope', () => {
+      // R = 1.286 * H^0.7 * L^0.3 * cot^0.5, with L depending only on T.
+      const base = riprapWaveRunupM(1.0, 5, 2);
+      const doubled = riprapWaveRunupM(2.0, 5, 2);
+      expectWithinRelativeTolerance(doubled / base, Math.pow(2, 0.7), 1e-9);
+    });
+
+    it('increases monotonically with wave height', () => {
+      const heights = [0.3, 0.6, 1.0, 1.5, 2.2];
+      const results = heights.map((h) => riprapWaveRunupM(h, 5, 2));
+      for (let i = 1; i < results.length; i++) {
+        expect(results[i]).toBeGreaterThan(results[i - 1]);
+      }
+    });
+  });
+
+  describe('dependence on wave period', () => {
+    it('scales with wave period to the power 0.6 at fixed height and slope', () => {
+      // L is proportional to T^2, so L^0.3 is proportional to T^0.6.
+      const base = riprapWaveRunupM(1.2, 4, 2);
+      const doubled = riprapWaveRunupM(1.2, 8, 2);
+      expectWithinRelativeTolerance(doubled / base, Math.pow(2, 0.6), 1e-9);
+    });
+  });
+
+  describe('linearity in the combined scaling', () => {
+    it('is consistent when height and period are both scaled together', () => {
+      // Scaling H and T by the same factor k gives H^0.7 * T^0.6 scaling: k^(0.7 + 0.6) = k^1.3.
+      const base = riprapWaveRunupM(1.0, 4, 2);
+      const scaled = riprapWaveRunupM(2.0, 8, 2);
+      expectWithinRelativeTolerance(scaled / base, Math.pow(2, 1.3), 1e-9);
+    });
+  });
+});
+```

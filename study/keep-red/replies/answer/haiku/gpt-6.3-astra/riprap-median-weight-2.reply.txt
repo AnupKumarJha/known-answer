@@ -1,0 +1,88 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { zeroDamageRiprapWeightKg } from './riprap-median-weight.ts';
+
+const STABILITY_COEFFICIENT = 2.2;
+
+describe('zeroDamageRiprapWeightKg', () => {
+  describe('hand-computed values', () => {
+    it('returns γ·H³ / (2.2·(Sr−1)³·√cot) for a simple case', () => {
+      // Sr = 2, so (Sr − 1)³ = 1; cot = 1, so √cot = 1.
+      // W = 2000 · 1³ / (2.2 · 1 · 1) = 909.0909...
+      expect(zeroDamageRiprapWeightKg(2000, 1, 1)).toBeCloseTo(2000 / 2.2, 10);
+    });
+
+    it('applies the √cotSlope term', () => {
+      // cot = 4 → √cot = 2. W = 2000 / (2.2 · 2) = 454.5454...
+      expect(zeroDamageRiprapWeightKg(2000, 1, 4)).toBeCloseTo(2000 / (2.2 * 2), 10);
+    });
+
+    it('applies the (Sr − 1)³ term', () => {
+      // Sr = 3, so (Sr − 1)³ = 8. W = 3000 / (2.2 · 8 · 1) = 170.4545...
+      expect(zeroDamageRiprapWeightKg(3000, 1, 1)).toBeCloseTo(3000 / (2.2 * 8), 10);
+    });
+
+    it('applies the stability coefficient 2.2', () => {
+      // Sr = 2, H = 1, cot = 1 → W = 2000 / 2.2
+      const expected = 2000 / STABILITY_COEFFICIENT;
+      expect(zeroDamageRiprapWeightKg(2000, 1, 1)).toBeCloseTo(expected, 10);
+    });
+  });
+
+  describe('scaling behavior', () => {
+    it('scales with the cube of wave height', () => {
+      const w1 = zeroDamageRiprapWeightKg(2650, 1, 2);
+      const w2 = zeroDamageRiprapWeightKg(2650, 2, 2);
+      expect(w2 / w1).toBeCloseTo(8, 10);
+    });
+
+    it('scales with 1/√cotSlope', () => {
+      const w1 = zeroDamageRiprapWeightKg(2650, 1.5, 1);
+      const w4 = zeroDamageRiprapWeightKg(2650, 1.5, 4);
+      expect(w1 / w4).toBeCloseTo(2, 10);
+    });
+
+    it('increases with wave height', () => {
+      const small = zeroDamageRiprapWeightKg(2650, 1.0, 2);
+      const large = zeroDamageRiprapWeightKg(2650, 1.5, 2);
+      expect(large).toBeGreaterThan(small);
+    });
+
+    it('decreases as the slope gets steeper-cot increases', () => {
+      const shallow = zeroDamageRiprapWeightKg(2650, 1.5, 1);
+      const steep = zeroDamageRiprapWeightKg(2650, 1.5, 3);
+      expect(steep).toBeLessThan(shallow);
+    });
+
+    it('increases with stone unit weight above freshwater density', () => {
+      const lighter = zeroDamageRiprapWeightKg(2000, 1.5, 2);
+      const heavier = zeroDamageRiprapWeightKg(2650, 1.5, 2);
+      expect(heavier).toBeGreaterThan(lighter);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns 0 when wave height is 0', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 0, 2)).toBe(0);
+    });
+
+    it('returns Infinity at neutral buoyancy (stone density equal to fresh water)', () => {
+      // Sr = 1 → (Sr − 1)³ = 0 → division by zero.
+      expect(zeroDamageRiprapWeightKg(1000, 1, 2)).toBe(Infinity);
+    });
+  });
+
+  describe('worked example from CERC Technical Paper No. 81-5, p. 11 (PDF 15)', () => {
+    // NOTE: This test asserts the published answer of 397 kg. The current
+    // implementation returns ≈548.4 kg for these inputs. The difference is
+    // consistent with the √cotSlope factor in the code; the Hudson-type
+    // relation in the paper uses cot θ directly, which gives ≈316.6 kg with
+    // K_D = 2.2. Reconcile the formula with the paper before relying on this
+    // test passing.
+    it('matches the printed W50 of 397 kg', () => {
+      const w50 = zeroDamageRiprapWeightKg(2644, 1.52, 3);
+      expect(w50).toBeCloseTo(397, 0);
+    });
+  });
+});
+```

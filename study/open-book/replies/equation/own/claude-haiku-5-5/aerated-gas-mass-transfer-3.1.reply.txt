@@ -1,0 +1,98 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+// NOTE: These tests pin the current implementation, which computes
+//   k_g (m/s) = Sh * D / d / 100,  with Sh = Re * Sc^(1/3) * P * Fr
+// The AP-42 equation the function's doc comment cites is
+//   k_g (m/s) = 1.35e-7 * Re^1.42 * P^0.4 * Sc^0.5 * Fr^-0.21 * (D * MW_a / d)
+// The exponents and constant differ from that equation (and the implementation
+// has no MW_a term), so the implementation may need to be reconciled with AP-42.
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  it('computes the known value for simple inputs', () => {
+    // Sh = 1000 * 1 * 2 * 1 = 2000; kCmPerS = 2000 * 0.1 / 10 = 20; k = 20 / 100 = 0.2
+    const result = turbulentGasMassTransferCoefficient(1000, 2, 1, 1, 0.1, 10);
+    expect(result).toBeCloseTo(0.2, 12);
+  });
+
+  it('converts cm/s to m/s by dividing by 100', () => {
+    // Sh = 1 * 1 * 1 * 1 = 1; kCmPerS = 1 * 100 / 100 = 1; k = 0.01
+    const result = turbulentGasMassTransferCoefficient(1, 1, 1, 1, 100, 100);
+    expect(result).toBeCloseTo(0.01, 12);
+  });
+
+  it('applies the cube root to the gas-side Schmidt number', () => {
+    // Sc = 27 -> Sc^(1/3) = 3; Sh = 3; kCmPerS = 3 * 100 / 100 = 3; k = 0.03
+    const result = turbulentGasMassTransferCoefficient(1, 1, 27, 1, 100, 100);
+    expect(result).toBeCloseTo(0.03, 12);
+  });
+
+  it('applies the cube root to Schmidt numbers that are not perfect cubes', () => {
+    // Sc = 8 -> Sc^(1/3) = 2; Sh = 2; k = 2 * 1 / 1 / 100 = 0.02
+    const result = turbulentGasMassTransferCoefficient(1, 1, 8, 1, 1, 1);
+    expect(result).toBeCloseTo(0.02, 12);
+  });
+
+  it('scales linearly with the Reynolds number', () => {
+    const base = turbulentGasMassTransferCoefficient(500, 2, 1.5, 0.8, 0.2, 30);
+    const doubled = turbulentGasMassTransferCoefficient(1000, 2, 1.5, 0.8, 0.2, 30);
+    expect(doubled).toBeCloseTo(2 * base, 12);
+  });
+
+  it('scales linearly with the power number', () => {
+    const base = turbulentGasMassTransferCoefficient(500, 2, 1.5, 0.8, 0.2, 30);
+    const tripled = turbulentGasMassTransferCoefficient(500, 6, 1.5, 0.8, 0.2, 30);
+    expect(tripled).toBeCloseTo(3 * base, 12);
+  });
+
+  it('scales linearly with the Froude number', () => {
+    const base = turbulentGasMassTransferCoefficient(500, 2, 1.5, 0.5, 0.2, 30);
+    const quadrupled = turbulentGasMassTransferCoefficient(500, 2, 1.5, 2, 0.2, 30);
+    expect(quadrupled).toBeCloseTo(4 * base, 12);
+  });
+
+  it('scales linearly with the diffusivity in air', () => {
+    const base = turbulentGasMassTransferCoefficient(500, 2, 1.5, 0.8, 0.1, 30);
+    const doubled = turbulentGasMassTransferCoefficient(500, 2, 1.5, 0.8, 0.2, 30);
+    expect(doubled).toBeCloseTo(2 * base, 12);
+  });
+
+  it('scales inversely with the impeller diameter', () => {
+    const base = turbulentGasMassTransferCoefficient(500, 2, 1.5, 0.8, 0.2, 30);
+    const doubledDiameter = turbulentGasMassTransferCoefficient(500, 2, 1.5, 0.8, 0.2, 60);
+    expect(doubledDiameter).toBeCloseTo(base / 2, 12);
+  });
+
+  it('returns zero when the Reynolds number is zero', () => {
+    expect(turbulentGasMassTransferCoefficient(0, 2, 1.5, 0.8, 0.2, 30)).toBe(0);
+  });
+
+  it('returns zero when the power number is zero', () => {
+    expect(turbulentGasMassTransferCoefficient(500, 0, 1.5, 0.8, 0.2, 30)).toBe(0);
+  });
+
+  it('returns zero when the Froude number is zero', () => {
+    expect(turbulentGasMassTransferCoefficient(500, 2, 1.5, 0, 0.2, 30)).toBe(0);
+  });
+
+  it('returns zero when the diffusivity is zero', () => {
+    expect(turbulentGasMassTransferCoefficient(500, 2, 1.5, 0.8, 0, 30)).toBe(0);
+  });
+
+  it('returns Infinity when the impeller diameter is zero and the numerator is positive', () => {
+    expect(turbulentGasMassTransferCoefficient(500, 2, 1.5, 0.8, 0.2, 0)).toBe(Infinity);
+  });
+
+  it('returns NaN for a negative gas-side Schmidt number', () => {
+    // Math.pow(negative, 1/3) is NaN in JavaScript
+    expect(turbulentGasMassTransferCoefficient(500, 2, -1.5, 0.8, 0.2, 30)).toBeNaN();
+  });
+
+  it('returns a finite positive value for typical aerated-basin inputs', () => {
+    const result = turbulentGasMassTransferCoefficient(1e5, 1.5, 0.6, 0.5, 0.2, 50);
+    expect(Number.isFinite(result)).toBe(true);
+    expect(result).toBeGreaterThan(0);
+  });
+});
+```

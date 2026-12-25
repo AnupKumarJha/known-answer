@@ -1,0 +1,111 @@
+import { describe, expect, it } from 'vitest';
+import { saturatedVaporPressure } from './saturated-vapor-pressure.ts';
+
+describe('saturatedVaporPressure', () => {
+  describe('reference values (USDA SCS NEH Part 623, Ch. 2, Eq. 2-11, °F to mb)', () => {
+    it.each([
+      { label: 'extreme cold (-50 °C)', tempF: -58, expectedMb: 0.0636 },
+      { label: 'scale intersection (-40 °C)', tempF: -40, expectedMb: 0.189 },
+      { label: 'absolute-value vertex (-26.67 °C)', tempF: -16, expectedMb: 0.6972 },
+      { label: 'zero Fahrenheit (-17.78 °C)', tempF: 0, expectedMb: 1.511 },
+      { label: 'sub-freezing (-10 °C)', tempF: 14, expectedMb: 2.8597 },
+      { label: 'freezing point of water (0 °C)', tempF: 32, expectedMb: 6.1173 },
+      { label: 'cool air (10 °C)', tempF: 50, expectedMb: 12.2919 },
+      { label: 'mild air (20 °C)', tempF: 68, expectedMb: 23.3808 },
+      { label: 'standard temperature (25 °C)', tempF: 77, expectedMb: 31.6643 },
+      { label: 'warm air (30 °C)', tempF: 86, expectedMb: 42.4125 },
+      { label: 'fractional temperature (37 °C)', tempF: 98.6, expectedMb: 62.7714 },
+      { label: 'hot air (40 °C)', tempF: 104, expectedMb: 73.8344 },
+      { label: 'very hot air (50 °C)', tempF: 122, expectedMb: 124.0028 },
+    ])(
+      'computes $expectedMb mb at $tempF °F ($label)',
+      ({ tempF, expectedMb }) => {
+        expect(saturatedVaporPressure(tempF)).toBeCloseTo(expectedMb, 3);
+      },
+    );
+  });
+
+  describe('physical agreement with FAO-56 Tetens equation', () => {
+    const tetensMillibarsFromF = (tempF: number): number => {
+      const tempC = ((tempF - 32) * 5) / 9;
+      return 6.108 * Math.exp((17.27 * tempC) / (tempC + 237.3));
+    };
+
+    it('agrees within 1% across the agricultural irrigation range (32 °F to 122 °F)', () => {
+      for (let tempF = 32; tempF <= 122; tempF += 5) {
+        const actual = saturatedVaporPressure(tempF);
+        const reference = tetensMillibarsFromF(tempF);
+        const relativeError = Math.abs(actual - reference) / reference;
+
+        expect(relativeError).toBeLessThan(0.01);
+      }
+    });
+  });
+
+  describe('mathematical properties across the valid range (-58 °F to 130 °F)', () => {
+    it('returns strictly positive finite pressures throughout the valid range', () => {
+      for (let tempF = -58; tempF <= 130; tempF += 2) {
+        const pressure = saturatedVaporPressure(tempF);
+        expect(Number.isFinite(pressure)).toBe(true);
+        expect(pressure).toBeGreaterThan(0);
+      }
+    });
+
+    it('is strictly monotonically increasing with temperature', () => {
+      let previous = saturatedVaporPressure(-58);
+
+      for (let tempF = -57; tempF <= 130; tempF += 1) {
+        const current = saturatedVaporPressure(tempF);
+        expect(current).toBeGreaterThan(previous);
+        previous = current;
+      }
+    });
+
+    it('is strictly convex above the absolute-value inflection point (-16 °F)', () => {
+      for (let tempF = -14; tempF <= 129; tempF += 1) {
+        const lower = saturatedVaporPressure(tempF - 1);
+        const middle = saturatedVaporPressure(tempF);
+        const upper = saturatedVaporPressure(tempF + 1);
+
+        expect(upper - middle).toBeGreaterThan(middle - lower);
+      }
+    });
+
+    it('is continuous across the absolute-value vertex at -16 °F with the expected slope change', () => {
+      const h = 1e-4;
+      const atVertex = saturatedVaporPressure(-16);
+      const left = saturatedVaporPressure(-16 - h);
+      const right = saturatedVaporPressure(-16 + h);
+
+      expect(Math.abs(atVertex - left)).toBeLessThan(1e-5);
+      expect(Math.abs(right - atVertex)).toBeLessThan(1e-5);
+
+      const leftSlope = (atVertex - left) / h;
+      const rightSlope = (right - atVertex) / h;
+      const expectedSlopeJump = 2 * 33.8639 * 0.000019;
+
+      expect(leftSlope - rightSlope).toBeCloseTo(expectedSlopeJump, 4);
+    });
+  });
+
+  describe('edge cases and floating-point handling', () => {
+    it('treats -0 and +0 identically', () => {
+      expect(saturatedVaporPressure(-0)).toBe(saturatedVaporPressure(0));
+    });
+
+    it('is deterministic for repeated calls with the same input', () => {
+      const first = saturatedVaporPressure(72.345);
+      const second = saturatedVaporPressure(72.345);
+      expect(second).toBe(first);
+    });
+
+    it('returns NaN for NaN input', () => {
+      expect(saturatedVaporPressure(Number.NaN)).toBeNaN();
+    });
+
+    it('returns NaN for infinite inputs due to Infinity - Infinity cancellation', () => {
+      expect(saturatedVaporPressure(Number.POSITIVE_INFINITY)).toBeNaN();
+      expect(saturatedVaporPressure(Number.NEGATIVE_INFINITY)).toBeNaN();
+    });
+  });
+});

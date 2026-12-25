@@ -1,0 +1,114 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { douglasFirBarkVolume } from './douglas-fir-bark-volume.ts';
+
+// Coefficients from the function under test, used only to build independent
+// reference values for the closed-form checks below.
+const b1 = -2.5296;
+const b2 = 1.9189;
+const b3 = 0.9752;
+const b4 = -0.0748;
+
+// NOTE: The worked-example test below expects 13.191436232306 (the value printed
+// in GTR WO-104, p. 15). A hand calculation of the function as currently written
+// gives ln(V) ≈ 6.7495 and V ≈ 854, not 13.19. Either the coefficients or the
+// formula in the implementation do not match the publication. That test is
+// expected to fail until the discrepancy is resolved.
+
+describe('douglasFirBarkVolume', () => {
+  describe('documented worked example', () => {
+    it('matches the value printed in GTR WO-104 (p. 15) for DBH 20 in, height 110 ft', () => {
+      expect(douglasFirBarkVolume(20, 110)).toBeCloseTo(13.191436232306, 9);
+    });
+  });
+
+  describe('closed-form special cases', () => {
+    it('reduces to exp(b1 + b3 * ln(h)) when DBH = 1 inch (ln(DBH) = 0)', () => {
+      const h = 100;
+      const expected = Math.exp(b1 + b3 * Math.log(h));
+      expect(douglasFirBarkVolume(1, h)).toBeCloseTo(expected, 12);
+    });
+
+    it('reduces to exp(b1 + b2 * ln(DBH)) when height = 1 foot (ln(h) = 0)', () => {
+      const d = 30;
+      const expected = Math.exp(b1 + b2 * Math.log(d));
+      expect(douglasFirBarkVolume(d, 1)).toBeCloseTo(expected, 12);
+    });
+
+    it('returns exp(b1) when DBH = 1 and height = 1', () => {
+      expect(douglasFirBarkVolume(1, 1)).toBeCloseTo(Math.exp(b1), 12);
+    });
+  });
+
+  describe('formula consistency', () => {
+    const cases: Array<[number, number]> = [
+      [5, 40],
+      [10, 75],
+      [20, 110],
+      [35, 160],
+      [60, 200],
+    ];
+
+    it.each(cases)(
+      'equals exp of the log-linear model for DBH=%s, height=%s',
+      (dbh, h) => {
+        const lnV =
+          b1 + b2 * Math.log(dbh) + b3 * Math.log(h) + b4 * Math.log(dbh) * Math.log(h);
+        expect(douglasFirBarkVolume(dbh, h)).toBeCloseTo(Math.exp(lnV), 12);
+      },
+    );
+  });
+
+  describe('output properties', () => {
+    it.each([
+      [1, 1],
+      [5, 40],
+      [20, 110],
+      [60, 200],
+    ])('returns a positive finite number for DBH=%s, height=%s', (dbh, h) => {
+      const v = douglasFirBarkVolume(dbh, h);
+      expect(Number.isFinite(v)).toBe(true);
+      expect(v).toBeGreaterThan(0);
+    });
+
+    it('increases with DBH at fixed height', () => {
+      const h = 100;
+      const dbhs = [2, 5, 10, 15, 20, 30, 40];
+      const volumes = dbhs.map((d) => douglasFirBarkVolume(d, h));
+      for (let i = 1; i < volumes.length; i++) {
+        expect(volumes[i]).toBeGreaterThan(volumes[i - 1]);
+      }
+    });
+
+    it('increases with height at fixed DBH', () => {
+      const d = 20;
+      const heights = [20, 40, 60, 80, 100, 150, 200];
+      const volumes = heights.map((h) => douglasFirBarkVolume(d, h));
+      for (let i = 1; i < volumes.length; i++) {
+        expect(volumes[i]).toBeGreaterThan(volumes[i - 1]);
+      }
+    });
+
+    it('is strictly log-linear in ln(DBH) with slope b2 + b4 * ln(h)', () => {
+      // Finite-difference check of the log-log slope at fixed height.
+      const h = 90;
+      const d1 = 10;
+      const d2 = 20;
+      const slope =
+        (Math.log(douglasFirBarkVolume(d2, h)) - Math.log(douglasFirBarkVolume(d1, h))) /
+        (Math.log(d2) - Math.log(d1));
+      expect(slope).toBeCloseTo(b2 + b4 * Math.log(h), 10);
+    });
+  });
+
+  describe('invalid input', () => {
+    it('returns NaN for negative DBH', () => {
+      expect(douglasFirBarkVolume(-10, 100)).toBeNaN();
+    });
+
+    it('returns NaN for negative height', () => {
+      expect(douglasFirBarkVolume(20, -100)).toBeNaN();
+    });
+  });
+});
+```

@@ -1,0 +1,68 @@
+```typescript
+import { describe, expect, it } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+describe('riprapWaveRunupM', () => {
+  describe('worked example (Technical Paper No. 81-5, pp. 16-18)', () => {
+    // Paper's result: R = 0.93 x 1.52 = 1.41 m (4.64 ft).
+    // Note: as currently written, the implementation evaluates this input to about 24.39 m,
+    // so this test is expected to fail until the formula matches the paper.
+    it('matches the printed result of 1.41 m for H = 1.52 m, T = 4.7 s, cot = 3', () => {
+      expect(riprapWaveRunupM(1.52, 4.7, 3)).toBeCloseTo(1.41, 2);
+    });
+  });
+
+  describe('closed-form special cases', () => {
+    it('returns 0 for zero wave height', () => {
+      expect(riprapWaveRunupM(0, 5, 2)).toBe(0);
+    });
+
+    it('reduces to 16.5 * H / 0.398 when cotSlope is 0', () => {
+      const H = 2;
+      expect(riprapWaveRunupM(H, 6, 0)).toBeCloseTo((H * 16.5) / 0.398, 10);
+    });
+  });
+
+  describe('scaling and sensitivity', () => {
+    it('returns a positive, finite value for typical inputs', () => {
+      const r = riprapWaveRunupM(1.0, 6, 2.5);
+      expect(Number.isFinite(r)).toBe(true);
+      expect(r).toBeGreaterThan(0);
+    });
+
+    it('increases with wave height for fixed period and slope', () => {
+      const small = riprapWaveRunupM(0.5, 6, 2);
+      const medium = riprapWaveRunupM(1.0, 6, 2);
+      const large = riprapWaveRunupM(2.0, 6, 2);
+      expect(medium).toBeGreaterThan(small);
+      expect(large).toBeGreaterThan(medium);
+    });
+
+    it('increases with wave period for fixed height and slope', () => {
+      const short = riprapWaveRunupM(1.5, 3, 3);
+      const long = riprapWaveRunupM(1.5, 8, 3);
+      expect(long).toBeGreaterThan(short);
+    });
+
+    it('decreases as cotSlope increases (flatter embankment gives less runup)', () => {
+      const steep = riprapWaveRunupM(1.5, 5, 1.5);
+      const mid = riprapWaveRunupM(1.5, 5, 3);
+      const flat = riprapWaveRunupM(1.5, 5, 6);
+      expect(steep).toBeGreaterThan(mid);
+      expect(mid).toBeGreaterThan(flat);
+    });
+  });
+
+  describe('input validation and edge behavior', () => {
+    it('returns 0 for a zero-height wave even with a very long period', () => {
+      expect(riprapWaveRunupM(0, 100, 3)).toBe(0);
+    });
+
+    it('returns the same value for repeated calls with identical inputs (pure function)', () => {
+      const a = riprapWaveRunupM(1.2, 4.5, 2.5);
+      const b = riprapWaveRunupM(1.2, 4.5, 2.5);
+      expect(a).toBe(b);
+    });
+  });
+});
+```

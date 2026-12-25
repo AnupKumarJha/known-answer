@@ -1,0 +1,78 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { zeroDamageRiprapWeightKg } from './riprap-median-weight.ts';
+
+describe('zeroDamageRiprapWeightKg', () => {
+  describe('worked example (CERC Technical Paper No. 81-5, p. 11)', () => {
+    // NOTE: With the formula as currently implemented, these inputs yield about
+    // 578 kg, not the 397 kg printed in the reference. This test asserts the
+    // documented value and is expected to fail until the formula or the
+    // reference value is reconciled.
+    it('reproduces the printed W50 of 397 kg (875 lb)', () => {
+      const result = zeroDamageRiprapWeightKg(2644, 1.52, 3);
+      expect(Math.round(result)).toBe(397);
+    });
+  });
+
+  describe('basic behavior', () => {
+    it('returns a positive finite number for typical inputs', () => {
+      const result = zeroDamageRiprapWeightKg(2650, 1.0, 2);
+      expect(result).toBeGreaterThan(0);
+      expect(Number.isFinite(result)).toBe(true);
+    });
+
+    it('returns 0 when the wave height is 0', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 0, 2)).toBe(0);
+    });
+
+    it('is deterministic for the same inputs', () => {
+      const a = zeroDamageRiprapWeightKg(2650, 1.2, 2.5);
+      const b = zeroDamageRiprapWeightKg(2650, 1.2, 2.5);
+      expect(a).toBe(b);
+    });
+  });
+
+  describe('scaling relationships', () => {
+    it('scales with wave height to the power 2.4', () => {
+      const base = zeroDamageRiprapWeightKg(2650, 1.0, 2);
+      const doubled = zeroDamageRiprapWeightKg(2650, 2.0, 2);
+      expect(doubled / base).toBeCloseTo(Math.pow(2, 2.4), 10);
+    });
+
+    it('scales with cotangent of slope to the power -0.4', () => {
+      const steep = zeroDamageRiprapWeightKg(2650, 1.0, 1);
+      const gentle = zeroDamageRiprapWeightKg(2650, 1.0, 4);
+      expect(gentle / steep).toBeCloseTo(Math.pow(4, -0.4), 10);
+    });
+
+    it('increases monotonically with wave height', () => {
+      const h1 = zeroDamageRiprapWeightKg(2650, 0.5, 2);
+      const h2 = zeroDamageRiprapWeightKg(2650, 1.0, 2);
+      const h3 = zeroDamageRiprapWeightKg(2650, 1.5, 2);
+      expect(h1).toBeLessThan(h2);
+      expect(h2).toBeLessThan(h3);
+    });
+
+    it('decreases as the slope becomes gentler (larger cot)', () => {
+      const w1 = zeroDamageRiprapWeightKg(2650, 1.0, 1.5);
+      const w2 = zeroDamageRiprapWeightKg(2650, 1.0, 3);
+      const w3 = zeroDamageRiprapWeightKg(2650, 1.0, 6);
+      expect(w1).toBeGreaterThan(w2);
+      expect(w2).toBeGreaterThan(w3);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns Infinity for a stone unit weight of 1000 kg/m^3 with positive wave height', () => {
+      // Specific gravity minus one is zero, so the size term divides by zero.
+      expect(zeroDamageRiprapWeightKg(1000, 1.0, 2)).toBe(Infinity);
+    });
+
+    it('handles a very small wave height without throwing', () => {
+      const result = zeroDamageRiprapWeightKg(2650, 1e-6, 2);
+      expect(result).toBeGreaterThanOrEqual(0);
+      expect(Number.isNaN(result)).toBe(false);
+    });
+  });
+});
+```

@@ -1,0 +1,117 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { upwellingIndex } from './coastal-upwelling-index.ts';
+
+describe('upwellingIndex', () => {
+  describe('documented worked example (NWS WRCP No. 15, p. 5)', () => {
+    it('matches the printed upwelling index of 223.21 M/TONS/SEC/100M', () => {
+      const result = upwellingIndex(47, 265, 25, 330);
+      expect(result).toBeCloseTo(223.21, 1);
+    });
+  });
+
+  describe('zero and null-forcing cases', () => {
+    it('returns 0 for zero wind speed', () => {
+      expect(upwellingIndex(45, 90, 0, 0)).toBe(0);
+    });
+
+    it('returns 0 when wind blows parallel to the coastline normal', () => {
+      // Wind from the normal direction: sin(0) = 0
+      expect(upwellingIndex(45, 90, 20, 90)).toBeCloseTo(0, 10);
+    });
+
+    it('returns 0 when wind blows directly along the normal axis from the opposite side', () => {
+      // sin(180°) = 0
+      expect(upwellingIndex(45, 90, 20, 270)).toBeCloseTo(0, 10);
+    });
+  });
+
+  describe('sign convention (positive = offshore transport)', () => {
+    it('is positive for an upwelling-favorable wind', () => {
+      expect(upwellingIndex(47, 265, 25, 330)).toBeGreaterThan(0);
+    });
+
+    it('is negative when the wind is reversed (downwelling)', () => {
+      expect(upwellingIndex(47, 265, 25, 150)).toBeLessThan(0);
+    });
+
+    it('is negative for a wind that drives onshore flow on a north-facing normal', () => {
+      // Normal 0 (offshore north); wind from 270 gives sin(270°) = -1
+      expect(upwellingIndex(45, 0, 10, 270)).toBeLessThan(0);
+    });
+  });
+
+  describe('dependence on the wind direction', () => {
+    it('reverses sign when wind direction is shifted by 180 degrees', () => {
+      const forward = upwellingIndex(47, 265, 25, 330);
+      const reversed = upwellingIndex(47, 265, 25, 150);
+      expect(reversed).toBeCloseTo(-forward, 8);
+    });
+
+    it('scales with the sine of the angle between wind and coastline normal', () => {
+      // sin(90°) / sin(30°) = 2
+      const at90 = upwellingIndex(47, 265, 25, 265 + 90);
+      const at30 = upwellingIndex(47, 265, 25, 265 + 30);
+      expect(at90 / at30).toBeCloseTo(2, 8);
+    });
+
+    it('handles wrap-around of compass directions consistently', () => {
+      const a = upwellingIndex(47, 350, 15, 10);
+      const b = upwellingIndex(47, 350, 15, 10 + 360);
+      expect(a).toBeCloseTo(b, 8);
+    });
+  });
+
+  describe('dependence on wind speed', () => {
+    it('increases monotonically with wind speed', () => {
+      const slow = upwellingIndex(47, 265, 10, 330);
+      const medium = upwellingIndex(47, 265, 20, 330);
+      const fast = upwellingIndex(47, 265, 30, 330);
+      expect(medium).toBeGreaterThan(slow);
+      expect(fast).toBeGreaterThan(medium);
+    });
+
+    it('scales with the square of wind speed', () => {
+      const base = upwellingIndex(47, 265, 10, 330);
+      const doubled = upwellingIndex(47, 265, 20, 330);
+      expect(doubled / base).toBeCloseTo(4, 8);
+    });
+  });
+
+  describe('dependence on latitude (Coriolis parameter)', () => {
+    it('flips sign between Northern and Southern Hemispheres', () => {
+      const north = upwellingIndex(47, 265, 25, 330);
+      const south = upwellingIndex(-47, 265, 25, 330);
+      expect(south).toBeCloseTo(-north, 8);
+    });
+
+    it('has smaller magnitude at higher latitude for otherwise identical inputs', () => {
+      // |f| grows with sin(latitude), so the index shrinks toward the poles
+      const midLat = upwellingIndex(30, 265, 25, 330);
+      const highLat = upwellingIndex(60, 265, 25, 330);
+      expect(Math.abs(highLat)).toBeLessThan(Math.abs(midLat));
+    });
+
+    it('is not finite at the equator, where the Coriolis parameter vanishes', () => {
+      // Documents the singular behavior; callers should avoid latitude 0.
+      expect(Number.isFinite(upwellingIndex(0, 265, 25, 330))).toBe(false);
+    });
+  });
+
+  describe('output validity', () => {
+    it('returns finite numbers for typical inputs', () => {
+      const samples: Array<[number, number, number, number]> = [
+        [33, 270, 15, 300],
+        [40, 250, 25, 320],
+        [48, 280, 5, 200],
+        [-35, 90, 12, 60],
+      ];
+      for (const [lat, normal, speed, dir] of samples) {
+        expect(Number.isFinite(upwellingIndex(lat, normal, speed, dir))).toBe(true);
+      }
+    });
+  });
+});
+```
+
+Note: I could not run this file here (no execution tools in this session), so it is unverified. I also checked the worked example by hand, and it does not match. With the formula as written, the inputs (47, 265, 25, 330) give about 445.8, roughly twice the documented 223.21. The worked-example test asserts the documented value, so it will fail until that discrepancy is resolved. The other tests check relationships (sign, scaling, symmetry) and should pass regardless.

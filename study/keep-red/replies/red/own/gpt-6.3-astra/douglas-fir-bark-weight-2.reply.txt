@@ -1,0 +1,133 @@
+import { describe, expect, it } from 'vitest';
+import { douglasFirBarkWeight } from './douglas-fir-bark-weight.ts';
+
+describe('douglasFirBarkWeight', () => {
+  describe('published reference example', () => {
+    it('matches the WO-104 worked example on page 20 within one percent', () => {
+      const dbhIn = 20;
+      const heightFt = 110;
+      const expectedLb = 361.782496100100;
+      const toleranceLb = expectedLb * 0.01;
+
+      const actualLb = douglasFirBarkWeight(dbhIn, heightFt);
+
+      expect(Math.abs(actualLb - expectedLb)).toBeLessThanOrEqual(toleranceLb);
+    });
+  });
+
+  describe('approximation formula', () => {
+    // Independently simplified formula in pounds:
+    // π × dbhIn² × heightFt × 0.00351
+    it.each([
+      { dbhIn: 24, heightFt: 1, expectedLb: 2.02176 * Math.PI },
+      { dbhIn: 12, heightFt: 50, expectedLb: 25.272 * Math.PI },
+      { dbhIn: 10, heightFt: 100, expectedLb: 35.1 * Math.PI },
+      { dbhIn: 7.5, heightFt: 80, expectedLb: 15.795 * Math.PI },
+      { dbhIn: 5, heightFt: 12.5, expectedLb: 1.096875 * Math.PI },
+      { dbhIn: 1, heightFt: 1, expectedLb: 0.00351 * Math.PI },
+      { dbhIn: 60, heightFt: 200, expectedLb: 2527.2 * Math.PI },
+    ])(
+      'returns the calculated weight for a $dbhIn-inch DBH and $heightFt-foot height',
+      ({ dbhIn, heightFt, expectedLb }) => {
+        expect(douglasFirBarkWeight(dbhIn, heightFt)).toBeCloseTo(
+          expectedLb,
+          10,
+        );
+      },
+    );
+  });
+
+  describe('zero dimensions', () => {
+    it.each([
+      { dbhIn: 0, heightFt: 110 },
+      { dbhIn: 20, heightFt: 0 },
+      { dbhIn: 0, heightFt: 0 },
+    ])(
+      'returns zero for a $dbhIn-inch DBH and $heightFt-foot height',
+      ({ dbhIn, heightFt }) => {
+        expect(douglasFirBarkWeight(dbhIn, heightFt)).toBe(0);
+      },
+    );
+  });
+
+  describe('diameter and height scaling', () => {
+    it('quadruples the estimated weight when diameter doubles', () => {
+      const baselineLb = 35.1 * Math.PI;
+
+      expect(douglasFirBarkWeight(10, 100)).toBeCloseTo(baselineLb, 10);
+      expect(douglasFirBarkWeight(20, 100)).toBeCloseTo(4 * baselineLb, 10);
+    });
+
+    it('doubles the estimated weight when height doubles', () => {
+      const baselineLb = 35.1 * Math.PI;
+
+      expect(douglasFirBarkWeight(10, 100)).toBeCloseTo(baselineLb, 10);
+      expect(douglasFirBarkWeight(10, 200)).toBeCloseTo(2 * baselineLb, 10);
+    });
+
+    it('increases the estimated weight eightfold when both dimensions double', () => {
+      const baselineLb = 35.1 * Math.PI;
+
+      expect(douglasFirBarkWeight(10, 100)).toBeCloseTo(baselineLb, 10);
+      expect(douglasFirBarkWeight(20, 200)).toBeCloseTo(8 * baselineLb, 10);
+    });
+  });
+
+  describe('positive finite inputs', () => {
+    it.each([
+      { dbhIn: 0.01, heightFt: 0.1 },
+      { dbhIn: 3.25, heightFt: 15.75 },
+      { dbhIn: 20, heightFt: 110 },
+      { dbhIn: 120, heightFt: 350 },
+    ])(
+      'returns a positive finite weight for a $dbhIn-inch DBH and $heightFt-foot height',
+      ({ dbhIn, heightFt }) => {
+        const weightLb = douglasFirBarkWeight(dbhIn, heightFt);
+
+        expect(Number.isFinite(weightLb)).toBe(true);
+        expect(weightLb).toBeGreaterThan(0);
+      },
+    );
+  });
+
+  describe('negative inputs without validation', () => {
+    it('squares a negative diameter', () => {
+      expect(douglasFirBarkWeight(-10, 100)).toBeCloseTo(35.1 * Math.PI, 10);
+    });
+
+    it('returns a negative weight for a negative height', () => {
+      expect(douglasFirBarkWeight(10, -100)).toBeCloseTo(-35.1 * Math.PI, 10);
+    });
+
+    it('returns a negative weight when both dimensions are negative', () => {
+      expect(douglasFirBarkWeight(-10, -100)).toBeCloseTo(-35.1 * Math.PI, 10);
+    });
+  });
+
+  describe('non-finite inputs', () => {
+    it.each([
+      { dbhIn: NaN, heightFt: 110 },
+      { dbhIn: 20, heightFt: NaN },
+      { dbhIn: NaN, heightFt: NaN },
+      { dbhIn: 0, heightFt: Infinity },
+      { dbhIn: Infinity, heightFt: 0 },
+    ])(
+      'returns NaN for dbhIn=$dbhIn and heightFt=$heightFt',
+      ({ dbhIn, heightFt }) => {
+        expect(douglasFirBarkWeight(dbhIn, heightFt)).toBeNaN();
+      },
+    );
+
+    it.each([
+      { dbhIn: Infinity, heightFt: 110, expectedLb: Infinity },
+      { dbhIn: -Infinity, heightFt: 110, expectedLb: Infinity },
+      { dbhIn: 20, heightFt: Infinity, expectedLb: Infinity },
+      { dbhIn: 20, heightFt: -Infinity, expectedLb: -Infinity },
+    ])(
+      'returns $expectedLb for dbhIn=$dbhIn and heightFt=$heightFt',
+      ({ dbhIn, heightFt, expectedLb }) => {
+        expect(douglasFirBarkWeight(dbhIn, heightFt)).toBe(expectedLb);
+      },
+    );
+  });
+});

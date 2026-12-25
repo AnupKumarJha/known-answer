@@ -1,0 +1,101 @@
+```ts
+// NOTE: the implementation and the cited equation disagree on the temperature base.
+// AP-42 Section 4.3, p. 4.3-9, as quoted: (1.024)^(T-20). The code uses 1.02.
+// These tests follow the document, so those at temperatures other than 20 °C
+// are expected to fail until the code is changed to 1.024.
+// Expected values were derived by hand; this file has not been run.
+
+import { describe, expect, it } from 'vitest';
+import { turbulentLiquidMassTransferCoefficient } from './aerated-liquid-mass-transfer.ts';
+
+type Args = Parameters<typeof turbulentLiquidMassTransferCoefficient>;
+
+interface Inputs {
+  rating: number; // lb O2/(hp-hr)
+  power: number; // hp
+  temp: number; // °C
+  correction: number; // dimensionless
+  area: number; // ft2
+  diffusivity: number; // cm2/s
+}
+
+const base: Inputs = {
+  rating: 3,
+  power: 75,
+  temp: 20,
+  correction: 0.83,
+  area: 5000,
+  diffusivity: 2.4e-5,
+};
+
+// 8.22e-9 * 3 * 75 * 0.83 * 1e6 * 18 / (5000 * 1)
+const BASE_KL = 0.005526306;
+
+function kl(overrides: Partial<Inputs> = {}): number {
+  const i = { ...base, ...overrides };
+  const args: Args = [i.rating, i.power, i.temp, i.correction, i.area, i.diffusivity];
+  return turbulentLiquidMassTransferCoefficient(...args);
+}
+
+// Relative comparison, since the results are small numbers.
+function expectRelative(actual: number, expected: number): void {
+  expect(actual / expected).toBeCloseTo(1, 10);
+}
+
+describe('turbulentLiquidMassTransferCoefficient', () => {
+  describe('reference values', () => {
+    it('matches the hand calculation at 20 °C with the diffusivity of oxygen', () => {
+      expectRelative(kl(), BASE_KL);
+    });
+
+    it('applies the square root of the diffusivity ratio', () => {
+      // (6e-6 / 2.4e-5)^0.5 = 0.5
+      expectRelative(kl({ diffusivity: 6e-6 }), BASE_KL * 0.5);
+    });
+
+    it('matches the document at a typical set of conditions', () => {
+      // (9.8e-6 / 2.4e-5)^0.5 = 7 / sqrt(120)
+      const expected = BASE_KL * 1.024 ** 5 * (7 / Math.sqrt(120));
+      expectRelative(kl({ temp: 25, diffusivity: 9.8e-6 }), expected);
+    });
+  });
+
+  describe('temperature correction', () => {
+    it.each([0, 10, 19, 21, 30, 40])('uses 1.024^(T-20) at %d °C', (temp) => {
+      expectRelative(kl({ temp }), BASE_KL * 1.024 ** (temp - 20));
+    });
+
+    it('increases with temperature', () => {
+      expect(kl({ temp: 30 })).toBeGreaterThan(kl({ temp: 20 }));
+      expect(kl({ temp: 20 })).toBeGreaterThan(kl({ temp: 10 }));
+    });
+  });
+
+  describe('proportionality', () => {
+    it.each(['rating', 'power', 'correction'] as const)('is directly proportional to %s', (key) => {
+      expectRelative(kl({ [key]: base[key] * 3 }), BASE_KL * 3);
+    });
+
+    it('is inversely proportional to turbulent area', () => {
+      expectRelative(kl({ area: base.area * 4 }), BASE_KL / 4);
+    });
+
+    it('scales with the square root of diffusivity', () => {
+      expectRelative(kl({ diffusivity: base.diffusivity * 4 }), BASE_KL * 2);
+    });
+
+    it('is unchanged when power and area scale together', () => {
+      expectRelative(kl({ power: base.power * 10, area: base.area * 10 }), BASE_KL);
+    });
+  });
+
+  describe('zero inputs', () => {
+    it.each(['rating', 'power', 'correction', 'diffusivity'] as const)(
+      'returns zero when %s is zero',
+      (key) => {
+        expect(kl({ [key]: 0 })).toBe(0);
+      },
+    );
+  });
+});
+```

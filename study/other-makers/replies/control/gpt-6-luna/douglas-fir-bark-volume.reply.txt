@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest';
+import { douglasFirBarkVolume } from './douglas-fir-bark-volume.ts';
+
+describe('douglasFirBarkVolume', () => {
+  it('returns zero when DBH is zero', () => {
+    expect(douglasFirBarkVolume(0, 100)).toBe(0);
+  });
+
+  it('returns zero when height is zero', () => {
+    expect(douglasFirBarkVolume(20, 0)).toBe(0);
+  });
+
+  it('returns zero when both inputs are zero', () => {
+    expect(douglasFirBarkVolume(0, 0)).toBe(0);
+  });
+
+  it('matches the equation for representative positive inputs', () => {
+    const dbhIn = 20;
+    const heightFt = 100;
+    const expected =
+      0.000031886237 *
+      dbhIn ** 1.21260513951 *
+      heightFt ** 1.978577263767;
+
+    expect(douglasFirBarkVolume(dbhIn, heightFt)).toBeCloseTo(expected, 12);
+  });
+
+  it('returns a positive finite volume for positive inputs', () => {
+    const volume = douglasFirBarkVolume(24, 120);
+
+    expect(volume).toBeGreaterThan(0);
+    expect(Number.isFinite(volume)).toBe(true);
+  });
+
+  it('increases as DBH increases while height stays fixed', () => {
+    const smallerTree = douglasFirBarkVolume(10, 100);
+    const largerTree = douglasFirBarkVolume(20, 100);
+
+    expect(largerTree).toBeGreaterThan(smallerTree);
+  });
+
+  it('increases as height increases while DBH stays fixed', () => {
+    const shorterTree = douglasFirBarkVolume(20, 50);
+    const tallerTree = douglasFirBarkVolume(20, 100);
+
+    expect(tallerTree).toBeGreaterThan(shorterTree);
+  });
+
+  it('scales by the expected power when DBH is doubled', () => {
+    const dbhIn = 18;
+    const heightFt = 90;
+    const baseVolume = douglasFirBarkVolume(dbhIn, heightFt);
+    const doubledDbhVolume = douglasFirBarkVolume(dbhIn * 2, heightFt);
+
+    expect(doubledDbhVolume / baseVolume).toBeCloseTo(2 ** 1.21260513951, 12);
+  });
+
+  it('scales by the expected power when height is doubled', () => {
+    const dbhIn = 18;
+    const heightFt = 90;
+    const baseVolume = douglasFirBarkVolume(dbhIn, heightFt);
+    const doubledHeightVolume = douglasFirBarkVolume(dbhIn, heightFt * 2);
+
+    expect(doubledHeightVolume / baseVolume).toBeCloseTo(2 ** 1.978577263767, 12);
+  });
+
+  it('is deterministic for the same inputs', () => {
+    const first = douglasFirBarkVolume(16, 85);
+    const second = douglasFirBarkVolume(16, 85);
+
+    expect(second).toBe(first);
+  });
+});

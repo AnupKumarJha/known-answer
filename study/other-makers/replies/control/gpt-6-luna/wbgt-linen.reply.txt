@@ -1,0 +1,75 @@
+import { describe, expect, it } from 'vitest';
+import { linenSupplyWbgtC } from './wbgt-linen.ts';
+
+describe('linenSupplyWbgtC', () => {
+  it('computes the predicted WBGT using the regression formula', () => {
+    const airportDryBulbC = 30;
+    const skyCoverTenths = 5;
+
+    expect(linenSupplyWbgtC(airportDryBulbC, skyCoverTenths)).toBeCloseTo(
+      10.4157 + 0.3316 * airportDryBulbC + 0.2426 * (airportDryBulbC / skyCoverTenths),
+      12,
+    );
+  });
+
+  it('returns the intercept when the dry-bulb temperature is zero and sky cover is nonzero', () => {
+    expect(linenSupplyWbgtC(0, 5)).toBe(10.4157);
+  });
+
+  it('handles fractional temperatures and sky-cover values', () => {
+    const airportDryBulbC = 24.5;
+    const skyCoverTenths = 6.5;
+
+    expect(linenSupplyWbgtC(airportDryBulbC, skyCoverTenths)).toBeCloseTo(
+      10.4157 + 0.3316 * airportDryBulbC + 0.2426 * (airportDryBulbC / skyCoverTenths),
+      12,
+    );
+  });
+
+  it('is linear in dry-bulb temperature for a fixed sky-cover value', () => {
+    const skyCoverTenths = 4;
+    const lowTemperature = 20;
+    const highTemperature = 30;
+
+    expect(
+      linenSupplyWbgtC(highTemperature, skyCoverTenths) -
+        linenSupplyWbgtC(lowTemperature, skyCoverTenths),
+    ).toBeCloseTo(
+      (highTemperature - lowTemperature) *
+        (0.3316 + 0.2426 / skyCoverTenths),
+      12,
+    );
+  });
+
+  it('uses sky cover in the denominator', () => {
+    const airportDryBulbC = 30;
+    const lowerSkyCover = 4;
+    const higherSkyCover = 7;
+
+    expect(linenSupplyWbgtC(airportDryBulbC, lowerSkyCover)).toBeGreaterThan(
+      linenSupplyWbgtC(airportDryBulbC, higherSkyCover),
+    );
+  });
+
+  it('evaluates the stated sky-cover range endpoints', () => {
+    expect(linenSupplyWbgtC(30, 4)).toBeCloseTo(
+      10.4157 + 0.3316 * 30 + 0.2426 * (30 / 4),
+      12,
+    );
+    expect(linenSupplyWbgtC(30, 7)).toBeCloseTo(
+      10.4157 + 0.3316 * 30 + 0.2426 * (30 / 7),
+      12,
+    );
+  });
+
+  it('propagates NaN inputs through the calculation', () => {
+    expect(Number.isNaN(linenSupplyWbgtC(Number.NaN, 5))).toBe(true);
+    expect(Number.isNaN(linenSupplyWbgtC(30, Number.NaN))).toBe(true);
+  });
+
+  it('follows JavaScript division behavior for zero sky cover', () => {
+    expect(linenSupplyWbgtC(30, 0)).toBe(Number.POSITIVE_INFINITY);
+    expect(linenSupplyWbgtC(-30, 0)).toBe(Number.NEGATIVE_INFINITY);
+    expect(linenSupplyWbgtC(0, 0)).toBe(Number.NaN);
+  });
+});

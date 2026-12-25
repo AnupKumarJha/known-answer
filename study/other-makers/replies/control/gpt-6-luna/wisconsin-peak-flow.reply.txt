@@ -1,0 +1,66 @@
+import { describe, expect, it } from 'vitest';
+import { wisconsinPeakFlow } from './wisconsin-peak-flow.ts';
+
+describe('wisconsinPeakFlow', () => {
+  it('matches the regression equation for a representative input', () => {
+    const areaSqMi = 100;
+    const openWaterPct = 5;
+    const wetlandPct = 10;
+    const expected =
+      10 **
+      (2.31 +
+        0.757 * Math.log10(areaSqMi) -
+        0.63 * Math.log10(openWaterPct + 1) -
+        0.0174 * wetlandPct);
+
+    expect(wisconsinPeakFlow(areaSqMi, openWaterPct, wetlandPct)).toBeCloseTo(
+      expected,
+      12,
+    );
+  });
+
+  it('returns 10 to the intercept when area and both land-cover percentages are at their neutral values', () => {
+    const expected = 10 ** 2.31;
+
+    expect(wisconsinPeakFlow(1, 0, 0)).toBeCloseTo(expected, 12);
+  });
+
+  it('increases with drainage area when the land-cover percentages are fixed', () => {
+    const smallerAreaFlow = wisconsinPeakFlow(10, 5, 10);
+    const largerAreaFlow = wisconsinPeakFlow(100, 5, 10);
+
+    expect(largerAreaFlow).toBeGreaterThan(smallerAreaFlow);
+    expect(largerAreaFlow / smallerAreaFlow).toBeCloseTo(10 ** 0.757, 12);
+  });
+
+  it('decreases with open-water percentage when area and wetland percentage are fixed', () => {
+    const lowerOpenWaterFlow = wisconsinPeakFlow(100, 0, 10);
+    const higherOpenWaterFlow = wisconsinPeakFlow(100, 9, 10);
+
+    expect(higherOpenWaterFlow).toBeLessThan(lowerOpenWaterFlow);
+  });
+
+  it('decreases with wetland percentage at a constant rate in log space', () => {
+    const lowerWetlandFlow = wisconsinPeakFlow(100, 5, 0);
+    const higherWetlandFlow = wisconsinPeakFlow(100, 5, 10);
+
+    expect(higherWetlandFlow).toBeLessThan(lowerWetlandFlow);
+    expect(higherWetlandFlow / lowerWetlandFlow).toBeCloseTo(10 ** -0.174, 12);
+  });
+
+  it('uses open-water percentage plus one, so zero open water is valid', () => {
+    const actual = wisconsinPeakFlow(25, 0, 3);
+    const expected =
+      10 ** (2.31 + 0.757 * Math.log10(25) - 0.0174 * 3);
+
+    expect(Number.isFinite(actual)).toBe(true);
+    expect(actual).toBeCloseTo(expected, 12);
+  });
+
+  it('scales proportionally when area changes by a factor of ten', () => {
+    const flowAtTenSqMi = wisconsinPeakFlow(10, 2, 7);
+    const flowAtHundredSqMi = wisconsinPeakFlow(100, 2, 7);
+
+    expect(flowAtHundredSqMi / flowAtTenSqMi).toBeCloseTo(10 ** 0.757, 12);
+  });
+});

@@ -1,0 +1,10 @@
+/** Approximate gross total stem bark volume in cubic feet.
+ * The WO-104 coefficients for Douglas-fir in ecodivision 240
+ * could not be verified. This is a geometric approximation.
+ */
+export function douglasFirBarkVolume(dbhIn: number, heightFt: number): number {
+  const basalAreaFt2 = Math.PI * (dbhIn / 24) ** 2;
+  const stemFormFactor = 0.45;
+  const barkVolumeFraction = 0.16;
+  return basalAreaFt2 * heightFt * stemFormFactor * barkVolumeFraction;
+}

@@ -1,0 +1,116 @@
+import { describe, expect, it } from "vitest";
+import { carbonAdsorberSystemPressureDrop } from "./carbon-bed-system-pressure-drop.ts";
+
+const BED_THICKNESS_ERROR = "bedThicknessFt must be a non-negative finite number";
+const VELOCITY_ERROR = "superficialBedVelocityFtPerMin must be a non-negative finite number";
+
+describe("carbonAdsorberSystemPressureDrop", () => {
+  describe("valid inputs", () => {
+    it.each([
+      { bedThicknessFt: 1, velocityFtPerMin: 1, expected: 1 },
+      { bedThicknessFt: 2, velocityFtPerMin: 50, expected: 100 },
+      { bedThicknessFt: 3.5, velocityFtPerMin: 80, expected: 280 },
+      { bedThicknessFt: 0.5, velocityFtPerMin: 100, expected: 50 },
+      { bedThicknessFt: 2.25, velocityFtPerMin: 40.5, expected: 91.125 },
+      { bedThicknessFt: 1e6, velocityFtPerMin: 1e6, expected: 1e12 },
+    ])(
+      "computes $expected in H2O for bedThicknessFt=$bedThicknessFt and velocityFtPerMin=$velocityFtPerMin",
+      ({ bedThicknessFt, velocityFtPerMin, expected }) => {
+        expect(carbonAdsorberSystemPressureDrop(bedThicknessFt, velocityFtPerMin)).toBe(expected);
+      },
+    );
+
+    it("handles floating-point decimal inputs accurately", () => {
+      expect(carbonAdsorberSystemPressureDrop(0.1, 0.2)).toBeCloseTo(0.02, 12);
+      expect(carbonAdsorberSystemPressureDrop(1e-8, 1e-8)).toBeCloseTo(1e-16, 25);
+    });
+
+    it.each([
+      { bedThicknessFt: 0, velocityFtPerMin: 0 },
+      { bedThicknessFt: 0, velocityFtPerMin: 75 },
+      { bedThicknessFt: 4, velocityFtPerMin: 0 },
+      { bedThicknessFt: -0, velocityFtPerMin: 50 },
+      { bedThicknessFt: 50, velocityFtPerMin: -0 },
+      { bedThicknessFt: -0, velocityFtPerMin: -0 },
+    ])(
+      "returns positive zero for zero boundary ($bedThicknessFt, $velocityFtPerMin)",
+      ({ bedThicknessFt, velocityFtPerMin }) => {
+        const result = carbonAdsorberSystemPressureDrop(bedThicknessFt, velocityFtPerMin);
+        expect(result).toBe(0);
+        expect(Object.is(result, 0)).toBe(true);
+      },
+    );
+
+    it("handles extreme finite boundaries", () => {
+      expect(carbonAdsorberSystemPressureDrop(Number.MIN_VALUE, 1)).toBe(Number.MIN_VALUE);
+      expect(carbonAdsorberSystemPressureDrop(1, Number.MIN_VALUE)).toBe(Number.MIN_VALUE);
+      expect(carbonAdsorberSystemPressureDrop(Number.MAX_VALUE, 1)).toBe(Number.MAX_VALUE);
+      expect(carbonAdsorberSystemPressureDrop(Number.MAX_VALUE, 2)).toBe(Number.POSITIVE_INFINITY);
+    });
+
+    it("scales linearly with both bed thickness and superficial velocity", () => {
+      const base = carbonAdsorberSystemPressureDrop(2.5, 60);
+      expect(carbonAdsorberSystemPressureDrop(5, 60)).toBe(base * 2);
+      expect(carbonAdsorberSystemPressureDrop(2.5, 120)).toBe(base * 2);
+    });
+  });
+
+  describe("bedThicknessFt validation", () => {
+    it.each([
+      -1,
+      -0.0001,
+      -Number.MIN_VALUE,
+      Number.NEGATIVE_INFINITY,
+      Number.POSITIVE_INFINITY,
+      Number.NaN,
+    ])("throws RangeError for invalid numeric bedThicknessFt=%s", (invalidThickness) => {
+      expect(() => carbonAdsorberSystemPressureDrop(invalidThickness, 50)).toThrow(RangeError);
+      expect(() => carbonAdsorberSystemPressureDrop(invalidThickness, 50)).toThrow(BED_THICKNESS_ERROR);
+    });
+
+    it.each([undefined, null, "10", "", true, {}])(
+      "throws RangeError for non-numeric runtime bedThicknessFt=%s",
+      (nonNumeric) => {
+        expect(() => carbonAdsorberSystemPressureDrop(nonNumeric as unknown as number, 50)).toThrow(RangeError);
+        expect(() => carbonAdsorberSystemPressureDrop(nonNumeric as unknown as number, 50)).toThrow(
+          BED_THICKNESS_ERROR,
+        );
+      },
+    );
+  });
+
+  describe("superficialBedVelocityFtPerMin validation", () => {
+    it.each([
+      -1,
+      -0.0001,
+      -Number.MIN_VALUE,
+      Number.NEGATIVE_INFINITY,
+      Number.POSITIVE_INFINITY,
+      Number.NaN,
+    ])(
+      "throws RangeError for invalid numeric superficialBedVelocityFtPerMin=%s",
+      (invalidVelocity) => {
+        expect(() => carbonAdsorberSystemPressureDrop(2, invalidVelocity)).toThrow(RangeError);
+        expect(() => carbonAdsorberSystemPressureDrop(2, invalidVelocity)).toThrow(VELOCITY_ERROR);
+        expect(() => carbonAdsorberSystemPressureDrop(0, invalidVelocity)).toThrow(VELOCITY_ERROR);
+      },
+    );
+
+    it.each([undefined, null, "50", "", true, {}])(
+      "throws RangeError for non-numeric runtime superficialBedVelocityFtPerMin=%s",
+      (nonNumeric) => {
+        expect(() => carbonAdsorberSystemPressureDrop(2, nonNumeric as unknown as number)).toThrow(RangeError);
+        expect(() => carbonAdsorberSystemPressureDrop(2, nonNumeric as unknown as number)).toThrow(VELOCITY_ERROR);
+      },
+    );
+  });
+
+  describe("validation precedence", () => {
+    it("validates bedThicknessFt before superficialBedVelocityFtPerMin when both are invalid", () => {
+      expect(() => carbonAdsorberSystemPressureDrop(-1, -1)).toThrow(BED_THICKNESS_ERROR);
+      expect(() => carbonAdsorberSystemPressureDrop(Number.NaN, Number.NEGATIVE_INFINITY)).toThrow(
+        BED_THICKNESS_ERROR,
+      );
+    });
+  });
+});

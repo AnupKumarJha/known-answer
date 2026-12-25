@@ -1,0 +1,72 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { saturatedVaporPressure } from './saturated-vapor-pressure.ts';
+
+// NOTE: The implementation passes its argument straight into the NEH polynomial,
+// but that polynomial expects degrees Celsius, not Fahrenheit. The spec-based
+// tests below assert the documented behavior, so they fail against the current
+// implementation. For example, saturatedVaporPressure(80) returns about 492.9
+// instead of 34.9. Converting F to C before the polynomial fixes this.
+
+/**
+ * Reference implementation of NEH Part 623, Ch. 2, eq. 2-11, with the
+ * Fahrenheit input converted to Celsius before the polynomial is evaluated.
+ */
+function referenceSaturatedVaporPressure(airTempF: number): number {
+  const airTempC = ((airTempF - 32) * 5) / 9;
+  return (
+    33.8639 *
+    ((0.00738 * airTempC + 0.8072) ** 8 -
+      0.000019 * Math.abs(1.8 * airTempC + 48) +
+      0.001316)
+  );
+}
+
+describe('saturatedVaporPressure', () => {
+  describe('documented worked example', () => {
+    it('returns 34.9 mb at 80 °F', () => {
+      expect(saturatedVaporPressure(80)).toBeCloseTo(34.9, 1);
+    });
+  });
+
+  describe('known values', () => {
+    it('returns approximately 6.11 mb at the freezing point (32 °F, 0 °C)', () => {
+      expect(saturatedVaporPressure(32)).toBeCloseTo(6.11, 1);
+    });
+  });
+
+  describe('agreement with the reference formula', () => {
+    const temps = [-40, -20, -10, 0, 10, 20, 32, 50, 65, 80, 90, 100, 110, 120];
+
+    it.each(temps)('matches the reference value at %d °F', (tempF) => {
+      expect(saturatedVaporPressure(tempF)).toBeCloseTo(
+        referenceSaturatedVaporPressure(tempF),
+        6,
+      );
+    });
+  });
+
+  describe('physical behavior', () => {
+    it('returns a positive value across a typical range of air temperatures', () => {
+      for (let tempF = 0; tempF <= 120; tempF += 5) {
+        expect(saturatedVaporPressure(tempF)).toBeGreaterThan(0);
+      }
+    });
+
+    it('increases strictly as air temperature increases', () => {
+      let previous = saturatedVaporPressure(0);
+      for (let tempF = 1; tempF <= 120; tempF += 1) {
+        const current = saturatedVaporPressure(tempF);
+        expect(current).toBeGreaterThan(previous);
+        previous = current;
+      }
+    });
+  });
+
+  describe('special inputs', () => {
+    it('returns NaN for NaN input', () => {
+      expect(Number.isNaN(saturatedVaporPressure(Number.NaN))).toBe(true);
+    });
+  });
+});
+```

@@ -1,0 +1,91 @@
+import { describe, expect, it } from 'vitest';
+import { upwellingIndex } from './coastal-upwelling-index.ts';
+
+const AIR_DENSITY = 1.22;
+const DRAG_COEFFICIENT = 0.0026;
+const EARTH_ROTATION_RATE = 7.292e-5;
+const METERS_PER_SECOND_PER_KNOT = 0.514444;
+
+function expectedIndex(
+  latitudeDeg: number,
+  coastlineNormalDeg: number,
+  windSpeedKnots: number,
+  windDirectionDeg: number,
+): number {
+  const windSpeed = windSpeedKnots * METERS_PER_SECOND_PER_KNOT;
+  const windStress = AIR_DENSITY * DRAG_COEFFICIENT * windSpeed ** 2;
+  const coriolis =
+    2 * EARTH_ROTATION_RATE * Math.sin((latitudeDeg * Math.PI) / 180);
+  const transportDirectionDeg = windDirectionDeg + 270;
+  const offshoreTransport =
+    (windStress / coriolis) *
+    Math.cos(
+      ((transportDirectionDeg - coastlineNormalDeg) * Math.PI) / 180,
+    );
+
+  return (offshoreTransport * 100) / 1000;
+}
+
+describe('upwellingIndex', () => {
+  it('computes the offshore transport from the wind and coastline orientation', () => {
+    const args = [45, 90, 10, 0] as const;
+
+    expect(upwellingIndex(...args)).toBeCloseTo(expectedIndex(...args), 12);
+  });
+
+  it('returns a positive value when Ekman transport points offshore', () => {
+    // At 45°N, a northerly wind drives transport eastward.
+    expect(upwellingIndex(45, 90, 10, 0)).toBeGreaterThan(0);
+  });
+
+  it('returns a negative value when Ekman transport points onshore', () => {
+    expect(upwellingIndex(45, 90, 10, 180)).toBeLessThan(0);
+  });
+
+  it('returns approximately zero when transport is parallel to the coast', () => {
+    expect(upwellingIndex(45, 90, 10, 90)).toBeCloseTo(0, 12);
+  });
+
+  it('scales with the square of wind speed', () => {
+    const base = upwellingIndex(45, 90, 5, 0);
+    const doubledSpeed = upwellingIndex(45, 90, 10, 0);
+
+    expect(doubledSpeed).toBeCloseTo(base * 4, 12);
+  });
+
+  it('is invariant to adding full rotations to the wind and coastline angles', () => {
+    const baseline = upwellingIndex(45, 90, 10, 0);
+
+    expect(upwellingIndex(45, 450, 10, 720)).toBeCloseTo(baseline, 12);
+  });
+
+  it('changes sign across the equator for otherwise identical inputs', () => {
+    const north = upwellingIndex(30, 90, 10, 0);
+    const south = upwellingIndex(-30, 90, 10, 0);
+
+    expect(north).toBeCloseTo(-south, 12);
+  });
+
+  it('is inversely proportional to the sine of latitude', () => {
+    const at30 = upwellingIndex(30, 90, 10, 0);
+    const at60 = upwellingIndex(60, 90, 10, 0);
+
+    expect(at30 / at60).toBeCloseTo(
+      Math.sin(Math.PI / 3) / Math.sin(Math.PI / 6),
+      12,
+    );
+  });
+
+  it('returns zero for zero wind speed', () => {
+    expect(upwellingIndex(45, 90, 0, 0)).toBe(0);
+  });
+
+  it('returns a non-finite value at the equator where Coriolis is zero', () => {
+    expect(Number.isFinite(upwellingIndex(0, 90, 10, 0))).toBe(false);
+  });
+
+  it('returns a non-finite value at zero latitude with zero wind speed', () => {
+    // The formula evaluates 0 / 0 for these inputs.
+    expect(Number.isFinite(upwellingIndex(0, 90, 0, 0))).toBe(false);
+  });
+});

@@ -1,0 +1,167 @@
+import { describe, expect, it } from 'vitest';
+import { saturatedVaporPressure } from './saturated-vapor-pressure.ts';
+
+describe('saturatedVaporPressure', () => {
+  describe('known reference values (USDA NEH 623 eq. 2-11)', () => {
+    it.each([
+      { airTempF: -40, expectedMb: -26.4879, label: '-40 °F (-40 °C)' },
+      { airTempF: -10, expectedMb: -4.2504, label: '-10 °F' },
+      { airTempF: 0, expectedMb: -0.6959, label: '0 °F (polynomial intercept)' },
+      { airTempF: 1, expectedMb: -0.406406, label: '1 °F (sum of coefficients)' },
+      { airTempF: 10, expectedMb: 1.8196, label: '10 °F' },
+      { airTempF: 32, expectedMb: 6.327972, label: '32 °F (0 °C, freezing point)' },
+      { airTempF: 40, expectedMb: 8.4721, label: '40 °F' },
+      { airTempF: 50, expectedMb: 12.1716, label: '50 °F (10 °C)' },
+      { airTempF: 60, expectedMb: 17.5021, label: '60 °F' },
+      { airTempF: 68, expectedMb: 23.299668, label: '68 °F (20 °C)' },
+      { airTempF: 68.5, expectedMb: 23.714263375, label: '68.5 °F (fractional temperature)' },
+      { airTempF: 77, expectedMb: 31.818582, label: '77 °F (25 °C)' },
+      { airTempF: 86, expectedMb: 42.826464, label: '86 °F (30 °C)' },
+      { airTempF: 90, expectedMb: 48.6196, label: '90 °F' },
+      { airTempF: 100, expectedMb: 65.8141, label: '100 °F' },
+      { airTempF: 104, expectedMb: 73.866276, label: '104 °F (40 °C)' },
+      { airTempF: 110, expectedMb: 87.3096, label: '110 °F' },
+      { airTempF: 120, expectedMb: 113.6401, label: '120 °F' },
+    ])('returns $expectedMb mb at $label', ({ airTempF, expectedMb }) => {
+      expect(saturatedVaporPressure(airTempF)).toBeCloseTo(expectedMb, 10);
+    });
+  });
+
+  describe('physical consistency across the agricultural temperature range', () => {
+    function tetensMillibars(airTempF: number): number {
+      const airTempC = ((airTempF - 32) * 5) / 9;
+      return 6.1078 * Math.exp((17.27 * airTempC) / (airTempC + 237.3));
+    }
+
+    it('agrees closely with the Magnus-Tetens equation from 32 °F to 110 °F', () => {
+      for (let tempF = 32; tempF <= 110; tempF += 2) {
+        const result = saturatedVaporPressure(tempF);
+        const reference = tetensMillibars(tempF);
+        const absDiff = Math.abs(result - reference);
+        const relDiff = absDiff / reference;
+
+        expect(result).toBeGreaterThan(0);
+        expect(absDiff).toBeLessThan(1.0);
+        expect(relDiff).toBeLessThan(0.05);
+      }
+    });
+  });
+
+  describe('empirical polynomial domain behavior near and below freezing', () => {
+    it('returns the exact constant term at 0 °F', () => {
+      expect(saturatedVaporPressure(0)).toBe(-0.6959);
+    });
+
+    it('crosses zero between 2.4 °F and 2.5 °F', () => {
+      const belowRoot = saturatedVaporPressure(2.4);
+      const aboveRoot = saturatedVaporPressure(2.5);
+
+      expect(belowRoot).toBeCloseTo(-0.017552864, 10);
+      expect(belowRoot).toBeLessThan(0);
+      expect(aboveRoot).toBeCloseTo(0.009521875, 10);
+      expect(aboveRoot).toBeGreaterThan(0);
+    });
+  });
+
+  describe('mathematical properties', () => {
+    it('is strictly monotonically increasing across all temperatures', () => {
+      let previous = saturatedVaporPressure(-100);
+      for (let tempF = -99.5; tempF <= 250; tempF += 0.5) {
+        const current = saturatedVaporPressure(tempF);
+        expect(current).toBeGreaterThan(previous);
+        previous = current;
+      }
+    });
+
+    it('is concave below and convex above its inflection point (~19.46 °F)', () => {
+      const step = 2;
+
+      for (let tempF = -50; tempF <= 15; tempF += 5) {
+        const secondDiff =
+          saturatedVaporPressure(tempF + step) -
+          2 * saturatedVaporPressure(tempF) +
+          saturatedVaporPressure(tempF - step);
+        expect(secondDiff).toBeLessThan(0);
+      }
+
+      for (let tempF = 25; tempF <= 150; tempF += 5) {
+        const secondDiff =
+          saturatedVaporPressure(tempF + step) -
+          2 * saturatedVaporPressure(tempF) +
+          saturatedVaporPressure(tempF - step);
+        expect(secondDiff).toBeGreaterThan(0);
+      }
+    });
+
+    it('has a constant third finite difference equal to 6 * 0.000089 * h^3', () => {
+      for (const step of [1, 10]) {
+        const expected = 6 * 0.000089 * step ** 3;
+        for (const tempF of [-40, 0, 32, 68, 100]) {
+          const thirdDiff =
+            saturatedVaporPressure(tempF + 3 * step) -
+            3 * saturatedVaporPressure(tempF + 2 * step) +
+            3 * saturatedVaporPressure(tempF + step) -
+            saturatedVaporPressure(tempF);
+          expect(thirdDiff).toBeCloseTo(expected, 9);
+        }
+      }
+    });
+
+    it('matches the analytical first and second derivatives at 0 °F', () => {
+      const h = 1e-5;
+      const firstDerivativeAt0 =
+        (saturatedVaporPressure(h) - saturatedVaporPressure(-h)) / (2 * h);
+      expect(firstDerivativeAt0).toBeCloseTo(0.2946, 8);
+
+      const secondDerivativeAt0 =
+        saturatedVaporPressure(1) -
+        2 * saturatedVaporPressure(0) +
+        saturatedVaporPressure(-1);
+      expect(secondDerivativeAt0).toBeCloseTo(-0.01039, 10);
+    });
+
+    it('is deterministic across repeated calls with the same input', () => {
+      const first = saturatedVaporPressure(72.345);
+      const second = saturatedVaporPressure(72.345);
+      expect(first).toBe(second);
+      expect(typeof first).toBe('number');
+    });
+  });
+
+  describe('edge cases and IEEE 754 special values', () => {
+    it('treats -0 identically to 0', () => {
+      expect(saturatedVaporPressure(-0)).toBe(-0.6959);
+      expect(saturatedVaporPressure(-0)).toBe(saturatedVaporPressure(0));
+    });
+
+    it('handles subnormal positive numbers without underflow errors', () => {
+      expect(saturatedVaporPressure(Number.MIN_VALUE)).toBe(-0.6959);
+    });
+
+    it('returns NaN for NaN', () => {
+      expect(saturatedVaporPressure(Number.NaN)).toBeNaN();
+    });
+
+    it('returns NaN for +Infinity due to Infinity - Infinity cancellation', () => {
+      expect(saturatedVaporPressure(Number.POSITIVE_INFINITY)).toBeNaN();
+    });
+
+    it('returns -Infinity for -Infinity', () => {
+      expect(saturatedVaporPressure(Number.NEGATIVE_INFINITY)).toBe(
+        Number.NEGATIVE_INFINITY,
+      );
+    });
+
+    it('overflows to signed Infinity when only the cubic term overflows', () => {
+      expect(saturatedVaporPressure(1e103)).toBe(Number.POSITIVE_INFINITY);
+      expect(saturatedVaporPressure(-1e103)).toBe(Number.NEGATIVE_INFINITY);
+    });
+
+    it('handles extreme finite magnitudes where quadratic and cubic terms both overflow', () => {
+      expect(saturatedVaporPressure(Number.MAX_VALUE)).toBeNaN();
+      expect(saturatedVaporPressure(-Number.MAX_VALUE)).toBe(
+        Number.NEGATIVE_INFINITY,
+      );
+    });
+  });
+});

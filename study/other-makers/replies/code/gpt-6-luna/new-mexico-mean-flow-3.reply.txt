@@ -1,0 +1,24 @@
+/**
+ * Estimates adjusted harmonic mean streamflow in cubic feet per second
+ * for the specified New Mexico basin class.
+ *
+ * The regression equation and applicable predictor ranges are not provided.
+ * Replace this placeholder with the equation from USGS SIR 2023-5058.
+ */
+export function newMexicoMeanFlow(
+  areaSqMi: number,
+  elevationFt: number,
+  precipIn: number,
+): number {
+  if (
+    !Number.isFinite(areaSqMi) ||
+    !Number.isFinite(elevationFt) ||
+    !Number.isFinite(precipIn)
+  ) {
+    throw new RangeError("All inputs must be finite numbers.");
+  }
+
+  throw new RangeError(
+    "The USGS regression equation and predictor ranges are required to estimate this flow.",
+  );
+}

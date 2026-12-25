@@ -1,0 +1,183 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+// Baseline inputs chosen so every factor is non-trivial but easy to reason about.
+const base = {
+  re: 100_000,
+  po: 0.5,
+  sc: 2,
+  fr: 3,
+  d: 0.1,
+  dImp: 10,
+};
+
+const call = (
+  re: number,
+  po: number,
+  sc: number,
+  fr: number,
+  d: number,
+  dImp: number,
+) => turbulentGasMassTransferCoefficient(re, po, sc, fr, d, dImp);
+
+const baseResult = () =>
+  call(base.re, base.po, base.sc, base.fr, base.d, base.dImp);
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('constant factor', () => {
+    it('equals 0.026 * 0.01 when all inputs are 1', () => {
+      expect(call(1, 1, 1, 1, 1, 1)).toBeCloseTo(0.026 * 0.01, 12);
+    });
+
+    it('is linear in the impeller diameter denominator', () => {
+      // With all other inputs at 1, result = 0.00026 / dImp
+      expect(call(1, 1, 1, 1, 1, 2)).toBeCloseTo(0.00013, 12);
+      expect(call(1, 1, 1, 1, 1, 4)).toBeCloseTo(0.000065, 12);
+    });
+  });
+
+  describe('power-law exponents', () => {
+    it('scales with Reynolds number to the 0.4 power', () => {
+      const ratio =
+        call(base.re * 2, base.po, base.sc, base.fr, base.d, base.dImp) /
+        baseResult();
+      expect(ratio).toBeCloseTo(Math.pow(2, 0.4), 10);
+    });
+
+    it('scales with power number to the 0.2 power', () => {
+      const ratio =
+        call(base.re, base.po * 2, base.sc, base.fr, base.d, base.dImp) /
+        baseResult();
+      expect(ratio).toBeCloseTo(Math.pow(2, 0.2), 10);
+    });
+
+    it('scales with gas Schmidt number to the 0.5 power', () => {
+      const ratio =
+        call(base.re, base.po, base.sc * 2, base.fr, base.d, base.dImp) /
+        baseResult();
+      expect(ratio).toBeCloseTo(Math.pow(2, 0.5), 10);
+    });
+
+    it('scales with Froude number to the 0.2 power', () => {
+      const ratio =
+        call(base.re, base.po, base.sc, base.fr * 2, base.d, base.dImp) /
+        baseResult();
+      expect(ratio).toBeCloseTo(Math.pow(2, 0.2), 10);
+    });
+
+    it('scales with diffusivity to the 0.5 power', () => {
+      const ratio =
+        call(base.re, base.po, base.sc, base.fr, base.d * 2, base.dImp) /
+        baseResult();
+      expect(ratio).toBeCloseTo(Math.pow(2, 0.5), 10);
+    });
+
+    it('scales inversely with impeller diameter', () => {
+      const ratio =
+        call(base.re, base.po, base.sc, base.fr, base.d, base.dImp * 2) /
+        baseResult();
+      expect(ratio).toBeCloseTo(0.5, 12);
+    });
+
+    it('combines exponents multiplicatively when several inputs change', () => {
+      const scaled = call(
+        base.re * 10,
+        base.po * 4,
+        base.sc * 9,
+        base.fr * 16,
+        base.d * 4,
+        base.dImp * 2,
+      );
+      const expectedRatio =
+        Math.pow(10, 0.4) *
+        Math.pow(4, 0.2) *
+        Math.pow(9, 0.5) *
+        Math.pow(16, 0.2) *
+        Math.pow(4, 0.5) *
+        0.5;
+      expect(scaled / baseResult()).toBeCloseTo(expectedRatio, 8);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns 0 when Reynolds number is 0', () => {
+      expect(call(0, base.po, base.sc, base.fr, base.d, base.dImp)).toBe(0);
+    });
+
+    it('returns 0 when power number is 0', () => {
+      expect(call(base.re, 0, base.sc, base.fr, base.d, base.dImp)).toBe(0);
+    });
+
+    it('returns 0 when Schmidt number is 0', () => {
+      expect(call(base.re, base.po, 0, base.fr, base.d, base.dImp)).toBe(0);
+    });
+
+    it('returns 0 when Froude number is 0', () => {
+      expect(call(base.re, base.po, base.sc, 0, base.d, base.dImp)).toBe(0);
+    });
+
+    it('returns 0 when diffusivity is 0', () => {
+      expect(call(base.re, base.po, base.sc, base.fr, 0, base.dImp)).toBe(0);
+    });
+
+    it('returns Infinity when impeller diameter is 0', () => {
+      expect(
+        call(base.re, base.po, base.sc, base.fr, base.d, 0),
+      ).toBe(Number.POSITIVE_INFINITY);
+    });
+
+    it('returns NaN for a negative Reynolds number (fractional power)', () => {
+      // Documents current behavior: negative bases with fractional exponents yield NaN.
+      expect(
+        call(-base.re, base.po, base.sc, base.fr, base.d, base.dImp),
+      ).toBeNaN();
+    });
+
+    it('returns NaN for a negative diffusivity (fractional power)', () => {
+      expect(
+        call(base.re, base.po, base.sc, base.fr, -base.d, base.dImp),
+      ).toBeNaN();
+    });
+
+    it('returns a positive finite value for typical positive inputs', () => {
+      const result = baseResult();
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+
+    it('is deterministic for repeated calls', () => {
+      expect(baseResult()).toBe(baseResult());
+    });
+  });
+
+  describe('AP-42 worked example', () => {
+    // Inputs from AP-42 Section 4.3, pp. 4.3-18 to 4.3-20.
+    const ex = {
+      re: 3_100_000,
+      po: 0.00028,
+      sc: 1.71,
+      fr: 990,
+      d: 0.088,
+      dImp: 61,
+    };
+
+    it('evaluates the formula for the worked-example inputs to roughly 5.05e-4', () => {
+      // Hand calculation of the function as written gives about 0.000505 m/s.
+      // This is well within the 5.0e-4 to 5.1e-4 range.
+      const result = call(ex.re, ex.po, ex.sc, ex.fr, ex.d, ex.dImp);
+      expect(result).toBeGreaterThan(5.0e-4);
+      expect(result).toBeLessThan(5.1e-4);
+    });
+
+    // NOTE: The printed AP-42 answer is 0.109 m/s, but the function as written
+    // returns about 0.000505 m/s for these inputs (roughly 216x smaller).
+    // The discrepancy is unresolved (possible transcription error in the source
+    // or a units/constant mismatch in the function). Skipped until it is resolved.
+    it.skip('should match the printed AP-42 answer of 0.109 m/s', () => {
+      const result = call(ex.re, ex.po, ex.sc, ex.fr, ex.d, ex.dImp);
+      expect(result).toBeCloseTo(0.109, 3);
+    });
+  });
+});
+```

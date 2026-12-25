@@ -1,0 +1,108 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { upwellingIndex } from './coastal-upwelling-index.ts';
+
+// Expected values follow program UPWELL in NWS WRCP No. 15 (1980), in its CGS units.
+// NOTE: the magnitude tests are expected to fail against the current implementation:
+//   - drag coefficient: document 0.0013, code 0.0026 (doubles the result)
+//   - knot conversion: document 51.479 cm/s, code 0.514444 m/s (about 0.13% lower)
+const CD = 0.0013;
+const RHO = 0.00122; // g/cm^3
+const OMEGA = 0.000072921; // rad/s
+const CM_PER_SECOND_PER_KNOT = 51.479;
+
+const radians = (degrees: number): number => (degrees * Math.PI) / 180;
+
+function documentIndex(latitude: number, normal: number, knots: number, windFrom: number): number {
+  const speed = knots * CM_PER_SECOND_PER_KNOT;
+  const stress = CD * speed * speed * RHO;
+  const coriolis = 2 * OMEGA * Math.sin(radians(latitude));
+  const transport = stress / coriolis;
+  return transport * Math.cos(radians(windFrom + 270 - normal)) * 0.01;
+}
+
+// For nonzero expected values only.
+function expectRatio(actual: number, expected: number, ratio = 1): void {
+  expect(actual / expected).toBeCloseTo(ratio, 8);
+}
+
+describe('upwellingIndex', () => {
+  describe('magnitude, as computed by UPWELL', () => {
+    it('matches a hand-worked case', () => {
+      // 30°N, west-facing coast, 20 kt northerly wind
+      expect(upwellingIndex(30, 270, 20, 0)).toBeCloseTo(230.553, 2);
+    });
+
+    it.each([
+      [15, 270, 10, 0],
+      [34.5, 235, 18, 320],
+      [45, 270, 25, 350],
+      [60, 200, 40, 290],
+      [41, 270, 15, 180],
+      [37, 90, 12, 10],
+    ])('matches the document at latitude %s, normal %s, %s kt from %s', (latitude, normal, knots, windFrom) => {
+      expectRatio(
+        upwellingIndex(latitude, normal, knots, windFrom),
+        documentIndex(latitude, normal, knots, windFrom),
+      );
+    });
+  });
+
+  describe('direction', () => {
+    it('is positive for an equatorward wind on a west-facing coast', () => {
+      expect(upwellingIndex(40, 270, 20, 0)).toBeGreaterThan(0);
+    });
+
+    it('is negative for a poleward wind on a west-facing coast', () => {
+      expect(upwellingIndex(40, 270, 20, 180)).toBeLessThan(0);
+    });
+
+    it('is positive for a southerly wind on an east-facing coast', () => {
+      expect(upwellingIndex(40, 90, 20, 180)).toBeGreaterThan(0);
+    });
+
+    it.each([90, 270])('is zero for a wind from %s on a west-facing coast', (windFrom) => {
+      expect(upwellingIndex(40, 270, 20, windFrom)).toBeCloseTo(0, 8);
+    });
+
+    it('reverses sign when the wind reverses', () => {
+      expectRatio(upwellingIndex(40, 250, 20, 210), upwellingIndex(40, 250, 20, 30), -1);
+    });
+
+    it('scales with the cosine of the angle from the optimal wind direction', () => {
+      expectRatio(upwellingIndex(40, 270, 20, 60), upwellingIndex(40, 270, 20, 0), 0.5);
+    });
+
+    it('depends only on the wind direction relative to the coast', () => {
+      expectRatio(upwellingIndex(40, 307, 20, 57), upwellingIndex(40, 270, 20, 20));
+    });
+
+    it('treats bearings 360 degrees apart as equal', () => {
+      const base = upwellingIndex(40, 270, 20, 20);
+
+      expectRatio(upwellingIndex(40, 270, 20, 380), base);
+      expectRatio(upwellingIndex(40, -90, 20, -340), base);
+    });
+  });
+
+  describe('wind speed', () => {
+    it('is zero in calm conditions', () => {
+      expect(upwellingIndex(40, 270, 0, 0)).toBeCloseTo(0, 10);
+    });
+
+    it('scales with the square of wind speed', () => {
+      expectRatio(upwellingIndex(40, 270, 30, 0), upwellingIndex(40, 270, 10, 0), 9);
+    });
+  });
+
+  describe('latitude', () => {
+    it('is inversely proportional to the sine of latitude', () => {
+      expectRatio(upwellingIndex(30, 270, 20, 0), upwellingIndex(90, 270, 20, 0), 2);
+    });
+
+    it('decreases in magnitude toward the pole', () => {
+      expect(upwellingIndex(20, 270, 20, 0)).toBeGreaterThan(upwellingIndex(50, 270, 20, 0));
+    });
+  });
+});
+```

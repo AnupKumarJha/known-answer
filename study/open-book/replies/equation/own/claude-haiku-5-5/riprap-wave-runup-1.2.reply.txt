@@ -1,0 +1,104 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+// Note: these tests check the implementation as written, which computes
+// R = 1.12 * cot * sqrt(H * Lo). That is the linear general-runup form. The
+// best-fit equation (8) in Technical Paper No. 81-5, R/H = a / (b + (H/Lo)^(1/2) cot θ)
+// with a = 0.956 and b = 0.398, is a saturating form and gives different values.
+// If the function is meant to implement equation (8), the expected values below
+// need to change.
+
+const G = 9.81;
+const COEFFICIENT = 1.12;
+
+/** Deep-water wavelength Lo = g T² / (2π), used to build expected values independently. */
+const deepWaterWavelength = (periodS: number): number => (G * periodS ** 2) / (2 * Math.PI);
+
+describe('riprapWaveRunupM', () => {
+  describe('hand-computed values', () => {
+    it('matches a hand-computed case (H = 2 m, T = 10 s, cot = 2)', () => {
+      // Lo ≈ 156.131 m, H·Lo ≈ 312.262, sqrt ≈ 17.6709, R ≈ 1.12 × 2 × 17.6709 ≈ 39.583
+      expect(riprapWaveRunupM(2, 10, 2)).toBeCloseTo(39.583, 2);
+    });
+
+    it('equals 1.12 · cot · sqrt(H · 2π) when Lo = 2π', () => {
+      // Choosing T = 2π / sqrt(g) gives Lo = g T² / (2π) = 2π exactly.
+      const periodS = (2 * Math.PI) / Math.sqrt(G);
+      expect(riprapWaveRunupM(1, periodS, 1)).toBeCloseTo(COEFFICIENT * Math.sqrt(2 * Math.PI), 12);
+    });
+
+    it('uses the deep-water wavelength g T² / (2π)', () => {
+      const h = 1.5;
+      const t = 7;
+      const cot = 3;
+      const expected = COEFFICIENT * cot * Math.sqrt(h * deepWaterWavelength(t));
+      expect(riprapWaveRunupM(h, t, cot)).toBeCloseTo(expected, 12);
+    });
+  });
+
+  describe('scaling behavior', () => {
+    it('is linear in cotSlope', () => {
+      const base = riprapWaveRunupM(1.2, 8, 1);
+      expect(riprapWaveRunupM(1.2, 8, 3)).toBeCloseTo(3 * base, 12);
+      expect(riprapWaveRunupM(1.2, 8, 2.5)).toBeCloseTo(2.5 * base, 12);
+    });
+
+    it('is proportional to the square root of wave height', () => {
+      const base = riprapWaveRunupM(0.5, 6, 2);
+      expect(riprapWaveRunupM(2, 6, 2)).toBeCloseTo(2 * base, 12); // 4× height → 2× runup
+      expect(riprapWaveRunupM(4.5, 6, 2)).toBeCloseTo(3 * base, 12); // 9× height → 3× runup
+    });
+
+    it('is proportional to wave period', () => {
+      const base = riprapWaveRunupM(1, 4, 2);
+      expect(riprapWaveRunupM(1, 8, 2)).toBeCloseTo(2 * base, 12);
+      expect(riprapWaveRunupM(1, 12, 2)).toBeCloseTo(3 * base, 12);
+    });
+
+    it('increases monotonically with each input', () => {
+      expect(riprapWaveRunupM(2, 8, 2)).toBeGreaterThan(riprapWaveRunupM(1, 8, 2));
+      expect(riprapWaveRunupM(1, 10, 2)).toBeGreaterThan(riprapWaveRunupM(1, 8, 2));
+      expect(riprapWaveRunupM(1, 8, 3)).toBeGreaterThan(riprapWaveRunupM(1, 8, 2));
+    });
+  });
+
+  describe('zero and boundary inputs', () => {
+    it('returns 0 for zero wave height', () => {
+      expect(riprapWaveRunupM(0, 8, 2)).toBe(0);
+    });
+
+    it('returns 0 for zero wave period', () => {
+      expect(riprapWaveRunupM(1, 0, 2)).toBe(0);
+    });
+
+    it('returns 0 for zero cotangent (horizontal slope)', () => {
+      expect(riprapWaveRunupM(1, 8, 0)).toBe(0);
+    });
+
+    it('returns a finite, non-negative value for typical inputs', () => {
+      const result = riprapWaveRunupM(1, 8, 2);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+
+    it('returns NaN for a negative wave height, since the square root is undefined', () => {
+      // The function does not validate its inputs.
+      expect(riprapWaveRunupM(-1, 8, 2)).toBeNaN();
+    });
+  });
+
+  describe('parameterized cases', () => {
+    it.each([
+      { h: 0.3, t: 3, cot: 1.5 },
+      { h: 1, t: 5, cot: 2 },
+      { h: 2.5, t: 9, cot: 3 },
+      { h: 4, t: 12, cot: 4 },
+      { h: 0.1, t: 20, cot: 0.5 },
+    ])('matches the closed-form expression for H=$h, T=$t, cot=$cot', ({ h, t, cot }) => {
+      const expected = COEFFICIENT * cot * Math.sqrt(h * deepWaterWavelength(t));
+      expect(riprapWaveRunupM(h, t, cot)).toBeCloseTo(expected, 12);
+    });
+  });
+});
+```

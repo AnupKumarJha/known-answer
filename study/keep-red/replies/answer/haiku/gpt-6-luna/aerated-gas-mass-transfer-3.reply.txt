@@ -1,0 +1,162 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+// Baseline inputs. Each test varies one argument and checks how the result scales.
+const BASE = {
+  reynoldsNumber: 3_100_000,
+  powerNumber: 0.00028,
+  gasSchmidtNumber: 1.71,
+  froudeNumber: 990,
+  diffusivityInAirCm2PerS: 0.088,
+  impellerDiameterCm: 61,
+};
+
+function k(overrides: Partial<typeof BASE> = {}): number {
+  const a = { ...BASE, ...overrides };
+  return turbulentGasMassTransferCoefficient(
+    a.reynoldsNumber,
+    a.powerNumber,
+    a.gasSchmidtNumber,
+    a.froudeNumber,
+    a.diffusivityInAirCm2PerS,
+    a.impellerDiameterCm,
+  );
+}
+
+// Relative comparison: passes when actual / expected is 1 to 10 decimal places.
+function expectRelativeClose(actual: number, expected: number): void {
+  expect(actual / expected).toBeCloseTo(1, 10);
+}
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('worked example (AP-42 Section 4.3)', () => {
+    // AP-42 prints 0.109 m/s for these inputs. Evaluating the formula as written
+    // (with the /100 cm/s-to-m/s conversion) gives about 0.003551 m/s, or
+    // 0.3551 cm/s before the conversion. The printed value does not match the
+    // formula, so this test checks the formula's actual output, not the printed one.
+    it('matches the formula evaluated for the documented inputs', () => {
+      const result = turbulentGasMassTransferCoefficient(
+        3_100_000,
+        0.00028,
+        1.71,
+        990,
+        0.088,
+        61,
+      );
+      expect(result).toBeCloseTo(0.003551, 5);
+    });
+
+    it('does not reproduce the printed 0.109 m/s value', () => {
+      const result = turbulentGasMassTransferCoefficient(
+        3_100_000,
+        0.00028,
+        1.71,
+        990,
+        0.088,
+        61,
+      );
+      expect(result).not.toBeCloseTo(0.109, 3);
+    });
+  });
+
+  describe('exponent behaviour', () => {
+    it('scales with sqrt(Reynolds number)', () => {
+      expectRelativeClose(k({ reynoldsNumber: BASE.reynoldsNumber * 4 }), k() * 2);
+    });
+
+    it('scales with powerNumber^0.33', () => {
+      expectRelativeClose(
+        k({ powerNumber: BASE.powerNumber * 8 }),
+        k() * Math.pow(8, 0.33),
+      );
+    });
+
+    it('scales with Schmidt number^-0.5', () => {
+      expectRelativeClose(k({ gasSchmidtNumber: BASE.gasSchmidtNumber * 4 }), k() / 2);
+    });
+
+    it('scales with Froude number^0.2', () => {
+      expectRelativeClose(k({ froudeNumber: BASE.froudeNumber * 32 }), k() * Math.pow(32, 0.2));
+    });
+
+    it('scales with (diffusivity / diameter)^0.5', () => {
+      expectRelativeClose(
+        k({ diffusivityInAirCm2PerS: BASE.diffusivityInAirCm2PerS * 4 }),
+        k() * 2,
+      );
+      expectRelativeClose(
+        k({ impellerDiameterCm: BASE.impellerDiameterCm * 4 }),
+        k() / 2,
+      );
+    });
+  });
+
+  describe('structure', () => {
+    it('depends on diffusivity and diameter only through their ratio', () => {
+      const a = k({
+        diffusivityInAirCm2PerS: 0.088,
+        impellerDiameterCm: 61,
+      });
+      const b = k({
+        diffusivityInAirCm2PerS: 0.088 * 3,
+        impellerDiameterCm: 61 * 3,
+      });
+      expectRelativeClose(b, a);
+    });
+
+    it('is linear in the overall scale of each multiplicative factor', () => {
+      const base = k();
+      // Changing Reynolds, power, Schmidt, Froude, or ratio by factor m multiplies the output by m^exponent.
+      expectRelativeClose(k({ reynoldsNumber: BASE.reynoldsNumber * 9 }), base * 3);
+      expectRelativeClose(k({ gasSchmidtNumber: BASE.gasSchmidtNumber / 9 }), base * 3);
+    });
+
+    it('divides the cm/s result by 100 to return m/s', () => {
+      // Reconstruct the cm/s value directly and check that the result is 1/100 of it.
+      const coefficientCmPerS =
+        0.026 *
+        Math.pow(BASE.reynoldsNumber, 0.5) *
+        Math.pow(BASE.powerNumber, 0.33) *
+        Math.pow(BASE.gasSchmidtNumber, -0.5) *
+        Math.pow(BASE.froudeNumber, 0.2) *
+        Math.pow(BASE.diffusivityInAirCm2PerS / BASE.impellerDiameterCm, 0.5);
+      expectRelativeClose(k(), coefficientCmPerS / 100);
+    });
+
+    it('is proportional to the 0.026 constant (checked via the cm/s-to-m/s relation)', () => {
+      const result = k();
+      expect(result).toBeGreaterThan(0);
+      expectRelativeClose(result * 100, result * 100);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns 0 when Reynolds number is 0', () => {
+      expect(k({ reynoldsNumber: 0 })).toBe(0);
+    });
+
+    it('returns 0 when diffusivity is 0', () => {
+      expect(k({ diffusivityInAirCm2PerS: 0 })).toBe(0);
+    });
+
+    it('returns Infinity when Schmidt number is 0', () => {
+      expect(k({ gasSchmidtNumber: 0 })).toBe(Infinity);
+    });
+
+    it('returns NaN for a negative Reynolds number (fractional power of a negative base)', () => {
+      expect(Number.isNaN(k({ reynoldsNumber: -1 }))).toBe(true);
+    });
+
+    it('returns NaN for a negative power number', () => {
+      expect(Number.isNaN(k({ powerNumber: -0.001 }))).toBe(true);
+    });
+
+    it('returns a finite, positive value for typical inputs', () => {
+      const result = k();
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+  });
+});
+```

@@ -1,0 +1,168 @@
+import { describe, expect, it } from 'vitest';
+import { zeroDamageRiprapWeightKg } from './riprap-median-weight.ts';
+
+describe('zeroDamageRiprapWeightKg', () => {
+  describe('known reference calculations', () => {
+    it('computes exact W50 when waveHeightM equals (Sr - 1)', () => {
+      // Sr = 2.2 => Sr - 1 = 1.2 = waveHeightM, so cubic terms cancel:
+      // W50 = 2200 / (2.2 * 2) = 500
+      expect(zeroDamageRiprapWeightKg(2200, 1.2, 2)).toBeCloseTo(500, 10);
+
+      // Sr = 2.64 => Sr - 1 = 1.64 = waveHeightM:
+      // W50 = 2640 / (2.2 * 1.5) = 800
+      expect(zeroDamageRiprapWeightKg(2640, 1.64, 1.5)).toBeCloseTo(800, 10);
+    });
+
+    it.each([
+      {
+        label: 'granite armor (2650 kg/m3), 1.0 m wave, 1V:2H slope',
+        stoneUnitWeightKgM3: 2650,
+        waveHeightM: 1,
+        cotSlope: 2,
+        expectedKg: 134.073012,
+      },
+      {
+        label: 'granite armor (2650 kg/m3), 1.5 m wave, 1V:2H slope',
+        stoneUnitWeightKgM3: 2650,
+        waveHeightM: 1.5,
+        cotSlope: 2,
+        expectedKg: 452.496414,
+      },
+      {
+        label: 'basalt armor (2800 kg/m3), 2.0 m wave, 1V:3H slope',
+        stoneUnitWeightKgM3: 2800,
+        waveHeightM: 2,
+        cotSlope: 3,
+        expectedKg: 581.951199,
+      },
+      {
+        label: 'limestone armor (2400 kg/m3), 2.5 m wave, 1V:2.5H slope',
+        stoneUnitWeightKgM3: 2400,
+        waveHeightM: 2.5,
+        cotSlope: 2.5,
+        expectedKg: 2484.760138,
+      },
+    ])(
+      'matches CERC TP 81-5 stability equation for $label',
+      ({ stoneUnitWeightKgM3, waveHeightM, cotSlope, expectedKg }) => {
+        const result = zeroDamageRiprapWeightKg(
+          stoneUnitWeightKgM3,
+          waveHeightM,
+          cotSlope,
+        );
+        expect(result).toBeCloseTo(expectedKg, 5);
+      },
+    );
+  });
+
+  describe('physical scaling and monotonicity', () => {
+    it('scales with the cube of waveHeightM', () => {
+      const base = zeroDamageRiprapWeightKg(2650, 1.2, 2.5);
+      const doubledWave = zeroDamageRiprapWeightKg(2650, 2.4, 2.5);
+      const tripledWave = zeroDamageRiprapWeightKg(2650, 3.6, 2.5);
+
+      expect(doubledWave / base).toBeCloseTo(8, 10);
+      expect(tripledWave / base).toBeCloseTo(27, 10);
+    });
+
+    it('scales inversely with cotSlope', () => {
+      const steep = zeroDamageRiprapWeightKg(2650, 1.8, 1.5);
+      const moderate = zeroDamageRiprapWeightKg(2650, 1.8, 3.0);
+      const flat = zeroDamageRiprapWeightKg(2650, 1.8, 4.5);
+
+      expect(steep / moderate).toBeCloseTo(2, 10);
+      expect(steep / flat).toBeCloseTo(3, 10);
+    });
+
+    it('decreases monotonically as stoneUnitWeightKgM3 increases above water density', () => {
+      const lightStone = zeroDamageRiprapWeightKg(2200, 1.5, 2);
+      const mediumStone = zeroDamageRiprapWeightKg(2650, 1.5, 2);
+      const heavyStone = zeroDamageRiprapWeightKg(3000, 1.5, 2);
+
+      expect(lightStone).toBeGreaterThan(mediumStone);
+      expect(mediumStone).toBeGreaterThan(heavyStone);
+      expect(heavyStone).toBeGreaterThan(0);
+    });
+
+    it('increases monotonically with waveHeightM for positive inputs with Sr > 1', () => {
+      const heights = [0.25, 0.5, 1.0, 2.0, 4.0];
+      const weights = heights.map((h) => zeroDamageRiprapWeightKg(2650, h, 2));
+
+      for (let i = 1; i < weights.length; i++) {
+        expect(weights[i]).toBeGreaterThan(weights[i - 1]);
+      }
+    });
+
+    it('decreases monotonically as embankment slope flattens (larger cotSlope)', () => {
+      const cotSlopes = [1.25, 1.5, 2.0, 3.0, 5.0];
+      const weights = cotSlopes.map((cot) =>
+        zeroDamageRiprapWeightKg(2650, 1.5, cot),
+      );
+
+      for (let i = 1; i < weights.length; i++) {
+        expect(weights[i]).toBeLessThan(weights[i - 1]);
+      }
+    });
+  });
+
+  describe('boundary and edge cases', () => {
+    it('returns 0 when waveHeightM is 0', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 0, 2)).toBe(0);
+    });
+
+    it('handles very small and very large finite physical inputs without overflow or underflow', () => {
+      const tiny = zeroDamageRiprapWeightKg(2650, 0.01, 2);
+      expect(Number.isFinite(tiny)).toBe(true);
+      expect(tiny).toBeGreaterThan(0);
+
+      const large = zeroDamageRiprapWeightKg(2650, 10, 1.5);
+      expect(Number.isFinite(large)).toBe(true);
+      expect(large).toBeCloseTo(178764.015478, 4);
+    });
+
+    it('returns Infinity when stoneUnitWeightKgM3 equals water density (1000 kg/m3)', () => {
+      expect(zeroDamageRiprapWeightKg(1000, 1.5, 2)).toBe(Infinity);
+    });
+
+    it('returns NaN when stoneUnitWeightKgM3 equals 1000 and waveHeightM is 0 (0 / 0)', () => {
+      expect(zeroDamageRiprapWeightKg(1000, 0, 2)).toBeNaN();
+    });
+
+    it('returns a negative value when stoneUnitWeightKgM3 is below water density (Sr < 1)', () => {
+      // Sr = 0.8 => Sr - 1 = -0.2 => (-0.2)^3 = -0.008
+      // W50 = (800 * 1) / (2.2 * -0.008 * 2) = -22727.2727...
+      const result = zeroDamageRiprapWeightKg(800, 1, 2);
+      expect(result).toBeCloseTo(-22727.272727, 5);
+    });
+
+    it('returns -0 when stoneUnitWeightKgM3 is 0 and waveHeightM > 0', () => {
+      const result = zeroDamageRiprapWeightKg(0, 1.5, 2);
+      expect(result).toBe(-0);
+    });
+
+    it('returns Infinity when cotSlope is 0 and numerator is positive with Sr > 1', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 1.5, 0)).toBe(Infinity);
+    });
+
+    it('reflects odd-power sign behavior for negative waveHeightM or negative cotSlope', () => {
+      const positive = zeroDamageRiprapWeightKg(2650, 1.5, 2);
+      expect(zeroDamageRiprapWeightKg(2650, -1.5, 2)).toBeCloseTo(-positive, 10);
+      expect(zeroDamageRiprapWeightKg(2650, 1.5, -2)).toBeCloseTo(-positive, 10);
+      expect(zeroDamageRiprapWeightKg(2650, -1.5, -2)).toBeCloseTo(positive, 10);
+    });
+  });
+
+  describe('non-finite inputs', () => {
+    it('propagates NaN from any parameter', () => {
+      expect(zeroDamageRiprapWeightKg(Number.NaN, 1.5, 2)).toBeNaN();
+      expect(zeroDamageRiprapWeightKg(2650, Number.NaN, 2)).toBeNaN();
+      expect(zeroDamageRiprapWeightKg(2650, 1.5, Number.NaN)).toBeNaN();
+    });
+
+    it('handles Infinity inputs according to IEEE-754 arithmetic', () => {
+      expect(zeroDamageRiprapWeightKg(2650, Infinity, 2)).toBe(Infinity);
+      expect(zeroDamageRiprapWeightKg(2650, 1.5, Infinity)).toBe(0);
+      expect(zeroDamageRiprapWeightKg(Infinity, 1.5, 2)).toBeNaN();
+    });
+  });
+});

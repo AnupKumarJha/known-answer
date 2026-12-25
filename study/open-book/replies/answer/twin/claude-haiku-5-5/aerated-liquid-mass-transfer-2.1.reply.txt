@@ -1,0 +1,117 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { turbulentLiquidMassTransferCoefficient } from './aerated-liquid-mass-transfer.ts';
+
+// Baseline arguments: the worked example from AP-42 Section 4.3.
+const base = {
+  oxygenTransferRatingLbPerHpHr: 3,
+  aeratorPowerHp: 921,
+  waterTempC: 25,
+  oxygenCorrectionFactor: 0.83,
+  turbulentAreaFt2: 45576,
+  diffusivityInWaterCm2PerS: 0.0000098,
+};
+
+function call(overrides: Partial<typeof base> = {}): number {
+  const a = { ...base, ...overrides };
+  return turbulentLiquidMassTransferCoefficient(
+    a.oxygenTransferRatingLbPerHpHr,
+    a.aeratorPowerHp,
+    a.waterTempC,
+    a.oxygenCorrectionFactor,
+    a.turbulentAreaFt2,
+    a.diffusivityInWaterCm2PerS,
+  );
+}
+
+describe('turbulentLiquidMassTransferCoefficient', () => {
+  describe('worked example (AP-42 Section 4.3, pp. 4.3-18 to 4.3-20)', () => {
+    it('reproduces the documented result of 5.35 x 10^-3 m/s', () => {
+      // NOTE: As currently implemented, this function returns roughly 4.6e-7
+      // for these inputs, not 5.35e-3. This test is expected to fail until the
+      // implementation's constants or units are reconciled with the source document.
+      expect(call()).toBeCloseTo(5.35e-3, 5);
+    });
+  });
+
+  describe('basic behavior', () => {
+    it('returns a finite, positive number for valid inputs', () => {
+      const result = call();
+      expect(typeof result).toBe('number');
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+
+    it('returns zero when aerator power is zero', () => {
+      expect(call({ aeratorPowerHp: 0 })).toBe(0);
+    });
+
+    it('returns zero when the oxygen transfer rating is zero', () => {
+      expect(call({ oxygenTransferRatingLbPerHpHr: 0 })).toBe(0);
+    });
+
+    it('returns zero when the oxygen correction factor is zero', () => {
+      expect(call({ oxygenCorrectionFactor: 0 })).toBe(0);
+    });
+
+    it('returns Infinity when the turbulent area is zero', () => {
+      expect(call({ turbulentAreaFt2: 0 })).toBe(Infinity);
+    });
+
+    it('returns a negative value for negative aerator power', () => {
+      expect(call({ aeratorPowerHp: -921 })).toBeLessThan(0);
+    });
+  });
+
+  describe('proportionality', () => {
+    it('scales linearly with the oxygen transfer rating', () => {
+      expect(call({ oxygenTransferRatingLbPerHpHr: 6 }) / call()).toBeCloseTo(2, 10);
+    });
+
+    it('scales linearly with aerator power', () => {
+      expect(call({ aeratorPowerHp: 1842 }) / call()).toBeCloseTo(2, 10);
+    });
+
+    it('scales linearly with the oxygen correction factor', () => {
+      expect(call({ oxygenCorrectionFactor: 0.415 }) / call()).toBeCloseTo(0.5, 10);
+    });
+
+    it('scales inversely with the turbulent area', () => {
+      expect(call({ turbulentAreaFt2: base.turbulentAreaFt2 * 4 }) / call()).toBeCloseTo(0.25, 10);
+    });
+
+    it('scales with the square root of the diffusivity', () => {
+      expect(call({ diffusivityInWaterCm2PerS: base.diffusivityInWaterCm2PerS * 4 }) / call()).toBeCloseTo(2, 10);
+    });
+
+    it('is unchanged when the diffusivity equals the oxygen diffusivity (ratio of 1 gives sqrt(1))', () => {
+      const oxygenDiffusivity = 2.4e-5;
+      const atOxygen = call({ diffusivityInWaterCm2PerS: oxygenDiffusivity });
+      const expectedFactor = Math.sqrt(oxygenDiffusivity / oxygenDiffusivity);
+      expect(atOxygen).toBeCloseTo(call({ diffusivityInWaterCm2PerS: oxygenDiffusivity * expectedFactor ** 2 }), 15);
+    });
+  });
+
+  describe('temperature dependence', () => {
+    it('applies a factor of 1.024 per degree C', () => {
+      expect(call({ waterTempC: 26 }) / call({ waterTempC: 25 })).toBeCloseTo(1.024, 10);
+    });
+
+    it('applies a factor of 1.024^5 over 5 degrees C', () => {
+      expect(call({ waterTempC: 30 }) / call({ waterTempC: 25 })).toBeCloseTo(1.024 ** 5, 10);
+    });
+
+    it('decreases as temperature drops below the reference of 20 degrees C', () => {
+      expect(call({ waterTempC: 10 })).toBeLessThan(call({ waterTempC: 20 }));
+    });
+
+    it('applies no temperature correction at 20 degrees C', () => {
+      // At 20 C the temperature term is 1.024^0 = 1, so doubling the rating
+      // at 20 C should exactly double the result as at any other temperature.
+      const at20 = call({ waterTempC: 20 });
+      const at20Doubled = call({ waterTempC: 20, oxygenTransferRatingLbPerHpHr: 6 });
+      expect(at20Doubled / at20).toBeCloseTo(2, 10);
+    });
+  });
+});
+```

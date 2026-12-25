@@ -1,0 +1,145 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+// NOTE: The implementation uses a = 1.0 and b = 0.5 in the form
+// R = H * a * (tan(theta) / sqrt(H / Lo))^b, which is not the equation printed in
+// USACE TP 81-5 (Eq. 8): R/H = a / [b + sqrt(H/Lo) * cot(theta)] with a = 0.956, b = 0.398.
+// The tests below characterize the implemented behavior. The skipped test at the
+// bottom documents the paper's equation and will fail until the implementation is reconciled.
+
+const G = 9.81;
+
+/** Deep-water wavelength Lo = g T^2 / (2 pi). */
+const deepWaterWavelength = (T: number) => (G * T * T) / (2 * Math.PI);
+
+/** Period whose deep-water wavelength is exactly 1 m. */
+const PERIOD_FOR_UNIT_LO = Math.sqrt((2 * Math.PI) / G);
+
+describe('riprapWaveRunupM', () => {
+  describe('closed-form values', () => {
+    it('returns 1 m when H = 1 m, cot = 1, and Lo = 1 m', () => {
+      // sqrt(H/Lo) = 1, tan = 1, so R = 1 * (1)^0.5 = 1
+      expect(riprapWaveRunupM(1, PERIOD_FOR_UNIT_LO, 1)).toBeCloseTo(1, 10);
+    });
+
+    it('scales by tan^0.5 for a 1:4 slope (cot = 4) when H = 1 m and Lo = 1 m', () => {
+      // tan = 0.25, sqrt(H/Lo) = 1, so R = 1 * (0.25)^0.5 = 0.5
+      expect(riprapWaveRunupM(1, PERIOD_FOR_UNIT_LO, 4)).toBeCloseTo(0.5, 10);
+    });
+
+    it('matches the hand-computed value H = 0.25 m, cot = 1, Lo = 1 m', () => {
+      // H/Lo = 0.25, sqrt = 0.5, surf = 1 / 0.5 = 2, R = 0.25 * sqrt(2)
+      expect(riprapWaveRunupM(0.25, PERIOD_FOR_UNIT_LO, 1)).toBeCloseTo(0.25 * Math.SQRT2, 10);
+    });
+
+    it('matches an independent computation for a typical case (H = 2 m, T = 8 s, cot = 2)', () => {
+      const H = 2;
+      const T = 8;
+      const cot = 2;
+      const L = deepWaterWavelength(T);
+      const expected = H * Math.pow((1 / cot) / Math.sqrt(H / L), 0.5);
+      expect(riprapWaveRunupM(H, T, cot)).toBeCloseTo(expected, 10);
+    });
+  });
+
+  describe('scaling behavior', () => {
+    const H = 1.5;
+    const T = 7;
+    const cot = 3;
+    const base = riprapWaveRunupM(H, T, cot);
+
+    it('scales as H^0.75 (doubling H by 16x yields 8x runup)', () => {
+      expect(riprapWaveRunupM(16 * H, T, cot)).toBeCloseTo(8 * base, 8);
+    });
+
+    it('scales as T^0.5 (16x period yields 4x runup)', () => {
+      expect(riprapWaveRunupM(H, 16 * T, cot)).toBeCloseTo(4 * base, 8);
+    });
+
+    it('scales as cot^-0.5 (4x cot yields half the runup)', () => {
+      expect(riprapWaveRunupM(H, T, 4 * cot)).toBeCloseTo(base / 2, 8);
+    });
+  });
+
+  describe('monotonicity', () => {
+    it('increases with wave height', () => {
+      const heights = [0.25, 0.5, 1, 2, 4];
+      const results = heights.map((h) => riprapWaveRunupM(h, 8, 2));
+      for (let i = 1; i < results.length; i++) {
+        expect(results[i]).toBeGreaterThan(results[i - 1]);
+      }
+    });
+
+    it('increases with wave period', () => {
+      const periods = [3, 5, 8, 12, 16];
+      const results = periods.map((t) => riprapWaveRunupM(1, t, 2));
+      for (let i = 1; i < results.length; i++) {
+        expect(results[i]).toBeGreaterThan(results[i - 1]);
+      }
+    });
+
+    it('decreases as cot increases (gentler slope gives less runup)', () => {
+      const cots = [1, 1.5, 2, 3, 5];
+      const results = cots.map((c) => riprapWaveRunupM(1, 8, c));
+      for (let i = 1; i < results.length; i++) {
+        expect(results[i]).toBeLessThan(results[i - 1]);
+      }
+    });
+  });
+
+  describe('return value properties', () => {
+    it('returns a positive finite number for typical inputs', () => {
+      const result = riprapWaveRunupM(1.2, 9, 2.5);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+
+    it('is deterministic for identical inputs', () => {
+      expect(riprapWaveRunupM(0.8, 6, 2)).toBe(riprapWaveRunupM(0.8, 6, 2));
+    });
+
+    it('returns a value greater than the wave height for moderately steep, long-period waves', () => {
+      // With H = 1 m, T = 12 s, cot = 1, the runup exceeds the wave height.
+      expect(riprapWaveRunupM(1, 12, 1)).toBeGreaterThan(1);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns 0 when the wave period is 0 (infinite surf similarity cancels to 0)', () => {
+      expect(riprapWaveRunupM(1, 0, 2)).toBe(0);
+    });
+
+    it('returns Infinity when cot is 0 (vertical face)', () => {
+      expect(riprapWaveRunupM(1, 8, 0)).toBe(Infinity);
+    });
+
+    it('returns NaN for zero wave height', () => {
+      // H/Lo = 0 gives tan / 0 = Infinity, and 0 * Infinity = NaN
+      expect(riprapWaveRunupM(0, 8, 2)).toBeNaN();
+    });
+
+    it('returns NaN for negative wave height', () => {
+      expect(riprapWaveRunupM(-1, 8, 2)).toBeNaN();
+    });
+  });
+
+  describe('paper equation (Technical Paper No. 81-5, Eq. 8)', () => {
+    // Known discrepancy: the paper's best-fit form is R/H = a / [b + sqrt(H/Lo) * cot]
+    // with a = 0.956 and b = 0.398. This test is skipped until the implementation
+    // is updated to match the paper or the discrepancy is resolved.
+    it.skip('matches R/H = 0.956 / (0.398 + sqrt(H/Lo) * cot)', () => {
+      const cases = [
+        { H: 1, T: 8, cot: 2 },
+        { H: 2.5, T: 12, cot: 3 },
+        { H: 0.6, T: 5, cot: 1.5 },
+      ];
+      for (const { H, T, cot } of cases) {
+        const L = deepWaterWavelength(T);
+        const expected = H * (0.956 / (0.398 + Math.sqrt(H / L) * cot));
+        expect(riprapWaveRunupM(H, T, cot)).toBeCloseTo(expected, 6);
+      }
+    });
+  });
+});
+```

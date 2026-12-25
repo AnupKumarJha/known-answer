@@ -1,0 +1,126 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentLiquidMassTransferCoefficient } from './aerated-liquid-mass-transfer.ts';
+
+type Args = Parameters<typeof turbulentLiquidMassTransferCoefficient>;
+
+interface Inputs {
+  oxygenTransferRating: number;
+  power: number;
+  temp: number;
+  correction: number;
+  area: number;
+  diffusivity: number;
+}
+
+// At 20 degrees C and with the diffusivity of oxygen, both the temperature
+// and diffusivity factors equal 1.
+const base: Inputs = {
+  oxygenTransferRating: 3,
+  power: 75,
+  temp: 20,
+  correction: 0.83,
+  area: 1000,
+  diffusivity: 2.5e-5,
+};
+
+function toArgs(overrides: Partial<Inputs> = {}): Args {
+  const i = { ...base, ...overrides };
+  return [i.oxygenTransferRating, i.power, i.temp, i.correction, i.area, i.diffusivity];
+}
+
+function k(overrides: Partial<Inputs> = {}): number {
+  return turbulentLiquidMassTransferCoefficient(...toArgs(overrides));
+}
+
+// The results are small, so compare by relative error. toBeCloseTo checks
+// absolute error and would be too loose here.
+function expectRelativelyClose(actual: number, expected: number, tolerance = 1e-8): void {
+  expect(Math.abs(actual / expected - 1)).toBeLessThan(tolerance);
+}
+
+describe('turbulentLiquidMassTransferCoefficient', () => {
+  describe('reference values', () => {
+    // 8.22e-9 * 3 * 75 * 0.83 * 1e6 * 18 / (1000 * 62.4)
+    const baseExpected = 4.42812980769e-4;
+
+    it('matches a hand calculation at 20 degrees C with the diffusivity of oxygen', () => {
+      expectRelativelyClose(k(), baseExpected);
+    });
+
+    it('matches a hand calculation for benzene (Dw = 9.8e-6 cm2/s)', () => {
+      expectRelativelyClose(k({ diffusivity: 9.8e-6 }), 2.77244779e-4);
+    });
+
+    it('matches a hand calculation at 30 degrees C', () => {
+      expectRelativelyClose(k({ temp: 30 }), 5.6133214e-4, 1e-7);
+    });
+  });
+
+  describe('proportionality', () => {
+    it.each([
+      ['oxygen transfer rating', { oxygenTransferRating: base.oxygenTransferRating * 2 }],
+      ['aerator power', { power: base.power * 2 }],
+      ['oxygen correction factor', { correction: base.correction * 2 }],
+    ])('is directly proportional to the %s', (_name, overrides) => {
+      expectRelativelyClose(k(overrides), 2 * k());
+    });
+
+    it('is inversely proportional to the turbulent area', () => {
+      expectRelativelyClose(k({ area: base.area * 4 }), k() / 4);
+    });
+
+    it('is unchanged when power and area are scaled together', () => {
+      expectRelativelyClose(k({ power: base.power * 7, area: base.area * 7 }), k());
+    });
+  });
+
+  describe('temperature correction', () => {
+    it.each([0, 10, 19, 21, 25, 40])('applies 1.024^(T - 20) at %s degrees C', (temp) => {
+      expectRelativelyClose(k({ temp }), k() * 1.024 ** (temp - 20));
+    });
+
+    it('increases with temperature', () => {
+      expect(k({ temp: 10 })).toBeLessThan(k({ temp: 20 }));
+      expect(k({ temp: 20 })).toBeLessThan(k({ temp: 30 }));
+    });
+  });
+
+  describe('diffusivity correction', () => {
+    it.each([
+      [0.25, 0.5],
+      [1, 1],
+      [4, 2],
+    ])('scales a diffusivity ratio of %s by a factor of %s', (ratio, factor) => {
+      expectRelativelyClose(k({ diffusivity: 2.5e-5 * ratio }), k() * factor);
+    });
+  });
+
+  describe('zero inputs', () => {
+    it.each([
+      ['oxygen transfer rating', { oxygenTransferRating: 0 }],
+      ['aerator power', { power: 0 }],
+      ['oxygen correction factor', { correction: 0 }],
+      ['diffusivity', { diffusivity: 0 }],
+    ])('returns 0 when the %s is 0', (_name, overrides) => {
+      expect(k(overrides)).toBe(0);
+    });
+  });
+
+  // The function does not validate its inputs. These tests record its current
+  // behavior for physically invalid values.
+  describe('invalid inputs', () => {
+    it('returns Infinity for a zero turbulent area', () => {
+      expect(k({ area: 0 })).toBe(Infinity);
+    });
+
+    it('returns NaN for a negative diffusivity', () => {
+      expect(k({ diffusivity: -1e-5 })).toBeNaN();
+    });
+
+    it('returns NaN when an input is NaN', () => {
+      expect(k({ power: Number.NaN })).toBeNaN();
+    });
+  });
+});
+```

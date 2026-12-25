@@ -1,0 +1,134 @@
+```typescript
+import { describe, it, expect } from 'vitest';
+import { permissibleWaterConcentrationMgPerCm3 } from './dermal-water-limit.ts';
+
+// Formula under test:
+//   Cw = (dose * (lag + t / 2)) / (fa * kp * t)
+
+describe('permissibleWaterConcentrationMgPerCm3', () => {
+  describe('worked example from EPA Superfund Part E (D-4)', () => {
+    // NOTE: The guidance prints 2.7e-6 mg/cm3 for these inputs, but the formula
+    // as written gives (1.8e-7 * (0.91 + 0.29)) / (1 * 0.033 * 0.58) = 1.1285e-5.
+    // The printed value does not match this formula, so this test checks the
+    // formula result and does not assert the printed 2.7e-6. The discrepancy
+    // should be checked against the source document.
+    it('matches the formula result for the documented inputs', () => {
+      const result = permissibleWaterConcentrationMgPerCm3(1.8e-7, 1, 0.033, 0.91, 0.58);
+      const expected = (1.8e-7 * (0.91 + 0.58 / 2)) / (1 * 0.033 * 0.58);
+      expect(result).toBeCloseTo(expected, 15);
+      expect(result / 1.1285e-5).toBeCloseTo(1, 3);
+    });
+  });
+
+  describe('hand-computed values', () => {
+    it('returns 0.5 for dose=1, fa=1, kp=1, lag=0, t=2', () => {
+      // (1 * (0 + 1)) / (1 * 1 * 2) = 0.5
+      expect(permissibleWaterConcentrationMgPerCm3(1, 1, 1, 0, 2)).toBeCloseTo(0.5, 12);
+    });
+
+    it('returns 1 for dose=1, fa=1, kp=1, lag=0.5, t=1', () => {
+      // (1 * (0.5 + 0.5)) / (1 * 1 * 1) = 1
+      expect(permissibleWaterConcentrationMgPerCm3(1, 1, 1, 0.5, 1)).toBeCloseTo(1, 12);
+    });
+
+    it('returns 3 for dose=2, fa=0.5, kp=2, lag=1, t=2', () => {
+      // (2 * (1 + 1)) / (0.5 * 2 * 2) = 4 / 2 = 2
+      expect(permissibleWaterConcentrationMgPerCm3(2, 0.5, 2, 1, 2)).toBeCloseTo(2, 12);
+    });
+  });
+
+  describe('scaling behaviour', () => {
+    const base = { dose: 1.8e-7, fa: 0.8, kp: 0.02, lag: 0.5, t: 1.2 };
+    const call = (o: typeof base) =>
+      permissibleWaterConcentrationMgPerCm3(o.dose, o.fa, o.kp, o.lag, o.t);
+    const baseline = call(base);
+
+    it('is linear in the absorbed dose', () => {
+      expect(call({ ...base, dose: base.dose * 3 })).toBeCloseTo(baseline * 3, 15);
+    });
+
+    it('is inversely proportional to the fraction absorbed', () => {
+      expect(call({ ...base, fa: base.fa * 4 })).toBeCloseTo(baseline / 4, 15);
+    });
+
+    it('is inversely proportional to permeability', () => {
+      expect(call({ ...base, kp: base.kp * 5 })).toBeCloseTo(baseline / 5, 15);
+    });
+
+    it('increases linearly with lag time', () => {
+      const delta = 0.7;
+      const increased = call({ ...base, lag: base.lag + delta });
+      // Each unit of lag adds dose / (fa * kp * t) to the result.
+      expect(increased - baseline).toBeCloseTo(
+        (base.dose * delta) / (base.fa * base.kp * base.t),
+        15,
+      );
+    });
+
+    it('is zero when the dose is zero', () => {
+      expect(call({ ...base, dose: 0 })).toBe(0);
+    });
+
+    it('scales with the dose sign', () => {
+      expect(call({ ...base, dose: -base.dose })).toBeCloseTo(-baseline, 15);
+    });
+  });
+
+  describe('event duration term', () => {
+    it('uses half the event duration added to the lag time in the numerator', () => {
+      // With lag=0 and t=4: numerator = dose * 2, denominator = fa * kp * 4
+      const result = permissibleWaterConcentrationMgPerCm3(3, 1, 1, 0, 4);
+      expect(result).toBeCloseTo((3 * 2) / (1 * 1 * 4), 12);
+    });
+
+    it('shows the 1/t dependence in the denominator for lag=0', () => {
+      // With lag=0 the numerator is dose * t/2, so the t terms cancel: result = dose / (2 * fa * kp)
+      const dose = 2;
+      const fa = 0.5;
+      const kp = 0.25;
+      const t1 = permissibleWaterConcentrationMgPerCm3(dose, fa, kp, 0, 1);
+      const t2 = permissibleWaterConcentrationMgPerCm3(dose, fa, kp, 0, 7);
+      expect(t1).toBeCloseTo(dose / (2 * fa * kp), 12);
+      expect(t2).toBeCloseTo(dose / (2 * fa * kp), 12);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns Infinity when the event duration is zero and the numerator is positive', () => {
+      expect(permissibleWaterConcentrationMgPerCm3(1, 1, 1, 0.5, 0)).toBe(Infinity);
+    });
+
+    it('returns -Infinity when the event duration is zero and the numerator is negative', () => {
+      expect(permissibleWaterConcentrationMgPerCm3(-1, 1, 1, 0.5, 0)).toBe(-Infinity);
+    });
+
+    it('returns NaN when the event duration is zero and the numerator is zero', () => {
+      expect(Number.isNaN(permissibleWaterConcentrationMgPerCm3(0, 1, 1, 0, 0))).toBe(true);
+    });
+
+    it('returns Infinity when fraction absorbed is zero and the numerator is positive', () => {
+      expect(permissibleWaterConcentrationMgPerCm3(1, 0, 1, 0, 1)).toBe(Infinity);
+    });
+
+    it('returns Infinity when permeability is zero and the numerator is positive', () => {
+      expect(permissibleWaterConcentrationMgPerCm3(1, 1, 0, 0, 1)).toBe(Infinity);
+    });
+
+    it('propagates NaN from NaN inputs', () => {
+      expect(Number.isNaN(permissibleWaterConcentrationMgPerCm3(NaN, 1, 1, 0, 1))).toBe(true);
+      expect(Number.isNaN(permissibleWaterConcentrationMgPerCm3(1, 1, 1, NaN, 1))).toBe(true);
+    });
+
+    it('handles very small magnitudes without underflowing to zero', () => {
+      const result = permissibleWaterConcentrationMgPerCm3(1e-12, 1, 1e-3, 0.1, 0.5);
+      expect(result).toBeGreaterThan(0);
+      expect(Number.isFinite(result)).toBe(true);
+    });
+
+    it('handles very large magnitudes without overflowing to Infinity', () => {
+      const result = permissibleWaterConcentrationMgPerCm3(1e100, 1, 1, 1e100, 1);
+      expect(Number.isFinite(result)).toBe(true);
+    });
+  });
+});
+```

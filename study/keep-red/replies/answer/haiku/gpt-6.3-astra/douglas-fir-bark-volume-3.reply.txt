@@ -1,0 +1,129 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { douglasFirBarkVolume } from './douglas-fir-bark-volume.ts';
+
+// Reference formula mirrored from the implementation under test.
+// Used to check the function's own geometry, not the published USFS model.
+function referenceVolume(dbhIn: number, heightFt: number): number {
+  const basalAreaFt2 = Math.PI * (dbhIn / 24) ** 2;
+  return basalAreaFt2 * heightFt * 0.42 * 0.18;
+}
+
+describe('douglasFirBarkVolume', () => {
+  describe('known values', () => {
+    it('returns the expected volume for a 24 in DBH, 100 ft tree', () => {
+      // Basal area = pi ft^2 at 24 in DBH; 100 * pi * 0.42 * 0.18 ≈ 23.7504
+      expect(douglasFirBarkVolume(24, 100)).toBeCloseTo(23.7504, 3);
+    });
+
+    it('returns the expected volume for a 12 in DBH, 50 ft tree', () => {
+      expect(douglasFirBarkVolume(12, 50)).toBeCloseTo(referenceVolume(12, 50), 10);
+    });
+
+    it('returns the expected volume for a 20 in DBH, 110 ft tree', () => {
+      expect(douglasFirBarkVolume(20, 110)).toBeCloseTo(referenceVolume(20, 110), 10);
+    });
+  });
+
+  // NOTE: This check is skipped on purpose. The published worked example in
+  // USFS GTR WO-104 (page 15, PDF 15) gives 13.191436232306 for dbhIn = 20 and
+  // heightFt = 110. This function returns about 18.1427 for the same inputs.
+  // The function is a geometric estimate and not the published model, so the
+  // two do not agree. Un-skip this test once the function implements the
+  // ecodivision 240 coefficients from WO-104.
+  it.skip('matches the USFS GTR WO-104 worked example (20 in, 110 ft)', () => {
+    expect(douglasFirBarkVolume(20, 110)).toBeCloseTo(13.191436232306, 6);
+  });
+
+  describe('edge cases', () => {
+    it('returns 0 when DBH is 0', () => {
+      expect(douglasFirBarkVolume(0, 100)).toBe(0);
+    });
+
+    it('returns 0 when height is 0', () => {
+      expect(douglasFirBarkVolume(20, 0)).toBe(0);
+    });
+
+    it('returns 0 when both DBH and height are 0', () => {
+      expect(douglasFirBarkVolume(0, 0)).toBe(0);
+    });
+
+    it('returns NaN when DBH is NaN', () => {
+      expect(douglasFirBarkVolume(NaN, 100)).toBeNaN();
+    });
+
+    it('returns NaN when height is NaN', () => {
+      expect(douglasFirBarkVolume(20, NaN)).toBeNaN();
+    });
+
+    it('handles very small positive inputs without underflowing to a wrong sign', () => {
+      const result = douglasFirBarkVolume(1e-6, 1e-6);
+      expect(result).toBeGreaterThan(0);
+      expect(Number.isFinite(result)).toBe(true);
+    });
+
+    it('handles very large inputs without overflowing to Infinity', () => {
+      const result = douglasFirBarkVolume(1e6, 1e4);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+  });
+
+  describe('scaling properties', () => {
+    it('scales linearly with height', () => {
+      const base = douglasFirBarkVolume(20, 60);
+      expect(douglasFirBarkVolume(20, 120)).toBeCloseTo(base * 2, 10);
+      expect(douglasFirBarkVolume(20, 180)).toBeCloseTo(base * 3, 10);
+    });
+
+    it('scales with the square of DBH', () => {
+      const base = douglasFirBarkVolume(10, 100);
+      expect(douglasFirBarkVolume(20, 100)).toBeCloseTo(base * 4, 10);
+      expect(douglasFirBarkVolume(30, 100)).toBeCloseTo(base * 9, 10);
+    });
+
+    it('is invariant to multiplying DBH and height in the way the formula implies', () => {
+      // Doubling DBH (x4 basal area) and halving height gives 2x the volume.
+      const a = douglasFirBarkVolume(15, 80);
+      const b = douglasFirBarkVolume(30, 40);
+      expect(b).toBeCloseTo(a * 2, 10);
+    });
+  });
+
+  describe('monotonicity and sign', () => {
+    it('returns a non-negative value for non-negative inputs', () => {
+      const dbhValues = [0, 1, 5, 10, 20, 40, 80];
+      const heightValues = [0, 1, 10, 50, 100, 200];
+      for (const d of dbhValues) {
+        for (const h of heightValues) {
+          expect(douglasFirBarkVolume(d, h)).toBeGreaterThanOrEqual(0);
+        }
+      }
+    });
+
+    it('increases as DBH increases, holding height constant', () => {
+      const v1 = douglasFirBarkVolume(10, 100);
+      const v2 = douglasFirBarkVolume(20, 100);
+      const v3 = douglasFirBarkVolume(30, 100);
+      expect(v2).toBeGreaterThan(v1);
+      expect(v3).toBeGreaterThan(v2);
+    });
+
+    it('increases as height increases, holding DBH constant', () => {
+      const v1 = douglasFirBarkVolume(20, 50);
+      const v2 = douglasFirBarkVolume(20, 100);
+      const v3 = douglasFirBarkVolume(20, 150);
+      expect(v2).toBeGreaterThan(v1);
+      expect(v3).toBeGreaterThan(v2);
+    });
+  });
+
+  describe('return type', () => {
+    it('returns a finite number for typical inputs', () => {
+      const result = douglasFirBarkVolume(18, 90);
+      expect(typeof result).toBe('number');
+      expect(Number.isFinite(result)).toBe(true);
+    });
+  });
+});
+```

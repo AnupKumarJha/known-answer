@@ -1,0 +1,179 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { turbulentLiquidMassTransferCoefficient as kL } from './aerated-liquid-mass-transfer.ts';
+
+const DIFFUSIVITY_O2_CM2_PER_S = 2.1e-5;
+const KG_PER_LB = 0.45359237;
+const M2_PER_FT2 = 0.09290304;
+const SECONDS_PER_HOUR = 3600;
+
+const base = {
+  rating: 3,
+  power: 921,
+  temp: 25,
+  correction: 0.83,
+  area: 45576,
+  diffusivity: 0.0000098,
+};
+
+function callWith(overrides: Partial<typeof base> = {}): number {
+  const p = { ...base, ...overrides };
+  return kL(p.rating, p.power, p.temp, p.correction, p.area, p.diffusivity);
+}
+
+function expectRelativelyClose(actual: number, expected: number, relTol = 1e-9): void {
+  const denom = Math.max(Math.abs(expected), Number.MIN_VALUE);
+  expect(Math.abs(actual - expected) / denom).toBeLessThanOrEqual(relTol);
+}
+
+/** Reference recomputation of the AP-42 relation at 0 °C, where the saturation
+ *  polynomial reduces to 14.652 mg/L. Used only for an independent check. */
+function referenceAt0C(
+  rating: number,
+  power: number,
+  correction: number,
+  area: number,
+  diffusivity: number,
+): number {
+  const oxygenKgPerS = (rating * power * correction * KG_PER_LB) / SECONDS_PER_HOUR;
+  const fluxKgPerM2S = oxygenKgPerS / (area * M2_PER_FT2);
+  const satKgPerM3 = 14.652e-3;
+  return (fluxKgPerM2S / satKgPerM3) * Math.sqrt(diffusivity / DIFFUSIVITY_O2_CM2_PER_S);
+}
+
+describe('turbulentLiquidMassTransferCoefficient', () => {
+  describe('AP-42 worked example', () => {
+    // NOTE: A hand calculation of this implementation with the documented inputs
+    // gives approximately 5.70e-3 m/s, about 6.5% above the printed 5.35e-3 m/s.
+    // This was checked by hand, not by executing the code. The test below asserts
+    // the printed value, so it is expected to fail until the discrepancy between
+    // the formula and the printed example is resolved.
+    it('matches the printed result of 5.35 x 10^-3 m/s within 0.5%', () => {
+      const result = kL(3, 921, 25, 0.83, 45576, 0.0000098);
+      const printed = 5.35e-3;
+      expect(Math.abs(result - printed) / printed).toBeLessThan(0.005);
+    });
+  });
+
+  describe('sign and basic behavior', () => {
+    it('returns a positive value for typical inputs', () => {
+      expect(callWith()).toBeGreaterThan(0);
+    });
+
+    it('returns a finite number for typical inputs', () => {
+      expect(Number.isFinite(callWith())).toBe(true);
+    });
+  });
+
+  describe('linear dependence on oxygen transfer terms', () => {
+    it('is proportional to the aerator oxygen transfer rating', () => {
+      expectRelativelyClose(callWith({ rating: 6 }), 2 * callWith({ rating: 3 }));
+      expectRelativelyClose(callWith({ rating: 1.5 }), 0.5 * callWith({ rating: 3 }));
+    });
+
+    it('is proportional to the total aerator power', () => {
+      expectRelativelyClose(callWith({ power: 2 * 921 }), 2 * callWith({ power: 921 }));
+      expectRelativelyClose(callWith({ power: 921 / 4 }), callWith({ power: 921 }) / 4);
+    });
+
+    it('is proportional to the oxygen correction factor', () => {
+      expectRelativelyClose(
+        callWith({ correction: 1.66 }),
+        2 * callWith({ correction: 0.83 }),
+      );
+    });
+  });
+
+  describe('inverse dependence on turbulent area', () => {
+    it('is inversely proportional to the turbulent surface area', () => {
+      expectRelativelyClose(callWith({ area: 2 * 45576 }), callWith({ area: 45576 }) / 2);
+      expectRelativelyClose(callWith({ area: 45576 / 3 }), 3 * callWith({ area: 45576 }));
+    });
+  });
+
+  describe('diffusivity dependence', () => {
+    it('scales with the square root of diffusivity', () => {
+      const r1 = callWith({ diffusivity: 0.0000098 });
+      const r4 = callWith({ diffusivity: 4 * 0.0000098 });
+      expectRelativelyClose(r4, 2 * r1);
+    });
+
+    it('is unchanged when diffusivity equals that of oxygen in water', () => {
+      const withO2 = callWith({ diffusivity: DIFFUSIVITY_O2_CM2_PER_S });
+      const expected = callWith({ diffusivity: DIFFUSIVITY_O2_CM2_PER_S });
+      expectRelativelyClose(withO2, expected);
+    });
+
+    it('equals the transfer coefficient for oxygen itself when D = D(O2)', () => {
+      // With D = D(O2), the square-root factor is exactly 1, so the result
+      // equals the oxygen-based coefficient at the same conditions.
+      const atO2 = callWith({ diffusivity: DIFFUSIVITY_O2_CM2_PER_S });
+      const atScaled = callWith({ diffusivity: 2 * DIFFUSIVITY_O2_CM2_PER_S }) / Math.SQRT2;
+      expectRelativelyClose(atO2, atScaled);
+    });
+  });
+
+  describe('temperature dependence through oxygen saturation', () => {
+    it('uses the saturation polynomial at 0 °C (14.652 mg/L)', () => {
+      const result = callWith({ temp: 0, rating: 3, power: 921, correction: 0.83, area: 45576, diffusivity: 0.0000098 });
+      const expected = referenceAt0C(3, 921, 0.83, 45576, 0.0000098);
+      expectRelativelyClose(result, expected, 1e-9);
+    });
+
+    it('increases with temperature over 0 to 40 °C, since saturation decreases', () => {
+      const temps = [0, 5, 10, 15, 20, 25, 30, 35, 40];
+      const values = temps.map((t) => callWith({ temp: t }));
+      for (let i = 1; i < values.length; i++) {
+        expect(values[i]).toBeGreaterThan(values[i - 1]);
+      }
+    });
+
+    it('is inversely proportional to the saturation concentration', () => {
+      // At 0 °C vs 25 °C the ratio should equal the inverse ratio of saturation values.
+      const sat0 = 14.652;
+      const t = 25;
+      const sat25 = 14.652 - 0.41022 * t + 0.007991 * t * t - 0.000077774 * t * t * t;
+      const r0 = callWith({ temp: 0 });
+      const r25 = callWith({ temp: 25 });
+      expectRelativelyClose(r25 / r0, sat0 / sat25, 1e-9);
+    });
+  });
+
+  describe('zero and degenerate inputs', () => {
+    it('returns 0 when the oxygen transfer rating is 0', () => {
+      expect(callWith({ rating: 0 })).toBe(0);
+    });
+
+    it('returns 0 when the aerator power is 0', () => {
+      expect(callWith({ power: 0 })).toBe(0);
+    });
+
+    it('returns 0 when the oxygen correction factor is 0', () => {
+      expect(callWith({ correction: 0 })).toBe(0);
+    });
+
+    it('returns 0 when the diffusivity is 0', () => {
+      expect(callWith({ diffusivity: 0 })).toBe(0);
+    });
+
+    it('returns Infinity when the turbulent area is 0', () => {
+      expect(callWith({ area: 0 })).toBe(Infinity);
+    });
+  });
+
+  describe('sensitivity to unit conventions', () => {
+    it('matches a direct recomputation at 0 °C across several inputs', () => {
+      const cases = [
+        { rating: 1, power: 100, correction: 1, area: 1000, diffusivity: 2.1e-5 },
+        { rating: 2.5, power: 500, correction: 0.9, area: 20000, diffusivity: 1.5e-5 },
+        { rating: 4, power: 1200, correction: 0.75, area: 80000, diffusivity: 1.0e-5 },
+      ];
+      for (const c of cases) {
+        const actual = kL(c.rating, c.power, 0, c.correction, c.area, c.diffusivity);
+        const expected = referenceAt0C(c.rating, c.power, c.correction, c.area, c.diffusivity);
+        expectRelativelyClose(actual, expected, 1e-9);
+      }
+    });
+  });
+});
+```

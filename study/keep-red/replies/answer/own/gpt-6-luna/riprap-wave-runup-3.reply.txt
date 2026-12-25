@@ -1,0 +1,74 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+describe('riprapWaveRunupM', () => {
+  it('matches the worked example from Technical Paper No. 81-5', () => {
+    const result = riprapWaveRunupM(1.52, 4.7, 3);
+
+    // The published example rounds the coefficient to 0.93 and runup to 1.41 m.
+    expect(result).toBeCloseTo(1.41, 2);
+  });
+
+  it('returns the formula result for representative inputs', () => {
+    const waveHeightM = 2;
+    const wavePeriodS = 5;
+    const cotSlope = 4;
+    const deepwaterWavelengthM = (9.81 * wavePeriodS ** 2) / (2 * Math.PI);
+    const expected = 1.286
+      * waveHeightM
+      * (waveHeightM / deepwaterWavelengthM) ** -0.3
+      * cotSlope ** 0.5;
+
+    expect(riprapWaveRunupM(waveHeightM, wavePeriodS, cotSlope)).toBeCloseTo(expected, 12);
+  });
+
+  it('scales with the square root of cotSlope', () => {
+    const waveHeightM = 1.5;
+    const wavePeriodS = 4;
+    const runupAtSlope1 = riprapWaveRunupM(waveHeightM, wavePeriodS, 1);
+    const runupAtSlope9 = riprapWaveRunupM(waveHeightM, wavePeriodS, 9);
+
+    expect(runupAtSlope9).toBeCloseTo(runupAtSlope1 * 3, 12);
+  });
+
+  it('scales with wave height to the power of 0.7 when period and slope are fixed', () => {
+    const wavePeriodS = 4.5;
+    const cotSlope = 3;
+    const height1 = 1.2;
+    const height2 = 2.4;
+
+    const runup1 = riprapWaveRunupM(height1, wavePeriodS, cotSlope);
+    const runup2 = riprapWaveRunupM(height2, wavePeriodS, cotSlope);
+
+    expect(runup2 / runup1).toBeCloseTo((height2 / height1) ** 0.7, 12);
+  });
+
+  it('scales with wave period to the power of 0.6 when height and slope are fixed', () => {
+    const waveHeightM = 1.8;
+    const cotSlope = 2.5;
+    const period1 = 3;
+    const period2 = 6;
+
+    const runup1 = riprapWaveRunupM(waveHeightM, period1, cotSlope);
+    const runup2 = riprapWaveRunupM(waveHeightM, period2, cotSlope);
+
+    expect(runup2 / runup1).toBeCloseTo((period2 / period1) ** 0.6, 12);
+  });
+
+  it('returns zero when wave height is zero', () => {
+    expect(riprapWaveRunupM(0, 4, 3)).toBe(0);
+  });
+
+  it('returns zero when cotSlope is zero', () => {
+    expect(riprapWaveRunupM(1.5, 4, 0)).toBe(0);
+  });
+
+  it('returns a finite positive value for ordinary positive inputs', () => {
+    const result = riprapWaveRunupM(1.5, 4, 3);
+
+    expect(result).toBeGreaterThan(0);
+    expect(Number.isFinite(result)).toBe(true);
+  });
+});
+```

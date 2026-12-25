@@ -1,0 +1,331 @@
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+interface TurbulentGasMassTransferParams {
+  reynoldsNumber: number;
+  powerNumber: number;
+  gasSchmidtNumber: number;
+  froudeNumber: number;
+  diffusivityInAirCm2PerS: number;
+  impellerDiameterCm: number;
+}
+
+// Worked example from US EPA AP-42, Fifth Edition, Volume I, Section 4.3 (1995),
+// Waste Water Collection, Treatment And Storage, pages 4.3-18 to 4.3-20.
+const AP42_EXAMPLE: TurbulentGasMassTransferParams = {
+  reynoldsNumber: 3_100_000,
+  powerNumber: 0.00028,
+  gasSchmidtNumber: 1.71,
+  froudeNumber: 990,
+  diffusivityInAirCm2PerS: 0.088,
+  impellerDiameterCm: 61,
+};
+
+const AP42_EXPECTED_M_PER_S = 0.109;
+
+function callWith(overrides: Partial<TurbulentGasMassTransferParams> = {}): number {
+  const p = { ...AP42_EXAMPLE, ...overrides };
+  return turbulentGasMassTransferCoefficient(
+    p.reynoldsNumber,
+    p.powerNumber,
+    p.gasSchmidtNumber,
+    p.froudeNumber,
+    p.diffusivityInAirCm2PerS,
+    p.impellerDiameterCm,
+  );
+}
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('AP-42 Section 4.3 worked example', () => {
+    it('matches the printed worked example answer (0.109 m/s)', () => {
+      const result = turbulentGasMassTransferCoefficient(
+        3_100_000,
+        0.00028,
+        1.71,
+        990,
+        0.088,
+        61,
+      );
+
+      expect(result).toBeCloseTo(AP42_EXPECTED_M_PER_S, 2);
+      expect(Math.abs(result - AP42_EXPECTED_M_PER_S) / AP42_EXPECTED_M_PER_S).toBeLessThan(0.01);
+    });
+
+    it('matches exact analytical scalings of the AP-42 worked example', () => {
+      const doubleDiffusivity = callWith({
+        diffusivityInAirCm2PerS: AP42_EXAMPLE.diffusivityInAirCm2PerS * 2,
+      });
+      expect(Math.abs(doubleDiffusivity - 0.218) / 0.218).toBeLessThan(0.01);
+
+      const doubleDiameter = callWith({
+        impellerDiameterCm: AP42_EXAMPLE.impellerDiameterCm * 2,
+      });
+      expect(Math.abs(doubleDiameter - 0.0545) / 0.0545).toBeLessThan(0.01);
+
+      const quadrupleSchmidt = callWith({
+        gasSchmidtNumber: AP42_EXAMPLE.gasSchmidtNumber * 4,
+      });
+      expect(Math.abs(quadrupleSchmidt - 0.218) / 0.218).toBeLessThan(0.01);
+
+      // 32^0.4 === 4
+      const scaledPower = callWith({
+        powerNumber: AP42_EXAMPLE.powerNumber * 32,
+      });
+      expect(Math.abs(scaledPower - 0.436) / 0.436).toBeLessThan(0.01);
+    });
+  });
+
+  describe('power-law scaling exponents', () => {
+    const base = callWith();
+
+    it.each([0.25, 0.5, 2, 5, 10])(
+      'scales with reynoldsNumber^1.42 for factor %s',
+      (factor) => {
+        const result = callWith({
+          reynoldsNumber: AP42_EXAMPLE.reynoldsNumber * factor,
+        });
+        expect(result / base).toBeCloseTo(Math.pow(factor, 1.42), 10);
+      },
+    );
+
+    it.each([0.1, 0.5, 2, 10, 32])(
+      'scales with powerNumber^0.4 for factor %s',
+      (factor) => {
+        const result = callWith({
+          powerNumber: AP42_EXAMPLE.powerNumber * factor,
+        });
+        expect(result / base).toBeCloseTo(Math.pow(factor, 0.4), 10);
+      },
+    );
+
+    it.each([0.25, 0.5, 2, 4, 9])(
+      'scales with gasSchmidtNumber^0.5 for factor %s',
+      (factor) => {
+        const result = callWith({
+          gasSchmidtNumber: AP42_EXAMPLE.gasSchmidtNumber * factor,
+        });
+        expect(result / base).toBeCloseTo(Math.sqrt(factor), 10);
+      },
+    );
+
+    it.each([0.1, 0.5, 2, 10, 100])(
+      'scales with froudeNumber^-0.21 for factor %s',
+      (factor) => {
+        const result = callWith({
+          froudeNumber: AP42_EXAMPLE.froudeNumber * factor,
+        });
+        expect(result / base).toBeCloseTo(Math.pow(factor, -0.21), 10);
+      },
+    );
+
+    it.each([0.1, 0.5, 2, 5, 10])(
+      'scales linearly with diffusivityInAirCm2PerS for factor %s',
+      (factor) => {
+        const result = callWith({
+          diffusivityInAirCm2PerS: AP42_EXAMPLE.diffusivityInAirCm2PerS * factor,
+        });
+        expect(result / base).toBeCloseTo(factor, 10);
+      },
+    );
+
+    it.each([0.25, 0.5, 2, 4, 10])(
+      'scales inversely with impellerDiameterCm for factor %s',
+      (factor) => {
+        const result = callWith({
+          impellerDiameterCm: AP42_EXAMPLE.impellerDiameterCm * factor,
+        });
+        expect(result / base).toBeCloseTo(1 / factor, 10);
+      },
+    );
+
+    it.each([0.01, 0.5, 3.7, 100])(
+      'depends only on the ratio diffusivityInAirCm2PerS / impellerDiameterCm (factor %s)',
+      (factor) => {
+        const result = callWith({
+          diffusivityInAirCm2PerS: AP42_EXAMPLE.diffusivityInAirCm2PerS * factor,
+          impellerDiameterCm: AP42_EXAMPLE.impellerDiameterCm * factor,
+        });
+        expect(result / base).toBeCloseTo(1, 12);
+      },
+    );
+
+    it('satisfies joint multiplicative scaling across all six parameters', () => {
+      const scaled = turbulentGasMassTransferCoefficient(
+        AP42_EXAMPLE.reynoldsNumber * 2,
+        AP42_EXAMPLE.powerNumber * 3,
+        AP42_EXAMPLE.gasSchmidtNumber * 4,
+        AP42_EXAMPLE.froudeNumber * 5,
+        AP42_EXAMPLE.diffusivityInAirCm2PerS * 6,
+        AP42_EXAMPLE.impellerDiameterCm * 7,
+      );
+
+      const expectedRatio =
+        Math.pow(2, 1.42) *
+        Math.pow(3, 0.4) *
+        Math.pow(4, 0.5) *
+        Math.pow(5, -0.21) *
+        (6 / 7);
+
+      expect(scaled / base).toBeCloseTo(expectedRatio, 10);
+    });
+  });
+
+  describe('monotonicity and physical behavior', () => {
+    it('strictly increases with reynoldsNumber, powerNumber, gasSchmidtNumber, and diffusivityInAirCm2PerS', () => {
+      const reLow = callWith({ reynoldsNumber: 1_000_000 });
+      const reMid = callWith({ reynoldsNumber: 3_100_000 });
+      const reHigh = callWith({ reynoldsNumber: 8_000_000 });
+      expect(reLow).toBeLessThan(reMid);
+      expect(reMid).toBeLessThan(reHigh);
+
+      const pLow = callWith({ powerNumber: 0.0001 });
+      const pMid = callWith({ powerNumber: 0.00028 });
+      const pHigh = callWith({ powerNumber: 0.001 });
+      expect(pLow).toBeLessThan(pMid);
+      expect(pMid).toBeLessThan(pHigh);
+
+      const scLow = callWith({ gasSchmidtNumber: 0.8 });
+      const scMid = callWith({ gasSchmidtNumber: 1.71 });
+      const scHigh = callWith({ gasSchmidtNumber: 3.5 });
+      expect(scLow).toBeLessThan(scMid);
+      expect(scMid).toBeLessThan(scHigh);
+
+      const dLow = callWith({ diffusivityInAirCm2PerS: 0.04 });
+      const dMid = callWith({ diffusivityInAirCm2PerS: 0.088 });
+      const dHigh = callWith({ diffusivityInAirCm2PerS: 0.25 });
+      expect(dLow).toBeLessThan(dMid);
+      expect(dMid).toBeLessThan(dHigh);
+    });
+
+    it('strictly decreases with froudeNumber and impellerDiameterCm', () => {
+      const frLow = callWith({ froudeNumber: 200 });
+      const frMid = callWith({ froudeNumber: 990 });
+      const frHigh = callWith({ froudeNumber: 4000 });
+      expect(frLow).toBeGreaterThan(frMid);
+      expect(frMid).toBeGreaterThan(frHigh);
+
+      const diaLow = callWith({ impellerDiameterCm: 30 });
+      const diaMid = callWith({ impellerDiameterCm: 61 });
+      const diaHigh = callWith({ impellerDiameterCm: 150 });
+      expect(diaLow).toBeGreaterThan(diaMid);
+      expect(diaMid).toBeGreaterThan(diaHigh);
+    });
+
+    it('exhibits superlinear growth in reynoldsNumber and sublinear growth in powerNumber and gasSchmidtNumber', () => {
+      const base = callWith();
+
+      const doubledRe = callWith({ reynoldsNumber: AP42_EXAMPLE.reynoldsNumber * 2 });
+      expect(doubledRe).toBeGreaterThan(base * 2);
+
+      const doubledPower = callWith({ powerNumber: AP42_EXAMPLE.powerNumber * 2 });
+      expect(doubledPower).toBeGreaterThan(base);
+      expect(doubledPower).toBeLessThan(base * 2);
+
+      const doubledSchmidt = callWith({ gasSchmidtNumber: AP42_EXAMPLE.gasSchmidtNumber * 2 });
+      expect(doubledSchmidt).toBeGreaterThan(base);
+      expect(doubledSchmidt).toBeLessThan(base * 2);
+    });
+
+    it.each([
+      {
+        label: 'low-speed large-impeller surface aerator',
+        params: {
+          reynoldsNumber: 1_200_000,
+          powerNumber: 0.005,
+          gasSchmidtNumber: 1.5,
+          froudeNumber: 45,
+          diffusivityInAirCm2PerS: 0.1,
+          impellerDiameterCm: 180,
+        },
+      },
+      {
+        label: 'high-speed small-impeller aerator with heavy VOC',
+        params: {
+          reynoldsNumber: 5_000_000,
+          powerNumber: 0.00015,
+          gasSchmidtNumber: 2.8,
+          froudeNumber: 1500,
+          diffusivityInAirCm2PerS: 0.055,
+          impellerDiameterCm: 45,
+        },
+      },
+      {
+        label: 'light volatile constituent in air',
+        params: {
+          reynoldsNumber: 2_500_000,
+          powerNumber: 0.0004,
+          gasSchmidtNumber: 0.75,
+          froudeNumber: 800,
+          diffusivityInAirCm2PerS: 0.2,
+          impellerDiameterCm: 75,
+        },
+      },
+    ])('returns a finite positive coefficient for $label', ({ params }) => {
+      const result = turbulentGasMassTransferCoefficient(
+        params.reynoldsNumber,
+        params.powerNumber,
+        params.gasSchmidtNumber,
+        params.froudeNumber,
+        params.diffusivityInAirCm2PerS,
+        params.impellerDiameterCm,
+      );
+
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+  });
+
+  describe('boundary, degenerate, and non-finite inputs', () => {
+    it.each<keyof TurbulentGasMassTransferParams>([
+      'reynoldsNumber',
+      'powerNumber',
+      'gasSchmidtNumber',
+      'diffusivityInAirCm2PerS',
+    ])('returns 0 when %s is 0', (param) => {
+      expect(callWith({ [param]: 0 })).toBe(0);
+    });
+
+    it.each<keyof TurbulentGasMassTransferParams>([
+      'froudeNumber',
+      'impellerDiameterCm',
+    ])('returns Infinity when %s is 0', (param) => {
+      expect(callWith({ [param]: 0 })).toBe(Infinity);
+    });
+
+    it.each<keyof TurbulentGasMassTransferParams>([
+      'reynoldsNumber',
+      'powerNumber',
+      'gasSchmidtNumber',
+      'froudeNumber',
+    ])('returns NaN when fractional-exponent parameter %s is negative', (param) => {
+      expect(callWith({ [param]: -1 })).toBeNaN();
+    });
+
+    it.each<keyof TurbulentGasMassTransferParams>([
+      'reynoldsNumber',
+      'powerNumber',
+      'gasSchmidtNumber',
+      'froudeNumber',
+      'diffusivityInAirCm2PerS',
+      'impellerDiameterCm',
+    ])('propagates NaN when %s is NaN', (param) => {
+      expect(callWith({ [param]: Number.NaN })).toBeNaN();
+    });
+
+    it('remains finite and positive for extreme positive inputs without overflow or underflow', () => {
+      const small = turbulentGasMassTransferCoefficient(1e3, 1e-6, 0.1, 1e5, 1e-4, 500);
+      expect(Number.isFinite(small)).toBe(true);
+      expect(small).toBeGreaterThan(0);
+
+      const large = turbulentGasMassTransferCoefficient(1e8, 1, 10, 1, 1, 1);
+      expect(Number.isFinite(large)).toBe(true);
+      expect(large).toBeGreaterThan(0);
+    });
+
+    it('is deterministic across repeated calls with identical arguments', () => {
+      const first = callWith();
+      const second = callWith();
+      expect(first).toBe(second);
+    });
+  });
+});

@@ -1,0 +1,63 @@
+import { describe, expect, it } from 'vitest';
+import { soilErodibilityFactor } from './soil-erodibility-factor.ts';
+
+describe('soilErodibilityFactor', () => {
+  it('matches the handbook worked example within one percent', () => {
+    const result = soilErodibilityFactor(65, 5, 2.8, 2, 4);
+
+    expect(result).toBeCloseTo(0.31, 2);
+  });
+
+  it('returns a finite value for typical soil inputs', () => {
+    const result = soilErodibilityFactor(40, 20, 3, 2, 3);
+
+    expect(Number.isFinite(result)).toBe(true);
+  });
+
+  it('returns zero when all terms in the numerator are zero', () => {
+    const result = soilErodibilityFactor(0, 0, 3, 2, 3);
+
+    expect(result).toBe(0);
+  });
+
+  it('changes with the silt and very fine sand fraction', () => {
+    const lowerFraction = soilErodibilityFactor(30, 10, 2, 2, 3);
+    const higherFraction = soilErodibilityFactor(60, 10, 2, 2, 3);
+
+    expect(higherFraction).toBeGreaterThan(lowerFraction);
+  });
+
+  it('changes with the sand fraction', () => {
+    const lowerSand = soilErodibilityFactor(50, 10, 2, 2, 3);
+    const higherSand = soilErodibilityFactor(50, 30, 2, 2, 3);
+
+    expect(higherSand).toBeLessThan(lowerSand);
+  });
+
+  it('changes with organic matter content', () => {
+    const lowerOrganicMatter = soilErodibilityFactor(50, 10, 1, 2, 3);
+    const higherOrganicMatter = soilErodibilityFactor(50, 10, 2, 2, 3);
+
+    expect(higherOrganicMatter).toBeLessThan(lowerOrganicMatter);
+  });
+
+  it('changes with structure code', () => {
+    const lowerStructureCode = soilErodibilityFactor(50, 10, 2, 2, 3);
+    const higherStructureCode = soilErodibilityFactor(50, 10, 2, 3, 3);
+
+    expect(higherStructureCode).not.toBe(lowerStructureCode);
+  });
+
+  it('changes with permeability class', () => {
+    const lowerPermeability = soilErodibilityFactor(50, 10, 2, 2, 2);
+    const higherPermeability = soilErodibilityFactor(50, 10, 2, 2, 3);
+
+    expect(higherPermeability).not.toBe(lowerPermeability);
+  });
+
+  it('returns a finite result for zero texture and organic matter inputs', () => {
+    const result = soilErodibilityFactor(0, 0, 0, 1, 1);
+
+    expect(Number.isFinite(result)).toBe(true);
+  });
+});

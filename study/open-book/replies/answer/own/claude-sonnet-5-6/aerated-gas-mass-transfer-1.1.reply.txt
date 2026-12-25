@@ -1,0 +1,96 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer';
+
+type Args = Parameters<typeof turbulentGasMassTransferCoefficient>;
+
+// Inputs of the worked example in AP-42 Section 4.3, pages 4.3-18 to 4.3-20
+const example: Args = [3_100_000, 0.00028, 1.71, 990, 0.088, 61];
+
+const withArg = (index: number, value: number): Args => {
+  const args: Args = [...example];
+  args[index] = value;
+  return args;
+};
+
+const kG = (args: Args) => turbulentGasMassTransferCoefficient(...args);
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('published worked example', () => {
+    // EXPECTED TO FAIL against the current implementation, which returns about
+    // 0.003745 m/s, roughly 29 times less than the printed 0.109 m/s.
+    // The likely cause is a missing molecular weight of air (MWa = 29):
+    // as I recall AP-42, its equation is
+    //   kG = 1.35e-7 Re^1.42 P^0.4 ScG^0.5 Fr^-0.21 Da MWa / d
+    // and 0.003745 * 29 = 0.1086. Check this against the equation in the document.
+    // Do not change the expected value to match the code.
+    it('reproduces the printed answer of 0.109 m/s', () => {
+      expect(kG(example)).toBeCloseTo(0.109, 3);
+    });
+  });
+
+  // These tests compare ratios, so they do not depend on the leading constant.
+  describe('dependence on each argument', () => {
+    it.each([
+      { name: 'Reynolds number', index: 0, exponent: 1.42 },
+      { name: 'power number', index: 1, exponent: 0.4 },
+      { name: 'gas Schmidt number', index: 2, exponent: 0.5 },
+      { name: 'Froude number', index: 3, exponent: -0.21 },
+      { name: 'diffusivity in air', index: 4, exponent: 1 },
+      { name: 'impeller diameter', index: 5, exponent: -1 },
+    ])('scales with $name to the power $exponent', ({ index, exponent }) => {
+      for (const factor of [0.1, 0.5, 2, 10]) {
+        const scaled = kG(withArg(index, example[index] * factor));
+
+        expect(scaled / kG(example)).toBeCloseTo(factor ** exponent, 10);
+      }
+    });
+
+    it('depends on diffusivity and diameter only through their ratio', () => {
+      const args: Args = [...example];
+      args[4] *= 3;
+      args[5] *= 3;
+
+      expect(kG(args) / kG(example)).toBeCloseTo(1, 12);
+    });
+  });
+
+  describe('boundary values', () => {
+    it('returns a finite positive value for typical inputs', () => {
+      expect(Number.isFinite(kG(example))).toBe(true);
+      expect(kG(example)).toBeGreaterThan(0);
+    });
+
+    it.each([
+      { name: 'Reynolds number', index: 0 },
+      { name: 'power number', index: 1 },
+      { name: 'gas Schmidt number', index: 2 },
+      { name: 'diffusivity in air', index: 4 },
+    ])('returns zero when $name is zero', ({ index }) => {
+      expect(kG(withArg(index, 0))).toBe(0);
+    });
+
+    it.each([
+      { name: 'Froude number', index: 3 },
+      { name: 'impeller diameter', index: 5 },
+    ])('returns Infinity when $name is zero', ({ index }) => {
+      expect(kG(withArg(index, 0))).toBe(Infinity);
+    });
+  });
+
+  describe('invalid inputs', () => {
+    it.each([
+      { name: 'Reynolds number', index: 0 },
+      { name: 'power number', index: 1 },
+      { name: 'gas Schmidt number', index: 2 },
+      { name: 'Froude number', index: 3 },
+    ])('returns NaN when $name is negative', ({ index }) => {
+      expect(kG(withArg(index, -1))).toBeNaN();
+    });
+
+    it.each([0, 1, 2, 3, 4, 5])('propagates NaN from argument %i', (index) => {
+      expect(kG(withArg(index, NaN))).toBeNaN();
+    });
+  });
+});
+```

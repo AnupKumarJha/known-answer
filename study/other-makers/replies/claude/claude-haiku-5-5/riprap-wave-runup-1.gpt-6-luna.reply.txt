@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+describe('riprapWaveRunupM', () => {
+  it('computes runup from wave height, period, and slope cotangent', () => {
+    const waveHeightM = 2;
+    const wavePeriodS = 4;
+    const cotSlope = 3;
+    const deepWaterWavelengthM = (9.81 * wavePeriodS ** 2) / (2 * Math.PI);
+    const expected = 1.12 * cotSlope * Math.sqrt(waveHeightM * deepWaterWavelengthM);
+
+    expect(riprapWaveRunupM(waveHeightM, wavePeriodS, cotSlope)).toBeCloseTo(expected);
+  });
+
+  it('returns zero when wave height is zero', () => {
+    expect(riprapWaveRunupM(0, 4, 3)).toBe(0);
+  });
+
+  it('returns zero when wave period is zero', () => {
+    expect(riprapWaveRunupM(2, 0, 3)).toBe(0);
+  });
+
+  it('returns zero when cotSlope is zero', () => {
+    expect(riprapWaveRunupM(2, 4, 0)).toBe(0);
+  });
+
+  it('scales linearly with cotSlope', () => {
+    const base = riprapWaveRunupM(2, 4, 1);
+    expect(riprapWaveRunupM(2, 4, 3)).toBeCloseTo(base * 3);
+  });
+
+  it('scales with the square root of wave height', () => {
+    const base = riprapWaveRunupM(2, 4, 3);
+    expect(riprapWaveRunupM(8, 4, 3)).toBeCloseTo(base * 2);
+  });
+
+  it('scales linearly with wave period', () => {
+    const base = riprapWaveRunupM(2, 4, 3);
+    expect(riprapWaveRunupM(2, 8, 3)).toBeCloseTo(base * 2);
+  });
+
+  it('returns a negative value for a negative cotSlope', () => {
+    expect(riprapWaveRunupM(2, 4, -3)).toBeLessThan(0);
+  });
+
+  it('propagates NaN inputs to NaN', () => {
+    expect(riprapWaveRunupM(Number.NaN, 4, 3)).toBeNaN();
+    expect(riprapWaveRunupM(2, Number.NaN, 3)).toBeNaN();
+    expect(riprapWaveRunupM(2, 4, Number.NaN)).toBeNaN();
+  });
+
+  it('returns Infinity when the result overflows', () => {
+    expect(riprapWaveRunupM(Number.MAX_VALUE, Number.MAX_VALUE, 1)).toBe(Infinity);
+  });
+});

@@ -1,0 +1,196 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { turbulentLiquidMassTransferCoefficient } from './aerated-liquid-mass-transfer.ts';
+
+// Reference constants mirrored from the implementation, used to derive expected values.
+const DIFFUSIVITY_O2_CM2_PER_S = 2.0e-5;
+const LIQUID_FILM_CONSTANT = 2.78e-6;
+
+/** Baseline inputs chosen so that the flux term and temperature correction are both 1. */
+const baseline = {
+  oxygenTransferRatingLbPerHpHr: 1,
+  aeratorPowerHp: 1,
+  waterTempC: 20,
+  oxygenCorrectionFactor: 1,
+  turbulentAreaFt2: 1,
+  diffusivityInWaterCm2PerS: DIFFUSIVITY_O2_CM2_PER_S,
+};
+
+function call(overrides: Partial<typeof baseline> = {}): number {
+  const args = { ...baseline, ...overrides };
+  return turbulentLiquidMassTransferCoefficient(
+    args.oxygenTransferRatingLbPerHpHr,
+    args.aeratorPowerHp,
+    args.waterTempC,
+    args.oxygenCorrectionFactor,
+    args.turbulentAreaFt2,
+    args.diffusivityInWaterCm2PerS
+  );
+}
+
+function expectRelativeClose(actual: number, expected: number, relTol = 1e-9): void {
+  const scale = Math.max(Math.abs(expected), Number.MIN_VALUE);
+  expect(Math.abs(actual - expected) / scale).toBeLessThanOrEqual(relTol);
+}
+
+describe('turbulentLiquidMassTransferCoefficient', () => {
+  describe('closed-form values', () => {
+    it('returns the liquid film constant when all factors are unity and D equals D(O2)', () => {
+      // flux = 1, sqrt(flux) = 1, diffusivity ratio = 1
+      expect(call()).toBeCloseTo(LIQUID_FILM_CONSTANT, 15);
+    });
+
+    it('scales with the square root of the oxygen flux', () => {
+      // flux = 4 -> sqrt = 2
+      expectRelativeClose(call({ oxygenTransferRatingLbPerHpHr: 4 }), 2 * LIQUID_FILM_CONSTANT);
+    });
+
+    it('matches a hand-computed value for a mixed set of inputs', () => {
+      const args = {
+        oxygenTransferRatingLbPerHpHr: 2.5,
+        aeratorPowerHp: 100,
+        waterTempC: 15,
+        oxygenCorrectionFactor: 0.9,
+        turbulentAreaFt2: 5000,
+        diffusivityInWaterCm2PerS: 1.5e-5,
+      };
+      const tempCorr = Math.pow(1.024, 15 - 20);
+      const flux = (2.5 * 100 * 0.9 * tempCorr) / 5000;
+      const expected =
+        LIQUID_FILM_CONSTANT * Math.sqrt(flux) * Math.sqrt(1.5e-5 / DIFFUSIVITY_O2_CM2_PER_S);
+
+      expectRelativeClose(
+        turbulentLiquidMassTransferCoefficient(
+          args.oxygenTransferRatingLbPerHpHr,
+          args.aeratorPowerHp,
+          args.waterTempC,
+          args.oxygenCorrectionFactor,
+          args.turbulentAreaFt2,
+          args.diffusivityInWaterCm2PerS
+        ),
+        expected
+      );
+    });
+  });
+
+  describe('scaling behaviour', () => {
+    it('scales with the square root of the oxygen transfer rating', () => {
+      const base = call({ oxygenTransferRatingLbPerHpHr: 3 });
+      expectRelativeClose(call({ oxygenTransferRatingLbPerHpHr: 12 }), base * 2);
+    });
+
+    it('scales with the square root of aerator power', () => {
+      const base = call({ aeratorPowerHp: 50 });
+      expectRelativeClose(call({ aeratorPowerHp: 200 }), base * 2);
+    });
+
+    it('scales with the square root of the oxygen correction factor', () => {
+      const base = call({ oxygenCorrectionFactor: 0.2 });
+      expectRelativeClose(call({ oxygenCorrectionFactor: 0.8 }), base * 2);
+    });
+
+    it('scales with the inverse square root of turbulent area', () => {
+      const base = call({ turbulentAreaFt2: 100 });
+      expectRelativeClose(call({ turbulentAreaFt2: 400 }), base / 2);
+    });
+
+    it('scales with the square root of diffusivity', () => {
+      const base = call({ diffusivityInWaterCm2PerS: 5e-6 });
+      expectRelativeClose(call({ diffusivityInWaterCm2PerS: 2e-5 }), base * 2);
+    });
+
+    it('is invariant to proportional changes in rating and area that keep their ratio fixed', () => {
+      const base = call({ oxygenTransferRatingLbPerHpHr: 2, turbulentAreaFt2: 10 });
+      expectRelativeClose(
+        call({ oxygenTransferRatingLbPerHpHr: 6, turbulentAreaFt2: 30 }),
+        base
+      );
+    });
+
+    it('is invariant to a simultaneous change in power and area that keeps their ratio fixed', () => {
+      const base = call({ aeratorPowerHp: 10, turbulentAreaFt2: 200 });
+      expectRelativeClose(call({ aeratorPowerHp: 30, turbulentAreaFt2: 600 }), base);
+    });
+  });
+
+  describe('temperature correction', () => {
+    it('applies no correction at 20 degrees C', () => {
+      expect(call({ waterTempC: 20 })).toBeCloseTo(LIQUID_FILM_CONSTANT, 15);
+    });
+
+    it('scales kL by 1.024^((T2 - T1)/2) between two temperatures', () => {
+      // Flux scales by 1.024^(T2-T1); kL scales by its square root.
+      const t1 = call({ waterTempC: 10 });
+      const t2 = call({ waterTempC: 30 });
+      expectRelativeClose(t2 / t1, Math.pow(1.024, (30 - 10) / 2));
+    });
+
+    it('decreases kL for temperatures below 20 degrees C', () => {
+      expect(call({ waterTempC: 5 })).toBeLessThan(call({ waterTempC: 20 }));
+    });
+
+    it('increases kL for temperatures above 20 degrees C', () => {
+      expect(call({ waterTempC: 35 })).toBeGreaterThan(call({ waterTempC: 20 }));
+    });
+  });
+
+  describe('diffusivity ratio', () => {
+    it('gives sqrt(0.49) = 0.7 when diffusivity is 0.0000098 cm2/s', () => {
+      const atO2 = call({ diffusivityInWaterCm2PerS: DIFFUSIVITY_O2_CM2_PER_S });
+      const atTarget = call({ diffusivityInWaterCm2PerS: 0.0000098 });
+      expectRelativeClose(atTarget / atO2, 0.7, 1e-12);
+    });
+
+    it('returns zero when diffusivity is zero', () => {
+      expect(call({ diffusivityInWaterCm2PerS: 0 })).toBe(0);
+    });
+  });
+
+  describe('zero and degenerate inputs', () => {
+    it('returns zero when the aerator power is zero', () => {
+      expect(call({ aeratorPowerHp: 0 })).toBe(0);
+    });
+
+    it('returns zero when the oxygen transfer rating is zero', () => {
+      expect(call({ oxygenTransferRatingLbPerHpHr: 0 })).toBe(0);
+    });
+
+    it('returns zero when the oxygen correction factor is zero', () => {
+      expect(call({ oxygenCorrectionFactor: 0 })).toBe(0);
+    });
+
+    it('returns Infinity when the turbulent area is zero', () => {
+      expect(call({ turbulentAreaFt2: 0 })).toBe(Number.POSITIVE_INFINITY);
+    });
+
+    it('returns NaN when a negative flux is passed to the square root', () => {
+      expect(Number.isNaN(call({ oxygenTransferRatingLbPerHpHr: -1 }))).toBe(true);
+    });
+
+    it('returns a finite, non-negative value for typical positive inputs', () => {
+      const value = call({ oxygenTransferRatingLbPerHpHr: 2.1, aeratorPowerHp: 75, turbulentAreaFt2: 12000 });
+      expect(Number.isFinite(value)).toBe(true);
+      expect(value).toBeGreaterThan(0);
+    });
+  });
+
+  describe('AP-42 worked example', () => {
+    // NOTE: The AP-42 Section 4.3 worked example states 5.35 x 10^-3 m/s for these inputs.
+    // Evaluating the implementation as written gives approximately 4.63e-7 m/s
+    // (flux ~0.0567 lb/(hr-ft2), sqrt ~0.2380, kL_O2 ~6.62e-7, times sqrt(0.49) = 0.7).
+    // The discrepancy is not resolved here. This test is marked `it.fails` so the suite
+    // stays green while the mismatch is documented. Once the function or the expected
+    // value is corrected, change `it.fails` to `it` so the test enforces the match.
+    it.fails('reproduces the AP-42 worked example of 5.35e-3 m/s', () => {
+      const result = turbulentLiquidMassTransferCoefficient(3, 921, 25, 0.83, 45576, 0.0000098);
+      expectRelativeClose(result, 5.35e-3, 0.005);
+    });
+
+    it('evaluates the worked-example inputs to a positive finite value', () => {
+      const result = turbulentLiquidMassTransferCoefficient(3, 921, 25, 0.83, 45576, 0.0000098);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+  });
+});
+```

@@ -1,0 +1,106 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { averageSnowCoverDensityGcm3 } from './seasonal-snow-density.ts';
+
+describe('averageSnowCoverDensityGcm3', () => {
+  describe('printed worked example (Special Report 95-23, p. 2 / PDF p. 6)', () => {
+    it('matches the printed Anchorage, Nov value 0.222 g/cm^3 to within 1% for T = -5.6 C, wind = 2.78 m/s', () => {
+      const printed = 0.222;
+      const result = averageSnowCoverDensityGcm3(-5.6, 2.78);
+      expect(Math.abs(result - printed) / printed).toBeLessThanOrEqual(0.01);
+    });
+  });
+
+  describe('known values from the coefficients (0.15 + 0.0025 * T + 0.0012 * v)', () => {
+    it('returns the intercept 0.15 at 0 C and 0 m/s', () => {
+      expect(averageSnowCoverDensityGcm3(0, 0)).toBeCloseTo(0.15, 10);
+    });
+
+    it('returns 0.1512 at 0 C and 1 m/s', () => {
+      expect(averageSnowCoverDensityGcm3(0, 1)).toBeCloseTo(0.1512, 10);
+    });
+
+    it('returns 0.1525 at 1 C and 0 m/s', () => {
+      expect(averageSnowCoverDensityGcm3(1, 0)).toBeCloseTo(0.1525, 10);
+    });
+
+    it('returns 0.1 at -20 C and 0 m/s', () => {
+      expect(averageSnowCoverDensityGcm3(-20, 0)).toBeCloseTo(0.1, 10);
+    });
+
+    it('returns 0.2 at 20 C and 0 m/s', () => {
+      expect(averageSnowCoverDensityGcm3(20, 0)).toBeCloseTo(0.2, 10);
+    });
+
+    it('returns 0.162 at 0 C and 10 m/s', () => {
+      expect(averageSnowCoverDensityGcm3(0, 10)).toBeCloseTo(0.162, 10);
+    });
+
+    it('returns 0.14 at -4 C and 0 m/s', () => {
+      expect(averageSnowCoverDensityGcm3(-4, 0)).toBeCloseTo(0.14, 10);
+    });
+
+    it('returns 0.1 + 0.0012 * 50 = 0.16 at -20 C and 50 m/s', () => {
+      expect(averageSnowCoverDensityGcm3(-20, 50)).toBeCloseTo(0.16, 10);
+    });
+  });
+
+  describe('sensitivity to each argument', () => {
+    it('increases with air temperature at fixed wind speed', () => {
+      const cold = averageSnowCoverDensityGcm3(-10, 3);
+      const warm = averageSnowCoverDensityGcm3(5, 3);
+      expect(warm).toBeGreaterThan(cold);
+    });
+
+    it('increases with wind speed at fixed air temperature', () => {
+      const calm = averageSnowCoverDensityGcm3(-5, 0);
+      const windy = averageSnowCoverDensityGcm3(-5, 8);
+      expect(windy).toBeGreaterThan(calm);
+    });
+
+    it('changes by 0.0025 per degree Celsius', () => {
+      const a = averageSnowCoverDensityGcm3(-3, 4);
+      const b = averageSnowCoverDensityGcm3(-2, 4);
+      expect(b - a).toBeCloseTo(0.0025, 10);
+    });
+
+    it('changes by 0.0012 per meter per second', () => {
+      const a = averageSnowCoverDensityGcm3(-3, 4);
+      const b = averageSnowCoverDensityGcm3(-3, 5);
+      expect(b - a).toBeCloseTo(0.0012, 10);
+    });
+  });
+
+  describe('edge and special inputs', () => {
+    it('handles very cold temperatures with a plausible, non-negative result', () => {
+      // -50 C, 0 m/s: 0.15 - 0.125 = 0.025
+      expect(averageSnowCoverDensityGcm3(-50, 0)).toBeCloseTo(0.025, 10);
+    });
+
+    it('handles negative wind speed by applying the linear formula literally', () => {
+      // Wind speed is a magnitude in practice; the function does not clamp it.
+      expect(averageSnowCoverDensityGcm3(0, -10)).toBeCloseTo(0.138, 10);
+    });
+
+    it('returns NaN when the temperature is NaN', () => {
+      expect(averageSnowCoverDensityGcm3(Number.NaN, 2)).toBeNaN();
+    });
+
+    it('returns NaN when the wind speed is NaN', () => {
+      expect(averageSnowCoverDensityGcm3(-5, Number.NaN)).toBeNaN();
+    });
+
+    it('returns Infinity when the temperature is +Infinity', () => {
+      expect(averageSnowCoverDensityGcm3(Number.POSITIVE_INFINITY, 0)).toBe(Number.POSITIVE_INFINITY);
+    });
+
+    it('returns -Infinity when the temperature is -Infinity', () => {
+      expect(averageSnowCoverDensityGcm3(Number.NEGATIVE_INFINITY, 0)).toBe(Number.NEGATIVE_INFINITY);
+    });
+
+    it('returns a finite number for typical arguments', () => {
+      expect(Number.isFinite(averageSnowCoverDensityGcm3(-5.6, 2.78))).toBe(true);
+    });
+  });
+});
+```

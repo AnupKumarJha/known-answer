@@ -1,0 +1,87 @@
+import { describe, expect, it } from 'vitest';
+import { soilErodibilityFactor } from './soil-erodibility-factor.ts';
+
+describe('soilErodibilityFactor', () => {
+  it('matches the handbook worked example within one percent', () => {
+    const result = soilErodibilityFactor(65, 5, 2.8, 2, 4);
+
+    expect(result).toBeCloseTo(0.31, 2);
+    expect(Math.abs(result - 0.31) / 0.31).toBeLessThanOrEqual(0.01);
+  });
+
+  it('returns a finite positive value for a typical soil profile', () => {
+    const result = soilErodibilityFactor(40, 30, 3, 3, 3);
+
+    expect(Number.isFinite(result)).toBe(true);
+    expect(result).toBeGreaterThan(0);
+  });
+
+  it('increases by 0.01 when the structure code changes from 2 to 3', () => {
+    const code2 = soilErodibilityFactor(40, 30, 3, 2, 3);
+    const code3 = soilErodibilityFactor(40, 30, 3, 3, 3);
+
+    expect(code3 - code2).toBeCloseTo(0.01, 12);
+  });
+
+  it('uses the same structure factor for codes 2 and 3', () => {
+    const code2 = soilErodibilityFactor(40, 30, 3, 2, 3);
+    const code3 = soilErodibilityFactor(40, 30, 3, 3, 3);
+
+    expect(code3).toBeCloseTo(code2, 12);
+  });
+
+  it('changes by 0.01 per adjacent permeability class', () => {
+    const class3 = soilErodibilityFactor(40, 30, 3, 2, 3);
+    const class4 = soilErodibilityFactor(40, 30, 3, 2, 4);
+
+    expect(class4 - class3).toBeCloseTo(-0.01, 12);
+  });
+
+  it('uses the documented permeability factors across classes 1 through 6', () => {
+    const results = [1, 2, 3, 4, 5, 6].map((permeabilityClass) =>
+      soilErodibilityFactor(40, 30, 3, 2, permeabilityClass),
+    );
+
+    for (let index = 1; index < results.length; index += 1) {
+      expect(results[index - 1] - results[index]).toBeCloseTo(0.01, 12);
+    }
+  });
+
+  it('uses the documented structure factors across codes 1 through 5', () => {
+    const results = [1, 2, 3, 4, 5].map((structureCode) =>
+      soilErodibilityFactor(40, 30, 3, structureCode, 3),
+    );
+
+    expect(results[0] - results[1]).toBeCloseTo(-0.01, 12);
+    expect(results[1]).toBeCloseTo(results[2], 12);
+    expect(results[2] - results[3]).toBeCloseTo(-0.01, 12);
+    expect(results[3]).toBeCloseTo(results[4], 12);
+  });
+
+  it('applies structure and permeability adjustments independently', () => {
+    const baseline = soilErodibilityFactor(40, 30, 3, 2, 3);
+    const adjusted = soilErodibilityFactor(40, 30, 3, 4, 5);
+
+    expect(adjusted - baseline).toBeCloseTo(0.02, 12);
+  });
+
+  it('returns a finite result when organic matter is zero', () => {
+    const result = soilErodibilityFactor(40, 30, 0, 2, 3);
+
+    expect(Number.isFinite(result)).toBe(true);
+  });
+
+  it('returns a finite result for zero silt plus very fine sand', () => {
+    const result = soilErodibilityFactor(0, 30, 3, 2, 3);
+
+    expect(Number.isFinite(result)).toBe(true);
+  });
+
+  it('does not mutate or depend on shared state between calls', () => {
+    const first = soilErodibilityFactor(40, 30, 3, 2, 3);
+    soilErodibilityFactor(65, 5, 2.8, 2, 4);
+    const second = soilErodibilityFactor(40, 30, 3, 2, 3);
+
+    expect(second).toBe(first);
+  });
+});

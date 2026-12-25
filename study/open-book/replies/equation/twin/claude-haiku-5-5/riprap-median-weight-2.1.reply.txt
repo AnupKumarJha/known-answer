@@ -1,0 +1,111 @@
+```ts
+// NOTE: These tests follow equation (5) in TP 81-5, which gives Nsz = 1.45 (cot θ)^(1/6).
+// The implementation in ./riprap-median-weight.ts uses 1.56 instead of 1.45, so the
+// reference-value tests below will fail until that constant is corrected.
+import { describe, it, expect } from 'vitest';
+import { zeroDamageRiprapWeightKg } from './riprap-median-weight.ts';
+
+const PAPER_NSZ_COEFF = 1.45; // TP 81-5, eq. (5)
+const WATER_UNIT_WEIGHT = 1000; // kg/m^3, fresh water
+
+/** Independent reference implementation of TP 81-5 eqs. (4)-(5), solved for W50. */
+function referenceW50(stoneUnitWeight: number, waveHeight: number, cotSlope: number): number {
+  const Nsz = PAPER_NSZ_COEFF * Math.pow(cotSlope, 1 / 6);
+  const specificGravity = stoneUnitWeight / WATER_UNIT_WEIGHT;
+  const characteristicDiameter = waveHeight / (Nsz * (specificGravity - 1));
+  return stoneUnitWeight * Math.pow(characteristicDiameter, 3);
+}
+
+describe('zeroDamageRiprapWeightKg', () => {
+  describe('agreement with TP 81-5 equations (4) and (5)', () => {
+    it('matches a hand-computed reference case (wr=2650, H=1 m, cot θ=2)', () => {
+      // Nsz = 1.45 * 2^(1/6) ≈ 1.62757; s - 1 = 1.65; W50 ≈ 136.83 kg
+      expect(zeroDamageRiprapWeightKg(2650, 1, 2)).toBeCloseTo(136.83, 1);
+    });
+
+    it.each([
+      [2650, 0.5, 1.5],
+      [2650, 1.5, 1.5],
+      [2650, 2.5, 3],
+      [2400, 1.2, 2],
+      [2800, 0.8, 1],
+      [3000, 3.0, 4],
+    ])('matches the reference formula for wr=%d, H=%d, cot θ=%d', (wr, H, cot) => {
+      expect(zeroDamageRiprapWeightKg(wr, H, cot)).toBeCloseTo(referenceW50(wr, H, cot), 9);
+    });
+
+    it('uses 1000 kg/m^3 as the fresh-water density', () => {
+      // With s = wr/1000, the result must equal wr * (H / (Nsz * (wr/1000 - 1)))^3.
+      const wr = 2650;
+      const H = 1.2;
+      const cot = 2.5;
+      const Nsz = PAPER_NSZ_COEFF * Math.pow(cot, 1 / 6);
+      const expected = wr * Math.pow(H / (Nsz * (wr / 1000 - 1)), 3);
+      expect(zeroDamageRiprapWeightKg(wr, H, cot)).toBeCloseTo(expected, 9);
+    });
+  });
+
+  describe('scaling behavior', () => {
+    it('scales with the cube of wave height', () => {
+      const base = zeroDamageRiprapWeightKg(2650, 1, 2);
+      expect(zeroDamageRiprapWeightKg(2650, 2, 2)).toBeCloseTo(8 * base, 9);
+      expect(zeroDamageRiprapWeightKg(2650, 0.5, 2)).toBeCloseTo(base / 8, 9);
+    });
+
+    it('scales as cot θ^(-1/2), so quadrupling cot θ halves W50', () => {
+      const flat = zeroDamageRiprapWeightKg(2650, 1, 1);
+      const quadrupled = zeroDamageRiprapWeightKg(2650, 1, 4);
+      expect(quadrupled).toBeCloseTo(flat / 2, 9);
+    });
+
+    it('requires heavier stone on steeper slopes (smaller cot θ)', () => {
+      const steep = zeroDamageRiprapWeightKg(2650, 1, 1.5);
+      const gentle = zeroDamageRiprapWeightKg(2650, 1, 3);
+      expect(steep).toBeGreaterThan(gentle);
+    });
+
+    it('requires heavier stone for larger waves', () => {
+      const small = zeroDamageRiprapWeightKg(2650, 0.5, 2);
+      const large = zeroDamageRiprapWeightKg(2650, 1.5, 2);
+      expect(large).toBeGreaterThan(small);
+    });
+
+    it('returns a larger W50 for stone with a higher unit weight at the same dimensionless size', () => {
+      // Denser stone gives a larger W50 than lighter stone for the same H and slope.
+      const light = zeroDamageRiprapWeightKg(2300, 1, 2);
+      const dense = zeroDamageRiprapWeightKg(2800, 1, 2);
+      expect(dense).toBeGreaterThan(light);
+    });
+  });
+
+  describe('boundary and edge cases', () => {
+    it('returns zero when the wave height is zero', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 0, 2)).toBe(0);
+    });
+
+    it('returns a finite positive value for typical inputs', () => {
+      const w = zeroDamageRiprapWeightKg(2650, 1.5, 2);
+      expect(Number.isFinite(w)).toBe(true);
+      expect(w).toBeGreaterThan(0);
+    });
+
+    it('returns Infinity when stone density equals water density (specific gravity 1)', () => {
+      // Division by (wr/ww - 1) = 0 makes the characteristic size unbounded.
+      expect(zeroDamageRiprapWeightKg(1000, 1, 2)).toBe(Infinity);
+    });
+
+    it('returns a finite value for stone just above water density', () => {
+      const w = zeroDamageRiprapWeightKg(1001, 1, 2);
+      expect(Number.isFinite(w)).toBe(true);
+      expect(w).toBeGreaterThan(0);
+    });
+
+    it('handles a very gentle slope (cot θ = 10) without numerical failure', () => {
+      const w = zeroDamageRiprapWeightKg(2650, 1, 10);
+      expect(Number.isFinite(w)).toBe(true);
+      expect(w).toBeGreaterThan(0);
+      expect(w).toBeCloseTo(referenceW50(2650, 1, 10), 9);
+    });
+  });
+});
+```

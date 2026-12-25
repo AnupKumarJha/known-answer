@@ -1,0 +1,164 @@
+import { describe, expect, it } from 'vitest';
+import { saturatedVaporPressure } from './saturated-vapor-pressure.ts';
+
+describe('saturatedVaporPressure', () => {
+  describe('reference values', () => {
+    // Expected pressures in millibars, rounded to two decimal places,
+    // from USDA National Engineering Handbook equation 2-11.
+    it.each([
+      // Fahrenheit, Celsius, millibars
+      [-40, -40, 0.18],
+      [-22, -30, 0.50],
+      [-4, -20, 1.25],
+      [14, -10, 2.86],
+      [23, -5, 4.21],
+      [32, 0, 6.11],
+      [41, 5, 8.72],
+      [50, 10, 12.28],
+      [59, 15, 17.05],
+      [68, 20, 23.38],
+      [77, 25, 31.68],
+      [86, 30, 42.43],
+      [95, 35, 56.23],
+      [104, 40, 73.76],
+    ])(
+      'returns approximately %d°F (%d°C) reference pressure of %d millibars',
+      (airTempF, _airTempC, expected) => {
+        expect(saturatedVaporPressure(airTempF)).toBeCloseTo(expected, 2);
+      },
+    );
+
+    it('returns exactly 6.108 millibars at the freezing point of water', () => {
+      expect(saturatedVaporPressure(32)).toBe(6.108);
+    });
+
+    it('preserves numerical precision at 68°F (20°C)', () => {
+      expect(saturatedVaporPressure(68)).toBeCloseTo(23.38281270927446, 10);
+    });
+
+    it('preserves numerical precision at 77°F (25°C)', () => {
+      expect(saturatedVaporPressure(77)).toBeCloseTo(31.67777717506847, 10);
+    });
+  });
+
+  describe('Fahrenheit conversion', () => {
+    it('interprets zero Fahrenheit as a subfreezing temperature', () => {
+      expect(saturatedVaporPressure(0)).toBeCloseTo(1.53, 2);
+    });
+
+    it('handles fractional Fahrenheit temperatures above freezing', () => {
+      // 32.9°F = 0.5°C
+      expect(saturatedVaporPressure(32.9)).toBeCloseTo(
+        6.108 * Math.exp((17.27 * 0.5) / 237.8),
+        10,
+      );
+    });
+
+    it('handles fractional Fahrenheit temperatures below freezing', () => {
+      // 31.1°F = -0.5°C
+      expect(saturatedVaporPressure(31.1)).toBeCloseTo(
+        6.108 * Math.exp((-17.27 * 0.5) / 236.8),
+        10,
+      );
+    });
+
+    it('handles negative fractional Fahrenheit temperatures', () => {
+      // -4.9°F = -20.5°C
+      expect(saturatedVaporPressure(-4.9)).toBeCloseTo(
+        6.108 * Math.exp((-17.27 * 20.5) / 216.8),
+        10,
+      );
+    });
+
+    it('does not round fractional temperatures to whole degrees', () => {
+      const pressure = saturatedVaporPressure(68.5);
+
+      expect(pressure).toBeGreaterThan(saturatedVaporPressure(68));
+      expect(pressure).toBeLessThan(saturatedVaporPressure(69));
+    });
+
+    it('treats positive and negative zero identically', () => {
+      expect(saturatedVaporPressure(-0)).toBe(saturatedVaporPressure(0));
+    });
+  });
+
+  describe('physical properties over realistic air temperatures', () => {
+    it('returns finite, positive pressures from -100°F through 150°F', () => {
+      for (let airTempF = -100; airTempF <= 150; airTempF += 1) {
+        const pressure = saturatedVaporPressure(airTempF);
+
+        expect(Number.isFinite(pressure)).toBe(true);
+        expect(pressure).toBeGreaterThan(0);
+      }
+    });
+
+    it('increases strictly as temperature increases', () => {
+      let previous = saturatedVaporPressure(-100);
+
+      for (let airTempF = -99; airTempF <= 150; airTempF += 1) {
+        const current = saturatedVaporPressure(airTempF);
+
+        expect(current).toBeGreaterThan(previous);
+        previous = current;
+      }
+    });
+
+    it('increases more rapidly at higher temperatures', () => {
+      let previousIncrease =
+        saturatedVaporPressure(-30) - saturatedVaporPressure(-40);
+
+      for (let airTempF = -20; airTempF <= 120; airTempF += 10) {
+        const increase =
+          saturatedVaporPressure(airTempF) -
+          saturatedVaporPressure(airTempF - 10);
+
+        expect(increase).toBeGreaterThan(previousIncrease);
+        previousIncrease = increase;
+      }
+    });
+
+    it('varies continuously across the freezing point', () => {
+      const below = saturatedVaporPressure(31.999999);
+      const freezing = saturatedVaporPressure(32);
+      const above = saturatedVaporPressure(32.000001);
+
+      expect(below).toBeLessThan(freezing);
+      expect(above).toBeGreaterThan(freezing);
+      expect(below).toBeCloseTo(freezing, 6);
+      expect(above).toBeCloseTo(freezing, 6);
+    });
+
+    it('returns pressures below 6.108 millibars below freezing', () => {
+      for (const airTempF of [-40, -10, 0, 14, 23, 31.9]) {
+        expect(saturatedVaporPressure(airTempF)).toBeLessThan(6.108);
+      }
+    });
+
+    it('returns pressures above 6.108 millibars above freezing', () => {
+      for (const airTempF of [32.1, 41, 59, 77, 95, 113]) {
+        expect(saturatedVaporPressure(airTempF)).toBeGreaterThan(6.108);
+      }
+    });
+  });
+
+  describe('non-finite inputs', () => {
+    it.each([NaN, Infinity, -Infinity])(
+      'returns NaN for an input of %s',
+      (airTempF) => {
+        expect(saturatedVaporPressure(airTempF)).toBeNaN();
+      },
+    );
+  });
+
+  describe('determinism', () => {
+    it('returns the same result regardless of intervening calls', () => {
+      const initial = saturatedVaporPressure(72.5);
+
+      saturatedVaporPressure(-40);
+      saturatedVaporPressure(104);
+      saturatedVaporPressure(NaN);
+
+      expect(saturatedVaporPressure(72.5)).toBe(initial);
+    });
+  });
+});

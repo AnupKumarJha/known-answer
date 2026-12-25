@@ -1,0 +1,265 @@
+import { describe, expect, it } from 'vitest';
+import { douglasFirBarkWeight } from './douglas-fir-bark-weight.ts';
+
+describe('douglasFirBarkWeight', () => {
+  describe('published reference values', () => {
+    it('matches the WO-104 worked example on page 20 for a 20-inch DBH and 110-foot height', () => {
+      expect(douglasFirBarkWeight(20, 110)).toBeCloseTo(
+        361.7824961001,
+        9,
+      );
+    });
+  });
+
+  describe('non-positive inputs', () => {
+    it.each([
+      [0, 110],
+      [20, 0],
+      [0, 0],
+      [-1, 110],
+      [20, -1],
+      [-20, -110],
+      [-20, 0],
+      [0, -110],
+      [-0, 110],
+      [20, -0],
+      [-0.001, 110],
+      [20, -0.001],
+      [-Infinity, 110],
+      [20, -Infinity],
+    ])('returns zero for dbhIn=%s and heightFt=%s', (dbhIn, heightFt) => {
+      expect(douglasFirBarkWeight(dbhIn, heightFt)).toBe(0);
+    });
+  });
+
+  describe('approximation formula', () => {
+    // Independently evaluate the documented approximation in logarithmic
+    // form to check the coefficients, unit conversions, and biomass ratio.
+    function expectedBarkWeight(dbhIn: number, heightFt: number): number {
+      const logStemVolume =
+        -6.110493 +
+        1.81306 * Math.log(dbhIn) +
+        1.11792 * Math.log(heightFt);
+
+      const logWoodDensity = Math.log(0.45 * 62.4);
+      const logBarkToWoodRatio = -1.7243 + 0.6623 / (dbhIn * 2.54);
+
+      return Math.exp(
+        logStemVolume + logWoodDensity + logBarkToWoodRatio,
+      );
+    }
+
+    it.each([
+      [1, 10],
+      [2, 15],
+      [5, 30],
+      [10, 60],
+      [12, 80],
+      [20, 110],
+      [30, 150],
+      [48, 200],
+      [72, 250],
+      [100, 300],
+      [5.5, 42.75],
+      [12.25, 87.5],
+      [19.875, 109.625],
+      [36.75, 175.25],
+    ])(
+      'evaluates the approximation for dbhIn=%s and heightFt=%s',
+      (dbhIn, heightFt) => {
+        const actual = douglasFirBarkWeight(dbhIn, heightFt);
+        const expected = expectedBarkWeight(dbhIn, heightFt);
+
+        expect(actual).toBeCloseTo(expected, 8);
+      },
+    );
+  });
+
+  describe('positive dimensions', () => {
+    it.each([
+      [0.1, 1],
+      [0.5, 5],
+      [1, 1],
+      [5, 25],
+      [10, 50],
+      [20, 110],
+      [40, 180],
+      [80, 250],
+      [120, 350],
+      [15.625, 95.375],
+    ])(
+      'returns a finite positive weight for dbhIn=%s and heightFt=%s',
+      (dbhIn, heightFt) => {
+        const result = douglasFirBarkWeight(dbhIn, heightFt);
+
+        expect(Number.isFinite(result)).toBe(true);
+        expect(result).toBeGreaterThan(0);
+      },
+    );
+
+    it('preserves fractional diameter measurements', () => {
+      const lower = douglasFirBarkWeight(20, 110);
+      const fractional = douglasFirBarkWeight(20.5, 110);
+      const upper = douglasFirBarkWeight(21, 110);
+
+      expect(fractional).toBeGreaterThan(lower);
+      expect(fractional).toBeLessThan(upper);
+    });
+
+    it('preserves fractional height measurements', () => {
+      const lower = douglasFirBarkWeight(20, 110);
+      const fractional = douglasFirBarkWeight(20, 110.5);
+      const upper = douglasFirBarkWeight(20, 111);
+
+      expect(fractional).toBeGreaterThan(lower);
+      expect(fractional).toBeLessThan(upper);
+    });
+
+    it('approaches zero as positive height approaches zero', () => {
+      const result = douglasFirBarkWeight(20, 1e-10);
+
+      expect(result).toBeGreaterThan(0);
+      expect(result).toBeLessThan(1e-9);
+    });
+  });
+
+  describe('monotonicity', () => {
+    it.each([1, 5, 10, 20, 40, 80])(
+      'increases with height at a fixed DBH of %s inches',
+      (dbhIn) => {
+        const heights = [1, 10, 25, 50, 75, 110, 150, 200, 300];
+
+        for (let i = 1; i < heights.length; i++) {
+          expect(douglasFirBarkWeight(dbhIn, heights[i]!)).toBeGreaterThan(
+            douglasFirBarkWeight(dbhIn, heights[i - 1]!),
+          );
+        }
+      },
+    );
+
+    it.each([10, 30, 60, 110, 150, 250])(
+      'increases with DBH over realistic diameters at a fixed height of %s feet',
+      (heightFt) => {
+        const diameters = [1, 2, 5, 10, 15, 20, 30, 40, 60, 80, 100];
+
+        for (let i = 1; i < diameters.length; i++) {
+          expect(
+            douglasFirBarkWeight(diameters[i]!, heightFt),
+          ).toBeGreaterThan(
+            douglasFirBarkWeight(diameters[i - 1]!, heightFt),
+          );
+        }
+      },
+    );
+  });
+
+  describe('scaling relationships', () => {
+    it.each([
+      [5, 30, 2],
+      [10, 60, 3],
+      [20, 110, 0.5],
+      [30, 150, 1.5],
+      [48.5, 180.25, 1.25],
+    ])(
+      'scales height by the exponent 1.11792 for dbhIn=%s, heightFt=%s, factor=%s',
+      (dbhIn, heightFt, factor) => {
+        const original = douglasFirBarkWeight(dbhIn, heightFt);
+        const scaled = douglasFirBarkWeight(dbhIn, heightFt * factor);
+
+        expect(scaled / original).toBeCloseTo(factor ** 1.11792, 12);
+      },
+    );
+
+    it.each([
+      [5, 10, 30],
+      [10, 20, 60],
+      [20, 40, 110],
+      [40, 20, 150],
+      [12.5, 18.75, 85.5],
+    ])(
+      'accounts for both stem volume and bark ratio when DBH changes from %s to %s inches at %s feet',
+      (initialDbh, finalDbh, heightFt) => {
+        const initial = douglasFirBarkWeight(initialDbh, heightFt);
+        const final = douglasFirBarkWeight(finalDbh, heightFt);
+
+        const volumeFactor = (finalDbh / initialDbh) ** 1.81306;
+        const barkRatioFactor = Math.exp(
+          (0.6623 / 2.54) * (1 / finalDbh - 1 / initialDbh),
+        );
+
+        expect(final / initial).toBeCloseTo(
+          volumeFactor * barkRatioFactor,
+          12,
+        );
+      },
+    );
+
+    it('produces the same proportional height response across diameters', () => {
+      const smallTreeRatio =
+        douglasFirBarkWeight(5, 100) / douglasFirBarkWeight(5, 50);
+      const largeTreeRatio =
+        douglasFirBarkWeight(40, 100) / douglasFirBarkWeight(40, 50);
+
+      expect(smallTreeRatio).toBeCloseTo(largeTreeRatio, 12);
+    });
+  });
+
+  describe('non-finite inputs and numerical limits', () => {
+    it.each([
+      [NaN, 110],
+      [20, NaN],
+      [NaN, NaN],
+    ])('propagates NaN for dbhIn=%s and heightFt=%s', (dbhIn, heightFt) => {
+      expect(douglasFirBarkWeight(dbhIn, heightFt)).toBeNaN();
+    });
+
+    it.each([
+      [NaN, 0],
+      [0, NaN],
+      [NaN, -1],
+      [-1, NaN],
+      [Infinity, 0],
+      [0, Infinity],
+      [-Infinity, Infinity],
+      [Infinity, -Infinity],
+    ])(
+      'prioritizes the non-positive input guard for dbhIn=%s and heightFt=%s',
+      (dbhIn, heightFt) => {
+        expect(douglasFirBarkWeight(dbhIn, heightFt)).toBe(0);
+      },
+    );
+
+    it.each([
+      [Infinity, 110],
+      [20, Infinity],
+      [Infinity, Infinity],
+      [Number.MAX_VALUE, 110],
+      [20, Number.MAX_VALUE],
+    ])(
+      'returns positive infinity for dbhIn=%s and heightFt=%s',
+      (dbhIn, heightFt) => {
+        expect(douglasFirBarkWeight(dbhIn, heightFt)).toBe(Infinity);
+      },
+    );
+
+    it('exposes exponential overflow for an extremely small positive DBH', () => {
+      expect(douglasFirBarkWeight(0.0001, 110)).toBe(Infinity);
+    });
+
+    it('underflows to zero for the smallest positive height', () => {
+      expect(douglasFirBarkWeight(20, Number.MIN_VALUE)).toBe(0);
+    });
+  });
+
+  describe('determinism', () => {
+    it('returns identical results for repeated calls with the same inputs', () => {
+      const expected = douglasFirBarkWeight(20, 110);
+
+      douglasFirBarkWeight(5, 30);
+      douglasFirBarkWeight(40, 180);
+      douglasFirBarkWeight(0, 0);
+
+      expect(douglasFirBarkWeight(20, 110)).toBe(expected);
+    });
+  });
+});

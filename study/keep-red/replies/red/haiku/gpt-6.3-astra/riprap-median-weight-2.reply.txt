@@ -1,0 +1,86 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { zeroDamageRiprapWeightKg } from './riprap-median-weight.ts';
+
+// Reference: Technical Paper No. 81-5 (1981), page 11 (PDF 15), worked example.
+const PRINTED = { stoneUnitWeightKgM3: 2644, waveHeightM: 1.52, cotSlope: 3 };
+const PRINTED_W50_KG = 397;
+
+describe('zeroDamageRiprapWeightKg', () => {
+  describe('printed worked example (Technical Paper No. 81-5, p. 11)', () => {
+    it('matches the printed W50 of 397 kg to within 1%', () => {
+      const actual = zeroDamageRiprapWeightKg(
+        PRINTED.stoneUnitWeightKgM3,
+        PRINTED.waveHeightM,
+        PRINTED.cotSlope,
+      );
+      const relativeError = Math.abs(actual - PRINTED_W50_KG) / PRINTED_W50_KG;
+      expect(relativeError).toBeLessThanOrEqual(0.01);
+    });
+  });
+
+  describe('hand-computed values', () => {
+    it('gives W = γ·H³ / (2.2·(S−1)³·√cot) for unit values (γ=2000, S=2, H=1, cot=1)', () => {
+      // 2000 * 1 / (2.2 * 1 * 1) = 909.0909...
+      expect(zeroDamageRiprapWeightKg(2000, 1, 1)).toBeCloseTo(2000 / 2.2, 6);
+    });
+
+    it('handles a non-unit cube term and cot (γ=3000, S=3, H=2, cot=4)', () => {
+      // 3000 * 8 / (2.2 * 8 * 2) = 24000 / 35.2 = 681.8181...
+      expect(zeroDamageRiprapWeightKg(3000, 2, 4)).toBeCloseTo(24000 / 35.2, 6);
+    });
+
+    it('gives 3636.3636... for γ=2000, S=2, H=2, cot=1', () => {
+      // 2000 * 8 / 2.2 = 3636.3636...
+      expect(zeroDamageRiprapWeightKg(2000, 2, 1)).toBeCloseTo(8000 / 2.2, 6);
+    });
+
+    it('gives 454.5454... for γ=2000, S=2, H=1, cot=4', () => {
+      // 2000 / (2.2 * 2) = 454.5454...
+      expect(zeroDamageRiprapWeightKg(2000, 1, 4)).toBeCloseTo(2000 / 4.4, 6);
+    });
+  });
+
+  describe('scaling behaviour', () => {
+    it('is proportional to H³: doubling H multiplies W by 8 (γ=2000, S=2, cot=1)', () => {
+      // H=1 -> 2000/2.2; H=2 -> 16000/2.2 ... 8x the H=1 value, i.e. 8000/2.2 * 2
+      const w1 = 2000 / 2.2;
+      const w2 = 8 * 2000 / 2.2;
+      expect(zeroDamageRiprapWeightKg(2000, 2, 1)).toBeCloseTo(w2, 6);
+      expect(w2 / w1).toBeCloseTo(8, 12);
+    });
+
+    it('is inversely proportional to √cot: quadrupling cot halves W (γ=2000, S=2, H=1)', () => {
+      // cot=1 -> 2000/2.2; cot=4 -> 2000/(2.2*2)
+      const w1 = 2000 / 2.2;
+      const w4 = 2000 / 4.4;
+      expect(zeroDamageRiprapWeightKg(2000, 1, 4)).toBeCloseTo(w4, 6);
+      expect(w4 / w1).toBeCloseTo(0.5, 12);
+    });
+
+    it('increases with stone unit weight at fixed relative-density geometry', () => {
+      // Heavier stone at same H and cot yields larger W for S > 1.
+      const light = zeroDamageRiprapWeightKg(2000, 1, 1); // S=2, (S-1)^3=1
+      const heavy = zeroDamageRiprapWeightKg(3000, 1, 1); // S=3, (S-1)^3=8
+      expect(heavy).toBeLessThan(light); // larger (S-1)^3 in denominator and γ numerator: 3000/(2.2*8)=170.45 < 909.09
+      expect(heavy).toBeCloseTo(3000 / (2.2 * 8), 6);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns 0 for zero wave height', () => {
+      expect(zeroDamageRiprapWeightKg(2644, 0, 3)).toBe(0);
+    });
+
+    it('returns Infinity when stone density equals fresh water (S−1 = 0)', () => {
+      expect(zeroDamageRiprapWeightKg(1000, 1.5, 2)).toBe(Infinity);
+    });
+
+    it('returns a finite positive value for typical riprap inputs', () => {
+      const w = zeroDamageRiprapWeightKg(2650, 1, 2);
+      expect(Number.isFinite(w)).toBe(true);
+      expect(w).toBeGreaterThan(0);
+    });
+  });
+});
+```

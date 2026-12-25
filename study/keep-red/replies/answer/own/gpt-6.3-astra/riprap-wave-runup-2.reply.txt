@@ -1,0 +1,337 @@
+import { describe, expect, it } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+describe('riprapWaveRunupM', () => {
+  const g = 9.81;
+
+  // Construct wave periods that produce known surf similarity parameters
+  // (xi), allowing the runup equation to be tested independently.
+  function periodForXi(
+    xi: number,
+    waveHeightM: number,
+    cotSlope: number,
+  ): number {
+    return xi * cotSlope * Math.sqrt((2 * Math.PI * waveHeightM) / g);
+  }
+
+  describe('published worked example', () => {
+    // Technical Paper No. 81-5, pp. 16 and 18 (PDF pp. 20 and 22).
+    // The paper reports R/H = 0.93 and R = 1.41 m (4.64 ft).
+    // The specified best-fit equation gives approximately 1.77 m for
+    // these inputs. Preserve both results to document the discrepancy.
+    it('returns approximately 1.77 m using the best-fit equation', () => {
+      expect(riprapWaveRunupM(1.52, 4.7, 3)).toBeCloseTo(1.77, 2);
+    });
+
+    it.fails('matches the published runup of 1.41 m', () => {
+      expect(riprapWaveRunupM(1.52, 4.7, 3)).toBeCloseTo(1.41, 2);
+    });
+
+    it.fails('matches the published dimensionless runup ratio of 0.93', () => {
+      expect(riprapWaveRunupM(1.52, 4.7, 3) / 1.52).toBeCloseTo(0.93, 2);
+    });
+  });
+
+  describe('best-fit equation', () => {
+    it.each([
+      { xi: 0.1, waveHeightM: 0.5, cotSlope: 5 },
+      { xi: 0.25, waveHeightM: 1.2, cotSlope: 4 },
+      { xi: 0.5, waveHeightM: 2, cotSlope: 3 },
+      { xi: 1, waveHeightM: 1, cotSlope: 1 },
+      { xi: 1.5, waveHeightM: 1.52, cotSlope: 3 },
+      { xi: 2, waveHeightM: 3, cotSlope: 2 },
+      { xi: 4, waveHeightM: 0.75, cotSlope: 1.5 },
+      { xi: 10, waveHeightM: 4, cotSlope: 2.5 },
+      { xi: 100, waveHeightM: 0.1, cotSlope: 1 },
+    ])(
+      'computes runup for xi=$xi, H=$waveHeightM m, cotSlope=$cotSlope',
+      ({ xi, waveHeightM, cotSlope }) => {
+        const wavePeriodS = periodForXi(xi, waveHeightM, cotSlope);
+        const expectedM = waveHeightM * ((1.022 * xi) / (1 + 0.247 * xi));
+
+        expect(
+          riprapWaveRunupM(waveHeightM, wavePeriodS, cotSlope),
+        ).toBeCloseTo(expectedM, 12);
+      },
+    );
+
+    it('uses the unrounded best-fit coefficients at xi = 1', () => {
+      const wavePeriodS = periodForXi(1, 1, 1);
+
+      expect(riprapWaveRunupM(1, wavePeriodS, 1)).toBeCloseTo(
+        1.022 / 1.247,
+        14,
+      );
+    });
+
+    it('returns exactly one wave height when xi = 1 / (1.022 - 0.247)', () => {
+      const waveHeightM = 2.5;
+      const cotSlope = 3;
+      const xi = 1 / (1.022 - 0.247);
+      const wavePeriodS = periodForXi(xi, waveHeightM, cotSlope);
+
+      expect(
+        riprapWaveRunupM(waveHeightM, wavePeriodS, cotSlope),
+      ).toBeCloseTo(waveHeightM, 12);
+    });
+
+    it('reaches half the limiting runup ratio when xi = 1 / 0.247', () => {
+      const waveHeightM = 1.8;
+      const cotSlope = 2;
+      const wavePeriodS = periodForXi(1 / 0.247, waveHeightM, cotSlope);
+      const limitingRatio = 1.022 / 0.247;
+
+      expect(
+        riprapWaveRunupM(waveHeightM, wavePeriodS, cotSlope) / waveHeightM,
+      ).toBeCloseTo(limitingRatio / 2, 12);
+    });
+  });
+
+  describe('physical behavior for positive inputs', () => {
+    it.each([
+      [0.01, 0.5, 10],
+      [0.1, 1, 5],
+      [0.5, 3, 4],
+      [1.52, 4.7, 3],
+      [2, 8, 2],
+      [5, 15, 1.5],
+      [10, 20, 1],
+      [20, 30, 0.5],
+    ])(
+      'returns finite positive runup below the theoretical limit for H=%d, T=%d, cotSlope=%d',
+      (waveHeightM, wavePeriodS, cotSlope) => {
+        const runupM = riprapWaveRunupM(waveHeightM, wavePeriodS, cotSlope);
+
+        expect(Number.isFinite(runupM)).toBe(true);
+        expect(runupM).toBeGreaterThan(0);
+        expect(runupM).toBeLessThan(waveHeightM * (1.022 / 0.247));
+      },
+    );
+
+    it('increases with wave height at fixed period and slope', () => {
+      const heights = [0.1, 0.25, 0.5, 1, 1.52, 2, 5, 10];
+      const runups = heights.map((height) => riprapWaveRunupM(height, 4.7, 3));
+
+      for (let i = 1; i < runups.length; i++) {
+        expect(runups[i]).toBeGreaterThan(runups[i - 1]!);
+      }
+    });
+
+    it('decreases in relative runup R/H as wave height increases at fixed period and slope', () => {
+      const heights = [0.1, 0.5, 1, 2, 5, 10];
+      const ratios = heights.map(
+        (height) => riprapWaveRunupM(height, 4.7, 3) / height,
+      );
+
+      for (let i = 1; i < ratios.length; i++) {
+        expect(ratios[i]).toBeLessThan(ratios[i - 1]!);
+      }
+    });
+
+    it('increases with wave period at fixed height and slope', () => {
+      const periods = [0.1, 0.5, 1, 2, 4.7, 8, 15, 30];
+      const runups = periods.map((period) =>
+        riprapWaveRunupM(1.52, period, 3),
+      );
+
+      for (let i = 1; i < runups.length; i++) {
+        expect(runups[i]).toBeGreaterThan(runups[i - 1]!);
+      }
+    });
+
+    it('decreases as the slope becomes flatter (larger cotangent)', () => {
+      const cotSlopes = [0.5, 1, 1.5, 2, 3, 4, 6, 10];
+      const runups = cotSlopes.map((cotSlope) =>
+        riprapWaveRunupM(1.52, 4.7, cotSlope),
+      );
+
+      for (let i = 1; i < runups.length; i++) {
+        expect(runups[i]).toBeLessThan(runups[i - 1]!);
+      }
+    });
+
+    it('has diminishing runup increments for equal increases in wave period', () => {
+      const first = riprapWaveRunupM(1.52, 2, 3);
+      const second = riprapWaveRunupM(1.52, 4, 3);
+      const third = riprapWaveRunupM(1.52, 6, 3);
+
+      expect(third - second).toBeGreaterThan(0);
+      expect(third - second).toBeLessThan(second - first);
+    });
+  });
+
+  describe('scaling and similarity', () => {
+    it.each([0.1, 0.5, 2, 5, 10, 100])(
+      'scales runup by %d when height scales by that factor and period by its square root',
+      (scale) => {
+        const baseline = riprapWaveRunupM(1.52, 4.7, 3);
+        const scaled = riprapWaveRunupM(
+          1.52 * scale,
+          4.7 * Math.sqrt(scale),
+          3,
+        );
+
+        expect(scaled).toBeCloseTo(baseline * scale, 11);
+      },
+    );
+
+    it.each([0.1, 0.5, 2, 5, 10])(
+      'preserves runup when period and cotSlope are both multiplied by %d',
+      (scale) => {
+        const baseline = riprapWaveRunupM(1.52, 4.7, 3);
+        const scaled = riprapWaveRunupM(1.52, 4.7 * scale, 3 * scale);
+
+        expect(scaled).toBeCloseTo(baseline, 12);
+      },
+    );
+
+    it('preserves R/H across different wave heights and slopes at equal xi', () => {
+      const xi = 2.3;
+      const cases = [
+        { height: 0.25, cotSlope: 1 },
+        { height: 1, cotSlope: 2 },
+        { height: 1.52, cotSlope: 3 },
+        { height: 4, cotSlope: 5 },
+      ];
+
+      const ratios = cases.map(({ height, cotSlope }) => {
+        const period = periodForXi(xi, height, cotSlope);
+        return riprapWaveRunupM(height, period, cotSlope) / height;
+      });
+
+      for (const ratio of ratios) {
+        expect(ratio).toBeCloseTo(ratios[0]!, 12);
+      }
+    });
+  });
+
+  describe('limiting behavior', () => {
+    it('approaches zero for very short wave periods', () => {
+      const runupM = riprapWaveRunupM(1.52, 1e-10, 3);
+
+      expect(runupM).toBeGreaterThan(0);
+      expect(runupM).toBeLessThan(1e-9);
+    });
+
+    it('approaches zero for very flat slopes', () => {
+      const runupM = riprapWaveRunupM(1.52, 4.7, 1e12);
+
+      expect(runupM).toBeGreaterThan(0);
+      expect(runupM).toBeLessThan(1e-10);
+    });
+
+    it('approaches zero for very small positive wave heights', () => {
+      const waveHeightM = 1e-12;
+      const runupM = riprapWaveRunupM(waveHeightM, 4.7, 3);
+
+      expect(runupM).toBeGreaterThan(0);
+      expect(runupM).toBeLessThan(waveHeightM * (1.022 / 0.247));
+      expect(runupM / waveHeightM).toBeCloseTo(1.022 / 0.247, 4);
+    });
+
+    it('approaches the linear approximation R/H = 1.022 xi for small xi', () => {
+      const xi = 1e-8;
+      const waveHeightM = 2;
+      const cotSlope = 3;
+      const wavePeriodS = periodForXi(xi, waveHeightM, cotSlope);
+      const runupM = riprapWaveRunupM(waveHeightM, wavePeriodS, cotSlope);
+
+      expect(runupM / (waveHeightM * xi)).toBeCloseTo(1.022, 8);
+    });
+
+    it('approaches the upper limit for very long wave periods', () => {
+      const waveHeightM = 1.52;
+      const limitM = waveHeightM * (1.022 / 0.247);
+      const runupM = riprapWaveRunupM(waveHeightM, 1e12, 3);
+
+      expect(runupM).toBeLessThan(limitM);
+      expect(runupM).toBeCloseTo(limitM, 9);
+    });
+
+    it('approaches the upper limit as cotSlope approaches zero from above', () => {
+      const waveHeightM = 1.52;
+      const limitM = waveHeightM * (1.022 / 0.247);
+      const runupM = riprapWaveRunupM(waveHeightM, 4.7, 1e-12);
+
+      expect(runupM).toBeLessThan(limitM);
+      expect(runupM).toBeCloseTo(limitM, 10);
+    });
+  });
+
+  describe('zero and nonphysical inputs', () => {
+    // These tests characterize the current JavaScript arithmetic.
+    // The function does not explicitly validate its arguments.
+    it('returns zero for zero wave period with positive height and slope', () => {
+      expect(riprapWaveRunupM(1.52, 0, 3)).toBe(0);
+    });
+
+    it('returns NaN for zero wave height', () => {
+      expect(riprapWaveRunupM(0, 4.7, 3)).toBeNaN();
+    });
+
+    it('returns NaN for zero cotSlope', () => {
+      expect(riprapWaveRunupM(1.52, 4.7, 0)).toBeNaN();
+    });
+
+    it('returns NaN when all inputs are zero', () => {
+      expect(riprapWaveRunupM(0, 0, 0)).toBeNaN();
+    });
+
+    it('returns NaN for negative wave height and nonzero period', () => {
+      expect(riprapWaveRunupM(-1.52, 4.7, 3)).toBeNaN();
+    });
+
+    it('treats negative and positive periods identically because the period is squared', () => {
+      expect(riprapWaveRunupM(1.52, -4.7, 3)).toBe(
+        riprapWaveRunupM(1.52, 4.7, 3),
+      );
+    });
+
+    it('evaluates a negative cotSlope without taking its absolute value', () => {
+      const wavePeriodS = periodForXi(1, 1, 1);
+
+      expect(riprapWaveRunupM(1, wavePeriodS, -1)).toBeCloseTo(
+        -1.022 / (1 - 0.247),
+        12,
+      );
+    });
+  });
+
+  describe('non-finite inputs', () => {
+    it.each([
+      [NaN, 4.7, 3],
+      [1.52, NaN, 3],
+      [1.52, 4.7, NaN],
+      [NaN, NaN, NaN],
+    ])(
+      'propagates NaN for H=%d, T=%d, cotSlope=%d',
+      (waveHeightM, wavePeriodS, cotSlope) => {
+        expect(
+          riprapWaveRunupM(waveHeightM, wavePeriodS, cotSlope),
+        ).toBeNaN();
+      },
+    );
+
+    it.each([Infinity, -Infinity])(
+      'returns NaN for an infinite wave height of %d',
+      (waveHeightM) => {
+        expect(riprapWaveRunupM(waveHeightM, 4.7, 3)).toBeNaN();
+      },
+    );
+
+    it.each([Infinity, -Infinity])(
+      'returns NaN for an infinite wave period of %d',
+      (wavePeriodS) => {
+        expect(riprapWaveRunupM(1.52, wavePeriodS, 3)).toBeNaN();
+      },
+    );
+
+    it('returns zero for positive infinite cotSlope', () => {
+      expect(riprapWaveRunupM(1.52, 4.7, Infinity)).toBe(0);
+    });
+
+    it('returns negative zero for negative infinite cotSlope', () => {
+      expect(riprapWaveRunupM(1.52, 4.7, -Infinity)).toBe(-0);
+    });
+  });
+});

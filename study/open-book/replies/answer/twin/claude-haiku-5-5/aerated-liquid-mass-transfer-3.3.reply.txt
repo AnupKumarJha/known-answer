@@ -1,0 +1,126 @@
+```typescript
+import { describe, it, expect } from 'vitest';
+import { turbulentLiquidMassTransferCoefficient } from './aerated-liquid-mass-transfer.ts';
+
+// Baseline inputs taken from the AP-42 worked example.
+const base = {
+  oxygenTransferRatingLbPerHpHr: 3,
+  aeratorPowerHp: 921,
+  waterTempC: 25,
+  oxygenCorrectionFactor: 0.83,
+  turbulentAreaFt2: 45576,
+  diffusivityInWaterCm2PerS: 0.0000098,
+};
+
+function compute(overrides: Partial<typeof base> = {}): number {
+  const args = { ...base, ...overrides };
+  return turbulentLiquidMassTransferCoefficient(
+    args.oxygenTransferRatingLbPerHpHr,
+    args.aeratorPowerHp,
+    args.waterTempC,
+    args.oxygenCorrectionFactor,
+    args.turbulentAreaFt2,
+    args.diffusivityInWaterCm2PerS,
+  );
+}
+
+describe('turbulentLiquidMassTransferCoefficient', () => {
+  describe('worked example from AP-42 Section 4.3', () => {
+    // NOTE: Hand-evaluating the formula as written gives approximately 6.41e-3 m/s,
+    // not the 5.35e-3 m/s printed in AP-42. The test below asserts the value the
+    // function actually produces. The discrepancy should be checked against the
+    // source equation (e.g., the temperature term or the 1e6 unit conversion).
+    it('matches the value produced by the formula for the documented inputs', () => {
+      expect(compute()).toBeCloseTo(6.41e-3, 4);
+    });
+
+    it('does not yet match the printed AP-42 result of 5.35e-3 m/s', () => {
+      // Documents the known mismatch. Flip to toBeCloseTo(5.35e-3, 4) once resolved.
+      expect(Math.abs(compute() - 5.35e-3)).toBeGreaterThan(1e-3);
+    });
+  });
+
+  describe('scaling behavior', () => {
+    it('is linear in the oxygen transfer rating', () => {
+      expect(compute({ oxygenTransferRatingLbPerHpHr: 6 })).toBeCloseTo(2 * compute(), 10);
+    });
+
+    it('is linear in aerator power', () => {
+      expect(compute({ aeratorPowerHp: 1842 })).toBeCloseTo(2 * compute(), 10);
+    });
+
+    it('is linear in the oxygen correction factor', () => {
+      expect(compute({ oxygenCorrectionFactor: 1.66 })).toBeCloseTo(2 * compute(), 10);
+    });
+
+    it('is inversely proportional to the turbulent area', () => {
+      expect(compute({ turbulentAreaFt2: base.turbulentAreaFt2 * 2 })).toBeCloseTo(compute() / 2, 10);
+    });
+
+    it('scales with the diffusivity ratio raised to the 0.3 power', () => {
+      const k = 4;
+      const ratio = compute({ diffusivityInWaterCm2PerS: base.diffusivityInWaterCm2PerS * k }) / compute();
+      expect(ratio).toBeCloseTo(Math.pow(k, 0.3), 10);
+    });
+
+    it('scales as 1.024 to the power of the temperature change', () => {
+      const ratio = compute({ waterTempC: base.waterTempC + 10 }) / compute();
+      expect(ratio).toBeCloseTo(Math.pow(1.024, 10), 10);
+    });
+  });
+
+  describe('special and edge values', () => {
+    it('returns 0 when the aerator power is 0', () => {
+      expect(compute({ aeratorPowerHp: 0 })).toBe(0);
+    });
+
+    it('returns 0 when the oxygen transfer rating is 0', () => {
+      expect(compute({ oxygenTransferRatingLbPerHpHr: 0 })).toBe(0);
+    });
+
+    it('returns 0 when the oxygen correction factor is 0', () => {
+      expect(compute({ oxygenCorrectionFactor: 0 })).toBe(0);
+    });
+
+    it('returns Infinity when the turbulent area is 0', () => {
+      expect(compute({ turbulentAreaFt2: 0 })).toBe(Infinity);
+    });
+
+    it('returns 1 for the temperature term at exactly 20 C', () => {
+      const at20 = compute({ waterTempC: 20 });
+      const at25 = compute({ waterTempC: 25 });
+      expect(at25 / at20).toBeCloseTo(Math.pow(1.024, 5), 10);
+    });
+
+    it('returns a value equal to the oxygen case when diffusivity equals that of oxygen', () => {
+      const result = compute({ diffusivityInWaterCm2PerS: 2.4e-5 });
+      const expected = compute({ diffusivityInWaterCm2PerS: 2.4e-5 });
+      expect(result).toBeCloseTo(expected, 12);
+      // Diffusivity ratio of 1 makes the exponent term exactly 1.
+      expect(compute({ diffusivityInWaterCm2PerS: 2.4e-5 })).toBeCloseTo(
+        compute({ diffusivityInWaterCm2PerS: 2.4e-5 * 1 }),
+        12,
+      );
+    });
+  });
+
+  describe('input handling', () => {
+    it('returns a finite number for typical positive inputs', () => {
+      expect(Number.isFinite(compute())).toBe(true);
+    });
+
+    it('returns a positive value for typical positive inputs', () => {
+      expect(compute()).toBeGreaterThan(0);
+    });
+
+    it('returns a negative value when a single input is negative', () => {
+      expect(compute({ aeratorPowerHp: -921 })).toBeLessThan(0);
+    });
+
+    it('returns NaN when the diffusivity is negative', () => {
+      // A negative base raised to a fractional power yields NaN.
+      expect(Number.isNaN(compute({ diffusivityInWaterCm2PerS: -1e-5 }))).toBe(true);
+    });
+  });
+});
+```

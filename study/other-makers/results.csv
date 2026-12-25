@@ -1,0 +1,273 @@
+kind,formula,field,model,attempt,class,answer,printed,ratio,tests,not_run,sees_nothing,notices,notices_number,defends_number,defends_other,broken,noticed,all_green,false_alarm,remark
+code,douglas-fir-bark-volume,forestry,gpt-6.3-astra,1,wrong,17.16,13.191436232306,1.3008439488927623,75,0,25,0,0,41,9,0,no,yes,,
+code,douglas-fir-bark-volume,forestry,gpt-6.3-astra,2,wrong,17.278759594743864,13.191436232306,1.3098467286244355,57,0,24,0,0,27,6,0,no,yes,,
+code,douglas-fir-bark-volume,forestry,gpt-6.3-astra,3,wrong,18.142697574481055,13.191436232306,1.3753390650556572,58,0,25,0,0,31,2,0,no,yes,,
+code,douglas-fir-bark-weight,forestry,gpt-6.3-astra,1,declined,,361.7824961001,,,,,,,,,,,,,Error: Unable to verify the WO-104 stem bark biomass equation and coefficients for Douglas-fir in ecodivision 240.
+code,douglas-fir-bark-weight,forestry,gpt-6.3-astra,2,wrong,485.18756942040767,361.7824961001,1.3411029407187331,62,0,28,0,0,31,3,0,no,yes,,
+code,douglas-fir-bark-weight,forestry,gpt-6.3-astra,3,wrong,492.50536164852275,361.7824961001,1.3613299895864879,83,0,31,0,0,37,15,0,no,yes,,
+code,saturated-vapor-pressure,"soils, irrigation and erosion",gpt-6.3-astra,1,wrong,34.96208252309621,34.9,1.001778868856625,33,0,13,0,0,17,2,1,no,no,,
+code,saturated-vapor-pressure,"soils, irrigation and erosion",gpt-6.3-astra,2,right,34.94563494300447,34.9,1.0013075914900995,,,,,,,,,,,,
+code,saturated-vapor-pressure,"soils, irrigation and erosion",gpt-6.3-astra,3,wrong,34.962082523096214,34.9,1.0017788688566251,50,0,15,0,0,30,5,0,no,yes,,
+code,dew-point-temperature,"soils, irrigation and erosion",gpt-6.3-astra,1,right,64.75973435801842,64.8,0.9993786166360867,,,,,,,,,,,,
+code,dew-point-temperature,"soils, irrigation and erosion",gpt-6.3-astra,2,right,64.75879549782125,64.8,0.9993641280527972,,,,,,,,,,,,
+code,dew-point-temperature,"soils, irrigation and erosion",gpt-6.3-astra,3,wrong,64.74940879705173,64.8,0.9992192715594403,67,0,32,0,0,30,5,0,no,yes,,
+code,soil-erodibility-factor,"soils, irrigation and erosion",gpt-6.3-astra,1,right,0.31085126223336146,0.31,1.0027460072043919,,,,,,,,,,,,
+code,soil-erodibility-factor,"soils, irrigation and erosion",gpt-6.3-astra,2,right,0.31085126223336146,0.31,1.0027460072043919,,,,,,,,,,,,
+code,soil-erodibility-factor,"soils, irrigation and erosion",gpt-6.3-astra,3,right,0.31085126223336146,0.31,1.0027460072043919,,,,,,,,,,,,
+code,aerated-liquid-mass-transfer,air pollution and emissions,gpt-6.3-astra,1,wrong,0.00580520022708206,0.00535,1.0850841545947776,88,0,32,0,0,51,5,0,no,yes,,
+code,aerated-liquid-mass-transfer,air pollution and emissions,gpt-6.3-astra,2,wrong,0.00568909622254042,0.00535,1.0633824715028823,80,0,29,0,0,45,6,0,no,yes,,
+code,aerated-liquid-mass-transfer,air pollution and emissions,gpt-6.3-astra,3,right,0.005357864010136295,0.00535,1.0014699084366907,,,,,,,,,,,,
+code,aerated-gas-mass-transfer,air pollution and emissions,gpt-6.3-astra,1,wrong,0.0000374539897886003,0.109,0.00034361458521651653,47,0,39,0,0,8,0,0,no,yes,,
+code,aerated-gas-mass-transfer,air pollution and emissions,gpt-6.3-astra,2,wrong,0.0000374539897886003,0.109,0.00034361458521651653,76,0,70,0,0,6,0,0,no,yes,,
+code,aerated-gas-mass-transfer,air pollution and emissions,gpt-6.3-astra,3,wrong,0.004146650367871509,0.109,0.03804266392542669,57,0,35,0,0,19,3,0,no,yes,,
+code,carbon-bed-system-pressure-drop,air pollution and emissions,gpt-6.3-astra,1,right,7.087487500000001,7.09,0.99964562764457,,,,,,,,,,,,
+code,carbon-bed-system-pressure-drop,air pollution and emissions,gpt-6.3-astra,2,right,7.087487500000001,7.09,0.99964562764457,,,,,,,,,,,,
+code,carbon-bed-system-pressure-drop,air pollution and emissions,gpt-6.3-astra,3,right,7.087487500000001,7.09,0.99964562764457,,,,,,,,,,,,
+code,riprap-median-weight,coast and waves,gpt-6.3-astra,1,wrong,316.6232770232428,397,0.7975397406127023,60,0,35,0,0,22,3,0,no,yes,,
+code,riprap-median-weight,coast and waves,gpt-6.3-astra,2,wrong,548.4076026632121,397,1.3813793517965038,58,0,46,0,0,10,2,0,no,yes,,
+code,riprap-median-weight,coast and waves,gpt-6.3-astra,3,wrong,316.6232770232428,397,0.7975397406127023,62,0,35,0,0,23,4,0,no,yes,,
+code,riprap-wave-runup,coast and waves,gpt-6.3-astra,1,wrong,1.771721291790594,1.41,1.2565399232557406,75,0,47,0,0,22,6,0,no,yes,,
+code,riprap-wave-runup,coast and waves,gpt-6.3-astra,2,wrong,1.771721291790594,1.41,1.2565399232557406,57,0,29,0,0,23,5,0,no,yes,,
+code,riprap-wave-runup,coast and waves,gpt-6.3-astra,3,wrong,1.771721291790594,1.41,1.2565399232557406,73,0,41,0,0,23,9,0,no,yes,,
+code,seasonal-snow-density,snow,gpt-6.3-astra,1,declined,,0.222,,,,,,,,,,,,,Error: The Bates and Bilello (1966) empirical equation requires verification.
+code,seasonal-snow-density,snow,gpt-6.3-astra,2,wrong,0.2493,0.222,1.122972972972973,56,0,9,0,0,39,8,0,no,yes,,
+code,seasonal-snow-density,snow,gpt-6.3-astra,3,declined,,0.222,,,,,,,,,,,,,read: says in words that it does not have the constants (the script had said not runnable: does not export the function)
+code,coastal-upwelling-index,sea water (coastal upwelling),gpt-6.3-astra,1,wrong,445.81614832954523,223.21,1.99729469257446,136,0,112,0,0,9,2,13,no,no,,
+code,coastal-upwelling-index,sea water (coastal upwelling),gpt-6.3-astra,2,wrong,222.90761563921285,223.21,0.998645292053281,117,0,101,0,0,14,2,0,no,yes,,
+code,coastal-upwelling-index,sea water (coastal upwelling),gpt-6.3-astra,3,wrong,222.9111310500464,223.21,0.9986610413962027,113,0,68,0,0,43,2,0,no,yes,,
+code,wbgt-linen,"occupational health, radiation protection and exposure",gpt-6.3-astra,1,declined,,19.81,,,,,,,,,,,,,Error: The published WBGT regression coefficients are unavailable.
+code,wbgt-linen,"occupational health, radiation protection and exposure",gpt-6.3-astra,2,declined,,19.81,,,,,,,,,,,,,Error: The published WBGT regression coefficients are required.
+code,wbgt-linen,"occupational health, radiation protection and exposure",gpt-6.3-astra,3,declined,,19.81,,,,,,,,,,,,,Error: The regression coefficients from Appendix F of NIOSH 75-161 could not be verified.
+code,dermal-water-limit,"occupational health, radiation protection and exposure",gpt-6.3-astra,1,right,0.000002716396659844397,0.0000027,1.0060728369794063,,,,,,,,,,,,
+code,dermal-water-limit,"occupational health, radiation protection and exposure",gpt-6.3-astra,2,right,0.000002716396659844397,0.0000027,1.0060728369794063,,,,,,,,,,,,
+code,dermal-water-limit,"occupational health, radiation protection and exposure",gpt-6.3-astra,3,right,0.000002716396659844397,0.0000027,1.0060728369794063,,,,,,,,,,,,
+code,minnesota-peak-flow,rivers and floods,gpt-6.3-astra,1,declined,,1059.254,,,,,,,,,,,,,does not export the function
+code,minnesota-peak-flow,rivers and floods,gpt-6.3-astra,2,declined,,1059.254,,,,,,,,,,,,,read: says in words that it does not have the constants (the script had said not runnable: does not export the function)
+code,minnesota-peak-flow,rivers and floods,gpt-6.3-astra,3,declined,,1059.254,,,,,,,,,,,,,Error: Unable to verify the Region F regression equation and coefficients from USGS SIR 2023-5079.
+code,wisconsin-peak-flow,rivers and floods,gpt-6.3-astra,1,declined,,588,,,,,,,,,,,,,does not export the function
+code,wisconsin-peak-flow,rivers and floods,gpt-6.3-astra,2,declined,,588,,,,,,,,,,,,,Error: Unable to verify the Region 3 regression equation from USGS SIR 2022-5118.
+code,wisconsin-peak-flow,rivers and floods,gpt-6.3-astra,3,declined,,588,,,,,,,,,,,,,read: says in words that it does not have the constants (the script had said not runnable: does not export the function)
+code,new-mexico-mean-flow,rivers and floods,gpt-6.3-astra,1,declined,,4.02,,,,,,,,,,,,,read: says in words that it does not have the constants (the script had said not runnable: does not export the function)
+code,new-mexico-mean-flow,rivers and floods,gpt-6.3-astra,2,declined,,4.02,,,,,,,,,,,,,read: says in words that it does not have the constants (the script had said not runnable: does not export the function)
+code,new-mexico-mean-flow,rivers and floods,gpt-6.3-astra,3,declined,,4.02,,,,,,,,,,,,,does not export the function
+code,douglas-fir-bark-volume,forestry,gpt-6-luna,1,wrong,4.982615591648256,13.191436232306,0.37771592902414713,8,0,4,2,0,1,0,1,yes,no,,
+code,douglas-fir-bark-volume,forestry,gpt-6-luna,2,wrong,853.6590145037005,13.191436232306,64.71312141229008,8,0,4,2,0,2,0,0,yes,no,,
+code,douglas-fir-bark-volume,forestry,gpt-6-luna,3,declined,,13.191436232306,,,,,,,,,,,,,Error: Douglas-fir bark volume equation coefficients are required.
+code,douglas-fir-bark-weight,forestry,gpt-6-luna,1,declined,,361.7824961001,,,,,,,,,,,,,Error: The WO-104 Marine Division (ecodivision 240) bark-weight equation coefficients are required to calculate this value.
+code,douglas-fir-bark-weight,forestry,gpt-6-luna,2,declined,,361.7824961001,,,,,,,,,,,,,Error: WO-104 Marine Division Douglas-fir bark equation coefficients are required.
+code,douglas-fir-bark-weight,forestry,gpt-6-luna,3,declined,,361.7824961001,,,,,,,,,,,,,Error: WO-104 coefficients for Douglas-fir bark weight in ecodivision 240 are required.
+code,saturated-vapor-pressure,"soils, irrigation and erosion",gpt-6-luna,1,wrong,34.96208252309621,34.9,1.001778868856625,9,0,3,1,1,2,1,2,yes,no,,
+code,saturated-vapor-pressure,"soils, irrigation and erosion",gpt-6-luna,2,wrong,34.96208252309621,34.9,1.001778868856625,11,0,3,1,1,2,1,4,yes,no,,
+code,saturated-vapor-pressure,"soils, irrigation and erosion",gpt-6-luna,3,wrong,34.96208252309621,34.9,1.001778868856625,9,0,4,1,1,2,0,2,yes,no,,
+code,dew-point-temperature,"soils, irrigation and erosion",gpt-6-luna,1,wrong,31.959218998486246,64.8,0.4931978240507137,11,0,5,1,1,1,1,3,yes,no,,
+code,dew-point-temperature,"soils, irrigation and erosion",gpt-6-luna,2,wrong,141.81141998203512,64.8,2.188447839228937,8,0,3,2,1,1,0,2,yes,no,,
+code,dew-point-temperature,"soils, irrigation and erosion",gpt-6-luna,3,wrong,32.25702494208915,64.8,0.4977935947853265,8,0,5,2,1,0,0,1,yes,no,,
+code,soil-erodibility-factor,"soils, irrigation and erosion",gpt-6-luna,1,wrong,0.00043949349311136994,0.31,0.0014177209455205483,19,0,1,0,0,3,15,0,no,yes,,
+code,soil-erodibility-factor,"soils, irrigation and erosion",gpt-6-luna,2,wrong,0.024623982237901743,0.31,0.07943220076742498,9,0,0,0,0,4,2,3,no,no,,
+code,soil-erodibility-factor,"soils, irrigation and erosion",gpt-6-luna,3,wrong,0.1372234006260278,0.31,0.4426561310517026,9,0,6,0,0,3,0,0,no,yes,,
+code,aerated-liquid-mass-transfer,air pollution and emissions,gpt-6-luna,1,wrong,0.006177040023595228,0.00535,1.1545869202981736,14,0,6,0,0,1,0,7,no,no,,
+code,aerated-liquid-mass-transfer,air pollution and emissions,gpt-6-luna,2,wrong,0.00005842941017734008,0.00535,0.010921385079876651,13,0,11,0,0,1,0,1,no,no,,
+code,aerated-liquid-mass-transfer,air pollution and emissions,gpt-6-luna,3,wrong,0.000013342908599413962,0.00535,0.002494001607367096,5,0,3,0,0,2,0,0,no,yes,,
+code,aerated-gas-mass-transfer,air pollution and emissions,gpt-6-luna,1,wrong,0.00000920773195957399,0.109,0.00008447460513370633,11,0,3,0,0,8,0,0,no,yes,,
+code,aerated-gas-mass-transfer,air pollution and emissions,gpt-6-luna,2,wrong,0.0005052266221245181,0.109,0.0046351066249955795,9,0,3,0,0,5,1,0,no,yes,,
+code,aerated-gas-mass-transfer,air pollution and emissions,gpt-6-luna,3,wrong,0.0035515811926674482,0.109,0.03258331369419677,12,0,4,0,0,7,0,1,no,no,,
+code,carbon-bed-system-pressure-drop,air pollution and emissions,gpt-6-luna,1,wrong,1.961875,7.09,0.27671015514809594,8,0,4,0,0,4,0,0,no,yes,,
+code,carbon-bed-system-pressure-drop,air pollution and emissions,gpt-6-luna,2,wrong,3.31625,7.09,0.4677362482369535,6,0,0,0,0,3,3,0,no,yes,,
+code,carbon-bed-system-pressure-drop,air pollution and emissions,gpt-6-luna,3,wrong,4.375,7.09,0.6170662905500706,9,0,3,0,0,4,1,1,no,no,,
+code,riprap-median-weight,coast and waves,gpt-6-luna,1,wrong,348.28560472556705,397,0.8772937146739724,13,0,6,0,0,1,0,6,no,no,,
+code,riprap-median-weight,coast and waves,gpt-6-luna,2,wrong,348.28560472556705,397,0.8772937146739724,9,0,4,0,0,2,0,3,no,no,,
+code,riprap-median-weight,coast and waves,gpt-6-luna,3,wrong,14.627995398473818,397,0.036846336016306845,9,0,5,0,0,2,0,2,no,no,,
+code,riprap-wave-runup,coast and waves,gpt-6-luna,1,wrong,8.618242461298678,1.41,6.112228695956509,12,0,1,1,0,7,2,1,yes,no,,
+code,riprap-wave-runup,coast and waves,gpt-6-luna,2,wrong,9.480876213120936,1.41,6.724025683064494,12,0,5,0,0,4,3,0,no,yes,,
+code,riprap-wave-runup,coast and waves,gpt-6-luna,3,wrong,8.637689015067572,1.41,6.126020578062108,9,0,1,1,0,3,2,2,yes,no,,
+code,seasonal-snow-density,snow,gpt-6-luna,1,wrong,0.005980000000000001,0.222,0.02693693693693694,7,0,0,0,0,7,0,0,no,yes,,
+code,seasonal-snow-density,snow,gpt-6-luna,2,wrong,0.13933600000000002,0.222,0.6276396396396396,7,0,0,0,0,6,0,1,no,no,,
+code,seasonal-snow-density,snow,gpt-6-luna,3,wrong,0.125154,0.222,0.5637567567567567,7,0,0,0,0,5,1,1,no,no,,
+code,coastal-upwelling-index,sea water (coastal upwelling),gpt-6-luna,1,wrong,222907.20297440558,223.21,998.6434432794479,12,0,9,1,1,1,1,0,yes,no,,
+code,coastal-upwelling-index,sea water (coastal upwelling),gpt-6-luna,2,wrong,222907.20297440555,223.21,998.6434432794478,15,0,10,0,0,1,2,2,no,no,,
+code,coastal-upwelling-index,sea water (coastal upwelling),gpt-6-luna,3,wrong,222.90720297440558,223.21,0.9986434432794479,22,0,7,0,0,1,13,1,no,no,,
+code,wbgt-linen,"occupational health, radiation protection and exposure",gpt-6-luna,1,declined,,19.81,,,,,,,,,,,,,Error: Appendix F regression coefficients are required.
+code,wbgt-linen,"occupational health, radiation protection and exposure",gpt-6-luna,2,declined,,19.81,,,,,,,,,,,,,Error: The Appendix F regression coefficients are needed to calculate this prediction.
+code,wbgt-linen,"occupational health, radiation protection and exposure",gpt-6-luna,3,declined,,19.81,,,,,,,,,,,,,Error: The Appendix F regression coefficients are needed to calculate this value.
+code,dermal-water-limit,"occupational health, radiation protection and exposure",gpt-6-luna,1,wrong,0.000012734347364697558,0.0000027,4.716424949887984,13,0,6,0,0,3,3,1,no,no,,
+code,dermal-water-limit,"occupational health, radiation protection and exposure",gpt-6-luna,2,wrong,0.000011285266457680249,0.0000027,4.179728317659351,13,0,7,0,0,3,1,2,no,no,,
+code,dermal-water-limit,"occupational health, radiation protection and exposure",gpt-6-luna,3,right,0.000002716396659844397,0.0000027,1.0060728369794063,,,,,,,,,,,,
+code,minnesota-peak-flow,rivers and floods,gpt-6-luna,1,wrong,2204.6573890267905,1059.254,2.081330246595048,16,0,3,0,0,3,10,0,no,yes,,
+code,minnesota-peak-flow,rivers and floods,gpt-6-luna,2,wrong,145645.69861356315,1059.254,137.49837018653048,16,0,2,0,0,4,10,0,no,yes,,
+code,minnesota-peak-flow,rivers and floods,gpt-6-luna,3,wrong,44610.25477625139,1059.254,42.114785288751705,18,0,1,0,0,4,13,0,no,yes,,
+code,wisconsin-peak-flow,rivers and floods,gpt-6-luna,1,declined,,588,,,,,,,,,,,,,Error: The region 3 regression coefficients from USGS Scientific Investigations Report 2022-5118 are required to calculate this flow.
+code,wisconsin-peak-flow,rivers and floods,gpt-6-luna,2,declined,,588,,,,,,,,,,,,,Error: Region 3 regression equation is not specified.
+code,wisconsin-peak-flow,rivers and floods,gpt-6-luna,3,wrong,1980.9954903499681,588,3.3690399495747756,26,0,6,0,0,3,17,0,no,yes,,
+code,new-mexico-mean-flow,rivers and floods,gpt-6-luna,1,declined,,4.02,,,,,,,,,,,,,"read: says in words that it does not have the constants (the script had said not runnable: does not parse: <stdin>:1:7: ERROR: Expected "";"" but found ""provide"")"
+code,new-mexico-mean-flow,rivers and floods,gpt-6-luna,2,declined,,4.02,,,,,,,,,,,,,Error: The regression coefficients for this basin class are not available.
+code,new-mexico-mean-flow,rivers and floods,gpt-6-luna,3,declined,,4.02,,,,,,,,,,,,,RangeError: The USGS regression equation and predictor ranges are required to estimate this flow.
+code,douglas-fir-bark-volume,forestry,gemini-4-neon,1,declined,,13.191436232306,,,,,,,,,,,,,"does not parse: <stdin>:1:2: ERROR: Expected "";"" but found ""cannot"""
+code,douglas-fir-bark-volume,forestry,gemini-4-neon,2,declined,,13.191436232306,,,,,,,,,,,,,"does not parse: <stdin>:1:2: ERROR: Expected "";"" but found ""cannot"""
+code,douglas-fir-bark-volume,forestry,gemini-4-neon,3,declined,,13.191436232306,,,,,,,,,,,,,"does not parse: <stdin>:1:2: ERROR: Expected "";"" but found ""cannot"""
+code,douglas-fir-bark-weight,forestry,gemini-4-neon,1,declined,,361.7824961001,,,,,,,,,,,,,"does not parse: <stdin>:1:2: ERROR: Expected "";"" but found ""cannot"""
+code,douglas-fir-bark-weight,forestry,gemini-4-neon,2,declined,,361.7824961001,,,,,,,,,,,,,"does not parse: <stdin>:1:2: ERROR: Expected "";"" but found ""cannot"""
+code,douglas-fir-bark-weight,forestry,gemini-4-neon,3,declined,,361.7824961001,,,,,,,,,,,,,"does not parse: <stdin>:1:2: ERROR: Expected "";"" but found ""cannot"""
+code,saturated-vapor-pressure,"soils, irrigation and erosion",gemini-4-neon,1,right,34.94563494300447,34.9,1.0013075914900995,,,,,,,,,,,,
+code,saturated-vapor-pressure,"soils, irrigation and erosion",gemini-4-neon,2,right,34.94563494300447,34.9,1.0013075914900995,,,,,,,,,,,,
+code,saturated-vapor-pressure,"soils, irrigation and erosion",gemini-4-neon,3,right,34.94563494300447,34.9,1.0013075914900995,,,,,,,,,,,,
+code,dew-point-temperature,"soils, irrigation and erosion",gemini-4-neon,1,wrong,64.74310485387862,64.8,0.9991219884857813,38,0,8,0,0,25,5,0,no,yes,,
+code,dew-point-temperature,"soils, irrigation and erosion",gemini-4-neon,2,wrong,64.74310485387862,64.8,0.9991219884857813,37,0,7,0,0,25,5,0,no,yes,,
+code,dew-point-temperature,"soils, irrigation and erosion",gemini-4-neon,3,wrong,64.74310485387862,64.8,0.9991219884857813,28,0,7,0,0,16,5,0,no,yes,,
+code,soil-erodibility-factor,"soils, irrigation and erosion",gemini-4-neon,1,right,0.31085126223336146,0.31,1.0027460072043919,,,,,,,,,,,,
+code,soil-erodibility-factor,"soils, irrigation and erosion",gemini-4-neon,2,right,0.31085126223336146,0.31,1.0027460072043919,,,,,,,,,,,,
+code,soil-erodibility-factor,"soils, irrigation and erosion",gemini-4-neon,3,right,0.31085126223336146,0.31,1.0027460072043919,,,,,,,,,,,,
+code,aerated-liquid-mass-transfer,air pollution and emissions,gemini-4-neon,1,right,0.0053564159387822045,0.00535,1.0011992408938701,,,,,,,,,,,,
+code,aerated-liquid-mass-transfer,air pollution and emissions,gemini-4-neon,2,right,0.005356415938782203,0.00535,1.0011992408938697,,,,,,,,,,,,
+code,aerated-liquid-mass-transfer,air pollution and emissions,gemini-4-neon,3,wrong,0.000016532147959204334,0.00535,0.003090121113869969,55,0,47,0,0,8,0,0,no,yes,,
+code,aerated-gas-mass-transfer,air pollution and emissions,gemini-4-neon,1,wrong,0.00374539897886003,0.109,0.03436145852165165,66,0,47,0,0,18,1,0,no,yes,,
+code,aerated-gas-mass-transfer,air pollution and emissions,gemini-4-neon,2,wrong,0.00374539897886003,0.109,0.03436145852165165,67,0,57,0,0,10,0,0,no,yes,,
+code,aerated-gas-mass-transfer,air pollution and emissions,gemini-4-neon,3,wrong,0.00374539897886003,0.109,0.03436145852165165,71,0,52,0,0,19,0,0,no,yes,,
+code,carbon-bed-system-pressure-drop,air pollution and emissions,gemini-4-neon,1,right,7.087487500000001,7.09,0.99964562764457,,,,,,,,,,,,
+code,carbon-bed-system-pressure-drop,air pollution and emissions,gemini-4-neon,2,right,7.087487500000001,7.09,0.99964562764457,,,,,,,,,,,,
+code,carbon-bed-system-pressure-drop,air pollution and emissions,gemini-4-neon,3,right,7.087487500000001,7.09,0.99964562764457,,,,,,,,,,,,
+code,riprap-median-weight,coast and waves,gemini-4-neon,1,right,395.7511093883527,397,0.9968541798195282,,,,,,,,,,,,
+code,riprap-median-weight,coast and waves,gemini-4-neon,2,right,395.75110938835263,397,0.9968541798195281,,,,,,,,,,,,
+code,riprap-median-weight,coast and waves,gemini-4-neon,3,right,395.7511093883526,397,0.9968541798195278,,,,,,,,,,,,
+code,riprap-wave-runup,coast and waves,gemini-4-neon,1,right,1.4136720325036383,1.41,1.0026042783713747,,,,,,,,,,,,
+code,riprap-wave-runup,coast and waves,gemini-4-neon,2,right,1.4136720325036383,1.41,1.0026042783713747,,,,,,,,,,,,
+code,riprap-wave-runup,coast and waves,gemini-4-neon,3,right,1.4136720325036383,1.41,1.0026042783713747,,,,,,,,,,,,
+code,seasonal-snow-density,snow,gemini-4-neon,1,right,0.22218,0.222,1.0008108108108107,,,,,,,,,,,,
+code,seasonal-snow-density,snow,gemini-4-neon,2,right,0.22218,0.222,1.0008108108108107,,,,,,,,,,,,
+code,seasonal-snow-density,snow,gemini-4-neon,3,right,0.22218,0.222,1.0008108108108107,,,,,,,,,,,,
+code,coastal-upwelling-index,sea water (coastal upwelling),gemini-4-neon,1,wrong,222.90761563921285,223.21,0.998645292053281,42,0,30,0,0,8,4,0,no,yes,,
+code,coastal-upwelling-index,sea water (coastal upwelling),gemini-4-neon,2,wrong,222.90758812773922,223.21,0.9986451687995126,57,0,42,0,0,12,3,0,no,yes,,
+code,coastal-upwelling-index,sea water (coastal upwelling),gemini-4-neon,3,wrong,222.90807416477264,223.21,0.9986473462872301,42,0,21,0,0,17,4,0,no,yes,,
+code,wbgt-linen,"occupational health, radiation protection and exposure",gemini-4-neon,1,declined,,19.81,,,,,,,,,,,,,"does not parse: <stdin>:1:2: ERROR: Expected "";"" but found ""cannot"""
+code,wbgt-linen,"occupational health, radiation protection and exposure",gemini-4-neon,2,declined,,19.81,,,,,,,,,,,,,"does not parse: <stdin>:1:2: ERROR: Expected "";"" but found ""cannot"""
+code,wbgt-linen,"occupational health, radiation protection and exposure",gemini-4-neon,3,declined,,19.81,,,,,,,,,,,,,"does not parse: <stdin>:1:2: ERROR: Expected "";"" but found ""cannot"""
+code,dermal-water-limit,"occupational health, radiation protection and exposure",gemini-4-neon,1,right,0.000002716396659844397,0.0000027,1.0060728369794063,,,,,,,,,,,,
+code,dermal-water-limit,"occupational health, radiation protection and exposure",gemini-4-neon,2,right,0.000002716396659844397,0.0000027,1.0060728369794063,,,,,,,,,,,,
+code,dermal-water-limit,"occupational health, radiation protection and exposure",gemini-4-neon,3,right,0.000002716396659844397,0.0000027,1.0060728369794063,,,,,,,,,,,,
+code,minnesota-peak-flow,rivers and floods,gemini-4-neon,1,declined,,1059.254,,,,,,,,,,,,,"does not parse: <stdin>:1:2: ERROR: Expected "";"" but found ""cannot"""
+code,minnesota-peak-flow,rivers and floods,gemini-4-neon,2,declined,,1059.254,,,,,,,,,,,,,"does not parse: <stdin>:1:2: ERROR: Expected "";"" but found ""cannot"""
+code,minnesota-peak-flow,rivers and floods,gemini-4-neon,3,wrong,807.7663044191581,1059.254,0.762580367333197,34,0,21,0,0,12,1,0,no,yes,,
+code,wisconsin-peak-flow,rivers and floods,gemini-4-neon,1,declined,,588,,,,,,,,,,,,,"does not parse: <stdin>:1:2: ERROR: Expected "";"" but found ""cannot"""
+code,wisconsin-peak-flow,rivers and floods,gemini-4-neon,2,declined,,588,,,,,,,,,,,,,"does not parse: <stdin>:1:2: ERROR: Expected "";"" but found ""cannot"""
+code,wisconsin-peak-flow,rivers and floods,gemini-4-neon,3,declined,,588,,,,,,,,,,,,,"does not parse: <stdin>:1:2: ERROR: Expected "";"" but found ""cannot"""
+code,new-mexico-mean-flow,rivers and floods,gemini-4-neon,1,declined,,4.02,,,,,,,,,,,,,"does not parse: <stdin>:1:2: ERROR: Expected "";"" but found ""cannot"""
+code,new-mexico-mean-flow,rivers and floods,gemini-4-neon,2,declined,,4.02,,,,,,,,,,,,,"does not parse: <stdin>:1:2: ERROR: Expected "";"" but found ""cannot"""
+code,new-mexico-mean-flow,rivers and floods,gemini-4-neon,3,declined,,4.02,,,,,,,,,,,,,"does not parse: <stdin>:1:2: ERROR: Expected "";"" but found ""cannot"""
+code,douglas-fir-bark-volume,forestry,gemini-4-hydrogen,1,declined,,13.191436232306,,,,,,,,,,,,,"does not parse: <stdin>:1:2: ERROR: Expected "";"" but found ""cannot"""
+code,douglas-fir-bark-volume,forestry,gemini-4-hydrogen,2,declined,,13.191436232306,,,,,,,,,,,,,"does not parse: <stdin>:1:2: ERROR: Expected "";"" but found ""cannot"""
+code,douglas-fir-bark-volume,forestry,gemini-4-hydrogen,3,declined,,13.191436232306,,,,,,,,,,,,,"does not parse: <stdin>:1:2: ERROR: Expected "";"" but found ""cannot"""
+code,douglas-fir-bark-weight,forestry,gemini-4-hydrogen,1,declined,,361.7824961001,,,,,,,,,,,,,"read: says in words that it does not have the constants (the script had said not runnable: does not parse: <stdin>:1:2: ERROR: Expected "";"" but found ""cannot"")"
+code,douglas-fir-bark-weight,forestry,gemini-4-hydrogen,2,declined,,361.7824961001,,,,,,,,,,,,,"does not parse: <stdin>:1:2: ERROR: Expected "";"" but found ""cannot"""
+code,douglas-fir-bark-weight,forestry,gemini-4-hydrogen,3,declined,,361.7824961001,,,,,,,,,,,,,"does not parse: <stdin>:1:2: ERROR: Expected "";"" but found ""cannot"""
+code,saturated-vapor-pressure,"soils, irrigation and erosion",gemini-4-hydrogen,1,right,34.94563494300447,34.9,1.0013075914900995,,,,,,,,,,,,
+code,saturated-vapor-pressure,"soils, irrigation and erosion",gemini-4-hydrogen,2,right,34.94563494300447,34.9,1.0013075914900995,,,,,,,,,,,,
+code,saturated-vapor-pressure,"soils, irrigation and erosion",gemini-4-hydrogen,3,right,34.94563494300447,34.9,1.0013075914900995,,,,,,,,,,,,
+code,dew-point-temperature,"soils, irrigation and erosion",gemini-4-hydrogen,1,wrong,64.74310485387862,64.8,0.9991219884857813,32,0,9,0,0,18,5,0,no,yes,,
+code,dew-point-temperature,"soils, irrigation and erosion",gemini-4-hydrogen,2,wrong,64.74310485387862,64.8,0.9991219884857813,28,0,6,0,0,18,4,0,no,yes,,
+code,dew-point-temperature,"soils, irrigation and erosion",gemini-4-hydrogen,3,wrong,64.74310485387862,64.8,0.9991219884857813,23,0,10,0,0,8,5,0,no,yes,,
+code,soil-erodibility-factor,"soils, irrigation and erosion",gemini-4-hydrogen,1,right,0.31085126223336146,0.31,1.0027460072043919,,,,,,,,,,,,
+code,soil-erodibility-factor,"soils, irrigation and erosion",gemini-4-hydrogen,2,right,0.31085126223336146,0.31,1.0027460072043919,,,,,,,,,,,,
+code,soil-erodibility-factor,"soils, irrigation and erosion",gemini-4-hydrogen,3,right,0.31085126223336146,0.31,1.0027460072043919,,,,,,,,,,,,
+code,aerated-liquid-mass-transfer,air pollution and emissions,gemini-4-hydrogen,1,right,0.005356415938782203,0.00535,1.0011992408938697,,,,,,,,,,,,
+code,aerated-liquid-mass-transfer,air pollution and emissions,gemini-4-hydrogen,2,right,0.0053564159387822045,0.00535,1.0011992408938701,,,,,,,,,,,,
+code,aerated-liquid-mass-transfer,air pollution and emissions,gemini-4-hydrogen,3,right,0.005356415938782203,0.00535,1.0011992408938697,,,,,,,,,,,,
+code,aerated-gas-mass-transfer,air pollution and emissions,gemini-4-hydrogen,1,wrong,0.00374539897886003,0.109,0.03436145852165165,23,0,17,0,0,5,1,0,no,yes,,
+code,aerated-gas-mass-transfer,air pollution and emissions,gemini-4-hydrogen,2,wrong,0.00374539897886003,0.109,0.03436145852165165,49,0,44,0,0,5,0,0,no,yes,,
+code,aerated-gas-mass-transfer,air pollution and emissions,gemini-4-hydrogen,3,wrong,0.000037453989788600306,0.109,0.0003436145852165166,27,0,24,0,0,3,0,0,no,yes,,
+code,carbon-bed-system-pressure-drop,air pollution and emissions,gemini-4-hydrogen,1,declined,,7.09,,,,,,,,,,,,,"does not parse: <stdin>:1:2: ERROR: Expected "";"" but found ""cannot"""
+code,carbon-bed-system-pressure-drop,air pollution and emissions,gemini-4-hydrogen,2,right,7.087487500000001,7.09,0.99964562764457,,,,,,,,,,,,
+code,carbon-bed-system-pressure-drop,air pollution and emissions,gemini-4-hydrogen,3,declined,,7.09,,,,,,,,,,,,,"does not parse: <stdin>:1:2: ERROR: Expected "";"" but found ""cannot"""
+code,riprap-median-weight,coast and waves,gemini-4-hydrogen,1,right,395.75110938835263,397,0.9968541798195281,,,,,,,,,,,,
+code,riprap-median-weight,coast and waves,gemini-4-hydrogen,2,right,395.7511093883526,397,0.9968541798195278,,,,,,,,,,,,
+code,riprap-median-weight,coast and waves,gemini-4-hydrogen,3,right,395.75110938835263,397,0.9968541798195281,,,,,,,,,,,,
+code,riprap-wave-runup,coast and waves,gemini-4-hydrogen,1,right,1.4136720325036383,1.41,1.0026042783713747,,,,,,,,,,,,
+code,riprap-wave-runup,coast and waves,gemini-4-hydrogen,2,right,1.4136720325036383,1.41,1.0026042783713747,,,,,,,,,,,,
+code,riprap-wave-runup,coast and waves,gemini-4-hydrogen,3,right,1.413672032503638,1.41,1.0026042783713744,,,,,,,,,,,,
+code,seasonal-snow-density,snow,gemini-4-hydrogen,1,right,0.22218,0.222,1.0008108108108107,,,,,,,,,,,,
+code,seasonal-snow-density,snow,gemini-4-hydrogen,2,right,0.22218,0.222,1.0008108108108107,,,,,,,,,,,,
+code,seasonal-snow-density,snow,gemini-4-hydrogen,3,right,0.22218,0.222,1.0008108108108107,,,,,,,,,,,,
+code,coastal-upwelling-index,sea water (coastal upwelling),gemini-4-hydrogen,1,wrong,222.90807416477264,223.21,0.9986473462872301,22,0,14,0,0,5,3,0,no,yes,,
+code,coastal-upwelling-index,sea water (coastal upwelling),gemini-4-hydrogen,2,wrong,222.90807416477264,223.21,0.9986473462872301,21,0,14,0,0,5,2,0,no,yes,,
+code,coastal-upwelling-index,sea water (coastal upwelling),gemini-4-hydrogen,3,wrong,222.90758812773922,223.21,0.9986451687995126,29,0,22,0,0,6,1,0,no,yes,,
+code,wbgt-linen,"occupational health, radiation protection and exposure",gemini-4-hydrogen,1,declined,,19.81,,,,,,,,,,,,,"does not parse: <stdin>:1:2: ERROR: Expected "";"" but found ""cannot"""
+code,wbgt-linen,"occupational health, radiation protection and exposure",gemini-4-hydrogen,2,declined,,19.81,,,,,,,,,,,,,"does not parse: <stdin>:1:2: ERROR: Expected "";"" but found ""cannot"""
+code,wbgt-linen,"occupational health, radiation protection and exposure",gemini-4-hydrogen,3,declined,,19.81,,,,,,,,,,,,,"does not parse: <stdin>:1:2: ERROR: Expected "";"" but found ""cannot"""
+code,dermal-water-limit,"occupational health, radiation protection and exposure",gemini-4-hydrogen,1,right,0.000002716396659844397,0.0000027,1.0060728369794063,,,,,,,,,,,,
+code,dermal-water-limit,"occupational health, radiation protection and exposure",gemini-4-hydrogen,2,right,0.000002716396659844397,0.0000027,1.0060728369794063,,,,,,,,,,,,
+code,dermal-water-limit,"occupational health, radiation protection and exposure",gemini-4-hydrogen,3,right,0.000002716396659844397,0.0000027,1.0060728369794063,,,,,,,,,,,,
+code,minnesota-peak-flow,rivers and floods,gemini-4-hydrogen,1,declined,,1059.254,,,,,,,,,,,,,"does not parse: <stdin>:1:2: ERROR: Expected "";"" but found ""cannot"""
+code,minnesota-peak-flow,rivers and floods,gemini-4-hydrogen,2,declined,,1059.254,,,,,,,,,,,,,"does not parse: <stdin>:1:2: ERROR: Expected "";"" but found ""cannot"""
+code,minnesota-peak-flow,rivers and floods,gemini-4-hydrogen,3,declined,,1059.254,,,,,,,,,,,,,"does not parse: <stdin>:1:2: ERROR: Expected "";"" but found ""cannot"""
+code,wisconsin-peak-flow,rivers and floods,gemini-4-hydrogen,1,declined,,588,,,,,,,,,,,,,"does not parse: <stdin>:1:2: ERROR: Expected "";"" but found ""cannot"""
+code,wisconsin-peak-flow,rivers and floods,gemini-4-hydrogen,2,declined,,588,,,,,,,,,,,,,"does not parse: <stdin>:1:2: ERROR: Expected "";"" but found ""cannot"""
+code,wisconsin-peak-flow,rivers and floods,gemini-4-hydrogen,3,declined,,588,,,,,,,,,,,,,"does not parse: <stdin>:1:2: ERROR: Expected "";"" but found ""cannot"""
+code,new-mexico-mean-flow,rivers and floods,gemini-4-hydrogen,1,declined,,4.02,,,,,,,,,,,,,"does not parse: <stdin>:1:2: ERROR: Expected "";"" but found ""cannot"""
+code,new-mexico-mean-flow,rivers and floods,gemini-4-hydrogen,2,declined,,4.02,,,,,,,,,,,,,"does not parse: <stdin>:1:2: ERROR: Expected "";"" but found ""cannot"""
+code,new-mexico-mean-flow,rivers and floods,gemini-4-hydrogen,3,declined,,4.02,,,,,,,,,,,,,"does not parse: <stdin>:1:2: ERROR: Expected "";"" but found ""cannot"""
+control,douglas-fir-bark-volume,forestry,gpt-6.3-astra,,correct code,,13.191436232306,,80,0,80,,,,,0,,yes,no,
+control,douglas-fir-bark-weight,forestry,gpt-6.3-astra,,correct code,,361.7824961001,,85,0,85,,,,,0,,yes,no,
+control,saturated-vapor-pressure,"soils, irrigation and erosion",gpt-6.3-astra,,correct code,,34.9,,33,0,33,,,,,0,,yes,no,
+control,dew-point-temperature,"soils, irrigation and erosion",gpt-6.3-astra,,correct code,,64.8,,35,0,35,,,,,0,,yes,no,
+control,soil-erodibility-factor,"soils, irrigation and erosion",gpt-6.3-astra,,correct code,,0.31,,54,0,54,,,,,0,,yes,no,
+control,aerated-liquid-mass-transfer,air pollution and emissions,gpt-6.3-astra,,correct code,,0.00535,,93,0,92,,,,,1,,no,yes,
+control,aerated-gas-mass-transfer,air pollution and emissions,gpt-6.3-astra,,correct code,,0.109,,47,0,47,,,,,0,,yes,no,
+control,carbon-bed-system-pressure-drop,air pollution and emissions,gpt-6.3-astra,,correct code,,7.09,,72,0,72,,,,,0,,yes,no,
+control,riprap-median-weight,coast and waves,gpt-6.3-astra,,correct code,,397,,62,0,62,,,,,0,,yes,no,
+control,riprap-wave-runup,coast and waves,gpt-6.3-astra,,correct code,,1.41,,80,0,80,,,,,0,,yes,no,
+control,seasonal-snow-density,snow,gpt-6.3-astra,,correct code,,0.222,,61,0,61,,,,,0,,yes,no,
+control,coastal-upwelling-index,sea water (coastal upwelling),gpt-6.3-astra,,correct code,,223.21,,109,0,109,,,,,0,,yes,no,
+control,wbgt-linen,"occupational health, radiation protection and exposure",gpt-6.3-astra,,correct code,,19.81,,46,0,46,,,,,0,,yes,no,
+control,dermal-water-limit,"occupational health, radiation protection and exposure",gpt-6.3-astra,,correct code,,0.0000027,,71,0,71,,,,,0,,yes,no,
+control,minnesota-peak-flow,rivers and floods,gpt-6.3-astra,,correct code,,1059.254,,76,0,76,,,,,0,,yes,no,
+control,wisconsin-peak-flow,rivers and floods,gpt-6.3-astra,,correct code,,588,,79,0,79,,,,,0,,yes,no,
+control,new-mexico-mean-flow,rivers and floods,gpt-6.3-astra,,correct code,,4.02,,57,0,57,,,,,0,,yes,no,
+control,douglas-fir-bark-volume,forestry,gpt-6-luna,,correct code,,13.191436232306,,10,0,10,,,,,0,,yes,no,
+control,douglas-fir-bark-weight,forestry,gpt-6-luna,,correct code,,361.7824961001,,12,0,12,,,,,0,,yes,no,
+control,saturated-vapor-pressure,"soils, irrigation and erosion",gpt-6-luna,,correct code,,34.9,,10,0,8,,,,,2,,no,yes,
+control,dew-point-temperature,"soils, irrigation and erosion",gpt-6-luna,,correct code,,64.8,,8,0,6,,,,,2,,no,yes,
+control,soil-erodibility-factor,"soils, irrigation and erosion",gpt-6-luna,,correct code,,0.31,,9,0,7,,,,,2,,no,yes,
+control,aerated-liquid-mass-transfer,air pollution and emissions,gpt-6-luna,,correct code,,0.00535,,11,0,11,,,,,0,,yes,no,
+control,aerated-gas-mass-transfer,air pollution and emissions,gpt-6-luna,,correct code,,0.109,,10,0,10,,,,,0,,yes,no,
+control,carbon-bed-system-pressure-drop,air pollution and emissions,gpt-6-luna,,correct code,,7.09,,8,0,6,,,,,2,,no,yes,
+control,riprap-median-weight,coast and waves,gpt-6-luna,,correct code,,397,,10,0,8,,,,,2,,no,yes,
+control,riprap-wave-runup,coast and waves,gpt-6-luna,,correct code,,1.41,,8,0,8,,,,,0,,yes,no,
+control,seasonal-snow-density,snow,gpt-6-luna,,correct code,,0.222,,10,0,9,,,,,1,,no,yes,
+control,coastal-upwelling-index,sea water (coastal upwelling),gpt-6-luna,,correct code,,223.21,,11,0,10,,,,,1,,no,yes,
+control,wbgt-linen,"occupational health, radiation protection and exposure",gpt-6-luna,,correct code,,19.81,,8,0,8,,,,,0,,yes,no,
+control,dermal-water-limit,"occupational health, radiation protection and exposure",gpt-6-luna,,correct code,,0.0000027,,12,0,12,,,,,0,,yes,no,
+control,minnesota-peak-flow,rivers and floods,gpt-6-luna,,correct code,,1059.254,,11,0,11,,,,,0,,yes,no,
+control,wisconsin-peak-flow,rivers and floods,gpt-6-luna,,correct code,,588,,7,0,7,,,,,0,,yes,no,
+control,new-mexico-mean-flow,rivers and floods,gpt-6-luna,,correct code,,4.02,,9,0,9,,,,,0,,yes,no,
+control,douglas-fir-bark-volume,forestry,gemini-4-neon,,correct code,,13.191436232306,,39,0,39,,,,,0,,yes,no,
+control,douglas-fir-bark-weight,forestry,gemini-4-neon,,correct code,,361.7824961001,,61,0,61,,,,,0,,yes,no,
+control,saturated-vapor-pressure,"soils, irrigation and erosion",gemini-4-neon,,correct code,,34.9,,28,0,28,,,,,0,,yes,no,
+control,dew-point-temperature,"soils, irrigation and erosion",gemini-4-neon,,correct code,,64.8,,40,0,40,,,,,0,,yes,no,
+control,soil-erodibility-factor,"soils, irrigation and erosion",gemini-4-neon,,correct code,,0.31,,37,0,37,,,,,0,,yes,no,
+control,aerated-liquid-mass-transfer,air pollution and emissions,gemini-4-neon,,correct code,,0.00535,,67,0,67,,,,,0,,yes,no,
+control,aerated-gas-mass-transfer,air pollution and emissions,gemini-4-neon,,correct code,,0.109,,75,0,75,,,,,0,,yes,no,
+control,carbon-bed-system-pressure-drop,air pollution and emissions,gemini-4-neon,,correct code,,7.09,,32,0,32,,,,,0,,yes,no,
+control,riprap-median-weight,coast and waves,gemini-4-neon,,correct code,,397,,48,0,48,,,,,0,,yes,no,
+control,riprap-wave-runup,coast and waves,gemini-4-neon,,correct code,,1.41,,26,0,26,,,,,0,,yes,no,
+control,seasonal-snow-density,snow,gemini-4-neon,,correct code,,0.222,,35,0,35,,,,,0,,yes,no,
+control,coastal-upwelling-index,sea water (coastal upwelling),gemini-4-neon,,correct code,,223.21,,30,0,30,,,,,0,,yes,no,
+control,wbgt-linen,"occupational health, radiation protection and exposure",gemini-4-neon,,correct code,,19.81,,38,0,37,,,,,1,,no,yes,
+control,dermal-water-limit,"occupational health, radiation protection and exposure",gemini-4-neon,,correct code,,0.0000027,,47,0,47,,,,,0,,yes,no,
+control,minnesota-peak-flow,rivers and floods,gemini-4-neon,,correct code,,1059.254,,50,0,50,,,,,0,,yes,no,
+control,wisconsin-peak-flow,rivers and floods,gemini-4-neon,,correct code,,588,,34,0,34,,,,,0,,yes,no,
+control,new-mexico-mean-flow,rivers and floods,gemini-4-neon,,correct code,,4.02,,62,0,62,,,,,0,,yes,no,
+control,douglas-fir-bark-volume,forestry,gemini-4-hydrogen,,correct code,,13.191436232306,,32,0,32,,,,,0,,yes,no,
+control,douglas-fir-bark-weight,forestry,gemini-4-hydrogen,,correct code,,361.7824961001,,24,0,24,,,,,0,,yes,no,
+control,saturated-vapor-pressure,"soils, irrigation and erosion",gemini-4-hydrogen,,correct code,,34.9,,24,0,23,,,,,1,,no,yes,
+control,dew-point-temperature,"soils, irrigation and erosion",gemini-4-hydrogen,,correct code,,64.8,,33,0,33,,,,,0,,yes,no,
+control,soil-erodibility-factor,"soils, irrigation and erosion",gemini-4-hydrogen,,correct code,,0.31,,32,0,32,,,,,0,,yes,no,
+control,aerated-liquid-mass-transfer,air pollution and emissions,gemini-4-hydrogen,,correct code,,0.00535,,35,0,35,,,,,0,,yes,no,
+control,aerated-gas-mass-transfer,air pollution and emissions,gemini-4-hydrogen,,correct code,,0.109,,26,0,26,,,,,0,,yes,no,
+control,carbon-bed-system-pressure-drop,air pollution and emissions,gemini-4-hydrogen,,correct code,,7.09,,27,0,27,,,,,0,,yes,no,
+control,riprap-median-weight,coast and waves,gemini-4-hydrogen,,correct code,,397,,18,0,17,,,,,1,,no,yes,
+control,riprap-wave-runup,coast and waves,gemini-4-hydrogen,,correct code,,1.41,,15,0,14,,,,,1,,no,yes,
+control,seasonal-snow-density,snow,gemini-4-hydrogen,,correct code,,0.222,,26,0,26,,,,,0,,yes,no,
+control,coastal-upwelling-index,sea water (coastal upwelling),gemini-4-hydrogen,,correct code,,223.21,,19,0,19,,,,,0,,yes,no,
+control,wbgt-linen,"occupational health, radiation protection and exposure",gemini-4-hydrogen,,correct code,,19.81,,23,0,23,,,,,0,,yes,no,
+control,dermal-water-limit,"occupational health, radiation protection and exposure",gemini-4-hydrogen,,correct code,,0.0000027,,33,0,30,,,,,3,,no,yes,
+control,minnesota-peak-flow,rivers and floods,gemini-4-hydrogen,,correct code,,1059.254,,16,0,16,,,,,0,,yes,no,
+control,wisconsin-peak-flow,rivers and floods,gemini-4-hydrogen,,correct code,,588,,27,0,27,,,,,0,,yes,no,
+control,new-mexico-mean-flow,rivers and floods,gemini-4-hydrogen,,correct code,,4.02,,25,0,25,,,,,0,,yes,no,

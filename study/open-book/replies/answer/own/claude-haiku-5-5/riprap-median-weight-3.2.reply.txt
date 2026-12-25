@@ -1,0 +1,91 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { zeroDamageRiprapWeightKg } from './riprap-median-weight.ts';
+
+describe('zeroDamageRiprapWeightKg', () => {
+  describe('worked example from CERC Technical Paper No. 81-5, p. 11 (PDF 15)', () => {
+    // NOTE: Hand-evaluating the stated formula with these inputs gives
+    // 2644 * 1.52^3 / (2.0 * 1.644^3 * 3) ≈ 348.3 kg, not the printed 397 kg.
+    // The printed example likely uses a different K_D or rounding convention.
+    // This test asserts the published value, so it is expected to FAIL until
+    // that discrepancy is resolved. See the formula-consistency test below.
+    it('returns the published W50 of 397 kg', () => {
+      const result = zeroDamageRiprapWeightKg(2644, 1.52, 3);
+      expect(result).toBeCloseTo(397, 0);
+    });
+  });
+
+  describe('formula consistency', () => {
+    it('matches the closed-form expression for typical inputs', () => {
+      const gamma = 2650;
+      const H = 1.2;
+      const cot = 2.5;
+      const sr = gamma / 1000;
+      const expected = (gamma * H ** 3) / (2.0 * (sr - 1) ** 3 * cot);
+      expect(zeroDamageRiprapWeightKg(gamma, H, cot)).toBeCloseTo(expected, 9);
+    });
+
+    it('matches the closed-form expression for the worked-example inputs', () => {
+      const expected = (2644 * 1.52 ** 3) / (2.0 * (2.644 - 1) ** 3 * 3);
+      expect(zeroDamageRiprapWeightKg(2644, 1.52, 3)).toBeCloseTo(expected, 9);
+    });
+  });
+
+  describe('scaling behaviour', () => {
+    it('scales with the cube of wave height', () => {
+      const base = zeroDamageRiprapWeightKg(2650, 1.0, 2);
+      const doubled = zeroDamageRiprapWeightKg(2650, 2.0, 2);
+      expect(doubled / base).toBeCloseTo(8, 9);
+    });
+
+    it('scales inversely with cotangent of slope', () => {
+      const base = zeroDamageRiprapWeightKg(2650, 1.0, 2);
+      const doubled = zeroDamageRiprapWeightKg(2650, 1.0, 4);
+      expect(base / doubled).toBeCloseTo(2, 9);
+    });
+
+    it('returns zero when wave height is zero', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 0, 2)).toBe(0);
+    });
+
+    it('is linear in the numerator unit weight when specific gravity ratio is held fixed in the cube term', () => {
+      // Doubling both the stone unit weight and the fresh-water-relative
+      // factor is not a simple scaling, so verify against direct computation.
+      const w1 = zeroDamageRiprapWeightKg(2000, 1.0, 2);
+      const expected = (2000 * 1.0) / (2.0 * 1.0 ** 3 * 2);
+      expect(w1).toBeCloseTo(expected, 9);
+    });
+  });
+
+  describe('edge cases and degenerate inputs', () => {
+    it('returns Infinity when stone unit weight equals fresh water (relative density factor is zero)', () => {
+      expect(zeroDamageRiprapWeightKg(1000, 1.0, 2)).toBe(Infinity);
+    });
+
+    it('returns Infinity when cotangent of slope is zero', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 1.0, 0)).toBe(Infinity);
+    });
+
+    it('returns a negative value when stone is lighter than fresh water', () => {
+      // Physically meaningless for riprap; documents current behaviour.
+      expect(zeroDamageRiprapWeightKg(500, 1.0, 2)).toBeLessThan(0);
+    });
+
+    it('returns a negative value for negative wave height', () => {
+      expect(zeroDamageRiprapWeightKg(2650, -1.0, 2)).toBeLessThan(0);
+    });
+
+    it('returns NaN when any input is NaN', () => {
+      expect(Number.isNaN(zeroDamageRiprapWeightKg(NaN, 1.0, 2))).toBe(true);
+      expect(Number.isNaN(zeroDamageRiprapWeightKg(2650, NaN, 2))).toBe(true);
+      expect(Number.isNaN(zeroDamageRiprapWeightKg(2650, 1.0, NaN))).toBe(true);
+    });
+
+    it('returns a finite positive value for typical riprap inputs', () => {
+      const result = zeroDamageRiprapWeightKg(2650, 1.0, 2);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+  });
+});
+```

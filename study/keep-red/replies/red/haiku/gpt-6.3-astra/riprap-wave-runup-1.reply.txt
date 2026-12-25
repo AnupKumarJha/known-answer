@@ -1,0 +1,83 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+const ASYMPTOTIC_RUNUP_RATIO = 1.022 / 0.247;
+
+describe('riprapWaveRunupM', () => {
+  describe('printed worked example (Technical Paper No. 81-5, pp. 16-18)', () => {
+    it('matches the printed runup of 1.41 m to within 1% for H=1.52 m, T=4.7 s, cot=3', () => {
+      const printedRunupM = 1.41;
+      const result = riprapWaveRunupM(1.52, 4.7, 3);
+      const relativeError = Math.abs(result - printedRunupM) / printedRunupM;
+      expect(relativeError).toBeLessThanOrEqual(0.01);
+    });
+  });
+
+  describe('output is a positive finite length for ordinary inputs', () => {
+    const cases: Array<[number, number, number]> = [
+      [0.5, 3, 2],
+      [1, 4, 2],
+      [1.52, 4.7, 3],
+      [2.5, 6, 1.5],
+      [3, 8, 4],
+    ];
+
+    it.each(cases)('H=%s m, T=%s s, cot=%s returns a positive finite number', (h, t, cot) => {
+      const result = riprapWaveRunupM(h, t, cot);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+  });
+
+  describe('monotonicity', () => {
+    it('increases with wave height for fixed period and slope', () => {
+      const heights = [0.5, 1, 1.5, 2, 3];
+      const results = heights.map((h) => riprapWaveRunupM(h, 5, 2.5));
+      for (let i = 1; i < results.length; i++) {
+        expect(results[i]).toBeGreaterThan(results[i - 1]);
+      }
+    });
+
+    it('increases with wave period for fixed height and slope', () => {
+      const periods = [3, 4, 5, 6, 8];
+      const results = periods.map((t) => riprapWaveRunupM(1.5, t, 2.5));
+      for (let i = 1; i < results.length; i++) {
+        expect(results[i]).toBeGreaterThan(results[i - 1]);
+      }
+    });
+
+    it('decreases as the cotangent of the slope increases (flatter face, less runup)', () => {
+      const cots = [1.5, 2, 3, 4, 6];
+      const results = cots.map((c) => riprapWaveRunupM(1.5, 5, c));
+      for (let i = 1; i < results.length; i++) {
+        expect(results[i]).toBeLessThan(results[i - 1]);
+      }
+    });
+  });
+
+  describe('bounds', () => {
+    it('keeps runup-to-height ratio below the asymptotic limit 1.022/0.247 for steep slopes', () => {
+      const h = 1.52;
+      const result = riprapWaveRunupM(h, 4.7, 0.01);
+      expect(result / h).toBeLessThan(ASYMPTOTIC_RUNUP_RATIO);
+      expect(result / h).toBeGreaterThan(0);
+    });
+
+    it('keeps runup-to-height ratio below the asymptotic limit across a range of inputs', () => {
+      const heights = [0.5, 1.5, 3];
+      const periods = [3, 5, 8];
+      const cots = [0.5, 2, 4];
+      for (const h of heights) {
+        for (const t of periods) {
+          for (const cot of cots) {
+            const ratio = riprapWaveRunupM(h, t, cot) / h;
+            expect(ratio).toBeGreaterThan(0);
+            expect(ratio).toBeLessThan(ASYMPTOTIC_RUNUP_RATIO);
+          }
+        }
+      }
+    });
+  });
+});
+```

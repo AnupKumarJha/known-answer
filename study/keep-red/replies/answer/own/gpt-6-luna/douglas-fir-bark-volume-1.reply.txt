@@ -1,0 +1,43 @@
+import { describe, expect, it } from 'vitest';
+import { douglasFirBarkVolume } from './douglas-fir-bark-volume.ts';
+
+describe('douglasFirBarkVolume', () => {
+  it('matches the published worked example', () => {
+    expect(douglasFirBarkVolume(20, 110)).toBeCloseTo(13.191436232306, 12);
+  });
+
+  it('returns a positive finite volume for positive inputs', () => {
+    const volume = douglasFirBarkVolume(12, 80);
+
+    expect(volume).toBeGreaterThan(0);
+    expect(Number.isFinite(volume)).toBe(true);
+  });
+
+  it('increases with DBH when height is held constant', () => {
+    expect(douglasFirBarkVolume(20, 100)).toBeGreaterThan(
+      douglasFirBarkVolume(10, 100),
+    );
+  });
+
+  it('increases with height when DBH is held constant', () => {
+    expect(douglasFirBarkVolume(20, 120)).toBeGreaterThan(
+      douglasFirBarkVolume(20, 60),
+    );
+  });
+
+  it('is deterministic for the same inputs', () => {
+    const first = douglasFirBarkVolume(18, 95);
+    const second = douglasFirBarkVolume(18, 95);
+
+    expect(first).toBe(second);
+  });
+
+  it.each([
+    [0, 100],
+    [-1, 100],
+    [20, 0],
+    [20, -1],
+  ])('returns NaN when an input is nonpositive (dbh=%s, height=%s)', (dbh, height) => {
+    expect(douglasFirBarkVolume(dbh, height)).toBeNaN();
+  });
+});

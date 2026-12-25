@@ -1,0 +1,6 @@
+// The Appendix F regression coefficients are needed to calculate this
+// study-specific prediction; they cannot be determined from these two inputs
+// or from the function description alone.
+export function linenSupplyWbgtC(airportDryBulbC: number, skyCoverTenths: number): number {
+  throw new Error("Appendix F regression coefficients are required.");
+}

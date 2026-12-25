@@ -1,0 +1,85 @@
+import { describe, expect, it } from "vitest";
+import { minnesotaPeakFlow } from "./minnesota-peak-flow.ts";
+
+describe("minnesotaPeakFlow", () => {
+  it("matches the published worked example within one percent", () => {
+    expect(minnesotaPeakFlow(2.216, 133.265)).toBeCloseTo(1059.254, 1);
+  });
+
+  it("returns a finite positive peak flow for valid inputs", () => {
+    const result = minnesotaPeakFlow(1, 100);
+
+    expect(Number.isFinite(result)).toBe(true);
+    expect(result).toBeGreaterThan(0);
+  });
+
+  it("increases when drainage area increases", () => {
+    expect(minnesotaPeakFlow(4, 100)).toBeGreaterThan(
+      minnesotaPeakFlow(1, 100),
+    );
+  });
+
+  it("increases when precipitation minus potential evaporation increases", () => {
+    expect(minnesotaPeakFlow(1, 200)).toBeGreaterThan(
+      minnesotaPeakFlow(1, 100),
+    );
+  });
+
+  it("scales with drainage area according to the regression exponent", () => {
+    const base = minnesotaPeakFlow(1, 100);
+    const doubled = minnesotaPeakFlow(2, 100);
+
+    expect(doubled / base).toBeCloseTo(2 ** 0.739, 12);
+  });
+
+  it("scales with precipitation minus potential evaporation according to the regression exponent", () => {
+    const base = minnesotaPeakFlow(1, 100);
+    const doubled = minnesotaPeakFlow(1, 200);
+
+    expect(doubled / base).toBeCloseTo(2 ** 0.674, 12);
+  });
+
+  it.each([
+    0,
+    -1,
+    Number.NaN,
+    Number.POSITIVE_INFINITY,
+    Number.NEGATIVE_INFINITY,
+  ])("rejects invalid drainage area %s with RangeError", (areaSqMi) => {
+    expect(() => minnesotaPeakFlow(areaSqMi, 100)).toThrow(RangeError);
+    expect(() => minnesotaPeakFlow(areaSqMi, 100)).toThrow(
+      "areaSqMi must be a finite number greater than zero",
+    );
+  });
+
+  it.each([
+    0,
+    -1,
+    Number.NaN,
+    Number.POSITIVE_INFINITY,
+    Number.NEGATIVE_INFINITY,
+  ])("rejects invalid precipitation minus potential evaporation %s with RangeError", (pmpeMm) => {
+    expect(() => minnesotaPeakFlow(1, pmpeMm)).toThrow(RangeError);
+    expect(() => minnesotaPeakFlow(1, pmpeMm)).toThrow(
+      "pmpeMm must be a finite number greater than zero",
+    );
+  });
+
+  it("validates drainage area before precipitation minus potential evaporation", () => {
+    expect(() => minnesotaPeakFlow(0, 0)).toThrow(
+      "areaSqMi must be a finite number greater than zero",
+    );
+  });
+
+  it("accepts very small positive finite inputs", () => {
+    expect(minnesotaPeakFlow(Number.MIN_VALUE, Number.MIN_VALUE)).toBeGreaterThan(
+      0,
+    );
+  });
+
+  it("accepts very large positive finite inputs", () => {
+    expect(minnesotaPeakFlow(Number.MAX_VALUE, Number.MAX_VALUE)).toBeGreaterThan(
+      0,
+    );
+  });
+});

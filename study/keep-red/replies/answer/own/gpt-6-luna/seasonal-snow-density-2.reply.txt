@@ -1,0 +1,46 @@
+import { describe, expect, it } from 'vitest';
+import { averageSnowCoverDensityGcm3 } from './seasonal-snow-density.ts';
+
+describe('averageSnowCoverDensityGcm3', () => {
+  it('matches the published Anchorage November example', () => {
+    expect(averageSnowCoverDensityGcm3(-5.6, 2.78)).toBeCloseTo(0.222, 3);
+  });
+
+  it('returns the intercept when both inputs are zero', () => {
+    expect(averageSnowCoverDensityGcm3(0, 0)).toBe(0.15);
+  });
+
+  it('applies the air-temperature contribution', () => {
+    expect(averageSnowCoverDensityGcm3(10, 0)).toBeCloseTo(0.175, 12);
+    expect(averageSnowCoverDensityGcm3(-10, 0)).toBeCloseTo(0.125, 12);
+  });
+
+  it('applies the wind-speed contribution', () => {
+    expect(averageSnowCoverDensityGcm3(0, 5)).toBeCloseTo(0.156, 12);
+  });
+
+  it('adds the contributions from temperature and wind speed', () => {
+    expect(averageSnowCoverDensityGcm3(8, 4)).toBeCloseTo(
+      0.15 + 0.0025 * 8 + 0.0012 * 4,
+      12,
+    );
+  });
+
+  it('responds linearly to a change in air temperature', () => {
+    const baseline = averageSnowCoverDensityGcm3(-4, 3);
+    const changed = averageSnowCoverDensityGcm3(6, 3);
+
+    expect(changed - baseline).toBeCloseTo(0.0025 * 10, 12);
+  });
+
+  it('responds linearly to a change in wind speed', () => {
+    const baseline = averageSnowCoverDensityGcm3(-4, 3);
+    const changed = averageSnowCoverDensityGcm3(-4, 8);
+
+    expect(changed - baseline).toBeCloseTo(0.0012 * 5, 12);
+  });
+
+  it('allows negative temperatures and zero wind speed', () => {
+    expect(averageSnowCoverDensityGcm3(-20, 0)).toBeCloseTo(0.1, 12);
+  });
+});

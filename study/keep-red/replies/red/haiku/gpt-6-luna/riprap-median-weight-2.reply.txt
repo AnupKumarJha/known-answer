@@ -1,0 +1,98 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { zeroDamageRiprapWeightKg } from './riprap-median-weight.ts';
+
+// Relative tolerance used when comparing against printed (rounded) values.
+const PRINTED_TOLERANCE = 0.01;
+
+function expectWithinRelativeTolerance(actual: number, expected: number, tolerance: number): void {
+  const relativeError = Math.abs(actual - expected) / Math.abs(expected);
+  expect(relativeError).toBeLessThanOrEqual(tolerance);
+}
+
+describe('zeroDamageRiprapWeightKg', () => {
+  describe('printed worked example (Technical Paper No. 81-5, p. 11 / PDF 15)', () => {
+    // Expected value is the printed answer, not the function's output.
+    // Note: a hand evaluation of the stated relation with these arguments gives
+    // roughly 348 kg, about 12% below the printed 397 kg, so this test is
+    // expected to fail. It is kept deliberately and must not be skipped or
+    // adjusted to match the function.
+    it('matches the printed W50 of 397 kg to within 1% for the printed arguments', () => {
+      const actual = zeroDamageRiprapWeightKg(2644, 1.52, 3);
+      expectWithinRelativeTolerance(actual, 397, PRINTED_TOLERANCE);
+    });
+  });
+
+  describe('hand-derived values', () => {
+    // With stone unit weight 2000 kg/m^3, relative submerged unit weight = 2000/1000 - 1 = 1.
+    // W = 2000 * H^3 / (2 * 1^3 * cot).
+    it('gives 1000 kg for H = 1 m, cot = 1 when stone density is 2000 kg/m^3', () => {
+      expect(zeroDamageRiprapWeightKg(2000, 1, 1)).toBeCloseTo(1000, 10);
+    });
+
+    // With stone unit weight 3000 kg/m^3, relative submerged unit weight = 2, cubed = 8.
+    // W = 3000 * 1^3 / (2 * 8 * 1) = 187.5 kg.
+    it('gives 187.5 kg for H = 1 m, cot = 1 when stone density is 3000 kg/m^3', () => {
+      expect(zeroDamageRiprapWeightKg(3000, 1, 1)).toBeCloseTo(187.5, 10);
+    });
+
+    // With stone unit weight 2000 kg/m^3 and H = 2 m, cot = 2:
+    // W = 2000 * 8 / (2 * 1 * 2) = 4000 kg.
+    it('gives 4000 kg for H = 2 m, cot = 2 when stone density is 2000 kg/m^3', () => {
+      expect(zeroDamageRiprapWeightKg(2000, 2, 2)).toBeCloseTo(4000, 10);
+    });
+  });
+
+  describe('scaling behavior', () => {
+    const density = 2650;
+    const cot = 2.5;
+    const height = 1.2;
+
+    it('scales with the cube of wave height', () => {
+      const base = zeroDamageRiprapWeightKg(density, height, cot);
+      const doubled = zeroDamageRiprapWeightKg(density, 2 * height, cot);
+      expect(doubled / base).toBeCloseTo(8, 10);
+    });
+
+    it('scales inversely with cotangent of slope', () => {
+      const base = zeroDamageRiprapWeightKg(density, height, cot);
+      const halved = zeroDamageRiprapWeightKg(density, height, cot / 2);
+      expect(halved / base).toBeCloseTo(2, 10);
+    });
+
+    it('increases monotonically with wave height', () => {
+      const heights = [0.5, 1, 1.5, 2, 3];
+      const weights = heights.map((h) => zeroDamageRiprapWeightKg(density, h, cot));
+      for (let i = 1; i < weights.length; i++) {
+        expect(weights[i]).toBeGreaterThan(weights[i - 1]);
+      }
+    });
+
+    it('decreases monotonically as slope gets steeper (cot decreases)', () => {
+      const cots = [4, 3, 2, 1.5, 1];
+      const weights = cots.map((c) => zeroDamageRiprapWeightKg(density, height, c));
+      for (let i = 1; i < weights.length; i++) {
+        expect(weights[i]).toBeLessThan(weights[i - 1]);
+      }
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns 0 when wave height is 0', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 0, 2)).toBe(0);
+    });
+
+    it('returns a finite positive value for typical riprap inputs', () => {
+      const result = zeroDamageRiprapWeightKg(2650, 1.0, 2);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+
+    it('is not finite when stone unit weight equals fresh water unit weight', () => {
+      // Relative submerged unit weight is 0, so the formula divides by zero.
+      const result = zeroDamageRiprapWeightKg(1000, 1, 2);
+      expect(Number.isFinite(result)).toBe(false);
+    });
+  });
+});
+```

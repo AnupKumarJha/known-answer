@@ -1,0 +1,99 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentLiquidMassTransferCoefficient } from './aerated-liquid-mass-transfer.ts';
+
+// NOTE: the two "AP-42 reference values" tests are expected to FAIL against the
+// current implementation, which divides by an oxygen diffusivity of 2.5e-5 cm2/s.
+// With the worked example's inputs:
+//   2.5e-5 gives 5.25e-3 m/s
+//   2.4e-5 gives 5.36e-3 m/s (5.35e-3 if intermediates are rounded)
+// The printed answer is 5.35e-3 m/s, so 2.4e-5 appears to be the value the
+// document used. This is inferred from the arithmetic; confirm it against
+// Section 4.3 before changing the source.
+
+type Args = Parameters<typeof turbulentLiquidMassTransferCoefficient>;
+
+// [oxygen rating, power, temperature, correction factor, area, diffusivity]
+const example: Args = [3, 921, 25, 0.83, 45576, 0.0000098];
+
+const calculate = (index?: number, value?: number): number => {
+  const args: Args = [...example];
+  if (index !== undefined && value !== undefined) args[index] = value;
+  return turbulentLiquidMassTransferCoefficient(...args);
+};
+
+const expectRelativelyClose = (actual: number, expected: number, tolerance = 1e-10) => {
+  expect(Math.abs(actual / expected - 1)).toBeLessThan(tolerance);
+};
+
+describe('turbulentLiquidMassTransferCoefficient', () => {
+  describe('AP-42 reference values', () => {
+    it('reproduces the Section 4.3 worked example', () => {
+      // 0.2% allows for rounding of the printed intermediates and answer
+      expectRelativelyClose(calculate(), 5.35e-3, 0.002);
+    });
+
+    it('applies no diffusivity correction at the diffusivity of oxygen in water', () => {
+      expectRelativelyClose(calculate(5, 2.4e-5), 8.38237e-3, 1e-5);
+    });
+  });
+
+  describe('proportionality', () => {
+    it.each([
+      ['oxygen transfer rating', 0],
+      ['aerator power', 1],
+      ['oxygen correction factor', 3],
+    ])('is directly proportional to %s', (_name, index) => {
+      expectRelativelyClose(calculate(index, example[index] * 2), calculate() * 2);
+    });
+
+    it('is inversely proportional to turbulent area', () => {
+      expectRelativelyClose(calculate(4, example[4] * 2), calculate() / 2);
+    });
+
+    it('scales with the square root of the constituent diffusivity', () => {
+      expectRelativelyClose(calculate(5, example[5] * 4), calculate() * 2);
+    });
+  });
+
+  describe('temperature correction', () => {
+    it('increases by a factor of 1.024 per degree C', () => {
+      expectRelativelyClose(calculate(2, 26), calculate(2, 25) * 1.024);
+    });
+
+    it('has a factor of 1.024^5 at 25 C relative to 20 C', () => {
+      expectRelativelyClose(calculate(2, 25), calculate(2, 20) * 1.024 ** 5);
+    });
+
+    it('decreases below the 20 C reference temperature', () => {
+      expectRelativelyClose(calculate(2, 10), calculate(2, 20) / 1.024 ** 10);
+    });
+
+    it('remains positive and finite at 0 C', () => {
+      const result = calculate(2, 0);
+
+      expect(result).toBeGreaterThan(0);
+      expect(Number.isFinite(result)).toBe(true);
+    });
+  });
+
+  describe('boundary inputs', () => {
+    it.each([
+      ['oxygen transfer rating', 0],
+      ['aerator power', 1],
+      ['oxygen correction factor', 3],
+      ['constituent diffusivity', 5],
+    ])('returns zero when %s is zero', (_name, index) => {
+      expect(calculate(index, 0)).toBe(0);
+    });
+
+    it('returns Infinity when turbulent area is zero', () => {
+      expect(calculate(4, 0)).toBe(Infinity);
+    });
+
+    it('returns NaN for a negative diffusivity', () => {
+      expect(calculate(5, -1e-5)).toBeNaN();
+    });
+  });
+});
+```

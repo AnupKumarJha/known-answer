@@ -1,0 +1,130 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentLiquidMassTransferCoefficient } from './aerated-liquid-mass-transfer.ts';
+
+const BASE = {
+  rating: 1,
+  power: 1,
+  temp: 20,
+  correction: 1,
+  area: 1,
+  diffusivity: 2.4e-5,
+};
+
+function kl(overrides: Partial<typeof BASE> = {}): number {
+  const p = { ...BASE, ...overrides };
+  return turbulentLiquidMassTransferCoefficient(
+    p.rating,
+    p.power,
+    p.temp,
+    p.correction,
+    p.area,
+    p.diffusivity,
+  );
+}
+
+describe('turbulentLiquidMassTransferCoefficient', () => {
+  describe('reference value', () => {
+    it('matches the hand-calculated value at baseline inputs', () => {
+      // 8.22e-9 * 1e6 * 18 = 0.14796; ratio (D / D_O2) = 1, so the exponent term is 1.
+      expect(kl()).toBeCloseTo(0.14796, 10);
+    });
+
+    it('returns a finite, positive value for realistic inputs', () => {
+      const result = kl({
+        rating: 2.5,
+        power: 50,
+        temp: 15,
+        correction: 0.9,
+        area: 20000,
+        diffusivity: 1.8e-5,
+      });
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+  });
+
+  describe('dependence on individual inputs', () => {
+    const base = kl();
+
+    it('is directly proportional to the oxygen transfer rating', () => {
+      expect(kl({ rating: 2 })).toBeCloseTo(2 * base, 10);
+      expect(kl({ rating: 0.5 })).toBeCloseTo(0.5 * base, 10);
+    });
+
+    it('is directly proportional to the aerator power', () => {
+      expect(kl({ power: 3 })).toBeCloseTo(3 * base, 10);
+      expect(kl({ power: 0.25 })).toBeCloseTo(0.25 * base, 10);
+    });
+
+    it('is directly proportional to the oxygen correction factor', () => {
+      expect(kl({ correction: 0.8 })).toBeCloseTo(0.8 * base, 10);
+      expect(kl({ correction: 2 })).toBeCloseTo(2 * base, 10);
+    });
+
+    it('is inversely proportional to the turbulent area', () => {
+      expect(kl({ area: 4 })).toBeCloseTo(base / 4, 10);
+      expect(kl({ area: 0.5 })).toBeCloseTo(2 * base, 10);
+    });
+
+    it('scales with 1.024^(T - 20) in water temperature', () => {
+      expect(kl({ temp: 30 })).toBeCloseTo(base * 1.024 ** 10, 10);
+      expect(kl({ temp: 10 })).toBeCloseTo(base * 1.024 ** -10, 10);
+    });
+
+    it('is unchanged at 20 degrees C relative to the reference temperature', () => {
+      expect(kl({ temp: 20 })).toBeCloseTo(base, 12);
+    });
+
+    it('scales with the diffusivity ratio raised to 0.43', () => {
+      expect(kl({ diffusivity: 4 * 2.4e-5 })).toBeCloseTo(base * 4 ** 0.43, 10);
+      expect(kl({ diffusivity: 0.25 * 2.4e-5 })).toBeCloseTo(base * 0.25 ** 0.43, 10);
+    });
+  });
+
+  describe('zero and boundary inputs', () => {
+    it('returns 0 when the oxygen transfer rating is 0', () => {
+      expect(kl({ rating: 0 })).toBe(0);
+    });
+
+    it('returns 0 when the aerator power is 0', () => {
+      expect(kl({ power: 0 })).toBe(0);
+    });
+
+    it('returns 0 when the correction factor is 0', () => {
+      expect(kl({ correction: 0 })).toBe(0);
+    });
+
+    it('returns 0 when the diffusivity is 0', () => {
+      expect(kl({ diffusivity: 0 })).toBe(0);
+    });
+
+    it('returns Infinity when the turbulent area is 0', () => {
+      expect(kl({ area: 0 })).toBe(Infinity);
+    });
+  });
+
+  describe('combined inputs', () => {
+    it('multiplies factors when several inputs change together', () => {
+      const base = kl();
+      expect(kl({ rating: 2, power: 3, correction: 0.5 })).toBeCloseTo(3 * base, 10);
+    });
+
+    it('cancels area scaling against power scaling', () => {
+      const base = kl();
+      expect(kl({ power: 2, area: 2 })).toBeCloseTo(base, 10);
+    });
+  });
+
+  describe('AP-42 diffusivity exponent', () => {
+    // The AP-42 equation as printed in the source document uses an exponent of 0.5
+    // on (D_w / D_O2,w). The implementation uses 0.43. This test asserts the
+    // documented 0.5 exponent and is marked `it.fails` to record the known
+    // discrepancy. Once the implementation is corrected to 0.5, change this to `it`.
+    it.fails('uses the 0.5 diffusivity exponent from the AP-42 equation', () => {
+      // With D / D_O2 = 4, a 0.5 exponent gives a factor of exactly 2.
+      expect(kl({ diffusivity: 4 * 2.4e-5 })).toBeCloseTo(0.14796 * 2, 10);
+    });
+  });
+});
+```

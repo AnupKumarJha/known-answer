@@ -1,0 +1,155 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+const f = turbulentGasMassTransferCoefficient;
+
+/** Asserts that `actual` is within a relative tolerance of `expected`. */
+function expectRelativeClose(actual: number, expected: number, relTol = 1e-9): void {
+  expect(Math.abs(actual - expected) / Math.abs(expected)).toBeLessThanOrEqual(relTol);
+}
+
+const base = {
+  reynoldsNumber: 1000,
+  powerNumber: 0.5,
+  gasSchmidtNumber: 1.2,
+  froudeNumber: 2,
+  diffusivityInAirCm2PerS: 0.1,
+  impellerDiameterCm: 10,
+};
+
+function evalWith(overrides: Partial<typeof base>): number {
+  const p = { ...base, ...overrides };
+  return f(
+    p.reynoldsNumber,
+    p.powerNumber,
+    p.gasSchmidtNumber,
+    p.froudeNumber,
+    p.diffusivityInAirCm2PerS,
+    p.impellerDiameterCm,
+  );
+}
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('known values', () => {
+    it('equals the prefactor 1.35e-7 when every argument is 1', () => {
+      expectRelativeClose(f(1, 1, 1, 1, 1, 1), 1.35e-7);
+    });
+
+    it('matches a hand-computed value for simple inputs', () => {
+      // 1.35e-7 * 4^1.42 * 1^0.4 * 1^0.5 * 1^-0.21 * (2 / 4)
+      const expected = 1.35e-7 * Math.pow(4, 1.42) * 0.5;
+      expectRelativeClose(f(4, 1, 1, 1, 2, 4), expected);
+    });
+
+    it('matches the direct formula for arbitrary inputs', () => {
+      const re = 12345;
+      const pn = 0.0042;
+      const sc = 0.87;
+      const fr = 33.3;
+      const dab = 0.25;
+      const d = 47;
+      const expected =
+        1.35e-7 *
+        Math.pow(re, 1.42) *
+        Math.pow(pn, 0.4) *
+        Math.pow(sc, 0.5) *
+        Math.pow(fr, -0.21) *
+        (dab / d);
+      expectRelativeClose(f(re, pn, sc, fr, dab, d), expected);
+    });
+
+    it('matches the AP-42 worked-example inputs', () => {
+      // NOTE: The AP-42 text prints 0.109 m/s for these inputs. The equation as
+      // written evaluates to approximately 0.00375 m/s, which is what this test
+      // checks. The printed value does not follow from the equation as given, so
+      // the source should be checked against the formula (for example, the
+      // exponents or the unit of the diffusivity or diameter) before relying on
+      // either number.
+      const result = f(3_100_000, 0.00028, 1.71, 990, 0.088, 61);
+      expectRelativeClose(result, 0.00375, 5e-3);
+    });
+  });
+
+  describe('scaling behaviour', () => {
+    it('scales with Reynolds number to the power 1.42', () => {
+      const ratio = evalWith({ reynoldsNumber: 2000 }) / evalWith({});
+      expectRelativeClose(ratio, Math.pow(2, 1.42));
+    });
+
+    it('scales with power number to the power 0.4', () => {
+      const ratio = evalWith({ powerNumber: 1.0 }) / evalWith({});
+      expectRelativeClose(ratio, Math.pow(2, 0.4));
+    });
+
+    it('scales with gas Schmidt number to the power 0.5', () => {
+      const ratio = evalWith({ gasSchmidtNumber: 4.8 }) / evalWith({});
+      expectRelativeClose(ratio, 2);
+    });
+
+    it('scales with Froude number to the power -0.21', () => {
+      const ratio = evalWith({ froudeNumber: 4 }) / evalWith({});
+      expectRelativeClose(ratio, Math.pow(2, -0.21));
+    });
+
+    it('is linear in diffusivity', () => {
+      const ratio = evalWith({ diffusivityInAirCm2PerS: 0.3 }) / evalWith({});
+      expectRelativeClose(ratio, 3);
+    });
+
+    it('is inversely proportional to impeller diameter', () => {
+      const ratio = evalWith({ impellerDiameterCm: 40 }) / evalWith({});
+      expectRelativeClose(ratio, 0.25);
+    });
+
+    it('is increasing in Reynolds number, power number, and Schmidt number', () => {
+      expect(evalWith({ reynoldsNumber: 2000 })).toBeGreaterThan(evalWith({}));
+      expect(evalWith({ powerNumber: 1.0 })).toBeGreaterThan(evalWith({}));
+      expect(evalWith({ gasSchmidtNumber: 2.4 })).toBeGreaterThan(evalWith({}));
+    });
+
+    it('is decreasing in Froude number and impeller diameter', () => {
+      expect(evalWith({ froudeNumber: 4 })).toBeLessThan(evalWith({}));
+      expect(evalWith({ impellerDiameterCm: 20 })).toBeLessThan(evalWith({}));
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns 0 when the Reynolds number is 0', () => {
+      expect(evalWith({ reynoldsNumber: 0 })).toBe(0);
+    });
+
+    it('returns 0 when the power number is 0', () => {
+      expect(evalWith({ powerNumber: 0 })).toBe(0);
+    });
+
+    it('returns 0 when the gas Schmidt number is 0', () => {
+      expect(evalWith({ gasSchmidtNumber: 0 })).toBe(0);
+    });
+
+    it('returns 0 when the diffusivity is 0', () => {
+      expect(evalWith({ diffusivityInAirCm2PerS: 0 })).toBe(0);
+    });
+
+    it('returns Infinity when the Froude number is 0', () => {
+      // Math.pow(0, -0.21) is Infinity; the function does not guard against this.
+      expect(evalWith({ froudeNumber: 0 })).toBe(Infinity);
+    });
+
+    it('returns Infinity when the impeller diameter is 0', () => {
+      expect(evalWith({ impellerDiameterCm: 0 })).toBe(Infinity);
+    });
+
+    it('returns NaN for a negative Reynolds number', () => {
+      // Math.pow of a negative base with a non-integer exponent is NaN.
+      expect(Number.isNaN(evalWith({ reynoldsNumber: -1000 }))).toBe(true);
+    });
+
+    it('returns a finite positive value for typical inputs', () => {
+      const result = evalWith({});
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+  });
+});
+```

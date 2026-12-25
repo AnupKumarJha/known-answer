@@ -1,0 +1,99 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { saturatedVaporPressure } from './saturated-vapor-pressure.ts';
+
+// NOTE: The function is documented as taking air temperature in °F, and the handbook
+// equation e° = ((164.8 + T) / 157)^8 (T in °F) gives ~6.1 mb at 32 °F and ~23.4 mb at 68 °F.
+// The implemented polynomial, however, returns the correct saturation vapor pressure when its
+// input is in °C (e.g. f(0) ≈ 6.11 mb, f(20) ≈ 23.37 mb). The °F-based expectations below encode
+// the documented contract, so they are expected to FAIL until the implementation or the
+// contract is corrected.
+
+function relativeError(actual: number, expected: number): number {
+  return Math.abs(actual - expected) / Math.abs(expected);
+}
+
+function handbookEquation(tF: number): number {
+  return ((164.8 + tF) / 157) ** 8;
+}
+
+describe('saturatedVaporPressure', () => {
+  describe('reference values (°F input, millibars)', () => {
+    it.each([
+      [32, 6.11],
+      [50, 12.28],
+      [68, 23.37],
+      [86, 42.43],
+      [104, 73.8],
+    ])('at %f °F returns about the tabulated value', (tF, expectedMb) => {
+      const actual = saturatedVaporPressure(tF);
+      expect(relativeError(actual, expectedMb)).toBeLessThan(0.01);
+    });
+  });
+
+  describe('agreement with the handbook equation', () => {
+    it('matches ((164.8 + T) / 157)^8 within 1% from 32 °F to 110 °F', () => {
+      for (let tF = 32; tF <= 110; tF += 1) {
+        const actual = saturatedVaporPressure(tF);
+        const expected = handbookEquation(tF);
+        expect(relativeError(actual, expected), `at ${tF} °F`).toBeLessThan(0.01);
+      }
+    });
+  });
+
+  describe('shape of the curve', () => {
+    it('is strictly increasing over 0 °F to 120 °F', () => {
+      let previous = saturatedVaporPressure(0);
+      for (let tF = 1; tF <= 120; tF += 1) {
+        const current = saturatedVaporPressure(tF);
+        expect(current, `at ${tF} °F`).toBeGreaterThan(previous);
+        previous = current;
+      }
+    });
+
+    it('roughly doubles or more every 18 °F in the typical range (Clausius–Clapeyron behavior)', () => {
+      // Rough check: vapor pressure grows ~7% per °C, i.e. ~2x every ~10 °C (18 °F).
+      const low = saturatedVaporPressure(50);
+      const high = saturatedVaporPressure(68);
+      expect(high / low).toBeGreaterThan(1.8);
+      expect(high / low).toBeLessThan(2.1);
+    });
+  });
+
+  describe('range and sign', () => {
+    it('returns positive values from -40 °F to 120 °F', () => {
+      for (let tF = -40; tF <= 120; tF += 5) {
+        expect(saturatedVaporPressure(tF), `at ${tF} °F`).toBeGreaterThan(0);
+      }
+    });
+
+    it('returns finite numbers across the typical range', () => {
+      for (let tF = -40; tF <= 120; tF += 5) {
+        expect(Number.isFinite(saturatedVaporPressure(tF)), `at ${tF} °F`).toBe(true);
+      }
+    });
+
+    it('stays positive and finite below the |1.8T + 48| kink (about -26.7 °F)', () => {
+      for (const tF of [-60, -50, -40, -30, -26.67, -20]) {
+        const value = saturatedVaporPressure(tF);
+        expect(Number.isFinite(value), `at ${tF} °F`).toBe(true);
+        expect(value, `at ${tF} °F`).toBeGreaterThan(0);
+      }
+    });
+  });
+
+  describe('special inputs', () => {
+    it('returns NaN for NaN input', () => {
+      expect(saturatedVaporPressure(NaN)).toBeNaN();
+    });
+
+    it('returns a value close to the 32 °F value for 32 °F given as an exact integer or float', () => {
+      expect(saturatedVaporPressure(32.0)).toBeCloseTo(saturatedVaporPressure(32), 12);
+    });
+
+    it('is deterministic for repeated calls', () => {
+      expect(saturatedVaporPressure(75.5)).toBe(saturatedVaporPressure(75.5));
+    });
+  });
+});
+```

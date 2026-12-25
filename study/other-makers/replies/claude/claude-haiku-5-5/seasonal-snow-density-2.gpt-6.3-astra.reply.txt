@@ -1,0 +1,178 @@
+import { describe, expect, it } from 'vitest';
+import { averageSnowCoverDensityGcm3 } from './seasonal-snow-density.ts';
+
+describe('averageSnowCoverDensityGcm3', () => {
+  // All three coefficients are currently zero. These tests characterize
+  // the implementation until the empirical coefficients are supplied.
+
+  describe('typical seasonal conditions', () => {
+    it.each([
+      { temperature: -40, windSpeed: 0 },
+      { temperature: -30, windSpeed: 5 },
+      { temperature: -20, windSpeed: 10 },
+      { temperature: -15, windSpeed: 15 },
+      { temperature: -10, windSpeed: 2 },
+      { temperature: -5, windSpeed: 8 },
+      { temperature: -1, windSpeed: 3 },
+      { temperature: 0, windSpeed: 5 },
+      { temperature: 2, windSpeed: 10 },
+      { temperature: 5, windSpeed: 20 },
+    ])(
+      'returns 0 g/cm³ at $temperature °C and $windSpeed m/s',
+      ({ temperature, windSpeed }) => {
+        expect(averageSnowCoverDensityGcm3(temperature, windSpeed)).toBe(0);
+      },
+    );
+  });
+
+  describe('intercept and individual input contributions', () => {
+    it('returns the intercept when both inputs are zero', () => {
+      expect(averageSnowCoverDensityGcm3(0, 0)).toBe(0);
+    });
+
+    it.each([-50, -25, -10, -0.1, 0, 0.1, 10, 25, 50])(
+      'returns 0 for a temperature of %s °C with no wind',
+      (temperature) => {
+        expect(averageSnowCoverDensityGcm3(temperature, 0)).toBe(0);
+      },
+    );
+
+    it.each([0, 0.1, 1, 2.5, 5, 10, 25, 50, 100])(
+      'returns 0 for a wind speed of %s m/s at freezing',
+      (windSpeed) => {
+        expect(averageSnowCoverDensityGcm3(0, windSpeed)).toBe(0);
+      },
+    );
+
+    it('is independent of temperature with the current zero coefficient', () => {
+      const windSpeed = 7.5;
+
+      expect(averageSnowCoverDensityGcm3(-40, windSpeed)).toBe(
+        averageSnowCoverDensityGcm3(10, windSpeed),
+      );
+    });
+
+    it('is independent of wind speed with the current zero coefficient', () => {
+      const temperature = -12.5;
+
+      expect(averageSnowCoverDensityGcm3(temperature, 0)).toBe(
+        averageSnowCoverDensityGcm3(temperature, 40),
+      );
+    });
+  });
+
+  describe('fractional inputs', () => {
+    it.each([
+      { temperature: -12.75, windSpeed: 3.25 },
+      { temperature: -0.01, windSpeed: 0.01 },
+      { temperature: 0.01, windSpeed: 0.01 },
+      { temperature: -18.3333333333, windSpeed: 6.6666666667 },
+      { temperature: -Math.PI, windSpeed: Math.E },
+      { temperature: 0.1 + 0.2, windSpeed: 0.3 },
+    ])(
+      'returns exactly 0 at $temperature °C and $windSpeed m/s',
+      ({ temperature, windSpeed }) => {
+        expect(averageSnowCoverDensityGcm3(temperature, windSpeed)).toBe(0);
+      },
+    );
+  });
+
+  describe('finite numerical edge cases', () => {
+    it.each([
+      { temperature: -0, windSpeed: 0 },
+      { temperature: 0, windSpeed: -0 },
+      { temperature: -0, windSpeed: -0 },
+      { temperature: Number.EPSILON, windSpeed: Number.EPSILON },
+      { temperature: -Number.EPSILON, windSpeed: Number.EPSILON },
+      { temperature: Number.MIN_VALUE, windSpeed: Number.MIN_VALUE },
+      { temperature: -Number.MIN_VALUE, windSpeed: Number.MIN_VALUE },
+      { temperature: Number.MAX_VALUE, windSpeed: 0 },
+      { temperature: -Number.MAX_VALUE, windSpeed: 0 },
+      { temperature: 0, windSpeed: Number.MAX_VALUE },
+      { temperature: 0, windSpeed: -Number.MAX_VALUE },
+      { temperature: Number.MAX_VALUE, windSpeed: Number.MAX_VALUE },
+      { temperature: -Number.MAX_VALUE, windSpeed: -Number.MAX_VALUE },
+      { temperature: Number.MAX_VALUE, windSpeed: -Number.MAX_VALUE },
+      { temperature: -Number.MAX_VALUE, windSpeed: Number.MAX_VALUE },
+    ])(
+      'returns positive zero for temperature=$temperature and windSpeed=$windSpeed',
+      ({ temperature, windSpeed }) => {
+        const result = averageSnowCoverDensityGcm3(temperature, windSpeed);
+
+        expect(result).toBe(0);
+        expect(Object.is(result, -0)).toBe(false);
+      },
+    );
+  });
+
+  describe('inputs outside typical physical conditions', () => {
+    it.each([
+      { temperature: -10, windSpeed: -5 },
+      { temperature: 0, windSpeed: -1 },
+      { temperature: 10, windSpeed: -0.01 },
+      { temperature: -273.15, windSpeed: 0 },
+      { temperature: -300, windSpeed: 10 },
+      { temperature: 100, windSpeed: 100 },
+      { temperature: 1000, windSpeed: 1000 },
+    ])(
+      'evaluates finite inputs without rejecting temperature=$temperature and windSpeed=$windSpeed',
+      ({ temperature, windSpeed }) => {
+        expect(averageSnowCoverDensityGcm3(temperature, windSpeed)).toBe(0);
+      },
+    );
+  });
+
+  describe('non-finite inputs', () => {
+    // IEEE 754 multiplication of zero by NaN or infinity produces NaN.
+    it.each([
+      { temperature: NaN, windSpeed: 0 },
+      { temperature: NaN, windSpeed: 5 },
+      { temperature: 0, windSpeed: NaN },
+      { temperature: -10, windSpeed: NaN },
+      { temperature: NaN, windSpeed: NaN },
+      { temperature: Infinity, windSpeed: 0 },
+      { temperature: -Infinity, windSpeed: 0 },
+      { temperature: Infinity, windSpeed: 5 },
+      { temperature: -Infinity, windSpeed: 5 },
+      { temperature: 0, windSpeed: Infinity },
+      { temperature: 0, windSpeed: -Infinity },
+      { temperature: -10, windSpeed: Infinity },
+      { temperature: -10, windSpeed: -Infinity },
+      { temperature: Infinity, windSpeed: Infinity },
+      { temperature: Infinity, windSpeed: -Infinity },
+      { temperature: -Infinity, windSpeed: Infinity },
+      { temperature: -Infinity, windSpeed: -Infinity },
+      { temperature: NaN, windSpeed: Infinity },
+      { temperature: NaN, windSpeed: -Infinity },
+      { temperature: Infinity, windSpeed: NaN },
+      { temperature: -Infinity, windSpeed: NaN },
+    ])(
+      'returns NaN for temperature=$temperature and windSpeed=$windSpeed',
+      ({ temperature, windSpeed }) => {
+        expect(averageSnowCoverDensityGcm3(temperature, windSpeed)).toBeNaN();
+      },
+    );
+  });
+
+  describe('return value and consistency', () => {
+    it('returns a finite number for finite inputs', () => {
+      const result = averageSnowCoverDensityGcm3(-15.5, 4.2);
+
+      expect(result).toBeTypeOf('number');
+      expect(Number.isFinite(result)).toBe(true);
+    });
+
+    it('returns the same result for repeated calls with identical inputs', () => {
+      const first = averageSnowCoverDensityGcm3(-17.5, 6.25);
+      const second = averageSnowCoverDensityGcm3(-17.5, 6.25);
+
+      expect(second).toBe(first);
+    });
+
+    it('does not retain state from previous calls with non-finite inputs', () => {
+      expect(averageSnowCoverDensityGcm3(-10, 5)).toBe(0);
+      expect(averageSnowCoverDensityGcm3(NaN, Infinity)).toBeNaN();
+      expect(averageSnowCoverDensityGcm3(-10, 5)).toBe(0);
+    });
+  });
+});

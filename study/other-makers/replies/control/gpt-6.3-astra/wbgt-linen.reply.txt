@@ -1,0 +1,169 @@
+import { describe, expect, it } from 'vitest';
+import { linenSupplyWbgtC } from './wbgt-linen.ts';
+
+describe('linenSupplyWbgtC', () => {
+  describe('predicted WBGT within the documented sky cover range', () => {
+    it.each([
+      { airportDryBulbC: 20, skyCoverTenths: 4, expected: 18.2607 },
+      { airportDryBulbC: 25, skyCoverTenths: 5, expected: 19.9187 },
+      { airportDryBulbC: 30, skyCoverTenths: 6, expected: 21.5767 },
+      { airportDryBulbC: 35, skyCoverTenths: 7, expected: 23.2347 },
+      { airportDryBulbC: 30, skyCoverTenths: 4, expected: 22.1832 },
+      { airportDryBulbC: 30, skyCoverTenths: 5, expected: 21.8193 },
+      { airportDryBulbC: 30, skyCoverTenths: 7, expected: 21.403414285714286 },
+      { airportDryBulbC: 22.5, skyCoverTenths: 5, expected: 18.9684 },
+      { airportDryBulbC: -10, skyCoverTenths: 4, expected: 6.4932 },
+    ])(
+      'returns $expected °C for $airportDryBulbC °C and $skyCoverTenths tenths of sky cover',
+      ({ airportDryBulbC, skyCoverTenths, expected }) => {
+        expect(linenSupplyWbgtC(airportDryBulbC, skyCoverTenths)).toBeCloseTo(
+          expected,
+          10,
+        );
+      },
+    );
+
+    it.each([4, 5, 6, 7])(
+      'returns the regression intercept at 0 °C with %i tenths of sky cover',
+      (skyCoverTenths) => {
+        expect(linenSupplyWbgtC(0, skyCoverTenths)).toBe(10.4157);
+      },
+    );
+
+    it('supports fractional sky cover without rounding', () => {
+      expect(linenSupplyWbgtC(27.5, 5.5)).toBeCloseTo(20.7477, 10);
+    });
+  });
+
+  describe('regression properties', () => {
+    it.each([4, 5, 6, 7])(
+      'increases linearly with dry-bulb temperature at %i tenths of sky cover',
+      (skyCoverTenths) => {
+        const low = linenSupplyWbgtC(15, skyCoverTenths);
+        const middle = linenSupplyWbgtC(25, skyCoverTenths);
+        const high = linenSupplyWbgtC(35, skyCoverTenths);
+
+        expect(middle).toBeGreaterThan(low);
+        expect(high).toBeGreaterThan(middle);
+        expect(high - middle).toBeCloseTo(middle - low, 10);
+      },
+    );
+
+    it.each([
+      { skyCoverTenths: 4, expectedSlope: 0.39225 },
+      { skyCoverTenths: 5, expectedSlope: 0.38012 },
+      { skyCoverTenths: 6, expectedSlope: 0.3720333333333333 },
+      { skyCoverTenths: 7, expectedSlope: 0.3662571428571429 },
+    ])(
+      'has a temperature slope of $expectedSlope at $skyCoverTenths tenths of sky cover',
+      ({ skyCoverTenths, expectedSlope }) => {
+        const difference =
+          linenSupplyWbgtC(26, skyCoverTenths) -
+          linenSupplyWbgtC(25, skyCoverTenths);
+
+        expect(difference).toBeCloseTo(expectedSlope, 10);
+      },
+    );
+
+    it('decreases as sky cover increases for a positive dry-bulb temperature', () => {
+      const predictions = [4, 5, 6, 7].map((skyCoverTenths) =>
+        linenSupplyWbgtC(30, skyCoverTenths),
+      );
+
+      expect(predictions[0]).toBeGreaterThan(predictions[1]);
+      expect(predictions[1]).toBeGreaterThan(predictions[2]);
+      expect(predictions[2]).toBeGreaterThan(predictions[3]);
+    });
+
+    it('increases as sky cover increases for a negative dry-bulb temperature', () => {
+      expect(linenSupplyWbgtC(-10, 4)).toBeLessThan(linenSupplyWbgtC(-10, 7));
+    });
+
+    it('has a diminishing sky cover effect at higher sky cover values', () => {
+      const cover4 = linenSupplyWbgtC(30, 4);
+      const cover5 = linenSupplyWbgtC(30, 5);
+      const cover6 = linenSupplyWbgtC(30, 6);
+      const cover7 = linenSupplyWbgtC(30, 7);
+
+      expect(cover4 - cover5).toBeGreaterThan(cover5 - cover6);
+      expect(cover5 - cover6).toBeGreaterThan(cover6 - cover7);
+    });
+
+    it.each([4, 5, 6, 7])(
+      'is symmetric around the regression intercept for opposite temperatures at %i tenths of sky cover',
+      (skyCoverTenths) => {
+        const positive = linenSupplyWbgtC(20, skyCoverTenths);
+        const negative = linenSupplyWbgtC(-20, skyCoverTenths);
+
+        expect((positive + negative) / 2).toBeCloseTo(10.4157, 10);
+      },
+    );
+  });
+
+  describe('inputs outside the documented sky cover range', () => {
+    // These cases characterize arithmetic behavior outside the study's range.
+    it.each([
+      { airportDryBulbC: 20, skyCoverTenths: 1, expected: 21.8997 },
+      { airportDryBulbC: 20, skyCoverTenths: 2, expected: 19.4737 },
+      { airportDryBulbC: 30, skyCoverTenths: 10, expected: 21.0915 },
+      { airportDryBulbC: 20, skyCoverTenths: -4, expected: 15.8347 },
+    ])(
+      'evaluates the regression without clamping for $airportDryBulbC °C and $skyCoverTenths tenths of sky cover',
+      ({ airportDryBulbC, skyCoverTenths, expected }) => {
+        expect(linenSupplyWbgtC(airportDryBulbC, skyCoverTenths)).toBeCloseTo(
+          expected,
+          10,
+        );
+      },
+    );
+  });
+
+  describe('zero sky cover', () => {
+    it('returns positive infinity for a positive temperature divided by zero', () => {
+      expect(linenSupplyWbgtC(25, 0)).toBe(Infinity);
+    });
+
+    it('returns negative infinity for a negative temperature divided by zero', () => {
+      expect(linenSupplyWbgtC(-25, 0)).toBe(-Infinity);
+    });
+
+    it('returns NaN when both inputs are zero', () => {
+      expect(linenSupplyWbgtC(0, 0)).toBeNaN();
+    });
+
+    it('preserves the sign of negative zero in the denominator', () => {
+      expect(linenSupplyWbgtC(25, -0)).toBe(-Infinity);
+      expect(linenSupplyWbgtC(-25, -0)).toBe(Infinity);
+    });
+  });
+
+  describe('non-finite inputs', () => {
+    it.each([
+      { airportDryBulbC: NaN, skyCoverTenths: 5 },
+      { airportDryBulbC: 25, skyCoverTenths: NaN },
+      { airportDryBulbC: NaN, skyCoverTenths: NaN },
+      { airportDryBulbC: Infinity, skyCoverTenths: Infinity },
+      { airportDryBulbC: -Infinity, skyCoverTenths: Infinity },
+    ])(
+      'returns NaN for temperature $airportDryBulbC and sky cover $skyCoverTenths',
+      ({ airportDryBulbC, skyCoverTenths }) => {
+        expect(linenSupplyWbgtC(airportDryBulbC, skyCoverTenths)).toBeNaN();
+      },
+    );
+
+    it('returns positive infinity for a positive infinite temperature and finite positive sky cover', () => {
+      expect(linenSupplyWbgtC(Infinity, 5)).toBe(Infinity);
+    });
+
+    it('returns negative infinity for a negative infinite temperature and finite positive sky cover', () => {
+      expect(linenSupplyWbgtC(-Infinity, 5)).toBe(-Infinity);
+    });
+
+    it.each([Infinity, -Infinity])(
+      'reduces the sky cover contribution to zero for sky cover %s',
+      (skyCoverTenths) => {
+        expect(linenSupplyWbgtC(25, skyCoverTenths)).toBeCloseTo(18.7057, 10);
+      },
+    );
+  });
+});

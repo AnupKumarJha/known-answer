@@ -1,0 +1,106 @@
+```typescript
+import { describe, it, expect } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+// NOTE: The documented best-fit coefficient in Technical Paper No. 81-5 is a = 0.956.
+// The implementation currently multiplies by 1.96. These tests follow the documented
+// equation, so the cases that depend on the coefficient will fail until the
+// implementation is corrected (or the documented value is confirmed).
+
+const A = 0.956; // best-fit coefficient a (TP 81-5, eq. 8)
+const B = 0.398; // best-fit coefficient b (TP 81-5, eq. 8)
+
+/** Reference implementation of R/H = a / [b + (H/Lo)^(1/2) cot θ], Lo = g T^2 / (2π). */
+function referenceRunupM(waveHeightM: number, wavePeriodS: number, cotSlope: number): number {
+  const g = 9.8;
+  const deepwaterLengthM = (g * wavePeriodS ** 2) / (2 * Math.PI);
+  return (A * waveHeightM) / (B + Math.sqrt(waveHeightM / deepwaterLengthM) * cotSlope);
+}
+
+describe('riprapWaveRunupM', () => {
+  describe('known values', () => {
+    it('matches a hand-computed case (H = 1 m, T = 10 s, cot θ = 2)', () => {
+      // Lo ≈ 155.972 m, H/Lo ≈ 0.0064109, sqrt ≈ 0.080068
+      // R ≈ 0.956 / (0.398 + 0.160136) ≈ 1.71284
+      expect(riprapWaveRunupM(1, 10, 2)).toBeCloseTo(1.7128, 3);
+    });
+
+    it('reduces to a/b when cot θ = 0 (H = 1 m)', () => {
+      // R = 0.956 / 0.398 ≈ 2.40201
+      expect(riprapWaveRunupM(1, 10, 0)).toBeCloseTo(2.402, 3);
+    });
+
+    it('returns zero for zero wave height', () => {
+      expect(riprapWaveRunupM(0, 10, 2)).toBe(0);
+    });
+  });
+
+  describe('agreement with the documented equation', () => {
+    const cases: Array<[number, number, number]> = [
+      [0.5, 6, 1.5],
+      [1, 8, 2],
+      [1.5, 10, 3],
+      [2, 12, 2.5],
+      [3, 14, 4],
+      [0.25, 5, 1],
+      [4, 16, 2],
+    ];
+
+    it.each(cases)('H = %f m, T = %f s, cot θ = %f', (h, t, cot) => {
+      expect(riprapWaveRunupM(h, t, cot)).toBeCloseTo(referenceRunupM(h, t, cot), 9);
+    });
+  });
+
+  describe('physical behavior', () => {
+    it('increases with wave height', () => {
+      const heights = [0.5, 1, 1.5, 2, 3];
+      const runups = heights.map((h) => riprapWaveRunupM(h, 10, 2));
+      for (let i = 1; i < runups.length; i++) {
+        expect(runups[i]).toBeGreaterThan(runups[i - 1]);
+      }
+    });
+
+    it('increases with wave period', () => {
+      const periods = [4, 6, 8, 10, 14];
+      const runups = periods.map((t) => riprapWaveRunupM(1, t, 2));
+      for (let i = 1; i < runups.length; i++) {
+        expect(runups[i]).toBeGreaterThan(runups[i - 1]);
+      }
+    });
+
+    it('increases with cotangent of slope (flatter slopes run up more)', () => {
+      const cots = [0, 1, 2, 3, 4];
+      const runups = cots.map((c) => riprapWaveRunupM(1, 10, c));
+      for (let i = 1; i < runups.length; i++) {
+        expect(runups[i]).toBeGreaterThan(runups[i - 1]);
+      }
+    });
+
+    it('is always non-negative for positive inputs', () => {
+      for (const h of [0.1, 1, 5]) {
+        for (const t of [3, 10, 20]) {
+          for (const cot of [0, 1, 5]) {
+            expect(riprapWaveRunupM(h, t, cot)).toBeGreaterThanOrEqual(0);
+          }
+        }
+      }
+    });
+
+    it('returns finite values for valid inputs', () => {
+      expect(Number.isFinite(riprapWaveRunupM(2, 12, 2))).toBe(true);
+      expect(Number.isFinite(riprapWaveRunupM(0.01, 2, 1))).toBe(true);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('handles very small wave heights relative to wavelength', () => {
+      const h = 1e-6;
+      expect(riprapWaveRunupM(h, 10, 2)).toBeCloseTo(referenceRunupM(h, 10, 2), 9);
+    });
+
+    it('handles long periods', () => {
+      expect(riprapWaveRunupM(1, 30, 2)).toBeCloseTo(referenceRunupM(1, 30, 2), 9);
+    });
+  });
+});
+```

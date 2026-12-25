@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest';
+import { dewPointTemperature } from './dew-point-temperature.ts';
+
+describe('dewPointTemperature', () => {
+  it('returns the dew point in degrees Fahrenheit for a typical vapor pressure', () => {
+    // At 10 mb, the formula gives approximately 44.0 °F.
+    expect(dewPointTemperature(10)).toBeCloseTo(44.0, 1);
+  });
+
+  it('matches the formula for vapor pressures below and above 1 mb', () => {
+    const expected = (vaporPressureMb: number) => {
+      const logPressure = Math.log(vaporPressureMb);
+      const dewPointC =
+        (116.91 + 237.3 * logPressure) / (16.78 - logPressure);
+
+      return (dewPointC * 9) / 5 + 32;
+    };
+
+    for (const vaporPressureMb of [0.1, 0.5, 2, 25, 40]) {
+      expect(dewPointTemperature(vaporPressureMb)).toBeCloseTo(
+        expected(vaporPressureMb),
+        10,
+      );
+    }
+  });
+
+  it('returns approximately 32 °F when vapor pressure is 6.112 mb', () => {
+    expect(dewPointTemperature(6.112)).toBeCloseTo(32, 0);
+  });
+
+  it('increases as vapor pressure increases over representative positive values', () => {
+    const pressures = [0.1, 0.5, 1, 2, 5, 10, 20, 40];
+    const temperatures = pressures.map(dewPointTemperature);
+
+    for (let index = 1; index < temperatures.length; index += 1) {
+      expect(temperatures[index]).toBeGreaterThan(temperatures[index - 1]);
+    }
+  });
+
+  it('returns negative infinity for zero vapor pressure', () => {
+    expect(dewPointTemperature(0)).toBe(-Infinity);
+  });
+
+  it('returns NaN for negative vapor pressure', () => {
+    expect(dewPointTemperature(-1)).toBeNaN();
+  });
+
+  it('returns NaN for NaN vapor pressure', () => {
+    expect(dewPointTemperature(Number.NaN)).toBeNaN();
+  });
+
+  it('returns positive infinity for positive infinity vapor pressure', () => {
+    expect(dewPointTemperature(Number.POSITIVE_INFINITY)).toBe(
+      Number.POSITIVE_INFINITY,
+    );
+  });
+});

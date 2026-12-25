@@ -1,0 +1,195 @@
+import { describe, expect, it } from 'vitest';
+import { douglasFirBarkVolume } from './douglas-fir-bark-volume.ts';
+
+const EXPECTED_A = 0.000031886237;
+const EXPECTED_B = 1.21260351329;
+const EXPECTED_C = 1.978577263767;
+
+function expectedVolume(dbhIn: number, heightFt: number): number {
+  return EXPECTED_A * Math.pow(dbhIn, EXPECTED_B) * Math.pow(heightFt, EXPECTED_C);
+}
+
+describe('douglasFirBarkVolume', () => {
+  describe('reference and realistic tree measurements', () => {
+    it('returns coefficient A for unit diameter and unit height', () => {
+      expect(douglasFirBarkVolume(1, 1)).toBe(EXPECTED_A);
+    });
+
+    it.each([
+      { label: 'sapling', dbhIn: 4, heightFt: 30 },
+      { label: 'pole timber', dbhIn: 10, heightFt: 65 },
+      { label: 'small sawtimber', dbhIn: 12.5, heightFt: 85.25 },
+      { label: 'mature tree', dbhIn: 24, heightFt: 140 },
+      { label: 'large old-growth', dbhIn: 48, heightFt: 220 },
+      { label: 'fractional dimensions', dbhIn: 0.75, heightFt: 6.5 },
+    ])('matches the GTR WO-104 allometric equation for $label ($dbhIn in, $heightFt ft)', ({ dbhIn, heightFt }) => {
+      const actual = douglasFirBarkVolume(dbhIn, heightFt);
+      const expected = expectedVolume(dbhIn, heightFt);
+
+      expect(Number.isFinite(actual)).toBe(true);
+      expect(actual).toBeGreaterThan(0);
+      expect(actual).toBeCloseTo(expected, 10);
+    });
+
+    it('stays within integer-exponent analytical bounds for inputs greater than 1', () => {
+      const samples: Array<[number, number]> = [
+        [2, 15],
+        [10, 100],
+        [30, 180],
+      ];
+
+      for (const [dbhIn, heightFt] of samples) {
+        const volume = douglasFirBarkVolume(dbhIn, heightFt);
+        // Since 1 < B < 2 and 1 < C < 2, volume is strictly bounded between linear and quadratic terms.
+        const lowerBound = EXPECTED_A * dbhIn * heightFt;
+        const upperBound = EXPECTED_A * dbhIn * dbhIn * heightFt * heightFt;
+
+        expect(volume).toBeGreaterThan(lowerBound);
+        expect(volume).toBeLessThan(upperBound);
+      }
+    });
+
+    it('is deterministic across repeated invocations', () => {
+      const first = douglasFirBarkVolume(18.4, 112.7);
+      const second = douglasFirBarkVolume(18.4, 112.7);
+
+      expect(Object.is(first, second)).toBe(true);
+    });
+  });
+
+  describe('mathematical and allometric properties', () => {
+    it('strictly increases as DBH increases for a fixed positive height', () => {
+      const heightFt = 100;
+      const diameters = [0.5, 1, 5, 10, 20, 40, 80];
+
+      for (let i = 1; i < diameters.length; i += 1) {
+        expect(douglasFirBarkVolume(diameters[i], heightFt)).toBeGreaterThan(
+          douglasFirBarkVolume(diameters[i - 1], heightFt),
+        );
+      }
+    });
+
+    it('strictly increases as height increases for a fixed positive DBH', () => {
+      const dbhIn = 16;
+      const heights = [4.5, 15, 50, 100, 160, 250];
+
+      for (let i = 1; i < heights.length; i += 1) {
+        expect(douglasFirBarkVolume(dbhIn, heights[i])).toBeGreaterThan(
+          douglasFirBarkVolume(dbhIn, heights[i - 1]),
+        );
+      }
+    });
+
+    it('scales by k^B when DBH is multiplied by k', () => {
+      const base = douglasFirBarkVolume(12, 90);
+      for (const k of [0.5, 2, 3.5]) {
+        const scaled = douglasFirBarkVolume(12 * k, 90);
+        expect(scaled / base).toBeCloseTo(Math.pow(k, EXPECTED_B), 10);
+      }
+    });
+
+    it('scales by k^C when height is multiplied by k', () => {
+      const base = douglasFirBarkVolume(12, 90);
+      for (const k of [0.5, 2, 3.5]) {
+        const scaled = douglasFirBarkVolume(12, 90 * k);
+        expect(scaled / base).toBeCloseTo(Math.pow(k, EXPECTED_C), 10);
+      }
+    });
+
+    it('exhibits greater sensitivity to proportional height increases than proportional DBH increases (C > B)', () => {
+      const dbhIn = 15;
+      const heightFt = 100;
+      const doubledDbh = douglasFirBarkVolume(dbhIn * 2, heightFt);
+      const doubledHeight = douglasFirBarkVolume(dbhIn, heightFt * 2);
+
+      expect(doubledHeight).toBeGreaterThan(doubledDbh);
+    });
+
+    it('satisfies multiplicative separability of DBH and height terms', () => {
+      const dbhIn = 14.3;
+      const heightFt = 96.8;
+      const lhs = douglasFirBarkVolume(dbhIn, heightFt);
+      const rhs =
+        (douglasFirBarkVolume(dbhIn, 1) * douglasFirBarkVolume(1, heightFt)) /
+        douglasFirBarkVolume(1, 1);
+
+      expect(lhs).toBeCloseTo(rhs, 10);
+    });
+  });
+
+  describe('zero and boundary inputs', () => {
+    it('returns +0 when DBH is 0 and height is positive', () => {
+      const result = douglasFirBarkVolume(0, 80);
+      expect(Object.is(result, 0)).toBe(true);
+    });
+
+    it('returns +0 when height is 0 and DBH is positive', () => {
+      const result = douglasFirBarkVolume(12, 0);
+      expect(Object.is(result, 0)).toBe(true);
+    });
+
+    it('returns +0 when both DBH and height are 0', () => {
+      const result = douglasFirBarkVolume(0, 0);
+      expect(Object.is(result, 0)).toBe(true);
+    });
+
+    it('normalizes -0 inputs to +0 because exponents are positive non-odd-integers', () => {
+      expect(Object.is(douglasFirBarkVolume(-0, 80), 0)).toBe(true);
+      expect(Object.is(douglasFirBarkVolume(12, -0), 0)).toBe(true);
+      expect(Object.is(douglasFirBarkVolume(-0, -0), 0)).toBe(true);
+    });
+
+    it('handles very small positive values without throwing or returning negative values', () => {
+      const tiny = douglasFirBarkVolume(1e-12, 1e-12);
+      expect(Number.isFinite(tiny)).toBe(true);
+      expect(tiny).toBeGreaterThanOrEqual(0);
+
+      expect(douglasFirBarkVolume(Number.MIN_VALUE, 100)).toBe(0);
+    });
+
+    it('overflows to Infinity for extreme finite inputs', () => {
+      expect(douglasFirBarkVolume(Number.MAX_VALUE, 10)).toBe(Infinity);
+      expect(douglasFirBarkVolume(10, Number.MAX_VALUE)).toBe(Infinity);
+    });
+  });
+
+  describe('invalid and non-finite inputs', () => {
+    it('returns NaN when DBH is negative', () => {
+      expect(douglasFirBarkVolume(-1, 80)).toBeNaN();
+      expect(douglasFirBarkVolume(-12.5, 0)).toBeNaN();
+    });
+
+    it('returns NaN when height is negative', () => {
+      expect(douglasFirBarkVolume(12, -1)).toBeNaN();
+      expect(douglasFirBarkVolume(0, -50)).toBeNaN();
+    });
+
+    it('returns NaN when both DBH and height are negative', () => {
+      expect(douglasFirBarkVolume(-10, -80)).toBeNaN();
+    });
+
+    it('propagates NaN from either or both arguments', () => {
+      expect(douglasFirBarkVolume(Number.NaN, 80)).toBeNaN();
+      expect(douglasFirBarkVolume(12, Number.NaN)).toBeNaN();
+      expect(douglasFirBarkVolume(Number.NaN, Number.NaN)).toBeNaN();
+      expect(douglasFirBarkVolume(Number.NaN, 0)).toBeNaN();
+    });
+
+    it('returns Infinity when one or both arguments are Infinity and the other is positive', () => {
+      expect(douglasFirBarkVolume(Infinity, 80)).toBe(Infinity);
+      expect(douglasFirBarkVolume(12, Infinity)).toBe(Infinity);
+      expect(douglasFirBarkVolume(Infinity, Infinity)).toBe(Infinity);
+    });
+
+    it('returns NaN when pairing Infinity with 0 (0 * Infinity)', () => {
+      expect(douglasFirBarkVolume(Infinity, 0)).toBeNaN();
+      expect(douglasFirBarkVolume(0, Infinity)).toBeNaN();
+    });
+
+    it('follows ECMAScript Math.pow semantics for -Infinity with non-odd-integer positive exponents', () => {
+      expect(douglasFirBarkVolume(-Infinity, 80)).toBe(Infinity);
+      expect(douglasFirBarkVolume(12, -Infinity)).toBe(Infinity);
+      expect(douglasFirBarkVolume(-Infinity, 0)).toBeNaN();
+    });
+  });
+});

@@ -1,0 +1,47 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { dewPointTemperature } from './dew-point-temperature.ts';
+
+describe('dewPointTemperature', () => {
+  // Printed worked example, NEH Part 623, Chapter 2, p. 2-15 (PDF 33).
+  // Note: 64.8 °F is reproduced by this formula when the input is 2.09 kPa
+  // (ln(2.09) gives about 18.19 °C, or 64.74 °F). The function treats its input
+  // as millibars, so 20.9 mb gives a very different result. This test is kept
+  // as printed and is expected to fail until the units are reconciled.
+  it('matches the printed worked example (vaporPressureMb = 20.9 -> 64.8 °F) within 1%', () => {
+    const printed = 64.8;
+    const result = dewPointTemperature(20.9);
+    expect(Math.abs(result - printed) / printed).toBeLessThanOrEqual(0.01);
+  });
+
+  // With ln(1) = 0, Td (°C) = 116.91 / 16.78 ≈ 6.96725, so Td (°F) ≈ 44.541.
+  it('returns the closed-form value when vapor pressure is 1 (ln = 0)', () => {
+    expect(dewPointTemperature(1)).toBeCloseTo(44.54, 1);
+  });
+
+  // With ln(e) = 1, Td (°C) = (116.91 + 237.3) / (16.78 - 1) ≈ 22.44677, so Td (°F) ≈ 72.404.
+  it('returns the closed-form value when vapor pressure is e (ln = 1)', () => {
+    expect(dewPointTemperature(Math.E)).toBeCloseTo(72.4, 1);
+  });
+
+  it('is strictly increasing in vapor pressure', () => {
+    const pressures = [0.5, 1, 2, 5, 10, 20, 50, 100];
+    const results = pressures.map((p) => dewPointTemperature(p));
+    for (let i = 1; i < results.length; i++) {
+      expect(results[i]).toBeGreaterThan(results[i - 1]);
+    }
+  });
+
+  it('returns finite numbers across a typical positive range', () => {
+    for (const p of [0.01, 0.1, 0.5, 1, 2.5, 10, 20.9, 50, 100]) {
+      expect(Number.isFinite(dewPointTemperature(p))).toBe(true);
+    }
+  });
+
+  it('does not return a finite value for zero or negative vapor pressure', () => {
+    // ln(0) = -Infinity and ln(negative) = NaN, so the result is not a usable temperature.
+    expect(Number.isFinite(dewPointTemperature(0))).toBe(false);
+    expect(Number.isFinite(dewPointTemperature(-1))).toBe(false);
+  });
+});
+```

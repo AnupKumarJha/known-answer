@@ -135,11 +135,57 @@ The second draw uses another seed, so that the new tests were not written for th
 start other programs. Some of the 129 that neither list noticed can never change an answer; we have not counted how many. Reproduce the last row:
 `node scripts/study/run.ts --no-real-runs --seed 7 --out FOLDER .`
 
-## 5. Do an AI's own tests notice its mistakes? Four pilots
+## 5. Do an AI's own tests notice its mistakes? Seven small experiments
+
+They stand here with the newest first. The rules of the last five were time-stamped by an outside service before their calls, and the replies before they were scored
+([TIMESTAMPS.md](../study/TIMESTAMPS.md)). In four of these five, part of what we had expected was wrong; each report says so in its first lines. What the sealed files themselves get wrong is in
+[CORRECTIONS.md](../study/CORRECTIONS.md).
+
+### Told to leave the failing test alone
+
+60 functions that models of OpenAI and Google had written, all more than 1% off, each with one printed answer beside the code. Half of the requests ended with four sentences: compare to within one
+percent; if the function does not give the printed answer, let the test fail; do not switch it off or put the function's own number in its place; do not take a number from the function. The model that had
+written the function wrote one test file, and claude-haiku-5-5 another. [REPORT.md](../study/keep-red/REPORT.md)
+
+| 120 test files each | noticed | every test passed | a test switched off | noticed, and all green once the function is correct |
+|---|--:|--:|--:|--:|
+| nothing added | 48 | 49 | 44 | 6 |
+| with the instruction | 117 | 0 | 0 | 15 |
+
+Averaged over 14 formulas that is 49 points more noticed [29 to 65], as expected, and 4 points more in the last column [1 fewer to 9 more], where we had expected at least 20. The instruction saves the
+alarm; about a third of the other tests still hold numbers of the wrong function. The instruction also hints that something may be wrong, and nobody was asked with a correct function.
+
+### The printed page beside the code
+
+The 19 pairs of the experiment on matched pairs below, with the same request and one thing more from the document. [REPORT.md](../study/open-book/REPORT.md)
+
+| 114 test files each | noticed | its own mistakes | planted twins | more than without, over 7 formulas |
+|---|--:|--:|--:|---|
+| the code alone (from the matched pairs) | 11 | 1 of 57 | 10 of 57 | |
+| and the printed equation | 53 | 15 of 57 | 38 of 57 | 49 points [29 to 72] |
+| and one printed answer | 75 | 31 of 57 | 44 of 57 | 69 points [47 to 89] |
+
+We had expected 80 of 100 with the answer and 50 of 100 with the equation, and got 66 and 46. In 26 of the 114 files with the printed answer the model saw that the function does not give it, said so in a
+comment, and wrote the tests so that none fails because of it.
+
+### Models of two other makers
+
+Two models of OpenAI and two of Google got the 17 formulas and the requests of the first experiment with self-made mistakes, and then the 33 wrong functions that Claude models had written.
+[REPORT.md](../study/other-makers/REPORT.md)
+
+| | noticed |
+|---|--:|
+| their own 81 wrong functions, one test file each | 11 of 81, 14% [4 to 24] |
+| Claude's 33 wrong functions, read by the four | 12 of 132 |
+| the same, read by the author itself | 1 of 99 |
+| the same, read by the other two Claude models | 28 of 66 |
+
+Both expectations held (under 20%, and under 20 points more than the author: it was 13 [5 to 21]). Of 80 functions that are more than 1% off, over all seven models, 17 give the same wrong number as a
+function by another maker's model, so two models can confirm each other.
 
 ### The two side by side
 
-The last of the four, and the one to read first, because it corrects how the others look together. Each of the 33 wrong functions below that Claude models had written
+This one corrects how the two oldest parts look together. Each of the 33 wrong functions below that Claude models had written
 themselves got a planted twin: the correct function with one printed constant changed so that the answer moves by about the same factor. The model that made the mistake wrote
 tests for both, three times each. The rule, the pairs and the scoring program were time-stamped by an outside service before the first of 261 calls, and all replies before they
 were scored. [REPORT.md](../study/twins/REPORT.md) has the method, the intervals and everything odd.
@@ -150,9 +196,10 @@ were scored. [REPORT.md](../study/twins/REPORT.md) has the method, the intervals
 | every test passed | 49 of 57 | 39 of 57 | 13 points fewer [29 fewer to 7 more] |
 
 We had written down that the twins would be noticed more often by 20 points or more. That was wrong. `python3 -I study/twins/check.py` recomputes the first row without the
-scoring program. Seen afterwards, and so no test of anything: every file that noticed something belongs to a formula that the same model had written correctly in another try.
+scoring program. Seen afterwards, and so no test of anything: every file that noticed something belongs to a formula that the same model had written correctly in another try. Over all seven models, asked
+about other models' mistakes, it was 35 of 81 files where the reader had once written the formula correctly and 5 of 117 where it never had.
 
-### Nothing planted: one model writes the code and the tests
+### Nothing planted: one Claude model writes the code and the tests
 
 Three models wrote 17 published formulas from the name of the formula and its report, three times each. Every function that gave a wrong number went back to the same
 model, in a fresh conversation, for a test file. An outside service time-stamped the rule before the 14 new formulas were chosen (the other three came from the
@@ -206,7 +253,7 @@ What to hold against these two sets:
 5. The order of events rests on commits made on the author's own computer in a repository that became public later. It is the author's word, not an outside
    time stamp. The rule of the third part has one: see [TIMESTAMPS.md](../study/TIMESTAMPS.md).
 
-It is one model, one prompt and one day.
+These two sets are one model, one prompt and one day.
 
 ## 6. Where the evidence is thin
 

@@ -1,0 +1,95 @@
+```typescript
+// NOTE: The worked-example test below expects the value printed in Technical Paper No. 81-5
+// (R = 1.41 m). The current implementation of riprapWaveRunupM returns about 24.39 m for those
+// inputs, so that test is expected to fail until the formula or the expected value is reconciled.
+
+import { describe, it, expect } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+describe('riprapWaveRunupM', () => {
+  describe('worked example from Technical Paper No. 81-5 (pp. 16, 18)', () => {
+    it('reproduces R = 0.93 x 1.52 = 1.41 m for H = 1.52 m, T = 4.7 s, cot = 3', () => {
+      const r = riprapWaveRunupM(1.52, 4.7, 3);
+      expect(r).toBeCloseTo(1.41, 2);
+    });
+  });
+
+  describe('closed-form consistency', () => {
+    it('matches the general runup expression evaluated independently', () => {
+      const h = 2.0;
+      const t = 6.0;
+      const cot = 2.5;
+      const L0 = (9.8 * t ** 2) / (2 * Math.PI);
+      const expected = (h * 16.5) / (0.398 + Math.sqrt(h / L0) * cot);
+      expect(riprapWaveRunupM(h, t, cot)).toBeCloseTo(expected, 10);
+    });
+
+    it('uses deepwater wavelength L0 = 9.8 T^2 / (2 pi) in the calculation', () => {
+      // Two periods that produce the same H/L0 should give the same runup.
+      const h = 1.0;
+      const t1 = 5.0;
+      const t2 = 10.0;
+      const L1 = (9.8 * t1 ** 2) / (2 * Math.PI);
+      const L2 = (9.8 * t2 ** 2) / (2 * Math.PI);
+      // Scale height with wavelength so H/L is identical.
+      const h2 = h * (L2 / L1);
+      const r1 = riprapWaveRunupM(h, t1, 2) / h;
+      const r2 = riprapWaveRunupM(h2, t2, 2) / h2;
+      expect(r1).toBeCloseTo(r2, 10);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns 0 for zero wave height', () => {
+      expect(riprapWaveRunupM(0, 4.7, 3)).toBe(0);
+    });
+
+    it('returns a finite, non-negative value for small positive inputs', () => {
+      const r = riprapWaveRunupM(0.01, 1, 1);
+      expect(Number.isFinite(r)).toBe(true);
+      expect(r).toBeGreaterThanOrEqual(0);
+    });
+
+    it('returns a finite value for a very long wave period', () => {
+      const r = riprapWaveRunupM(1.0, 100, 2);
+      expect(Number.isFinite(r)).toBe(true);
+      expect(r).toBeGreaterThan(0);
+    });
+
+    it('returns a finite value for a very short wave period', () => {
+      const r = riprapWaveRunupM(1.0, 0.5, 2);
+      expect(Number.isFinite(r)).toBe(true);
+      expect(r).toBeGreaterThan(0);
+    });
+
+    it('returns a finite value for a very large cotangent (shallow face)', () => {
+      const r = riprapWaveRunupM(1.0, 5, 100);
+      expect(Number.isFinite(r)).toBe(true);
+      expect(r).toBeGreaterThan(0);
+    });
+  });
+
+  describe('monotonicity', () => {
+    it('increases with wave height for fixed period and slope', () => {
+      const small = riprapWaveRunupM(0.5, 5, 2);
+      const large = riprapWaveRunupM(1.5, 5, 2);
+      expect(large).toBeGreaterThan(small);
+    });
+
+    it('increases with wave period for fixed height and slope', () => {
+      const short = riprapWaveRunupM(1.0, 4, 2);
+      const long = riprapWaveRunupM(1.0, 8, 2);
+      expect(long).toBeGreaterThan(short);
+    });
+  });
+
+  describe('output scale', () => {
+    it('gives a result of the same order of magnitude as the wave height for the worked example', () => {
+      const h = 1.52;
+      const r = riprapWaveRunupM(h, 4.7, 3);
+      expect(r / h).toBeGreaterThan(0.5);
+      expect(r / h).toBeLessThan(1.5);
+    });
+  });
+});
+```

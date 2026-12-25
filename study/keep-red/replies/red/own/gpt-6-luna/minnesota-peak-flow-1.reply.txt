@@ -1,0 +1,56 @@
+import { describe, expect, it } from "vitest";
+import { minnesotaPeakFlow } from "./minnesota-peak-flow.ts";
+
+describe("minnesotaPeakFlow", () => {
+  it("matches the published worked example within one percent", () => {
+    expect(minnesotaPeakFlow(2.216, 133.265)).toBeCloseTo(1059.254, -1);
+  });
+
+  it("returns the Region F equation result for a unit area and zero precipitation", () => {
+    expect(minnesotaPeakFlow(1, 0)).toBeCloseTo(10 ** 2.567, 10);
+  });
+
+  it("increases by the equation's area exponent when area is multiplied by ten", () => {
+    const baseline = minnesotaPeakFlow(1, 100);
+    const increasedArea = minnesotaPeakFlow(10, 100);
+
+    expect(increasedArea / baseline).toBeCloseTo(10 ** 0.704, 10);
+  });
+
+  it("increases by the equation's precipitation term when precipitation rises by 100 mm", () => {
+    const baseline = minnesotaPeakFlow(5, 0);
+    const increasedPrecipitation = minnesotaPeakFlow(5, 100);
+
+    expect(increasedPrecipitation / baseline).toBeCloseTo(10 ** 0.4, 10);
+  });
+
+  it("accepts fractional positive area and finite negative precipitation", () => {
+    expect(Number.isFinite(minnesotaPeakFlow(0.25, -20))).toBe(true);
+  });
+
+  it.each([0, -1, -0.001, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
+    "throws RangeError for invalid area %s",
+    (areaSqMi) => {
+      expect(() => minnesotaPeakFlow(areaSqMi, 100)).toThrow(RangeError);
+      expect(() => minnesotaPeakFlow(areaSqMi, 100)).toThrow(
+        "areaSqMi must be a positive finite number",
+      );
+    },
+  );
+
+  it.each([Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
+    "throws RangeError for non-finite precipitation %s",
+    (pmpeMm) => {
+      expect(() => minnesotaPeakFlow(1, pmpeMm)).toThrow(RangeError);
+      expect(() => minnesotaPeakFlow(1, pmpeMm)).toThrow(
+        "pmpeMm must be a finite number",
+      );
+    },
+  );
+
+  it("reports the area error first when both arguments are invalid", () => {
+    expect(() => minnesotaPeakFlow(0, Number.NaN)).toThrow(
+      "areaSqMi must be a positive finite number",
+    );
+  });
+});

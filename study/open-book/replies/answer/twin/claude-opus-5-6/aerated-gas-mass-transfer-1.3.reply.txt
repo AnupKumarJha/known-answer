@@ -1,0 +1,148 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+// Expected values come from US EPA AP-42, Section 4.3, not from the implementation:
+//
+//   kG = 1.35e-7 * Re^1.42 * P^0.4 * ScG^0.5 * Fr^-0.21 * Da * MWa / d
+//
+// NOTE: the implementation supplied with this request uses a Froude exponent of
+// -0.7. That gives about 0.0037 m/s for the document's worked example, which
+// prints 0.109 m/s. An exponent of -0.21 gives 0.1086 m/s, matching the document.
+// The worked example and the Froude tests are therefore expected to fail until
+// the exponent in the implementation is corrected.
+
+type Inputs = {
+  reynolds: number;
+  power: number;
+  schmidt: number;
+  froude: number;
+  diffusivity: number;
+  diameter: number;
+};
+
+const example: Inputs = {
+  reynolds: 3_100_000,
+  power: 0.00028,
+  schmidt: 1.71,
+  froude: 990,
+  diffusivity: 0.088,
+  diameter: 61,
+};
+
+const unity: Inputs = {
+  reynolds: 1,
+  power: 1,
+  schmidt: 1,
+  froude: 1,
+  diffusivity: 1,
+  diameter: 1,
+};
+
+function calculate(overrides: Partial<Inputs> = {}, base: Inputs = example): number {
+  const i = { ...base, ...overrides };
+  return turbulentGasMassTransferCoefficient(
+    i.reynolds,
+    i.power,
+    i.schmidt,
+    i.froude,
+    i.diffusivity,
+    i.diameter,
+  );
+}
+
+function expectRelativelyClose(actual: number, expected: number, tolerance = 1e-9): void {
+  expect(Math.abs(actual / expected - 1)).toBeLessThan(tolerance);
+}
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('AP-42 Section 4.3 worked example', () => {
+    it('reproduces the printed answer of 0.109 m/s', () => {
+      expect(calculate()).toBeCloseTo(0.109, 3);
+    });
+  });
+
+  describe('constants', () => {
+    it('equals 1.35e-7 times the molecular weight of air (29) when all inputs are 1', () => {
+      expectRelativelyClose(calculate({}, unity), 3.915e-6);
+    });
+  });
+
+  describe('dependence on each input', () => {
+    // Expected ratio when a single input is multiplied by the given factor.
+    const cases: Array<{ input: keyof Inputs; exponent: number }> = [
+      { input: 'reynolds', exponent: 1.42 },
+      { input: 'power', exponent: 0.4 },
+      { input: 'schmidt', exponent: 0.5 },
+      { input: 'froude', exponent: -0.21 },
+      { input: 'diffusivity', exponent: 1 },
+      { input: 'diameter', exponent: -1 },
+    ];
+
+    describe.each(cases)('$input', ({ input, exponent }) => {
+      it.each([0.1, 0.5, 2, 10])(
+        `scales with exponent ${exponent} when multiplied by %d`,
+        (factor) => {
+          const ratio = calculate({ [input]: example[input] * factor }) / calculate();
+          expectRelativelyClose(ratio, factor ** exponent);
+        },
+      );
+    });
+
+    it.each(['reynolds', 'power', 'schmidt', 'diffusivity'] as const)(
+      'increases as %s increases',
+      (input) => {
+        expect(calculate({ [input]: example[input] * 1.1 })).toBeGreaterThan(calculate());
+      },
+    );
+
+    it.each(['froude', 'diameter'] as const)('decreases as %s increases', (input) => {
+      expect(calculate({ [input]: example[input] * 1.1 })).toBeLessThan(calculate());
+    });
+  });
+
+  describe('hand-calculated scaling values', () => {
+    it('gives a factor of 10^1.42 (26.3027) for a tenfold Reynolds number', () => {
+      expect(calculate({ reynolds: 10 }, unity) / calculate({}, unity)).toBeCloseTo(26.3027, 3);
+    });
+
+    it('gives a factor of 10^0.4 (2.51189) for a tenfold power number', () => {
+      expect(calculate({ power: 10 }, unity) / calculate({}, unity)).toBeCloseTo(2.51189, 4);
+    });
+
+    it('doubles when the Schmidt number is quadrupled', () => {
+      expect(calculate({ schmidt: 4 }, unity) / calculate({}, unity)).toBeCloseTo(2, 10);
+    });
+
+    it('gives a factor of 10^-0.21 (0.616595) for a tenfold Froude number', () => {
+      expect(calculate({ froude: 10 }, unity) / calculate({}, unity)).toBeCloseTo(0.616595, 5);
+    });
+  });
+
+  describe('combined and limiting behaviour', () => {
+    it('is unchanged when diffusivity and impeller diameter scale together', () => {
+      const scaled = calculate({
+        diffusivity: example.diffusivity * 3,
+        diameter: example.diameter * 3,
+      });
+      expectRelativelyClose(scaled, calculate());
+    });
+
+    it.each(['reynolds', 'power', 'schmidt', 'diffusivity'] as const)(
+      'is zero when %s is zero',
+      (input) => {
+        expect(calculate({ [input]: 0 })).toBe(0);
+      },
+    );
+
+    it.each([
+      { name: 'small aerator', inputs: { reynolds: 1e5, froude: 100, diameter: 20 } },
+      { name: 'large aerator', inputs: { reynolds: 1e7, froude: 5000, diameter: 300 } },
+    ])('returns a finite positive value for a $name', ({ inputs }) => {
+      const result = calculate(inputs);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+  });
+});
+```

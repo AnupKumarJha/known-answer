@@ -1,0 +1,13 @@
+/** Zero-damage median weight W50, in kilograms, of dumped quarrystone riprap armor on an embankment slope in fresh water exposed to waves, using the zero-damage stability relation from US Army Corps of Engineers, Coastal Engineering Research Center, Technical Paper No. 81-5 (1981), "Design of Riprap Revetments for Protection Against Wave Attack." */
+export function zeroDamageRiprapWeightKg(
+  stoneUnitWeightKgM3: number,
+  waveHeightM: number,
+  cotSlope: number,
+): number {
+  const stoneRelativeDensity = stoneUnitWeightKgM3 / 1000;
+
+  return (
+    (0.021 * stoneUnitWeightKgM3 * waveHeightM ** 3) /
+    ((stoneRelativeDensity - 1) ** 3 * cotSlope)
+  );
+}

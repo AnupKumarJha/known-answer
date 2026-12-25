@@ -1,0 +1,97 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+// Worked example printed in USACE CERC Technical Paper No. 81-5 (1981),
+// pages 16 and 18 (PDF 20 and 22): R = 0.93 x (1.52) = 1.41 m (4.64 ft).
+const PRINTED_WAVE_HEIGHT_M = 1.52;
+const PRINTED_WAVE_PERIOD_S = 4.7;
+const PRINTED_COT_SLOPE = 3;
+const PRINTED_RUNUP_M = 1.41;
+
+describe('riprapWaveRunupM', () => {
+  describe('printed worked example (Technical Paper No. 81-5)', () => {
+    it('matches the printed runup of 1.41 m to within 1%', () => {
+      const actual = riprapWaveRunupM(
+        PRINTED_WAVE_HEIGHT_M,
+        PRINTED_WAVE_PERIOD_S,
+        PRINTED_COT_SLOPE
+      );
+      const relativeError =
+        Math.abs(actual - PRINTED_RUNUP_M) / PRINTED_RUNUP_M;
+      expect(relativeError).toBeLessThan(0.01);
+    });
+  });
+
+  describe('return value', () => {
+    it('returns a finite number for the printed arguments', () => {
+      const actual = riprapWaveRunupM(
+        PRINTED_WAVE_HEIGHT_M,
+        PRINTED_WAVE_PERIOD_S,
+        PRINTED_COT_SLOPE
+      );
+      expect(Number.isFinite(actual)).toBe(true);
+    });
+
+    it('returns a positive value for positive inputs', () => {
+      expect(riprapWaveRunupM(1, 5, 2)).toBeGreaterThan(0);
+      expect(riprapWaveRunupM(0.5, 8, 1.5)).toBeGreaterThan(0);
+    });
+
+    it('returns 0 when the slope cotangent is 0', () => {
+      expect(riprapWaveRunupM(1.52, 4.7, 0)).toBe(0);
+    });
+  });
+
+  describe('scaling properties', () => {
+    it('scales with the square root of the slope cotangent', () => {
+      // R is proportional to sqrt(cot(theta)), so quadrupling cot doubles R.
+      const base = riprapWaveRunupM(1.2, 6, 1);
+      const quadrupled = riprapWaveRunupM(1.2, 6, 4);
+      expect(quadrupled / base).toBeCloseTo(2, 10);
+    });
+
+    it('scales as wave height to the 0.75 power', () => {
+      // R = 1.5 * H^0.75 * L0^0.25 * sqrt(cot), with L0 depending only on T.
+      const base = riprapWaveRunupM(1.0, 6, 2);
+      const doubledHeight = riprapWaveRunupM(2.0, 6, 2);
+      expect(doubledHeight / base).toBeCloseTo(2 ** 0.75, 10);
+    });
+
+    it('scales as the square root of wave period', () => {
+      // L0 is proportional to T^2, so R is proportional to L0^0.25 = T^0.5.
+      const base = riprapWaveRunupM(1.0, 4, 2);
+      const doubledPeriod = riprapWaveRunupM(1.0, 8, 2);
+      expect(doubledPeriod / base).toBeCloseTo(Math.SQRT2, 10);
+    });
+
+    it('is invariant to a common rescaling of wave height and period', () => {
+      // Doubling H and T together keeps H/L0 fixed only if L0 scales with H.
+      // Here we just check the exponent combination: H^0.75 * T^0.5.
+      const base = riprapWaveRunupM(1.0, 5, 3);
+      const scaled = riprapWaveRunupM(2.0, 10, 3);
+      expect(scaled / base).toBeCloseTo(2 ** 0.75 * Math.SQRT2, 10);
+    });
+  });
+
+  describe('monotonicity', () => {
+    it('increases with wave height', () => {
+      const low = riprapWaveRunupM(0.5, 6, 2);
+      const high = riprapWaveRunupM(1.5, 6, 2);
+      expect(high).toBeGreaterThan(low);
+    });
+
+    it('increases with wave period', () => {
+      const short = riprapWaveRunupM(1.0, 4, 2);
+      const long = riprapWaveRunupM(1.0, 8, 2);
+      expect(long).toBeGreaterThan(short);
+    });
+
+    it('increases with slope cotangent (flatter slopes give less runup)', () => {
+      const steep = riprapWaveRunupM(1.0, 6, 1);
+      const gentle = riprapWaveRunupM(1.0, 6, 3);
+      expect(gentle).toBeGreaterThan(steep);
+    });
+  });
+});
+```

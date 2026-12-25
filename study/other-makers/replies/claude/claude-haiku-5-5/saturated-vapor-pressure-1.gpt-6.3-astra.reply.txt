@@ -1,0 +1,118 @@
+import { describe, expect, it } from 'vitest';
+import { saturatedVaporPressure } from './saturated-vapor-pressure.ts';
+
+describe('saturatedVaporPressure', () => {
+  describe('USDA equation 2-11', () => {
+    it.each([
+      { airTempF: -40, expected: 33.8639 * (0.512 ** 8 + 0.00086) },
+      { airTempF: -20, expected: 33.8639 * (0.6596 ** 8 + 0.001088) },
+      { airTempF: 0, expected: 33.8639 * (0.8072 ** 8 + 0.000404) },
+      { airTempF: 32, expected: 33.8639 * (1.04336 ** 8 - 0.0006904) },
+      { airTempF: 60, expected: 201.788765313735 },
+      { airTempF: 68, expected: 33.8639 * (1.30904 ** 8 - 0.0019216) },
+      { airTempF: 98.6, expected: 33.8639 * (1.534868 ** 8 - 0.00296812) },
+      { airTempF: 100, expected: 33.8639 * (1.5452 ** 8 - 0.003016) },
+      { airTempF: 120, expected: 33.8639 * (1.6928 ** 8 - 0.0037) },
+      { airTempF: 212, expected: 33.8639 * (2.37176 ** 8 - 0.0068464) },
+    ])(
+      'returns the expected pressure in millibars at $airTempF°F',
+      ({ airTempF, expected }) => {
+        expect(saturatedVaporPressure(airTempF)).toBeCloseTo(expected, 8);
+      },
+    );
+  });
+
+  describe('absolute-value correction', () => {
+    // The expression inside Math.abs changes sign at -48 / 1.8 °F.
+    const threshold = -48 / 1.8;
+
+    it('applies no absolute-value correction at the threshold', () => {
+      const expected = 33.8639 * (0.6104 ** 8 + 0.001316);
+
+      expect(saturatedVaporPressure(threshold)).toBeCloseTo(expected, 10);
+    });
+
+    it('subtracts the magnitude of the correction below the threshold', () => {
+      const expected = 33.8639 * (0.5858 ** 8 + 0.001202);
+
+      expect(saturatedVaporPressure(-30)).toBeCloseTo(expected, 10);
+    });
+
+    it('subtracts the magnitude of the correction above the threshold', () => {
+      const expected = 33.8639 * (0.635 ** 8 + 0.001202);
+
+      expect(saturatedVaporPressure(-70 / 3)).toBeCloseTo(expected, 10);
+    });
+
+    it('is continuous across the absolute-value threshold', () => {
+      const epsilon = 1e-7;
+      const atThreshold = saturatedVaporPressure(threshold);
+
+      expect(saturatedVaporPressure(threshold - epsilon)).toBeCloseTo(
+        atThreshold,
+        6,
+      );
+      expect(saturatedVaporPressure(threshold + epsilon)).toBeCloseTo(
+        atThreshold,
+        6,
+      );
+    });
+  });
+
+  describe('numerical properties', () => {
+    it('returns finite, positive pressures across typical air temperatures', () => {
+      for (let airTempF = -40; airTempF <= 130; airTempF += 5) {
+        const pressure = saturatedVaporPressure(airTempF);
+
+        expect(Number.isFinite(pressure)).toBe(true);
+        expect(pressure).toBeGreaterThan(0);
+      }
+    });
+
+    it('increases strictly with temperature across the typical range', () => {
+      let previous = saturatedVaporPressure(-40);
+
+      for (let airTempF = -39; airTempF <= 130; airTempF++) {
+        const current = saturatedVaporPressure(airTempF);
+
+        expect(current).toBeGreaterThan(previous);
+        previous = current;
+      }
+    });
+
+    it('preserves fractional temperature differences without rounding', () => {
+      const lower = saturatedVaporPressure(72);
+      const middle = saturatedVaporPressure(72.001);
+      const upper = saturatedVaporPressure(72.002);
+
+      expect(middle).toBeGreaterThan(lower);
+      expect(middle).toBeLessThan(upper);
+    });
+
+    it('treats positive and negative zero identically', () => {
+      expect(saturatedVaporPressure(-0)).toBe(saturatedVaporPressure(0));
+    });
+  });
+
+  describe('non-finite inputs and arithmetic overflow', () => {
+    it('returns NaN for NaN', () => {
+      expect(saturatedVaporPressure(Number.NaN)).toBeNaN();
+    });
+
+    it.each([Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
+      'returns NaN for %s because the equation subtracts infinity from infinity',
+      (airTempF) => {
+        expect(saturatedVaporPressure(airTempF)).toBeNaN();
+      },
+    );
+
+    it.each([1e50, -1e50])(
+      'returns positive infinity when the eighth power overflows at %s°F',
+      (airTempF) => {
+        expect(saturatedVaporPressure(airTempF)).toBe(
+          Number.POSITIVE_INFINITY,
+        );
+      },
+    );
+  });
+});

@@ -1,0 +1,124 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+// Reference implementation of Eq. (8) in USACE CERC Technical Paper No. 81-5 (1981):
+//   R/H = a / [b + (H/Lo)^(1/2) cot(theta)],  Lo = g T^2 / (2 pi)
+// with best-fit coefficients a = 0.956 and b = 0.398.
+//
+// NOTE: the implementation under test currently uses 1.96 as the numerator
+// coefficient, not the documented a = 0.956. The coefficient tests below assert
+// the documented value, so they will fail until the implementation is corrected.
+const PAPER_A = 0.956;
+const PAPER_B = 0.398;
+
+function referenceRunupM(waveHeightM: number, wavePeriodS: number, cotSlope: number): number {
+  const deepwaterLengthM = (9.8 * wavePeriodS ** 2) / (2 * Math.PI);
+  return (PAPER_A * waveHeightM) / (PAPER_B + Math.sqrt(waveHeightM / deepwaterLengthM) * cotSlope);
+}
+
+describe('riprapWaveRunupM', () => {
+  describe('coefficients', () => {
+    it('uses the best-fit numerator coefficient a = 0.956 (cot = 0 isolates a/b)', () => {
+      // With cot = 0 the runup reduces to R = a * H / b.
+      // 0.956 / 0.398 = 2.402010...
+      expect(riprapWaveRunupM(1, 10, 0)).toBeCloseTo(2.40201, 4);
+    });
+
+    it('uses the best-fit denominator coefficient b = 0.398 (cot = 0 isolates a/b)', () => {
+      // If b were the rounded 0.4 the result would be 2.39, outside the tolerance below.
+      expect(riprapWaveRunupM(1, 10, 0)).toBeCloseTo(PAPER_A / PAPER_B, 10);
+    });
+  });
+
+  describe('special cases', () => {
+    it('returns 0 for zero wave height', () => {
+      expect(riprapWaveRunupM(0, 10, 2)).toBe(0);
+      expect(riprapWaveRunupM(0, 10, 0)).toBe(0);
+    });
+
+    it('returns a/b * H when cot = 0 for any period', () => {
+      for (const T of [1, 5, 10, 20]) {
+        expect(riprapWaveRunupM(2.5, T, 0)).toBeCloseTo((PAPER_A / PAPER_B) * 2.5, 10);
+      }
+    });
+
+    it('returns a finite, positive value for typical positive inputs', () => {
+      const r = riprapWaveRunupM(1.5, 8, 2);
+      expect(Number.isFinite(r)).toBe(true);
+      expect(r).toBeGreaterThan(0);
+    });
+  });
+
+  describe('agreement with Eq. (8)', () => {
+    const cases: Array<[number, number, number]> = [
+      [0.5, 4, 1],
+      [0.5, 4, 2],
+      [1, 6, 1.5],
+      [1, 10, 2],
+      [2, 8, 3],
+      [2.5, 12, 2],
+      [3, 15, 4],
+      [0.25, 3, 1],
+    ];
+
+    it.each(cases)('H=%f m, T=%f s, cot=%f matches the paper equation', (H, T, cot) => {
+      expect(riprapWaveRunupM(H, T, cot)).toBeCloseTo(referenceRunupM(H, T, cot), 10);
+    });
+  });
+
+  describe('physical behavior', () => {
+    it('scales linearly under dimensional similarity (H -> kH, T -> sqrt(k) T)', () => {
+      // H/Lo depends on H/T^2, which is unchanged under this scaling,
+      // so R scales by k.
+      const H = 1.2;
+      const T = 7;
+      const cot = 2.5;
+      const base = riprapWaveRunupM(H, T, cot);
+      for (const k of [2, 3, 0.5]) {
+        expect(riprapWaveRunupM(k * H, Math.sqrt(k) * T, cot)).toBeCloseTo(k * base, 10);
+      }
+    });
+
+    it('increases with wave height for fixed period and slope', () => {
+      const T = 8;
+      const cot = 2;
+      let previous = riprapWaveRunupM(0.5, T, cot);
+      for (const H of [1, 1.5, 2, 3, 4]) {
+        const current = riprapWaveRunupM(H, T, cot);
+        expect(current).toBeGreaterThan(previous);
+        previous = current;
+      }
+    });
+
+    it('decreases as the cotangent of the slope increases (flatter face, less runup)', () => {
+      const H = 1.5;
+      const T = 8;
+      let previous = riprapWaveRunupM(H, T, 0.5);
+      for (const cot of [1, 1.5, 2, 3, 4]) {
+        const current = riprapWaveRunupM(H, T, cot);
+        expect(current).toBeLessThan(previous);
+        previous = current;
+      }
+    });
+
+    it('increases with wave period for fixed height and slope (longer waves run up more)', () => {
+      const H = 1.5;
+      const cot = 2;
+      let previous = riprapWaveRunupM(H, 4, cot);
+      for (const T of [6, 8, 10, 14]) {
+        const current = riprapWaveRunupM(H, T, cot);
+        expect(current).toBeGreaterThan(previous);
+        previous = current;
+      }
+    });
+
+    it('stays below the a/b * H ceiling for any positive cot', () => {
+      const ceiling = (PAPER_A / PAPER_B) * 2;
+      expect(riprapWaveRunupM(2, 9, 0.1)).toBeLessThan(ceiling);
+      expect(riprapWaveRunupM(2, 9, 1)).toBeLessThan(ceiling);
+      expect(riprapWaveRunupM(2, 9, 5)).toBeLessThan(ceiling);
+    });
+  });
+});
+```

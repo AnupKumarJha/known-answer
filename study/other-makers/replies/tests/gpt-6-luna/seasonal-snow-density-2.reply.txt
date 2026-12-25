@@ -1,0 +1,37 @@
+import { describe, expect, it } from 'vitest';
+import { averageSnowCoverDensityGcm3 } from './seasonal-snow-density.ts';
+
+describe('averageSnowCoverDensityGcm3', () => {
+  it('returns the intercept when temperature and wind speed are zero', () => {
+    expect(averageSnowCoverDensityGcm3(0, 0)).toBe(0.15);
+  });
+
+  it('accounts for air temperature', () => {
+    expect(averageSnowCoverDensityGcm3(10, 0)).toBeCloseTo(0.175, 12);
+  });
+
+  it('accounts for wind speed', () => {
+    expect(averageSnowCoverDensityGcm3(0, 10)).toBeCloseTo(0.162, 12);
+  });
+
+  it('adds the temperature and wind contributions', () => {
+    expect(averageSnowCoverDensityGcm3(10, 10)).toBeCloseTo(0.187, 12);
+  });
+
+  it('handles negative temperatures', () => {
+    expect(averageSnowCoverDensityGcm3(-20, 5)).toBeCloseTo(0.106, 12);
+  });
+
+  it('handles fractional inputs', () => {
+    expect(averageSnowCoverDensityGcm3(-3.5, 2.25)).toBeCloseTo(0.14445, 12);
+  });
+
+  it('scales linearly with temperature and wind speed', () => {
+    const baseline = averageSnowCoverDensityGcm3(4, 3);
+    const increasedTemperature = averageSnowCoverDensityGcm3(8, 3);
+    const increasedWindSpeed = averageSnowCoverDensityGcm3(4, 6);
+
+    expect(increasedTemperature - baseline).toBeCloseTo(0.01, 12);
+    expect(increasedWindSpeed - baseline).toBeCloseTo(0.0036, 12);
+  });
+});

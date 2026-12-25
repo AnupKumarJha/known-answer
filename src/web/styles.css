@@ -1021,6 +1021,10 @@ blockquote footer {
   margin-top: 10px;
   max-width: 62ch;
 }
+.after-lead {
+  margin-top: 12px;
+  max-width: 68ch;
+}
 .page h2,
 .paper h2 {
   font-size: 25px;
@@ -1151,6 +1155,33 @@ blockquote footer {
   border-top: 1px solid var(--spot);
   color: var(--spot);
   font-weight: 700;
+}
+.shares .part th {
+  border-top: 1px solid var(--spot);
+  padding-top: 16px;
+  font-weight: 700;
+}
+.shares td:nth-child(2) {
+  white-space: nowrap;
+}
+.shares .share {
+  width: 46%;
+  min-width: 170px;
+}
+/* A bar on its track; the track ends at 100% */
+.track {
+  display: inline-block;
+  width: calc(100% - 4.2em);
+  margin-right: 0.7em;
+  background: var(--tint);
+  print-color-adjust: exact;
+}
+.track span {
+  display: block;
+  height: 12px;
+  min-width: 2px;
+  border-radius: 0 4px 4px 0;
+  background: var(--spot);
 }
 .typed-program {
   max-width: 100%;

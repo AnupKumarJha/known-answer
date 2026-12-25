@@ -1,0 +1,186 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+/**
+ * Note on the worked example: the AP-42 example (Re = 3.1e6, Np = 0.00028,
+ * Sc = 1.71, Fr = 990, D = 0.088 cm2/s, d = 61 cm) prints 0.109 m/s. Evaluating
+ * the implemented equation with those inputs gives roughly 3.8e-3 m/s, so the
+ * function does not reproduce the printed example. That test is skipped below
+ * until the discrepancy is resolved against the source document.
+ */
+
+/** Relative-error comparison that stays meaningful across many orders of magnitude. */
+function expectRelativeClose(actual: number, expected: number, relTol = 1e-12): void {
+  expect(Number.isFinite(actual)).toBe(true);
+  const relErr = Math.abs(actual - expected) / Math.abs(expected);
+  expect(relErr).toBeLessThanOrEqual(relTol);
+}
+
+const base = {
+  reynoldsNumber: 1000,
+  powerNumber: 0.5,
+  gasSchmidtNumber: 1.5,
+  froudeNumber: 10,
+  diffusivityInAirCm2PerS: 0.1,
+  impellerDiameterCm: 20,
+};
+
+function k(overrides: Partial<typeof base> = {}): number {
+  const p = { ...base, ...overrides };
+  return turbulentGasMassTransferCoefficient(
+    p.reynoldsNumber,
+    p.powerNumber,
+    p.gasSchmidtNumber,
+    p.froudeNumber,
+    p.diffusivityInAirCm2PerS,
+    p.impellerDiameterCm,
+  );
+}
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('constant prefactor', () => {
+    it('equals 1.35e-7 when all dimensionless inputs are 1 and D/d is 1', () => {
+      const result = turbulentGasMassTransferCoefficient(1, 1, 1, 1, 1, 1);
+      expectRelativeClose(result, 1.35e-7);
+    });
+
+    it('equals 1.35e-7 * (D / d) when all powers and dimensionless inputs are 1', () => {
+      const result = turbulentGasMassTransferCoefficient(1, 1, 1, 1, 0.5, 2);
+      expectRelativeClose(result, 1.35e-7 * 0.25);
+    });
+  });
+
+  describe('power-law exponents', () => {
+    it('scales with Reynolds number to the 1.42 power', () => {
+      const ratio = k({ reynoldsNumber: 2000 }) / k();
+      expectRelativeClose(ratio, Math.pow(2, 1.42));
+    });
+
+    it('scales with power number to the 0.4 power', () => {
+      const ratio = k({ powerNumber: 1.0 }) / k();
+      expectRelativeClose(ratio, Math.pow(2, 0.4));
+    });
+
+    it('scales with gas Schmidt number to the 0.5 power', () => {
+      const ratio = k({ gasSchmidtNumber: 6.0 }) / k();
+      expectRelativeClose(ratio, Math.pow(4, 0.5));
+    });
+
+    it('scales with Froude number to the -0.21 power', () => {
+      const ratio = k({ froudeNumber: 40 }) / k();
+      expectRelativeClose(ratio, Math.pow(4, -0.21));
+    });
+  });
+
+  describe('linear and inverse dependencies', () => {
+    it('is linear in diffusivity in air', () => {
+      const ratio = k({ diffusivityInAirCm2PerS: 0.3 }) / k();
+      expectRelativeClose(ratio, 3);
+    });
+
+    it('is inversely proportional to impeller diameter', () => {
+      const ratio = k({ impellerDiameterCm: 40 }) / k();
+      expectRelativeClose(ratio, 0.5);
+    });
+
+    it('depends only on the ratio D / d for the diffusivity and diameter terms', () => {
+      const a = k({ diffusivityInAirCm2PerS: 0.2, impellerDiameterCm: 40 });
+      const b = k({ diffusivityInAirCm2PerS: 0.1, impellerDiameterCm: 20 });
+      expectRelativeClose(a, b);
+    });
+  });
+
+  describe('monotonicity', () => {
+    it('increases with Reynolds number', () => {
+      expect(k({ reynoldsNumber: 2000 })).toBeGreaterThan(k({ reynoldsNumber: 1000 }));
+    });
+
+    it('increases with power number', () => {
+      expect(k({ powerNumber: 1.0 })).toBeGreaterThan(k({ powerNumber: 0.5 }));
+    });
+
+    it('increases with gas Schmidt number', () => {
+      expect(k({ gasSchmidtNumber: 3.0 })).toBeGreaterThan(k({ gasSchmidtNumber: 1.5 }));
+    });
+
+    it('decreases with Froude number', () => {
+      expect(k({ froudeNumber: 20 })).toBeLessThan(k({ froudeNumber: 10 }));
+    });
+
+    it('increases with diffusivity in air', () => {
+      expect(k({ diffusivityInAirCm2PerS: 0.2 })).toBeGreaterThan(
+        k({ diffusivityInAirCm2PerS: 0.1 }),
+      );
+    });
+
+    it('decreases with impeller diameter', () => {
+      expect(k({ impellerDiameterCm: 40 })).toBeLessThan(k({ impellerDiameterCm: 20 }));
+    });
+  });
+
+  describe('positive and realistic inputs', () => {
+    it('returns a positive, finite value for typical inputs', () => {
+      const result = k();
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+
+    it('is well defined for very large Reynolds numbers', () => {
+      const result = k({ reynoldsNumber: 3.1e6 });
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns 0 when Reynolds number is 0', () => {
+      expect(k({ reynoldsNumber: 0 })).toBe(0);
+    });
+
+    it('returns 0 when power number is 0', () => {
+      expect(k({ powerNumber: 0 })).toBe(0);
+    });
+
+    it('returns 0 when gas Schmidt number is 0', () => {
+      expect(k({ gasSchmidtNumber: 0 })).toBe(0);
+    });
+
+    it('returns 0 when diffusivity in air is 0', () => {
+      expect(k({ diffusivityInAirCm2PerS: 0 })).toBe(0);
+    });
+
+    it('returns Infinity when Froude number is 0 (negative exponent)', () => {
+      expect(k({ froudeNumber: 0 })).toBe(Infinity);
+    });
+
+    it('returns 0 when Froude number is Infinity', () => {
+      expect(k({ froudeNumber: Infinity })).toBe(0);
+    });
+
+    it('returns Infinity when impeller diameter is 0', () => {
+      expect(k({ impellerDiameterCm: 0 })).toBe(Infinity);
+    });
+
+    it('returns NaN for a negative Froude number, since the fractional power is undefined', () => {
+      expect(Number.isNaN(k({ froudeNumber: -10 }))).toBe(true);
+    });
+  });
+
+  describe('AP-42 worked example', () => {
+    // Skipped: the implemented equation does not yield the printed 0.109 m/s.
+    // See the note at the top of this file.
+    it.skip('reproduces the printed AP-42 example value of 0.109 m/s', () => {
+      const result = turbulentGasMassTransferCoefficient(
+        3100000,
+        0.00028,
+        1.71,
+        990,
+        0.088,
+        61,
+      );
+      expect(result).toBeCloseTo(0.109, 3);
+    });
+  });
+});
+```

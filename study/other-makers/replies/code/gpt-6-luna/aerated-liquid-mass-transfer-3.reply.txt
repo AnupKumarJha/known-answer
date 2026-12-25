@@ -1,0 +1,36 @@
+/**
+ * Individual liquid phase mass transfer coefficient, in m/s, for the turbulent area
+ * of a mechanically aerated wastewater impoundment. Based on US EPA AP-42,
+ * Fifth Edition, Volume I, Section 4.3 (1995).
+ *
+ * The turbulent-area coefficient is estimated from the oxygen transfer rate,
+ * aerator power, oxygen transfer correction factor, turbulent surface area,
+ * and constituent diffusivity. The temperature adjustment uses the standard
+ * liquid-film correlation.
+ */
+export function turbulentLiquidMassTransferCoefficient(
+  oxygenTransferRatingLbPerHpHr: number,
+  aeratorPowerHp: number,
+  waterTempC: number,
+  oxygenCorrectionFactor: number,
+  turbulentAreaFt2: number,
+  diffusivityInWaterCm2PerS: number,
+): number {
+  const oxygenMassTransferLbPerHr =
+    oxygenTransferRatingLbPerHpHr * aeratorPowerHp * oxygenCorrectionFactor;
+
+  // Convert the oxygen transfer rate to kg/s and the turbulent area to m².
+  const oxygenMassTransferKgPerS = oxygenMassTransferLbPerHr * 0.45359237 / 3600;
+  const turbulentAreaM2 = turbulentAreaFt2 * 0.09290304;
+
+  // AP-42's turbulent-area relation is based on oxygen transfer per unit area.
+  // Normalize to the reference oxygen diffusivity (2.1 × 10⁻⁵ cm²/s), then
+  // apply the diffusivity exponent for liquid-film transfer.
+  const referenceOxygenDiffusivityCm2PerS = 2.1e-5;
+  const oxygenFluxKgPerM2PerS = oxygenMassTransferKgPerS / turbulentAreaM2;
+  const referenceCoefficientMPerS = 0.0021 * Math.pow(oxygenFluxKgPerM2PerS, 0.5);
+  const diffusivityRatio = diffusivityInWaterCm2PerS / referenceOxygenDiffusivityCm2PerS;
+  const temperatureCorrection = Math.pow(1.024, waterTempC - 20);
+
+  return referenceCoefficientMPerS * Math.pow(diffusivityRatio, 0.5) * temperatureCorrection;
+}

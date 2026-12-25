@@ -1,0 +1,68 @@
+import { describe, expect, it } from "vitest";
+import { soilErodibilityFactor } from "./soil-erodibility-factor.ts";
+
+describe("soilErodibilityFactor", () => {
+  it("computes K using the soil-erodibility equation", () => {
+    const m = 40;
+    const organicMatter = 2;
+    const structure = 2;
+    const permeability = 3;
+
+    const expected =
+      0.1317 *
+      (1 -
+        organicMatter /
+          (organicMatter + Math.exp(3.72 - 2.95 * organicMatter))) *
+      Math.pow(m / 100, 0.3) *
+      (1 -
+        (0.25 * (structure - 2)) /
+          (structure - 2 + Math.exp(3.25 - 5.51 * structure))) *
+      (1 -
+        (0.7 * (permeability - 3)) /
+          (permeability - 3 + Math.exp(-5.51 + 22.9 * permeability)));
+
+    expect(soilErodibilityFactor(m, 20, organicMatter, structure, permeability)).toBeCloseTo(
+      expected,
+      14,
+    );
+  });
+
+  it("returns zero when the silt-plus-very-fine-sand percentage is zero", () => {
+    expect(soilErodibilityFactor(0, 100, 2, 2, 3)).toBe(0);
+  });
+
+  it("does not use sand percentage in the returned value when inputs are valid", () => {
+    const first = soilErodibilityFactor(40, 10, 2, 2, 3);
+    const second = soilErodibilityFactor(40, 60, 2, 2, 3);
+
+    expect(second).toBe(first);
+  });
+
+  it("accepts valid boundary values", () => {
+    expect(soilErodibilityFactor(0, 0, 0, 1, 1)).toBe(0);
+    expect(soilErodibilityFactor(100, 0, 0, 4, 6)).toBeGreaterThan(0);
+    expect(soilErodibilityFactor(0, 100, 0, 4, 6)).toBe(0);
+  });
+
+  it.each([
+    ["negative silt-plus-very-fine-sand percentage", -1, 0, 0, 1, 1],
+    ["negative sand percentage", 0, -1, 0, 1, 1],
+    ["negative organic matter percentage", 0, 0, -1, 1, 1],
+    ["combined particle percentages above 100", 60, 41, 0, 1, 1],
+    ["structure code below range", 10, 0, 0, 0, 1],
+    ["structure code above range", 10, 0, 0, 5, 1],
+    ["non-integer structure code", 10, 0, 0, 1.5, 1],
+    ["permeability class below range", 10, 0, 0, 1, 0],
+    ["permeability class above range", 10, 0, 0, 1, 7],
+    ["non-integer permeability class", 10, 0, 0, 1, 2.5],
+    ["NaN silt-plus-very-fine-sand percentage", Number.NaN, 0, 0, 1, 1],
+    ["positive infinite sand percentage", 10, Number.POSITIVE_INFINITY, 0, 1, 1],
+    ["negative infinite organic matter percentage", 10, 0, Number.NEGATIVE_INFINITY, 1, 1],
+    ["infinite structure code", 10, 0, 0, Number.POSITIVE_INFINITY, 1],
+    ["NaN permeability class", 10, 0, 0, 1, Number.NaN],
+  ])("throws RangeError for %s", (_label, m, sand, organicMatter, structure, permeability) => {
+    expect(() =>
+      soilErodibilityFactor(m, sand, organicMatter, structure, permeability),
+    ).toThrow(RangeError);
+  });
+});

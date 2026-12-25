@@ -1,0 +1,119 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { averageSnowCoverDensityGcm3 } from './seasonal-snow-density.ts';
+
+// Expected values below are computed by hand from the documented relation
+// density = 0.23 + 0.004 * T(°C) + 0.015 * wind(m/s), not by calling the function.
+const PRECISION = 9;
+
+describe('averageSnowCoverDensityGcm3', () => {
+  describe('known points', () => {
+    it('returns the intercept at 0 °C and 0 m/s', () => {
+      expect(averageSnowCoverDensityGcm3(0, 0)).toBeCloseTo(0.23, PRECISION);
+    });
+
+    it('applies the temperature term alone at 0 m/s', () => {
+      expect(averageSnowCoverDensityGcm3(-10, 0)).toBeCloseTo(0.19, PRECISION);
+      expect(averageSnowCoverDensityGcm3(10, 0)).toBeCloseTo(0.27, PRECISION);
+      expect(averageSnowCoverDensityGcm3(25, 0)).toBeCloseTo(0.33, PRECISION);
+      expect(averageSnowCoverDensityGcm3(-40, 0)).toBeCloseTo(0.07, PRECISION);
+    });
+
+    it('applies the wind term alone at 0 °C', () => {
+      expect(averageSnowCoverDensityGcm3(0, 4)).toBeCloseTo(0.29, PRECISION);
+      expect(averageSnowCoverDensityGcm3(0, 10)).toBeCloseTo(0.38, PRECISION);
+    });
+
+    it('combines both terms', () => {
+      expect(averageSnowCoverDensityGcm3(-20, 10)).toBeCloseTo(0.30, PRECISION);
+      expect(averageSnowCoverDensityGcm3(20, 5)).toBeCloseTo(0.385, PRECISION);
+    });
+
+    it('matches hand-computed values for non-integer inputs', () => {
+      // 0.23 + 0.004 * (-5.6) = 0.2076
+      expect(averageSnowCoverDensityGcm3(-5.6, 0)).toBeCloseTo(0.2076, PRECISION);
+      // 0.23 + 0.015 * 2.78 = 0.2717
+      expect(averageSnowCoverDensityGcm3(0, 2.78)).toBeCloseTo(0.2717, PRECISION);
+      // 0.23 - 0.0224 + 0.0417 = 0.2493
+      expect(averageSnowCoverDensityGcm3(-5.6, 2.78)).toBeCloseTo(0.2493, PRECISION);
+    });
+  });
+
+  describe('linearity', () => {
+    it('has a constant temperature slope of 0.004 g/cm³ per °C', () => {
+      const d1 = averageSnowCoverDensityGcm3(-10, 3);
+      const d2 = averageSnowCoverDensityGcm3(-9, 3);
+      const d3 = averageSnowCoverDensityGcm3(-8, 3);
+      expect(d2 - d1).toBeCloseTo(0.004, PRECISION);
+      expect(d3 - d2).toBeCloseTo(0.004, PRECISION);
+    });
+
+    it('has a constant wind slope of 0.015 g/cm³ per m/s', () => {
+      const d1 = averageSnowCoverDensityGcm3(-5, 1);
+      const d2 = averageSnowCoverDensityGcm3(-5, 2);
+      const d3 = averageSnowCoverDensityGcm3(-5, 3);
+      expect(d2 - d1).toBeCloseTo(0.015, PRECISION);
+      expect(d3 - d2).toBeCloseTo(0.015, PRECISION);
+    });
+
+    it('is additive across the two arguments', () => {
+      const t = -7.3;
+      const w = 4.1;
+      const combined = averageSnowCoverDensityGcm3(t, w);
+      const tempOnly = averageSnowCoverDensityGcm3(t, 0);
+      const windOnly = averageSnowCoverDensityGcm3(0, w);
+      // Each call includes the 0.23 intercept once, so subtract it from one side.
+      expect(combined).toBeCloseTo(tempOnly + windOnly - 0.23, PRECISION);
+    });
+  });
+
+  describe('monotonicity', () => {
+    it('increases with air temperature at fixed wind speed', () => {
+      expect(averageSnowCoverDensityGcm3(-20, 5)).toBeLessThan(
+        averageSnowCoverDensityGcm3(-10, 5),
+      );
+      expect(averageSnowCoverDensityGcm3(-10, 5)).toBeLessThan(
+        averageSnowCoverDensityGcm3(0, 5),
+      );
+    });
+
+    it('increases with wind speed at fixed air temperature', () => {
+      expect(averageSnowCoverDensityGcm3(-5, 0)).toBeLessThan(
+        averageSnowCoverDensityGcm3(-5, 3),
+      );
+      expect(averageSnowCoverDensityGcm3(-5, 3)).toBeLessThan(
+        averageSnowCoverDensityGcm3(-5, 9),
+      );
+    });
+  });
+
+  describe('special values', () => {
+    it('handles very cold temperatures without special casing', () => {
+      // 0.23 + 0.004 * (-50) = 0.03
+      expect(averageSnowCoverDensityGcm3(-50, 0)).toBeCloseTo(0.03, PRECISION);
+    });
+
+    it('returns finite numbers for typical inputs', () => {
+      expect(Number.isFinite(averageSnowCoverDensityGcm3(-15, 6))).toBe(true);
+    });
+
+    it('returns NaN when an input is NaN', () => {
+      expect(averageSnowCoverDensityGcm3(NaN, 1)).toBeNaN();
+      expect(averageSnowCoverDensityGcm3(1, NaN)).toBeNaN();
+    });
+  });
+
+  describe('agreement with the printed reference answer', () => {
+    // Special Report 95-23, page 2 (PDF 6), worked example:
+    // averageAirTemperatureC = -5.6, averageWindSpeedMs = 2.78
+    // Printed result (Table 4, Anchorage, Nov): 0.222
+    // Tolerance is 1% of the printed value to allow for rounding in the document.
+    it('matches the printed answer for the printed arguments to within 1%', () => {
+      const printed = 0.222;
+      const actual = averageSnowCoverDensityGcm3(-5.6, 2.78);
+      const relativeError = Math.abs(actual - printed) / printed;
+      expect(relativeError).toBeLessThanOrEqual(0.01);
+    });
+  });
+});
+```

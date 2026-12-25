@@ -1,0 +1,64 @@
+```ts
+import { describe, expect, it } from "vitest";
+import { minnesotaPeakFlow } from "./minnesota-peak-flow.ts";
+
+describe("minnesotaPeakFlow", () => {
+  it("matches the published worked example to within one percent", () => {
+    const result = minnesotaPeakFlow(2.216, 133.265);
+    const publishedAnswer = 1059.254;
+
+    expect(Math.abs(result - publishedAnswer) / publishedAnswer).toBeLessThanOrEqual(
+      0.01,
+    );
+  });
+
+  it("scales with drainage area according to the published exponent", () => {
+    const atOneSquareMile = minnesotaPeakFlow(1, 100);
+    const atFourSquareMiles = minnesotaPeakFlow(4, 100);
+
+    expect(atFourSquareMiles / atOneSquareMile).toBeCloseTo(4 ** 0.753, 12);
+  });
+
+  it("scales with PMPE according to the published exponent", () => {
+    const at100Mm = minnesotaPeakFlow(10, 100);
+    const at200Mm = minnesotaPeakFlow(10, 200);
+
+    expect(at200Mm / at100Mm).toBeCloseTo(2 ** 0.586, 12);
+  });
+
+  it("returns the regression intercept when both inputs are one", () => {
+    expect(minnesotaPeakFlow(1, 1)).toBeCloseTo(10 ** 3.658, 10);
+  });
+
+  it("accepts finite positive fractional inputs", () => {
+    expect(minnesotaPeakFlow(0.5, 75)).toBeGreaterThan(0);
+    expect(Number.isFinite(minnesotaPeakFlow(0.5, 75))).toBe(true);
+  });
+
+  it.each([0, -1, -0.01, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
+    "throws RangeError for invalid drainage area %s",
+    (areaSqMi) => {
+      expect(() => minnesotaPeakFlow(areaSqMi, 100)).toThrow(RangeError);
+      expect(() => minnesotaPeakFlow(areaSqMi, 100)).toThrow(
+        "areaSqMi must be a positive finite number",
+      );
+    },
+  );
+
+  it.each([Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
+    "throws RangeError for non-finite PMPE %s",
+    (pmpeMm) => {
+      expect(() => minnesotaPeakFlow(10, pmpeMm)).toThrow(RangeError);
+      expect(() => minnesotaPeakFlow(10, pmpeMm)).toThrow(
+        "pmpeMm must be a finite number",
+      );
+    },
+  );
+
+  it("validates drainage area before PMPE when both are invalid", () => {
+    expect(() =>
+      minnesotaPeakFlow(Number.NaN, Number.POSITIVE_INFINITY),
+    ).toThrow("areaSqMi must be a positive finite number");
+  });
+});
+```

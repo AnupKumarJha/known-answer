@@ -1,0 +1,10 @@
+/**
+ * Gross total stem bark volume in cubic feet for a Douglas-fir tree in the
+ * Marine Division (ecodivision 240).
+ *
+ * The WO-104 source equation and its coefficients are needed to calculate this
+ * value; they are not specified here.
+ */
+export function douglasFirBarkVolume(dbhIn: number, heightFt: number): number {
+  throw new Error("Douglas-fir bark volume equation coefficients are required.");
+}

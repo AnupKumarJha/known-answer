@@ -1,0 +1,58 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { saturatedVaporPressure } from './saturated-vapor-pressure.ts';
+
+describe('saturatedVaporPressure', () => {
+  it('returns the reference pressure at the freezing point', () => {
+    expect(saturatedVaporPressure(32)).toBeCloseTo(6.108, 12);
+  });
+
+  it('converts Fahrenheit to Celsius before applying the pressure equation', () => {
+    // 68°F is 20°C; the documented equation gives approximately 23.369 mbar.
+    expect(saturatedVaporPressure(68)).toBeCloseTo(23.369, 3);
+  });
+
+  it.each([
+    [-40, 0.189],
+    [50, 12.272],
+    [77, 31.67],
+    [95, 56.28],
+  ])('matches the equation at %d°F', (airTempF, expectedMillibars) => {
+    expect(saturatedVaporPressure(airTempF)).toBeCloseTo(expectedMillibars, 2);
+  });
+
+  it('increases as air temperature increases over ordinary temperatures', () => {
+    const temperaturesF = [-20, 0, 32, 68, 86, 104];
+    const pressures = temperaturesF.map(saturatedVaporPressure);
+
+    for (let i = 1; i < pressures.length; i += 1) {
+      expect(pressures[i]).toBeGreaterThan(pressures[i - 1]);
+    }
+  });
+
+  it('returns a finite positive pressure for ordinary temperatures', () => {
+    for (const airTempF of [-40, 0, 32, 68, 100, 120]) {
+      const pressure = saturatedVaporPressure(airTempF);
+
+      expect(Number.isFinite(pressure)).toBe(true);
+      expect(pressure).toBeGreaterThan(0);
+    }
+  });
+
+  it('preserves the equation behavior at its singular temperature', () => {
+    // The denominator is zero when the converted temperature is -237.3°C.
+    const singularTemperatureF = 32 + (-237.3 * 9) / 5;
+
+    expect(saturatedVaporPressure(singularTemperatureF)).toBe(0);
+  });
+
+  it('returns NaN when given NaN', () => {
+    expect(saturatedVaporPressure(Number.NaN)).toBeNaN();
+  });
+
+  it('returns NaN for positive and negative infinity', () => {
+    expect(saturatedVaporPressure(Number.POSITIVE_INFINITY)).toBeNaN();
+    expect(saturatedVaporPressure(Number.NEGATIVE_INFINITY)).toBeNaN();
+  });
+});
+```

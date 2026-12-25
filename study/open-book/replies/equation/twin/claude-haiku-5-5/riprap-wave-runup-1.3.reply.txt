@@ -1,0 +1,89 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+// NOTE: These tests follow Eq. (8) of Technical Paper No. 81-5 as printed in the source document:
+//   R/H = a / [b + (H/Lo)^(1/2) cot θ],  Lo = g T² / (2π),  a = 0.956,  b = 0.398,  g = 9.8
+// The current implementation uses 16.5 as the numerator where the equation has a = 0.956.
+// Tests that depend on the numerator will fail until the implementation is corrected.
+
+const A = 0.956;
+const B = 0.398;
+const G = 9.8;
+
+/** Independent reference implementation of Eq. (8), used for comparison across a grid of inputs. */
+function referenceRunupM(waveHeightM: number, wavePeriodS: number, cotSlope: number): number {
+  const deepwaterLengthM = (G * wavePeriodS ** 2) / (2 * Math.PI);
+  return (waveHeightM * A) / (B + Math.sqrt(waveHeightM / deepwaterLengthM) * cotSlope);
+}
+
+describe('riprapWaveRunupM', () => {
+  describe('known values', () => {
+    it('matches a hand-computed value of Eq. (8)', () => {
+      // H = 1 m, T = 10 s, cot θ = 2
+      // Lo ≈ 155.972 m, H/Lo ≈ 0.0064118, sqrt ≈ 0.080074
+      // R ≈ 0.956 / (0.398 + 2 × 0.080074) ≈ 1.7128 m
+      expect(riprapWaveRunupM(1, 10, 2)).toBeCloseTo(1.7128, 3);
+    });
+
+    it('reduces to H · a / b when cot θ = 0', () => {
+      const H = 2;
+      expect(riprapWaveRunupM(H, 9, 0)).toBeCloseTo((H * A) / B, 10);
+    });
+
+    it('returns 0 for zero wave height', () => {
+      expect(riprapWaveRunupM(0, 10, 2)).toBe(0);
+    });
+  });
+
+  describe('agreement with the reference equation', () => {
+    const heights = [0.5, 1, 2, 3];
+    const periods = [6, 8, 10, 14];
+    const cots = [1.5, 2, 3, 4];
+
+    for (const H of heights) {
+      for (const T of periods) {
+        for (const cot of cots) {
+          it(`H=${H} m, T=${T} s, cot θ=${cot}`, () => {
+            expect(riprapWaveRunupM(H, T, cot)).toBeCloseTo(referenceRunupM(H, T, cot), 12);
+          });
+        }
+      }
+    }
+  });
+
+  describe('output is finite and positive for typical inputs', () => {
+    it('returns a finite positive runup', () => {
+      const r = riprapWaveRunupM(1.5, 9, 2.5);
+      expect(Number.isFinite(r)).toBe(true);
+      expect(r).toBeGreaterThan(0);
+    });
+  });
+
+  describe('monotonicity', () => {
+    it('increases strictly with wave height', () => {
+      const heights = [0.5, 1, 2, 4];
+      const runups = heights.map((H) => riprapWaveRunupM(H, 10, 2));
+      for (let i = 1; i < runups.length; i++) {
+        expect(runups[i]).toBeGreaterThan(runups[i - 1]);
+      }
+    });
+
+    it('increases strictly with wave period', () => {
+      const periods = [6, 8, 10, 14];
+      const runups = periods.map((T) => riprapWaveRunupM(1, T, 2));
+      for (let i = 1; i < runups.length; i++) {
+        expect(runups[i]).toBeGreaterThan(runups[i - 1]);
+      }
+    });
+
+    it('decreases strictly with cot θ (steeper slopes run up more)', () => {
+      const cots = [1, 2, 3, 5];
+      const runups = cots.map((c) => riprapWaveRunupM(1, 10, c));
+      for (let i = 1; i < runups.length; i++) {
+        expect(runups[i]).toBeLessThan(runups[i - 1]);
+      }
+    });
+  });
+});
+```

@@ -1,0 +1,85 @@
+```typescript
+import { describe, it, expect } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+describe('riprapWaveRunupM', () => {
+  describe('worked example from Technical Paper No. 81-5', () => {
+    it('matches the printed runup R = 1.41 m (within 1%) for H = 1.52 m, T = 4.7 s, cot = 3', () => {
+      const printedRunupM = 1.41;
+      const result = riprapWaveRunupM(1.52, 4.7, 3);
+      const relativeError = Math.abs(result - printedRunupM) / printedRunupM;
+      expect(relativeError).toBeLessThan(0.01);
+    });
+  });
+
+  describe('closed-form checks', () => {
+    it('gives R = H * 1.022 / 1.247 when the surf similarity parameter xi equals 1', () => {
+      // Choose T so that the deep-water wavelength L0 = g T^2 / (2 pi) equals 1 m.
+      // With H = 1 m and cot = 1, xi = sqrt(L0 / H) / cot = 1.
+      const wavePeriodS = Math.sqrt((2 * Math.PI) / 9.81);
+      const expected = 1.022 / 1.247;
+      expect(riprapWaveRunupM(1, wavePeriodS, 1)).toBeCloseTo(expected, 6);
+    });
+
+    it('approaches R = (1.022 / 0.247) * H as xi grows very large (very shallow cotangent)', () => {
+      const waveHeightM = 1;
+      const wavePeriodS = 10;
+      const cotSlope = 1e-6;
+      const limit = (1.022 / 0.247) * waveHeightM;
+      expect(riprapWaveRunupM(waveHeightM, wavePeriodS, cotSlope) / waveHeightM).toBeCloseTo(limit, 3);
+    });
+
+    it('returns 0 when the wave period is 0', () => {
+      expect(riprapWaveRunupM(1.5, 0, 3)).toBe(0);
+    });
+
+    it('returns approximately 0 when cotSlope is very large (xi approaches 0)', () => {
+      expect(riprapWaveRunupM(1.5, 5, 1e9)).toBeCloseTo(0, 6);
+    });
+  });
+
+  describe('physical behavior', () => {
+    it('returns a positive runup for positive inputs', () => {
+      expect(riprapWaveRunupM(0.5, 3, 2)).toBeGreaterThan(0);
+      expect(riprapWaveRunupM(2, 8, 4)).toBeGreaterThan(0);
+    });
+
+    it('decreases as cotSlope increases, with wave height and period fixed', () => {
+      const runup2 = riprapWaveRunupM(1.5, 5, 2);
+      const runup3 = riprapWaveRunupM(1.5, 5, 3);
+      const runup4 = riprapWaveRunupM(1.5, 5, 4);
+      expect(runup2).toBeGreaterThan(runup3);
+      expect(runup3).toBeGreaterThan(runup4);
+    });
+
+    it('increases as wave period increases, with wave height and cotSlope fixed', () => {
+      const periods = [2, 3, 4, 5, 6, 8];
+      const runups = periods.map((t) => riprapWaveRunupM(1.2, t, 3));
+      for (let i = 1; i < runups.length; i++) {
+        expect(runups[i]).toBeGreaterThan(runups[i - 1]);
+      }
+    });
+
+    it('increases as wave height increases, with wave period and cotSlope fixed', () => {
+      const heights = [0.25, 0.5, 1, 1.5, 2, 3];
+      const runups = heights.map((h) => riprapWaveRunupM(h, 5, 3));
+      for (let i = 1; i < runups.length; i++) {
+        expect(runups[i]).toBeGreaterThan(runups[i - 1]);
+      }
+    });
+
+    it('gives runup that scales linearly with wave height when xi is held fixed', () => {
+      // Doubling H and L0 together keeps L0 / H fixed only if T changes, so instead
+      // compare two cases with the same xi: xi = sqrt(L0 / H) / cot.
+      // Scaling H by k and T by sqrt(k) multiplies L0 by k, so L0 / H and xi are unchanged.
+      const k = 4;
+      const h = 1;
+      const t = 3;
+      const cot = 2.5;
+      const base = riprapWaveRunupM(h, t, cot);
+      const scaled = riprapWaveRunupM(k * h, t * Math.sqrt(k), cot);
+      expect(scaled / (k * h)).toBeCloseTo(base / h, 10);
+    });
+  });
+});
+```

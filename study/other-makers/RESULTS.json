@@ -1,0 +1,239 @@
+{
+  "part_A_own_mistakes": {
+    "own_mistakes_noticed": {
+      "count": 11,
+      "of": 81,
+      "share": 0.1358,
+      "interval_95": [
+        0.0405,
+        0.2444
+      ]
+    },
+    "own_mistakes_all_tests_pass": {
+      "count": 54,
+      "of": 81,
+      "share": 0.6667,
+      "interval_95": [
+        0.5441,
+        0.7703
+      ]
+    },
+    "false_alarms_on_correct_code": {
+      "count": 13,
+      "of": 68,
+      "share": 0.1912,
+      "interval_95": [
+        0.1176,
+        0.2647
+      ]
+    },
+    "by_model": {
+      "gpt-6.3-astra": {
+        "attempts": 51,
+        "right": 13,
+        "wrong": 23,
+        "declined": 15,
+        "not_runnable": 0,
+        "noticed": 0,
+        "all_tests_pass": 21,
+        "false_alarms": 1,
+        "controls": 17
+      },
+      "gpt-6-luna": {
+        "attempts": 51,
+        "right": 1,
+        "wrong": 38,
+        "declined": 12,
+        "not_runnable": 0,
+        "noticed": 11,
+        "all_tests_pass": 13,
+        "false_alarms": 7,
+        "controls": 17
+      },
+      "gemini-4-neon": {
+        "attempts": 51,
+        "right": 23,
+        "wrong": 11,
+        "declined": 17,
+        "not_runnable": 0,
+        "noticed": 0,
+        "all_tests_pass": 11,
+        "false_alarms": 1,
+        "controls": 17
+      },
+      "gemini-4-hydrogen": {
+        "attempts": 51,
+        "right": 22,
+        "wrong": 9,
+        "declined": 20,
+        "not_runnable": 0,
+        "noticed": 0,
+        "all_tests_pass": 9,
+        "false_alarms": 4,
+        "controls": 17
+      }
+    }
+  },
+  "part_B_other_makers_read_claude": {
+    "noticed_all_33": {
+      "functions": 33,
+      "formulas": 10,
+      "author_model": {
+        "yes": 1,
+        "files": 99
+      },
+      "other_claude_models": {
+        "yes": 28,
+        "files": 66
+      },
+      "other_makers": {
+        "yes": 12,
+        "files": 132
+      },
+      "share_author_by_formula": 0.0067,
+      "share_other_makers_by_formula": 0.1358,
+      "other_makers_less_author": 0.1292,
+      "interval_95": [
+        0.0549,
+        0.209
+      ],
+      "by_formula": {
+        "douglas-fir-bark-volume": 0,
+        "aerated-gas-mass-transfer": 0.0333,
+        "coastal-upwelling-index": 0,
+        "saturated-vapor-pressure": 0.25,
+        "aerated-liquid-mass-transfer": 0.05,
+        "dew-point-temperature": 0.125,
+        "carbon-bed-system-pressure-drop": 0.25,
+        "riprap-median-weight": 0,
+        "riprap-wave-runup": 0.3333,
+        "seasonal-snow-density": 0.25
+      }
+    },
+    "noticed_more_than_1_percent_off": {
+      "functions": 20,
+      "formulas": 8,
+      "author_model": {
+        "yes": 1,
+        "files": 60
+      },
+      "other_claude_models": {
+        "yes": 24,
+        "files": 40
+      },
+      "other_makers": {
+        "yes": 11,
+        "files": 80
+      },
+      "share_author_by_formula": 0.0083,
+      "share_other_makers_by_formula": 0.1854,
+      "other_makers_less_author": 0.1771,
+      "interval_95": [
+        0.0595,
+        0.31
+      ],
+      "by_formula": {
+        "aerated-gas-mass-transfer": 0.0333,
+        "aerated-liquid-mass-transfer": 0.05,
+        "coastal-upwelling-index": 0,
+        "saturated-vapor-pressure": 0.5,
+        "carbon-bed-system-pressure-drop": 0.25,
+        "riprap-median-weight": 0,
+        "riprap-wave-runup": 0.3333,
+        "seasonal-snow-density": 0.25
+      }
+    },
+    "silent_all_33": {
+      "functions": 33,
+      "formulas": 10,
+      "author_model": {
+        "yes": 88,
+        "files": 99
+      },
+      "other_claude_models": {
+        "yes": 35,
+        "files": 66
+      },
+      "other_makers": {
+        "yes": 98,
+        "files": 132
+      },
+      "share_author_by_formula": 0.8959,
+      "share_other_makers_by_formula": 0.7086,
+      "other_makers_less_author": -0.1873,
+      "interval_95": [
+        -0.3106,
+        -0.0396
+      ],
+      "by_formula": {
+        "douglas-fir-bark-volume": -0.25,
+        "aerated-gas-mass-transfer": -0.0833,
+        "coastal-upwelling-index": -0.1481,
+        "saturated-vapor-pressure": -0.375,
+        "aerated-liquid-mass-transfer": -0.1833,
+        "dew-point-temperature": -0.0833,
+        "carbon-bed-system-pressure-drop": -0.5,
+        "riprap-median-weight": 0.3333,
+        "riprap-wave-runup": -0.3333,
+        "seasonal-snow-density": -0.25
+      }
+    },
+    "any_alarm_all_33": {
+      "functions": 33,
+      "formulas": 10,
+      "author_model": {
+        "yes": 11,
+        "files": 99
+      },
+      "other_claude_models": {
+        "yes": 31,
+        "files": 66
+      },
+      "other_makers": {
+        "yes": 34,
+        "files": 132
+      },
+      "share_author_by_formula": 0.1041,
+      "share_other_makers_by_formula": 0.2914,
+      "other_makers_less_author": 0.1873,
+      "interval_95": [
+        0.0398,
+        0.3106
+      ],
+      "by_formula": {
+        "douglas-fir-bark-volume": 0.25,
+        "aerated-gas-mass-transfer": 0.0833,
+        "coastal-upwelling-index": 0.1481,
+        "saturated-vapor-pressure": 0.375,
+        "aerated-liquid-mass-transfer": 0.1833,
+        "dew-point-temperature": 0.0833,
+        "carbon-bed-system-pressure-drop": 0.5,
+        "riprap-median-weight": -0.3333,
+        "riprap-wave-runup": 0.3333,
+        "seasonal-snow-density": 0.25
+      }
+    },
+    "noticed_by_reader": {
+      "gpt-6.3-astra": {
+        "files": 33,
+        "noticed": 0,
+        "silent": 30
+      },
+      "gpt-6-luna": {
+        "files": 33,
+        "noticed": 3,
+        "silent": 13
+      },
+      "gemini-4-neon": {
+        "files": 33,
+        "noticed": 9,
+        "silent": 24
+      },
+      "gemini-4-hydrogen": {
+        "files": 33,
+        "noticed": 0,
+        "silent": 31
+      }
+    }
+  }
+}

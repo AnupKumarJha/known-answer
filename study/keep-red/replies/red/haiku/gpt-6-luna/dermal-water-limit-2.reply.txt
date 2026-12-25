@@ -1,0 +1,172 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { permissibleWaterConcentrationMgPerCm3 } from './dermal-water-limit.ts';
+
+// Worked example printed in Risk Assessment Guidance for Superfund, Volume I:
+// Human Health Evaluation Manual (Part E, Supplemental Guidance for Dermal Risk
+// Assessment), EPA/540/R/99/005, OSWER 9285.7-02EP, PB99-963312, page D-4 [PDF 149].
+const PRINTED_ARGS = {
+  absorbedDosePerEventMgPerCm2: 1.8e-7,
+  fractionAbsorbed: 1,
+  permeabilityCmPerHr: 0.033,
+  lagTimeHr: 0.91,
+  eventDurationHr: 0.58,
+} as const;
+
+const PRINTED_ANSWER_MG_PER_CM3 = 2.7e-6;
+
+function callWith(
+  overrides: Partial<typeof PRINTED_ARGS> = {},
+): number {
+  const args = { ...PRINTED_ARGS, ...overrides };
+  return permissibleWaterConcentrationMgPerCm3(
+    args.absorbedDosePerEventMgPerCm2,
+    args.fractionAbsorbed,
+    args.permeabilityCmPerHr,
+    args.lagTimeHr,
+    args.eventDurationHr,
+  );
+}
+
+describe('permissibleWaterConcentrationMgPerCm3', () => {
+  describe('printed worked example (EPA/540/R/99/005, p. D-4)', () => {
+    it('matches the printed answer of 2.7 x 10^-6 mg/cm3 to within 1%', () => {
+      const actual = permissibleWaterConcentrationMgPerCm3(
+        PRINTED_ARGS.absorbedDosePerEventMgPerCm2,
+        PRINTED_ARGS.fractionAbsorbed,
+        PRINTED_ARGS.permeabilityCmPerHr,
+        PRINTED_ARGS.lagTimeHr,
+        PRINTED_ARGS.eventDurationHr,
+      );
+
+      const relativeError =
+        Math.abs(actual - PRINTED_ANSWER_MG_PER_CM3) / PRINTED_ANSWER_MG_PER_CM3;
+      expect(relativeError).toBeLessThan(0.01);
+    });
+  });
+
+  describe('hand-computed values', () => {
+    it('returns 0.5 for dose=1, fraction=1, permeability=1, lag=0, duration=2', () => {
+      // (1 * (0 + 2/2)) / (1 * 1 * 2) = 1 / 2
+      expect(
+        permissibleWaterConcentrationMgPerCm3(1, 1, 1, 0, 2),
+      ).toBeCloseTo(0.5, 12);
+    });
+
+    it('returns 1 for dose=1, fraction=1, permeability=1, lag=1, duration=1', () => {
+      // (1 * (1 + 1/2)) / (1 * 1 * 1) = 1.5 / 1 = 1.5
+      expect(
+        permissibleWaterConcentrationMgPerCm3(1, 1, 1, 1, 1),
+      ).toBeCloseTo(1.5, 12);
+    });
+
+    it('returns 3 for dose=6, fraction=1, permeability=1, lag=0, duration=4', () => {
+      // (6 * (0 + 4/2)) / (1 * 1 * 4) = 12 / 4 = 3
+      expect(
+        permissibleWaterConcentrationMgPerCm3(6, 1, 1, 0, 4),
+      ).toBeCloseTo(3, 12);
+    });
+
+    it('returns 2.5 for dose=2, fraction=0.5, permeability=2, lag=1, duration=2', () => {
+      // (2 * (1 + 2/2)) / (0.5 * 2 * 2) = 4 / 2 = 2
+      expect(
+        permissibleWaterConcentrationMgPerCm3(2, 0.5, 2, 1, 2),
+      ).toBeCloseTo(2, 12);
+    });
+  });
+
+  describe('scaling behaviour', () => {
+    it('is proportional to the absorbed dose', () => {
+      const base = callWith();
+      expect(callWith({ absorbedDosePerEventMgPerCm2: PRINTED_ARGS.absorbedDosePerEventMgPerCm2 * 2 }))
+        .toBeCloseTo(base * 2, 15);
+      expect(callWith({ absorbedDosePerEventMgPerCm2: PRINTED_ARGS.absorbedDosePerEventMgPerCm2 * 10 }))
+        .toBeCloseTo(base * 10, 12);
+    });
+
+    it('is inversely proportional to the fraction absorbed', () => {
+      const base = callWith({ fractionAbsorbed: 1 });
+      expect(callWith({ fractionAbsorbed: 0.5 })).toBeCloseTo(base * 2, 12);
+      expect(callWith({ fractionAbsorbed: 4 })).toBeCloseTo(base / 4, 12);
+    });
+
+    it('is inversely proportional to permeability', () => {
+      const base = callWith();
+      expect(callWith({ permeabilityCmPerHr: PRINTED_ARGS.permeabilityCmPerHr * 2 }))
+        .toBeCloseTo(base / 2, 12);
+      expect(callWith({ permeabilityCmPerHr: PRINTED_ARGS.permeabilityCmPerHr / 3 }))
+        .toBeCloseTo(base * 3, 12);
+    });
+
+    it('scales linearly with lag time, with slope dose / (fraction * permeability * duration)', () => {
+      const slope =
+        PRINTED_ARGS.absorbedDosePerEventMgPerCm2 /
+        (PRINTED_ARGS.fractionAbsorbed *
+          PRINTED_ARGS.permeabilityCmPerHr *
+          PRINTED_ARGS.eventDurationHr);
+
+      const at0 = callWith({ lagTimeHr: 0 });
+      const at1 = callWith({ lagTimeHr: 1 });
+      const at3 = callWith({ lagTimeHr: 3 });
+
+      expect(at1 - at0).toBeCloseTo(slope, 12);
+      expect(at3 - at0).toBeCloseTo(3 * slope, 12);
+    });
+  });
+
+  describe('lag time and event duration interaction', () => {
+    it('adds half the event duration to the lag time in the numerator', () => {
+      // With lag=0, the result is dose * (duration/2) / (fraction * perm * duration)
+      // which simplifies to dose / (2 * fraction * perm), independent of duration.
+      const d1 = callWith({ lagTimeHr: 0, eventDurationHr: 0.25 });
+      const d2 = callWith({ lagTimeHr: 0, eventDurationHr: 2 });
+      expect(d1).toBeCloseTo(d2, 12);
+
+      const expected =
+        PRINTED_ARGS.absorbedDosePerEventMgPerCm2 /
+        (2 * PRINTED_ARGS.fractionAbsorbed * PRINTED_ARGS.permeabilityCmPerHr);
+      expect(d1).toBeCloseTo(expected, 12);
+    });
+
+    it('returns a larger value for a longer lag time at fixed duration', () => {
+      expect(callWith({ lagTimeHr: 2 })).toBeGreaterThan(callWith({ lagTimeHr: 1 }));
+    });
+  });
+
+  describe('zero and degenerate inputs', () => {
+    it('returns 0 when the absorbed dose is 0', () => {
+      expect(callWith({ absorbedDosePerEventMgPerCm2: 0 })).toBe(0);
+    });
+
+    it('returns 0 when lag time and event duration are both 0', () => {
+      // numerator is 0; denominator is 0 too, so this is 0/0 -> NaN
+      expect(Number.isNaN(callWith({ lagTimeHr: 0, eventDurationHr: 0 }))).toBe(true);
+    });
+
+    it('returns Infinity when the fraction absorbed is 0 and the dose is positive', () => {
+      expect(callWith({ fractionAbsorbed: 0 })).toBe(Infinity);
+    });
+
+    it('returns Infinity when permeability is 0 and the dose is positive', () => {
+      expect(callWith({ permeabilityCmPerHr: 0 })).toBe(Infinity);
+    });
+
+    it('returns Infinity when event duration is 0 and lag time is positive', () => {
+      // numerator is dose * lag > 0; denominator is 0
+      expect(callWith({ eventDurationHr: 0, lagTimeHr: 1 })).toBe(Infinity);
+    });
+  });
+
+  describe('sign and finiteness', () => {
+    it('returns a positive, finite value for the printed inputs', () => {
+      const result = callWith();
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+
+    it('returns a negative value when the absorbed dose is negative', () => {
+      expect(callWith({ absorbedDosePerEventMgPerCm2: -1e-7 })).toBeLessThan(0);
+    });
+  });
+});
+```

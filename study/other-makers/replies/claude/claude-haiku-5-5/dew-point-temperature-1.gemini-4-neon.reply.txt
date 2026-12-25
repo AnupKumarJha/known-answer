@@ -1,0 +1,170 @@
+import { describe, expect, it } from 'vitest';
+import { dewPointTemperature } from './dew-point-temperature.ts';
+
+/** Exact inverse of USDA SCS NEH Part 623 Ch. 2 Eq. 2-13: vapor pressure (mb) from dew point (°C). */
+function exactVaporPressureMbFromCelsius(celsius: number): number {
+  const lnKpa = (16.78 * celsius - 116.91) / (celsius + 237.3);
+  return 10 * Math.exp(lnKpa);
+}
+
+/** Standard Magnus-Tetens saturation vapor pressure (mb) from temperature (°C). */
+function tetensSaturationVaporPressureMb(celsius: number): number {
+  return 6.108 * Math.exp((17.27 * celsius) / (celsius + 237.3));
+}
+
+describe('dewPointTemperature', () => {
+  describe('reference values from USDA SCS NEH Part 623 equation 2-13', () => {
+    it('computes the exact algebraic result at 10 mb (1 kPa, where ln(e) = 0)', () => {
+      const expectedCelsius = 116.91 / 16.78;
+      const expectedFahrenheit = (expectedCelsius * 9) / 5 + 32;
+
+      expect(dewPointTemperature(10)).toBeCloseTo(expectedFahrenheit, 10);
+      expect(dewPointTemperature(10)).toBeCloseTo(44.541001, 5);
+    });
+
+    it('computes exact algebraic results where ln(e_kPa) = ±1', () => {
+      // e_kPa = 1 / e => ln(e_kPa) = -1
+      expect(dewPointTemperature(10 / Math.E)).toBeCloseTo(19.812036, 5);
+      // e_kPa = e => ln(e_kPa) = 1
+      expect(dewPointTemperature(10 * Math.E)).toBeCloseTo(72.404183, 5);
+    });
+
+    it('returns approximately 32 °F at the freezing-point saturation vapor pressure (6.11 mb)', () => {
+      expect(dewPointTemperature(6.11)).toBeCloseTo(32, 3);
+      expect(dewPointTemperature(10 * Math.exp(-116.91 / 237.3))).toBeCloseTo(32, 10);
+    });
+
+    it.each([
+      { label: 'very cold dry air', vaporPressureMb: 1, expectedFahrenheit: -8.51276 },
+      { label: 'sub-freezing air', vaporPressureMb: 5, expectedFahrenheit: 27.099172 },
+      { label: 'freezing point', vaporPressureMb: 6.11, expectedFahrenheit: 32.000227 },
+      { label: 'cool air (1 kPa)', vaporPressureMb: 10, expectedFahrenheit: 44.541001 },
+      { label: 'mild humid air', vaporPressureMb: 20, expectedFahrenheit: 63.485891 },
+      { label: 'hot humid air', vaporPressureMb: 40, expectedFahrenheit: 84.136879 },
+      { label: 'extreme high vapor pressure', vaporPressureMb: 100, expectedFahrenheit: 114.470814 },
+    ])(
+      'returns accurate dew point for $label ($vaporPressureMb mb)',
+      ({ vaporPressureMb, expectedFahrenheit }) => {
+        expect(dewPointTemperature(vaporPressureMb)).toBeCloseTo(expectedFahrenheit, 4);
+      },
+    );
+  });
+
+  describe('unit conversions', () => {
+    it('converts millibars to kilopascals by dividing by 10 rather than treating input as kPa', () => {
+      // 10 mb = 1 kPa (~44.54 °F), whereas 10 kPa = 100 mb (~114.47 °F)
+      expect(dewPointTemperature(10)).toBeCloseTo(44.541001, 5);
+      expect(dewPointTemperature(100)).toBeCloseTo(114.470814, 5);
+    });
+
+    it.each([
+      { celsius: -40, fahrenheit: -40 },
+      { celsius: 0, fahrenheit: 32 },
+      { celsius: 10, fahrenheit: 50 },
+      { celsius: 20, fahrenheit: 68 },
+      { celsius: 25, fahrenheit: 77 },
+      { celsius: 37, fahrenheit: 98.6 },
+      { celsius: 100, fahrenheit: 212 },
+    ])(
+      'converts Celsius to Fahrenheit accurately at $celsius °C = $fahrenheit °F',
+      ({ celsius, fahrenheit }) => {
+        const vaporPressureMb = exactVaporPressureMbFromCelsius(celsius);
+        expect(dewPointTemperature(vaporPressureMb)).toBeCloseTo(fahrenheit, 10);
+      },
+    );
+  });
+
+  describe('mathematical properties and physical consistency', () => {
+    it('is strictly monotonically increasing over positive vapor pressures below the pole', () => {
+      const pressuresMb = [0.01, 0.1, 0.5, 1, 2.5, 6.11, 10, 15, 20, 30, 50, 100, 500, 1000];
+      const dewPoints = pressuresMb.map((p) => dewPointTemperature(p));
+
+      for (let i = 1; i < dewPoints.length; i++) {
+        expect(dewPoints[i]).toBeGreaterThan(dewPoints[i - 1]);
+      }
+    });
+
+    it('is strictly concave in vapor pressure over meteorological conditions', () => {
+      const step1 = dewPointTemperature(20) - dewPointTemperature(10);
+      const step2 = dewPointTemperature(30) - dewPointTemperature(20);
+      const step3 = dewPointTemperature(40) - dewPointTemperature(30);
+
+      expect(step1).toBeGreaterThan(step2);
+      expect(step2).toBeGreaterThan(step3);
+    });
+
+    it('matches the Magnus-Tetens saturation vapor pressure relationship within 0.05 °F across weather station temperatures', () => {
+      const temperaturesCelsius = [-20, -10, -5, 0, 5, 10, 15, 20, 25, 30, 35, 40, 50];
+
+      for (const tempC of temperaturesCelsius) {
+        const esMb = tetensSaturationVaporPressureMb(tempC);
+        const expectedF = (tempC * 9) / 5 + 32;
+        expect(dewPointTemperature(esMb)).toBeCloseTo(expectedF, 1);
+      }
+    });
+
+    it('approaches the lower horizontal asymptote (-395.14 °F) from above as vapor pressure approaches 0+', () => {
+      const lowerAsymptoteF = (-237.3 * 9) / 5 + 32; // -395.14 °F
+      const smallPressures = [1e-10, 1e-50, 1e-300];
+      const results = smallPressures.map((p) => dewPointTemperature(p));
+
+      for (const value of results) {
+        expect(Number.isFinite(value)).toBe(true);
+        expect(value).toBeGreaterThan(lowerAsymptoteF);
+      }
+
+      expect(results[0]).toBeGreaterThan(results[1]);
+      expect(results[1]).toBeGreaterThan(results[2]);
+    });
+
+    it('is deterministic for repeated invocations with the same input', () => {
+      const first = dewPointTemperature(17.5);
+      const second = dewPointTemperature(17.5);
+      expect(second).toBe(first);
+    });
+  });
+
+  describe('edge cases, singularities, and non-finite inputs', () => {
+    it.each([0, -0])('returns NaN for zero vapor pressure (%s)', (vaporPressureMb) => {
+      expect(dewPointTemperature(vaporPressureMb)).toBeNaN();
+    });
+
+    it.each([-0.001, -1, -10, -100, -Number.MAX_VALUE])(
+      'returns NaN for negative vapor pressure (%s)',
+      (vaporPressureMb) => {
+        expect(dewPointTemperature(vaporPressureMb)).toBeNaN();
+      },
+    );
+
+    it.each([Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
+      'returns NaN for non-finite input (%s)',
+      (vaporPressureMb) => {
+        expect(dewPointTemperature(vaporPressureMb)).toBeNaN();
+      },
+    );
+
+    it('returns NaN when subnormal input underflows to 0 after dividing by 10, but remains finite just above underflow', () => {
+      // Number.MIN_VALUE / 10 underflows to 0 -> Math.log(0) = -Infinity -> -Infinity / Infinity = NaN
+      expect(dewPointTemperature(Number.MIN_VALUE)).toBeNaN();
+
+      // (Number.MIN_VALUE * 10) / 10 === Number.MIN_VALUE > 0
+      const smallestFiniteResult = dewPointTemperature(Number.MIN_VALUE * 10);
+      expect(Number.isFinite(smallestFiniteResult)).toBe(true);
+      expect(smallestFiniteResult).toBeGreaterThan(-395.14);
+    });
+
+    it('exhibits a vertical asymptote (sign flip) across ln(e_kPa) = 16.78', () => {
+      const justBelowPole = dewPointTemperature(10 * Math.exp(16.77));
+      const justAbovePole = dewPointTemperature(10 * Math.exp(16.79));
+
+      expect(justBelowPole).toBeCloseTo(737389.58, 1);
+      expect(justAbovePole).toBeCloseTo(-738179.86, 1);
+    });
+
+    it('returns a finite value below the horizontal asymptote for Number.MAX_VALUE (beyond the pole)', () => {
+      const result = dewPointTemperature(Number.MAX_VALUE);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeLessThan(-395.14);
+    });
+  });
+});

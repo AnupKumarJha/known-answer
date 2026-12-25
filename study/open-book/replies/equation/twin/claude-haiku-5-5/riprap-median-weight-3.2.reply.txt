@@ -1,0 +1,103 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { zeroDamageRiprapWeightKg } from './riprap-median-weight.ts';
+
+// NOTE: Equation (5) in USACE TP 81-5 is Nsz = 1.45 * (cot theta)^(1/6).
+// The implementation uses the exponent 0.205 instead of 1/6. The tests below
+// follow the published equation, so the slope-dependent tests will fail
+// until the implementation is corrected to use 1/6.
+
+const FRESHWATER_KG_M3 = 1000;
+
+describe('zeroDamageRiprapWeightKg', () => {
+  describe('reference values', () => {
+    it('matches a hand-computed W50 at cot(theta) = 1 (wr = 2650, H = 1 m)', () => {
+      // Nsz = 1.45 at cot = 1, and wr/ww - 1 = 1.65
+      // W50 = 2650 / (1.45 * 1.65)^3 ≈ 193.40 kg
+      const expected = 2650 / Math.pow(1.45 * 1.65, 3);
+      expect(zeroDamageRiprapWeightKg(2650, 1, 1)).toBeCloseTo(expected, 6);
+      expect(zeroDamageRiprapWeightKg(2650, 1, 1)).toBeCloseTo(193.40, 1);
+    });
+
+    it('matches a hand-computed W50 for a stone with specific gravity exactly 2 (wr = 2000, H = 1 m)', () => {
+      // wr/ww - 1 = 1, so W50 = 2000 / 1.45^3 ≈ 656.03 kg
+      expect(zeroDamageRiprapWeightKg(2000, 1, 1)).toBeCloseTo(2000 / Math.pow(1.45, 3), 6);
+      expect(zeroDamageRiprapWeightKg(2000, 1, 1)).toBeCloseTo(656.03, 1);
+    });
+  });
+
+  describe('wave height dependence', () => {
+    it('scales with the cube of the wave height', () => {
+      const w1 = zeroDamageRiprapWeightKg(2650, 1, 1);
+      const w2 = zeroDamageRiprapWeightKg(2650, 2, 1);
+      const w3 = zeroDamageRiprapWeightKg(2650, 3, 1);
+      expect(w2 / w1).toBeCloseTo(8, 10);
+      expect(w3 / w1).toBeCloseTo(27, 10);
+    });
+
+    it('returns 0 for a zero wave height', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 0, 1)).toBe(0);
+    });
+
+    it('increases monotonically with wave height', () => {
+      const heights = [0.5, 1, 1.5, 2, 3];
+      const weights = heights.map((h) => zeroDamageRiprapWeightKg(2650, h, 2));
+      for (let i = 1; i < weights.length; i++) {
+        expect(weights[i]).toBeGreaterThan(weights[i - 1]);
+      }
+    });
+  });
+
+  describe('slope dependence (exponent 1/6 in Nsz)', () => {
+    it('scales as cot^(-1/2), so quadrupling cot halves W50', () => {
+      // Nsz^3 ∝ cot^(3/6) = cot^(1/2), and W50 ∝ 1 / Nsz^3
+      const w1 = zeroDamageRiprapWeightKg(2650, 1, 1);
+      const w4 = zeroDamageRiprapWeightKg(2650, 1, 4);
+      expect(w4 / w1).toBeCloseTo(0.5, 10);
+    });
+
+    it('scales as cot^(-1/2), so cot = 64 reduces W50 by a factor of 8', () => {
+      const w1 = zeroDamageRiprapWeightKg(2650, 1, 1);
+      const w64 = zeroDamageRiprapWeightKg(2650, 1, 64);
+      expect(w1 / w64).toBeCloseTo(8, 10);
+    });
+
+    it('matches the explicit value at cot = 4', () => {
+      // W50 = 2650 / (1.45 * 4^(1/6) * 1.65)^3 ≈ 96.70 kg
+      const expected = 2650 / Math.pow(1.45 * Math.pow(4, 1 / 6) * 1.65, 3);
+      expect(zeroDamageRiprapWeightKg(2650, 1, 4)).toBeCloseTo(expected, 6);
+      expect(zeroDamageRiprapWeightKg(2650, 1, 4)).toBeCloseTo(96.70, 1);
+    });
+  });
+
+  describe('stone unit weight dependence', () => {
+    it('decreases as the stone becomes denser for the same wave height', () => {
+      const light = zeroDamageRiprapWeightKg(2000, 1, 1);
+      const heavy = zeroDamageRiprapWeightKg(2650, 1, 1);
+      // Heavier stone is more stable, so the required W50 is lower in
+      // the ratio sense; verify with the closed form instead of the sign alone.
+      expect(light).toBeCloseTo(2000 / Math.pow(1.45, 3), 6);
+      expect(heavy).toBeCloseTo(2650 / Math.pow(1.45 * 1.65, 3), 6);
+      expect(heavy).toBeLessThan(light);
+    });
+
+    it('uses 1000 kg/m^3 as the freshwater reference density', () => {
+      // With wr = 2000, (wr/ww - 1) must equal 1 for the closed form to hold.
+      const wr = 2 * FRESHWATER_KG_M3;
+      expect(zeroDamageRiprapWeightKg(wr, 1, 1)).toBeCloseTo(wr / Math.pow(1.45, 3), 6);
+    });
+
+    it('returns Infinity when the stone density equals the water density (division by zero)', () => {
+      expect(zeroDamageRiprapWeightKg(FRESHWATER_KG_M3, 1, 1)).toBe(Infinity);
+    });
+  });
+
+  describe('output properties', () => {
+    it('returns a positive, finite value for typical inputs', () => {
+      const result = zeroDamageRiprapWeightKg(2650, 1.5, 2);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+  });
+});
+```

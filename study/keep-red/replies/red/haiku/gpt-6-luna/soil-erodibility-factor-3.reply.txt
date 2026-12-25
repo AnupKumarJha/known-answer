@@ -1,0 +1,93 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { soilErodibilityFactor } from './soil-erodibility-factor.ts';
+
+describe('soilErodibilityFactor', () => {
+  // Printed example: Agriculture Handbook No. 537, p. 11.
+  // Expected K = 0.31 (within 1%). This test is intentionally not adjusted to the
+  // function's output; it stays as the reference check against the printed answer.
+  it('matches the printed Handbook 537 example (K = 0.31) within 1%', () => {
+    const k = soilErodibilityFactor(65, 5, 2.8, 2, 4);
+    expect(Math.abs(k - 0.31)).toBeLessThanOrEqual(0.01 * 0.31);
+  });
+
+  describe('finiteness and range', () => {
+    it('returns finite numbers for typical agricultural inputs', () => {
+      const cases: Array<[number, number, number, number, number]> = [
+        [50, 20, 2, 2, 3],
+        [65, 5, 2.8, 2, 4],
+        [30, 40, 1.5, 3, 2],
+        [70, 10, 4, 4, 5],
+        [20, 60, 0.5, 1, 1],
+      ];
+      for (const args of cases) {
+        expect(Number.isFinite(soilErodibilityFactor(...args))).toBe(true);
+      }
+    });
+
+    it('returns finite numbers across the full organic matter range 0 to 12', () => {
+      for (let om = 0; om <= 12; om += 0.5) {
+        const k = soilErodibilityFactor(50, 20, om, 2, 3);
+        expect(Number.isFinite(k), `organicMatterPct=${om}`).toBe(true);
+      }
+    });
+
+    it('returns a value between 0 and 1 for a typical soil', () => {
+      const k = soilErodibilityFactor(50, 20, 2, 2, 3);
+      expect(k).toBeGreaterThan(0);
+      expect(k).toBeLessThan(1);
+    });
+  });
+
+  describe('zero or vanishing silt-plus-very-fine-sand term', () => {
+    it('is independent of sand percentage when silt-plus-very-fine-sand is zero', () => {
+      const a = soilErodibilityFactor(0, 0, 2, 2, 3);
+      const b = soilErodibilityFactor(0, 60, 2, 2, 3);
+      const c = soilErodibilityFactor(0, 100, 2, 2, 3);
+      expect(b).toBe(a);
+      expect(c).toBe(a);
+    });
+
+    it('is zero when M is zero and the additive terms vanish (structure 2, permeability 3)', () => {
+      expect(soilErodibilityFactor(0, 20, 2, 2, 3)).toBeCloseTo(0, 12);
+    });
+
+    it('is zero when sand is 100% (so 100 - sand = 0), regardless of silt', () => {
+      expect(soilErodibilityFactor(80, 100, 2, 2, 3)).toBeCloseTo(0, 12);
+      expect(soilErodibilityFactor(0, 100, 2, 2, 3)).toBeCloseTo(0, 12);
+    });
+  });
+
+  describe('monotonic behavior in the silt-plus-very-fine-sand term', () => {
+    // Structure 2 and permeability 3 make the additive terms zero, so the
+    // result is proportional to M with positive multipliers at OM = 2.
+    it('increases as silt-plus-very-fine-sand increases', () => {
+      const low = soilErodibilityFactor(20, 20, 2, 2, 3);
+      const mid = soilErodibilityFactor(40, 20, 2, 2, 3);
+      const high = soilErodibilityFactor(60, 20, 2, 2, 3);
+      expect(mid).toBeGreaterThan(low);
+      expect(high).toBeGreaterThan(mid);
+    });
+
+    it('decreases as sand percentage increases (fewer non-clay fines in M)', () => {
+      const a = soilErodibilityFactor(50, 10, 2, 2, 3);
+      const b = soilErodibilityFactor(50, 30, 2, 2, 3);
+      const c = soilErodibilityFactor(50, 50, 2, 2, 3);
+      expect(b).toBeLessThan(a);
+      expect(c).toBeLessThan(b);
+    });
+  });
+
+  describe('scaling and sign', () => {
+    it('is non-negative for structure 2 and permeability 3 with positive M', () => {
+      expect(soilErodibilityFactor(50, 20, 2, 2, 3)).toBeGreaterThanOrEqual(0);
+    });
+
+    it('is deterministic for identical inputs', () => {
+      const a = soilErodibilityFactor(55, 15, 2.2, 3, 4);
+      const b = soilErodibilityFactor(55, 15, 2.2, 3, 4);
+      expect(b).toBe(a);
+    });
+  });
+});
+```

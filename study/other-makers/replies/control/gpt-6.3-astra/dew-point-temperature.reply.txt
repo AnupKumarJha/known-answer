@@ -1,0 +1,127 @@
+import { describe, expect, it } from 'vitest';
+import { dewPointTemperature } from './dew-point-temperature.ts';
+
+describe('dewPointTemperature', () => {
+  describe('reference values', () => {
+    it.each([
+      // [vapor pressure in millibars, dew point in degrees Fahrenheit]
+      [0, -164.8],
+      [0.00390625, -86.3], // 0.5 ** 8
+      [1, -7.8],
+      [5.9604644775390625, 31.45], // 1.25 ** 8
+      [10, 44.562864849642],
+      [16, 57.231529292576],
+      [25.62890625, 70.7], // 1.5 ** 8
+      [256, 149.2], // 2 ** 8
+      [6561, 306.2], // 3 ** 8
+    ])('returns approximately %f °F for %f mb', (vaporPressureMb, expectedF) => {
+      expect(dewPointTemperature(vaporPressureMb)).toBeCloseTo(expectedF, 10);
+    });
+  });
+
+  describe('temperature thresholds', () => {
+    it('returns approximately 0 °F at the corresponding vapor pressure', () => {
+      const vaporPressureMb = (164.8 / 157) ** 8;
+
+      expect(dewPointTemperature(vaporPressureMb)).toBeCloseTo(0, 10);
+    });
+
+    it('returns approximately 32 °F at the freezing point of water', () => {
+      const vaporPressureMb = ((32 + 164.8) / 157) ** 8;
+
+      expect(dewPointTemperature(vaporPressureMb)).toBeCloseTo(32, 10);
+    });
+
+    it('returns a subfreezing dew point for low vapor pressure', () => {
+      expect(dewPointTemperature(5)).toBeLessThan(32);
+    });
+
+    it('returns an above-freezing dew point for higher vapor pressure', () => {
+      expect(dewPointTemperature(10)).toBeGreaterThan(32);
+    });
+  });
+
+  describe('mathematical properties', () => {
+    it('increases strictly as vapor pressure increases', () => {
+      const pressures = [0, 0.001, 0.1, 1, 2.5, 5, 10, 20, 30, 50, 100, 256];
+      const temperatures = pressures.map(dewPointTemperature);
+
+      for (let i = 1; i < temperatures.length; i++) {
+        expect(temperatures[i]!).toBeGreaterThan(temperatures[i - 1]!);
+      }
+    });
+
+    it('has diminishing temperature increases for equal pressure increments', () => {
+      const lowIncrease = dewPointTemperature(10) - dewPointTemperature(5);
+      const highIncrease = dewPointTemperature(15) - dewPointTemperature(10);
+
+      expect(lowIncrease).toBeGreaterThan(highIncrease);
+      expect(highIncrease).toBeGreaterThan(0);
+    });
+
+    it.each([0.01, 0.5, 1, 5, 12.5, 30])(
+      'doubles the temperature above the intercept when %f mb is multiplied by 256',
+      (vaporPressureMb) => {
+        // The eighth root of 256 is 2.
+        const original = dewPointTemperature(vaporPressureMb) + 164.8;
+        const scaled = dewPointTemperature(vaporPressureMb * 256) + 164.8;
+
+        expect(scaled).toBeCloseTo(2 * original, 10);
+      },
+    );
+  });
+
+  describe('boundary values', () => {
+    it('returns exactly the intercept for zero vapor pressure', () => {
+      expect(dewPointTemperature(0)).toBe(-164.8);
+    });
+
+    it('treats negative zero the same as positive zero', () => {
+      expect(dewPointTemperature(-0)).toBe(-164.8);
+    });
+
+    it('handles very small positive vapor pressures', () => {
+      // The eighth root of 1e-16 is 0.01.
+      expect(dewPointTemperature(1e-16)).toBeCloseTo(-163.23, 10);
+    });
+
+    it('returns a finite value for the smallest positive number', () => {
+      const result = dewPointTemperature(Number.MIN_VALUE);
+
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThanOrEqual(-164.8);
+    });
+
+    it('returns a finite positive value for the largest finite number', () => {
+      const result = dewPointTemperature(Number.MAX_VALUE);
+
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+  });
+
+  describe('invalid and non-finite inputs', () => {
+    it.each([-Number.MIN_VALUE, -0.001, -1, -10, -256, -Number.MAX_VALUE])(
+      'returns NaN for negative vapor pressure %f mb',
+      (vaporPressureMb) => {
+        expect(dewPointTemperature(vaporPressureMb)).toBeNaN();
+      },
+    );
+
+    it('returns NaN for NaN', () => {
+      expect(dewPointTemperature(Number.NaN)).toBeNaN();
+    });
+
+    it('returns positive infinity for positive infinity', () => {
+      expect(dewPointTemperature(Number.POSITIVE_INFINITY)).toBe(
+        Number.POSITIVE_INFINITY,
+      );
+    });
+
+    it('returns positive infinity for negative infinity under JavaScript exponentiation rules', () => {
+      expect(dewPointTemperature(Number.NEGATIVE_INFINITY)).toBe(
+        Number.POSITIVE_INFINITY,
+      );
+    });
+  });
+});

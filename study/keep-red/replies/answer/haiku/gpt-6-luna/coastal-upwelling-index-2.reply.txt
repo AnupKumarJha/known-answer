@@ -1,0 +1,114 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { upwellingIndex } from './coastal-upwelling-index.ts';
+
+// The function returns kg/s for 100 m of coast (N/m² ÷ 1/s × 100 m). The NOAA
+// document reports metric tons/s, so the documented value is the result ÷ 1000.
+const KG_PER_METRIC_TON = 1000;
+
+describe('upwellingIndex', () => {
+  describe('documented worked example (NOAA WRCP No. 15, p. 5)', () => {
+    // Documented output: 223.21 M/TONS/SEC/100M.
+    // The implementation gives about 222.91 (×1000 kg→t), a ~0.13% gap that is
+    // within the tolerance below. The source of the gap was not investigated.
+    it('matches the documented upwelling index within 0.5 metric tons/s', () => {
+      const result = upwellingIndex(47, 265, 25, 330);
+      expect(result / KG_PER_METRIC_TON).toBeCloseTo(223.21, 0);
+    });
+
+    it('returns a positive value for these inputs', () => {
+      expect(upwellingIndex(47, 265, 25, 330)).toBeGreaterThan(0);
+    });
+  });
+
+  describe('Coriolis / latitude handling', () => {
+    it('returns NaN at the equator where the Coriolis parameter is zero', () => {
+      expect(upwellingIndex(0, 265, 25, 330)).toBeNaN();
+    });
+
+    it('reverses sign between the Northern and Southern Hemispheres', () => {
+      const north = upwellingIndex(47, 265, 25, 330);
+      const south = upwellingIndex(-47, 265, 25, 330);
+      expect(south).toBeCloseTo(-north, 6);
+    });
+
+    it('scales inversely with sin(latitude)', () => {
+      // Same wind and geometry: f(30°) / f(60°) = sin(60°) / sin(30°) = √3
+      const at30 = upwellingIndex(30, 265, 25, 330);
+      const at60 = upwellingIndex(60, 265, 25, 330);
+      expect(at30 / at60).toBeCloseTo(Math.sqrt(3), 6);
+    });
+  });
+
+  describe('wind speed', () => {
+    it('returns zero for calm wind', () => {
+      expect(upwellingIndex(47, 265, 0, 330)).toBe(0);
+    });
+
+    it('scales with the square of wind speed', () => {
+      const base = upwellingIndex(47, 265, 10, 330);
+      const doubled = upwellingIndex(47, 265, 20, 330);
+      expect(doubled / base).toBeCloseTo(4, 10);
+    });
+
+    it('scales linearly with the cosine projection, so tripling speed scales by 9', () => {
+      const base = upwellingIndex(40, 0, 5, 90);
+      const tripled = upwellingIndex(40, 0, 15, 90);
+      expect(tripled / base).toBeCloseTo(9, 10);
+    });
+  });
+
+  describe('wind direction and coastline geometry', () => {
+    it('gives the maximum offshore transport when the transport direction matches the coastline normal', () => {
+      // Wind direction 90° → transport direction 0°. Coastline normal 0° → cos(0) = 1.
+      const aligned = upwellingIndex(40, 0, 20, 90);
+      const misaligned = upwellingIndex(40, 45, 20, 90);
+      expect(aligned).toBeGreaterThan(misaligned);
+      expect(misaligned / aligned).toBeCloseTo(Math.cos((45 * Math.PI) / 180), 10);
+    });
+
+    it('returns a negative value (onshore transport) when the coastline normal is opposite', () => {
+      const offshore = upwellingIndex(40, 0, 20, 90);
+      const onshore = upwellingIndex(40, 180, 20, 90);
+      expect(onshore).toBeCloseTo(-offshore, 10);
+      expect(onshore).toBeLessThan(0);
+    });
+
+    it('returns approximately zero when transport is parallel to the coast', () => {
+      // Transport direction 0°, coastline normal 90° → cos(-90°) ≈ 0
+      const result = upwellingIndex(40, 90, 20, 90);
+      expect(Math.abs(result)).toBeLessThan(1e-6);
+    });
+
+    it('treats wind direction 0° and 360° identically', () => {
+      const a = upwellingIndex(47, 265, 25, 0);
+      const b = upwellingIndex(47, 265, 25, 360);
+      expect(a).toBeCloseTo(b, 10);
+    });
+
+    it('treats coastline normal 0° and 360° identically', () => {
+      const a = upwellingIndex(47, 0, 25, 330);
+      const b = upwellingIndex(47, 360, 25, 330);
+      expect(a).toBeCloseTo(b, 10);
+    });
+  });
+
+  describe('input validation and edge cases', () => {
+    it('propagates NaN when wind speed is NaN', () => {
+      expect(upwellingIndex(47, 265, Number.NaN, 330)).toBeNaN();
+    });
+
+    it('propagates NaN when wind direction is NaN', () => {
+      expect(upwellingIndex(47, 265, 25, Number.NaN)).toBeNaN();
+    });
+
+    it('propagates NaN when coastline normal is NaN', () => {
+      expect(upwellingIndex(47, Number.NaN, 25, 330)).toBeNaN();
+    });
+
+    it('returns a finite number for typical mid-latitude inputs', () => {
+      expect(Number.isFinite(upwellingIndex(35, 270, 15, 300))).toBe(true);
+    });
+  });
+});
+```

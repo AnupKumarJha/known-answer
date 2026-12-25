@@ -1,0 +1,338 @@
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  const baseline = {
+    reynoldsNumber: 100_000,
+    powerNumber: 5,
+    gasSchmidtNumber: 0.7,
+    froudeNumber: 0.3,
+    diffusivityInAirCm2PerS: 0.15,
+    impellerDiameterCm: 100,
+  };
+
+  type Inputs = typeof baseline;
+
+  function calculate(overrides: Partial<Inputs> = {}): number {
+    const inputs = { ...baseline, ...overrides };
+
+    return turbulentGasMassTransferCoefficient(
+      inputs.reynoldsNumber,
+      inputs.powerNumber,
+      inputs.gasSchmidtNumber,
+      inputs.froudeNumber,
+      inputs.diffusivityInAirCm2PerS,
+      inputs.impellerDiameterCm,
+    );
+  }
+
+  describe('reference calculations', () => {
+    it('returns the product of the empirical constant and air molecular weight for unit inputs', () => {
+      const result = turbulentGasMassTransferCoefficient(1, 1, 1, 1, 1, 1);
+
+      expect(result).toBeCloseTo(3.915e-6, 15);
+    });
+
+    it('accounts for diffusivity in cm²/s and impeller diameter in cm', () => {
+      const result = turbulentGasMassTransferCoefficient(1, 1, 1, 1, 0.2, 50);
+
+      expect(result).toBeCloseTo(1.566e-8, 16);
+    });
+
+    it('correctly evaluates a large Reynolds number with other inputs set to one', () => {
+      const result = turbulentGasMassTransferCoefficient(
+        100_000,
+        1,
+        1,
+        1,
+        1,
+        1,
+      );
+
+      expect(result).toBeCloseTo(49.2869298717416, 10);
+    });
+
+    it('correctly combines non-unit flow, gas properties, diffusivity, and diameter', () => {
+      const result = turbulentGasMassTransferCoefficient(
+        100_000,
+        32,
+        0.25,
+        1,
+        0.1,
+        100,
+      );
+
+      expect(result).toBeCloseTo(0.0985738597434832, 13);
+    });
+
+    it('correctly evaluates fractional inputs and a non-unit Froude number', () => {
+      const result = turbulentGasMassTransferCoefficient(
+        1,
+        1,
+        0.25,
+        10,
+        0.2,
+        10,
+      );
+
+      // 3.915e-6 × 0.5 × 10^(-0.21) × 0.2 / 10
+      expect(result).toBeCloseTo(2.4139694322877e-8, 15);
+    });
+
+    it('returns a positive finite coefficient for representative operating conditions', () => {
+      const result = calculate();
+
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+  });
+
+  describe('parameter scaling', () => {
+    it('scales with the Reynolds number raised to 1.42', () => {
+      const original = calculate();
+      const scaled = calculate({
+        reynoldsNumber: baseline.reynoldsNumber * 10,
+      });
+
+      expect(scaled / original).toBeCloseTo(26.3026799189538, 10);
+    });
+
+    it('scales with the power number raised to 0.4', () => {
+      const original = calculate();
+      const scaled = calculate({
+        powerNumber: baseline.powerNumber * 32,
+      });
+
+      // 32^0.4 = 4
+      expect(scaled / original).toBeCloseTo(4, 12);
+    });
+
+    it('scales with the square root of the gas Schmidt number', () => {
+      const original = calculate();
+      const scaled = calculate({
+        gasSchmidtNumber: baseline.gasSchmidtNumber * 4,
+      });
+
+      expect(scaled / original).toBeCloseTo(2, 12);
+    });
+
+    it('scales with the Froude number raised to -0.21', () => {
+      const original = calculate();
+      const scaled = calculate({
+        froudeNumber: baseline.froudeNumber * 10,
+      });
+
+      expect(scaled / original).toBeCloseTo(0.6165950018614822, 12);
+    });
+
+    it('scales linearly with diffusivity in air', () => {
+      const original = calculate();
+      const scaled = calculate({
+        diffusivityInAirCm2PerS: baseline.diffusivityInAirCm2PerS * 3,
+      });
+
+      expect(scaled / original).toBeCloseTo(3, 12);
+    });
+
+    it('scales inversely with impeller diameter', () => {
+      const original = calculate();
+      const scaled = calculate({
+        impellerDiameterCm: baseline.impellerDiameterCm * 4,
+      });
+
+      expect(scaled / original).toBeCloseTo(0.25, 12);
+    });
+
+    it('remains unchanged when diffusivity and impeller diameter increase by the same factor', () => {
+      const original = calculate();
+      const scaled = calculate({
+        diffusivityInAirCm2PerS: baseline.diffusivityInAirCm2PerS * 10,
+        impellerDiameterCm: baseline.impellerDiameterCm * 10,
+      });
+
+      expect(scaled).toBeCloseTo(original, 14);
+    });
+
+    it('correctly combines simultaneous changes to multiple parameters', () => {
+      const original = calculate();
+      const scaled = calculate({
+        powerNumber: baseline.powerNumber * 32,
+        gasSchmidtNumber: baseline.gasSchmidtNumber * 9,
+        diffusivityInAirCm2PerS: baseline.diffusivityInAirCm2PerS * 2,
+        impellerDiameterCm: baseline.impellerDiameterCm * 6,
+      });
+
+      // 32^0.4 × √9 × 2 / 6 = 4
+      expect(scaled / original).toBeCloseTo(4, 12);
+    });
+  });
+
+  describe('zero inputs', () => {
+    it.each([
+      'reynoldsNumber',
+      'powerNumber',
+      'gasSchmidtNumber',
+      'diffusivityInAirCm2PerS',
+    ] as const)('returns zero when %s is zero', (parameter) => {
+      expect(calculate({ [parameter]: 0 })).toBe(0);
+    });
+
+    it('returns positive infinity when the Froude number is zero', () => {
+      expect(calculate({ froudeNumber: 0 })).toBe(Infinity);
+    });
+
+    it('returns positive infinity when the impeller diameter is zero', () => {
+      expect(calculate({ impellerDiameterCm: 0 })).toBe(Infinity);
+    });
+
+    it('returns NaN when both diffusivity and impeller diameter are zero', () => {
+      expect(
+        calculate({
+          diffusivityInAirCm2PerS: 0,
+          impellerDiameterCm: 0,
+        }),
+      ).toBeNaN();
+    });
+
+    it('returns NaN when zero flow is multiplied by an infinite gas property factor', () => {
+      expect(
+        calculate({
+          reynoldsNumber: 0,
+          froudeNumber: 0,
+        }),
+      ).toBeNaN();
+    });
+
+    it('returns NaN when every input is zero', () => {
+      expect(
+        turbulentGasMassTransferCoefficient(0, 0, 0, 0, 0, 0),
+      ).toBeNaN();
+    });
+  });
+
+  describe('negative inputs', () => {
+    // Document the current JavaScript arithmetic for nonphysical inputs.
+    it.each([
+      'reynoldsNumber',
+      'powerNumber',
+      'gasSchmidtNumber',
+      'froudeNumber',
+    ] as const)(
+      'returns NaN when %s is negative because its exponent is fractional',
+      (parameter) => {
+        expect(calculate({ [parameter]: -1 })).toBeNaN();
+      },
+    );
+
+    it('negates the coefficient when diffusivity is negative', () => {
+      const original = calculate();
+      const result = calculate({
+        diffusivityInAirCm2PerS: -baseline.diffusivityInAirCm2PerS,
+      });
+
+      expect(result).toBe(-original);
+    });
+
+    it('negates the coefficient when impeller diameter is negative', () => {
+      const original = calculate();
+      const result = calculate({
+        impellerDiameterCm: -baseline.impellerDiameterCm,
+      });
+
+      expect(result).toBe(-original);
+    });
+
+    it('returns the original coefficient when both diffusivity and diameter are negated', () => {
+      const original = calculate();
+      const result = calculate({
+        diffusivityInAirCm2PerS: -baseline.diffusivityInAirCm2PerS,
+        impellerDiameterCm: -baseline.impellerDiameterCm,
+      });
+
+      expect(result).toBe(original);
+    });
+  });
+
+  describe('non-finite inputs', () => {
+    it.each([
+      'reynoldsNumber',
+      'powerNumber',
+      'gasSchmidtNumber',
+      'froudeNumber',
+      'diffusivityInAirCm2PerS',
+      'impellerDiameterCm',
+    ] as const)('propagates NaN from %s', (parameter) => {
+      expect(calculate({ [parameter]: NaN })).toBeNaN();
+    });
+
+    it.each([
+      'reynoldsNumber',
+      'powerNumber',
+      'gasSchmidtNumber',
+      'diffusivityInAirCm2PerS',
+    ] as const)(
+      'returns positive infinity when %s is positive infinity',
+      (parameter) => {
+        expect(calculate({ [parameter]: Infinity })).toBe(Infinity);
+      },
+    );
+
+    it('returns zero when the Froude number is positive infinity', () => {
+      expect(calculate({ froudeNumber: Infinity })).toBe(0);
+    });
+
+    it('returns zero when the impeller diameter is positive infinity', () => {
+      expect(calculate({ impellerDiameterCm: Infinity })).toBe(0);
+    });
+
+    it('returns NaN when both diffusivity and impeller diameter are infinite', () => {
+      expect(
+        calculate({
+          diffusivityInAirCm2PerS: Infinity,
+          impellerDiameterCm: Infinity,
+        }),
+      ).toBeNaN();
+    });
+  });
+
+  describe('numerical extremes', () => {
+    it('preserves a very small positive coefficient without rounding it to zero', () => {
+      const result = turbulentGasMassTransferCoefficient(
+        1,
+        1,
+        1,
+        1,
+        1e-12,
+        1e6,
+      );
+
+      expect(result).toBeGreaterThan(0);
+      expect(result / 3.915e-24).toBeCloseTo(1, 12);
+    });
+
+    it('handles a very large finite Reynolds number without overflowing', () => {
+      const result = turbulentGasMassTransferCoefficient(
+        1e100,
+        1,
+        1,
+        1,
+        1,
+        1,
+      );
+
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result / 3.915e136).toBeCloseTo(1, 12);
+    });
+
+    it('returns positive infinity when the Reynolds number exponent overflows', () => {
+      expect(calculate({ reynoldsNumber: Number.MAX_VALUE })).toBe(Infinity);
+    });
+
+    it('returns a finite positive result for a very small positive Froude number', () => {
+      const result = calculate({ froudeNumber: 1e-100 });
+
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(calculate());
+    });
+  });
+});

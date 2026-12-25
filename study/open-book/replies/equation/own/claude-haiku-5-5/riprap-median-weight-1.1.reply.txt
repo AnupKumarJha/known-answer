@@ -1,0 +1,94 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { zeroDamageRiprapWeightKg } from './riprap-median-weight.ts';
+
+// Reference values are worked by hand from the implemented relation:
+//   W50 = wr * H^3 / (1.2 * (wr / 1000 - 1)^3 * cotSlope)
+// where wr is the stone unit weight (kg/m^3) and H is the wave height (m).
+
+describe('zeroDamageRiprapWeightKg', () => {
+  describe('known values', () => {
+    it('computes W50 for typical granite riprap (wr = 2650 kg/m^3) at 1 m wave, cot = 1', () => {
+      // relativeDensity = 1.65, cubed = 4.492125, denominator = 1.2 * 4.492125 * 1 = 5.39055
+      // W50 = 2650 / 5.39055 ≈ 491.60
+      expect(zeroDamageRiprapWeightKg(2650, 1, 1)).toBeCloseTo(491.60, 1);
+    });
+
+    it('computes W50 when relative density is exactly 2 (wr = 3000 kg/m^3)', () => {
+      // relativeDensity = 2, cubed = 8, denominator = 1.2 * 8 * 1 = 9.6
+      // W50 = 3000 * 1 / 9.6 = 312.5
+      expect(zeroDamageRiprapWeightKg(3000, 1, 1)).toBeCloseTo(312.5, 10);
+    });
+
+    it('computes W50 when relative density is exactly 1 (wr = 2000 kg/m^3)', () => {
+      // relativeDensity = 1, cubed = 1, denominator = 1.2 * 1 * 1 = 1.2
+      // W50 = 2000 / 1.2 ≈ 1666.6667
+      expect(zeroDamageRiprapWeightKg(2000, 1, 1)).toBeCloseTo(2000 / 1.2, 10);
+    });
+
+    it('computes W50 for a non-unit cotangent and wave height', () => {
+      // wr = 2000, H = 2, cot = 2
+      // W50 = 2000 * 8 / (1.2 * 1 * 2) = 16000 / 2.4 ≈ 6666.6667
+      expect(zeroDamageRiprapWeightKg(2000, 2, 2)).toBeCloseTo(16000 / 2.4, 10);
+    });
+  });
+
+  describe('scaling behavior', () => {
+    it('scales with the cube of wave height', () => {
+      const base = zeroDamageRiprapWeightKg(2650, 1, 2);
+      expect(zeroDamageRiprapWeightKg(2650, 2, 2)).toBeCloseTo(base * 8, 8);
+      expect(zeroDamageRiprapWeightKg(2650, 3, 2)).toBeCloseTo(base * 27, 8);
+    });
+
+    it('is inversely proportional to cotSlope', () => {
+      const base = zeroDamageRiprapWeightKg(2650, 1.5, 1);
+      expect(zeroDamageRiprapWeightKg(2650, 1.5, 2)).toBeCloseTo(base / 2, 10);
+      expect(zeroDamageRiprapWeightKg(2650, 1.5, 4)).toBeCloseTo(base / 4, 10);
+    });
+
+    it('increases the required weight as the wave height increases', () => {
+      const small = zeroDamageRiprapWeightKg(2650, 0.5, 2);
+      const large = zeroDamageRiprapWeightKg(2650, 1.0, 2);
+      expect(large).toBeGreaterThan(small);
+    });
+
+    it('decreases the required weight as the slope gets steeper (larger cot)', () => {
+      // Larger cotSlope means a flatter embankment, which requires more stone,
+      // so W50 should decrease as the slope becomes steeper (smaller cot).
+      const flat = zeroDamageRiprapWeightKg(2650, 1, 3);
+      const steep = zeroDamageRiprapWeightKg(2650, 1, 1.5);
+      expect(steep).toBeGreaterThan(flat);
+    });
+
+    it('increases with stone unit weight for fixed wave height and slope', () => {
+      const lighter = zeroDamageRiprapWeightKg(2300, 1, 2);
+      const heavier = zeroDamageRiprapWeightKg(2700, 1, 2);
+      expect(heavier).toBeGreaterThan(lighter);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns 0 when wave height is 0', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 0, 2)).toBe(0);
+    });
+
+    it('returns Infinity when stone density equals fresh water density (relative density 0)', () => {
+      // wr = 1000 gives relativeDensity = 0, so the denominator is 0.
+      expect(zeroDamageRiprapWeightKg(1000, 1, 2)).toBe(Infinity);
+    });
+
+    it('returns a negative value for stone lighter than water (relative density < 0)', () => {
+      // wr = 500 gives relativeDensity = -0.5, cubed = -0.125.
+      // W50 = 500 * 1 / (1.2 * -0.125 * 1) = -3333.33...
+      // The function does not guard against this input; the test documents current behavior.
+      expect(zeroDamageRiprapWeightKg(500, 1, 1)).toBeCloseTo(500 / (1.2 * -0.125), 8);
+    });
+
+    it('returns a finite positive value for a very large wave height', () => {
+      const result = zeroDamageRiprapWeightKg(2650, 100, 2);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+  });
+});
+```

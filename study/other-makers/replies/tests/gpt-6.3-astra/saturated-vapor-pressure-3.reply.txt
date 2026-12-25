@@ -1,0 +1,127 @@
+import { describe, expect, it } from 'vitest';
+import { saturatedVaporPressure } from './saturated-vapor-pressure.ts';
+
+describe('saturatedVaporPressure', () => {
+  describe('known reference values', () => {
+    // Saturated vapor pressures in millibars, rounded to three decimal places.
+    it.each([
+      { tempF: -40, expected: 0.184 },
+      { tempF: -4, expected: 1.246 },
+      { tempF: 14, expected: 2.857 },
+      { tempF: 32, expected: 6.108 },
+      { tempF: 41, expected: 8.723 },
+      { tempF: 50, expected: 12.28 },
+      { tempF: 59, expected: 17.053 },
+      { tempF: 68, expected: 23.383 },
+      { tempF: 77, expected: 31.678 },
+      { tempF: 86, expected: 42.431 },
+      { tempF: 95, expected: 56.227 },
+      { tempF: 104, expected: 73.756 },
+    ])('returns approximately $expected mbar at $tempF°F', ({ tempF, expected }) => {
+      expect(saturatedVaporPressure(tempF)).toBeCloseTo(expected, 3);
+    });
+
+    it('returns exactly 6.108 mbar at the freezing point of water', () => {
+      expect(saturatedVaporPressure(32)).toBe(6.108);
+    });
+  });
+
+  describe('temperature conversion and pressure units', () => {
+    // Equivalent Celsius equation with pressure expressed in kilopascals.
+    function referencePressureKPa(tempC: number): number {
+      return 0.6108 * Math.exp((17.27 * tempC) / (tempC + 237.3));
+    }
+
+    it.each([
+      -58, -22.5, -1, 0, 12.75, 31.99, 32, 32.01, 45.6, 60, 72.5,
+      98.6, 100, 113, 122, 150, 212,
+    ])('agrees with the Celsius equation at %s°F', (tempF) => {
+      const tempC = ((tempF - 32) * 5) / 9;
+      const expectedMbar = referencePressureKPa(tempC) * 10;
+
+      expect(saturatedVaporPressure(tempF)).toBeCloseTo(expectedMbar, 10);
+    });
+  });
+
+  describe('physical properties', () => {
+    it.each([-100, -40, -10, 0, 32, 68, 100, 140, 212])(
+      'returns a finite, positive pressure at %s°F',
+      (tempF) => {
+        const pressure = saturatedVaporPressure(tempF);
+
+        expect(Number.isFinite(pressure)).toBe(true);
+        expect(pressure).toBeGreaterThan(0);
+      },
+    );
+
+    it('increases strictly with temperature across the meteorological range', () => {
+      let previousPressure = saturatedVaporPressure(-100);
+
+      for (let tempF = -99; tempF <= 150; tempF++) {
+        const pressure = saturatedVaporPressure(tempF);
+
+        expect(pressure).toBeGreaterThan(previousPressure);
+        previousPressure = pressure;
+      }
+    });
+
+    it('increases more rapidly at higher temperatures', () => {
+      const coldIncrease =
+        saturatedVaporPressure(42) - saturatedVaporPressure(32);
+      const mildIncrease =
+        saturatedVaporPressure(72) - saturatedVaporPressure(62);
+      const warmIncrease =
+        saturatedVaporPressure(102) - saturatedVaporPressure(92);
+
+      expect(mildIncrease).toBeGreaterThan(coldIncrease);
+      expect(warmIncrease).toBeGreaterThan(mildIncrease);
+    });
+
+    it('preserves small fractional temperature differences', () => {
+      const lower = saturatedVaporPressure(71.999);
+      const middle = saturatedVaporPressure(72);
+      const upper = saturatedVaporPressure(72.001);
+
+      expect(lower).toBeLessThan(middle);
+      expect(middle).toBeLessThan(upper);
+      expect(upper - lower).toBeLessThan(0.01);
+    });
+
+    it('is continuous around the freezing point', () => {
+      const below = saturatedVaporPressure(32 - 1e-6);
+      const freezing = saturatedVaporPressure(32);
+      const above = saturatedVaporPressure(32 + 1e-6);
+
+      expect(below).toBeLessThan(freezing);
+      expect(above).toBeGreaterThan(freezing);
+      expect(below).toBeCloseTo(freezing, 6);
+      expect(above).toBeCloseTo(freezing, 6);
+    });
+
+    it('treats positive and negative zero identically', () => {
+      expect(saturatedVaporPressure(-0)).toBe(saturatedVaporPressure(0));
+    });
+  });
+
+  describe('non-finite inputs', () => {
+    it.each([NaN, Infinity, -Infinity])('returns NaN for %s', (tempF) => {
+      expect(saturatedVaporPressure(tempF)).toBeNaN();
+    });
+  });
+
+  describe('numerical behavior outside the physical domain', () => {
+    // These cases document JavaScript floating-point behavior at the
+    // equation's singularity, not physically meaningful vapor pressures.
+    it('returns zero when the denominator is exactly zero', () => {
+      expect(saturatedVaporPressure(-395.14)).toBe(0);
+    });
+
+    it('underflows to zero immediately above the singularity', () => {
+      expect(saturatedVaporPressure(-395.139)).toBe(0);
+    });
+
+    it('overflows to positive infinity immediately below the singularity', () => {
+      expect(saturatedVaporPressure(-395.141)).toBe(Infinity);
+    });
+  });
+});

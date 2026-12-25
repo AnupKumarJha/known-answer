@@ -1,0 +1,115 @@
+```typescript
+import { describe, it, expect } from 'vitest';
+import { saturatedVaporPressure } from './saturated-vapor-pressure.ts';
+
+/**
+ * Note on units: the function's docstring says the input is in degrees Fahrenheit,
+ * but the polynomial only gives physically sensible saturation vapor pressures
+ * (about 6.1 mb at 0, 23.4 mb at 20, 73.8 mb at 40) when the input is in degrees
+ * Celsius. For example, an input of 70 returns roughly 320 mb. These tests treat
+ * the input as Celsius. Reconcile the docstring with the implementation before
+ * relying on the Fahrenheit wording.
+ */
+
+/** The published polynomial, written out independently so coefficient typos are caught. */
+function referencePolynomial(t: number): number {
+  const base = 0.00738 * t + 0.8072;
+  const correction = 0.000019 * Math.abs(1.8 * t + 48);
+  return 33.8639 * (base ** 8 - correction + 0.001316);
+}
+
+/** Tetens equation over water, in millibars (0.6108 kPa at 0 °C), used as an independent physical reference. */
+function tetensMb(tC: number): number {
+  return 6.108 * Math.exp((17.27 * tC) / (tC + 237.3));
+}
+
+describe('saturatedVaporPressure', () => {
+  describe('known physical values', () => {
+    it('returns about 6.11 mb at 0 °C (freezing point of water)', () => {
+      expect(saturatedVaporPressure(0)).toBeCloseTo(6.11, 1);
+    });
+
+    it('returns about 23.4 mb at 20 °C', () => {
+      expect(saturatedVaporPressure(20)).toBeCloseTo(23.4, 0);
+    });
+
+    it('returns about 73.8 mb at 40 °C', () => {
+      expect(saturatedVaporPressure(40)).toBeCloseTo(73.8, 0);
+    });
+
+    it('agrees with the Tetens equation within 1% from 0 °C to 50 °C', () => {
+      for (let t = 0; t <= 50; t += 5) {
+        const actual = saturatedVaporPressure(t);
+        const expected = tetensMb(t);
+        expect(Math.abs(actual - expected) / expected).toBeLessThan(0.01);
+      }
+    });
+  });
+
+  describe('matches the published polynomial exactly', () => {
+    it.each([-20, -10, -5, 0, 0.5, 1, 10, 15.5, 20, 25, 30, 37, 40, 50])(
+      'computes the documented formula at %p',
+      (t) => {
+        expect(saturatedVaporPressure(t)).toBeCloseTo(referencePolynomial(t), 10);
+      },
+    );
+  });
+
+  describe('behavior across the range', () => {
+    it('is strictly increasing with temperature from -20 to 50', () => {
+      let previous = saturatedVaporPressure(-20);
+      for (let t = -19; t <= 50; t += 1) {
+        const current = saturatedVaporPressure(t);
+        expect(current).toBeGreaterThan(previous);
+        previous = current;
+      }
+    });
+
+    it('returns a positive value at every sampled temperature from -20 to 50', () => {
+      for (let t = -20; t <= 50; t += 2.5) {
+        expect(saturatedVaporPressure(t)).toBeGreaterThan(0);
+      }
+    });
+
+    it('returns finite values across the sampled range', () => {
+      for (let t = -20; t <= 50; t += 2.5) {
+        expect(Number.isFinite(saturatedVaporPressure(t))).toBe(true);
+      }
+    });
+
+    it('returns a value roughly 1.8 to 2 times larger per 10 °C near 20 °C', () => {
+      // Saturation vapor pressure roughly doubles every 10 °C in this range.
+      const ratio = saturatedVaporPressure(30) / saturatedVaporPressure(20);
+      expect(ratio).toBeGreaterThan(1.8);
+      expect(ratio).toBeLessThan(2.0);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('handles negative temperatures below freezing', () => {
+      const value = saturatedVaporPressure(-10);
+      expect(value).toBeGreaterThan(0);
+      expect(value).toBeLessThan(saturatedVaporPressure(0));
+    });
+
+    it('stays positive well below the point where the absolute-value term changes sign', () => {
+      // 1.8 * t + 48 crosses zero near t = -26.67, so test just past that point.
+      expect(saturatedVaporPressure(-40)).toBeGreaterThan(0);
+    });
+
+    it('handles fractional temperatures', () => {
+      const low = saturatedVaporPressure(12.25);
+      const high = saturatedVaporPressure(12.75);
+      expect(low).toBeLessThan(high);
+    });
+
+    it('propagates NaN input as NaN', () => {
+      expect(saturatedVaporPressure(NaN)).toBeNaN();
+    });
+
+    it('returns the same value for repeated calls with the same input', () => {
+      expect(saturatedVaporPressure(25)).toBe(saturatedVaporPressure(25));
+    });
+  });
+});
+```

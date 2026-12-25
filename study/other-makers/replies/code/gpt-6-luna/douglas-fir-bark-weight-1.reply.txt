@@ -1,0 +1,5 @@
+export function douglasFirBarkWeight(dbhIn: number, heightFt: number): number {
+  throw new Error(
+    "The WO-104 Marine Division (ecodivision 240) bark-weight equation coefficients are required to calculate this value."
+  );
+}

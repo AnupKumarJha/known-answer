@@ -1,0 +1,223 @@
+import { describe, expect, it } from 'vitest';
+import { upwellingIndex } from './coastal-upwelling-index.ts';
+
+const DEG_TO_RAD = Math.PI / 180;
+const OMEGA = 7.2921e-5;
+const RHO_AIR = 1.226;
+const CD = 1.3e-3;
+const KNOT_TO_MS = 0.514444;
+const COAST_LENGTH = 100;
+
+function analyticalUpwellingIndex(
+  latitudeDeg: number,
+  coastlineNormalDeg: number,
+  windSpeedKnots: number,
+  windDirectionDeg: number,
+): number {
+  const f = 2 * OMEGA * Math.sin(latitudeDeg * DEG_TO_RAD);
+  const speed = windSpeedKnots * KNOT_TO_MS;
+  const tau = RHO_AIR * CD * speed * speed;
+  const angleDiffRad = (windDirectionDeg - coastlineNormalDeg) * DEG_TO_RAD;
+  return (tau * Math.sin(angleDiffRad) * COAST_LENGTH) / (1000 * f);
+}
+
+describe('upwellingIndex', () => {
+  describe('numerical reference calculations', () => {
+    it('computes expected offshore Ekman transport for a west-facing coast with northerly wind at 30°N', () => {
+      const result = upwellingIndex(30, 270, 20, 0);
+      expect(result).toBeCloseTo(231.375522, 5);
+    });
+
+    it('computes expected value at the North Pole (90°N) with easterly wind along a north-facing coast', () => {
+      const result = upwellingIndex(90, 0, 20, 90);
+      expect(result).toBeCloseTo(115.687761, 5);
+    });
+
+    it('computes expected value at 10 knots wind speed at 30°N', () => {
+      const result = upwellingIndex(30, 270, 10, 0);
+      expect(result).toBeCloseTo(57.84388, 5);
+    });
+
+    it.each([
+      [36, 270, 15, 330],
+      [45, 255, 25, 350],
+      [15, 90, 12, 180],
+      [60, 0, 30, 45],
+      [22.5, 135, 18.5, 210],
+      [48.2, 310, 7.5, 25],
+    ])(
+      'matches the closed-form Ekman transport formula for lat=%f, normal=%f, speed=%f, windDir=%f',
+      (lat, normal, speed, windDir) => {
+        const result = upwellingIndex(lat, normal, speed, windDir);
+        const expected = analyticalUpwellingIndex(lat, normal, speed, windDir);
+        expect(result).toBeCloseTo(expected, 9);
+      },
+    );
+  });
+
+  describe('directional geometry and Northern Hemisphere Ekman transport', () => {
+    const lat = 40;
+    const speed = 15;
+
+    it('produces maximum positive upwelling when wind blows from 90° clockwise of the coastline normal', () => {
+      const cardinalCases: Array<[number, number]> = [
+        [270, 0], // West-facing coast, wind from North
+        [0, 90], // North-facing coast, wind from East
+        [90, 180], // East-facing coast, wind from South
+        [180, 270], // South-facing coast, wind from West
+      ];
+
+      const values = cardinalCases.map(([normal, windDir]) => upwellingIndex(lat, normal, speed, windDir));
+      for (const value of values) {
+        expect(value).toBeGreaterThan(0);
+        expect(value).toBeCloseTo(values[0], 9);
+      }
+    });
+
+    it('produces equal-magnitude negative index (downwelling) when wind blows from 90° counterclockwise of the coastline normal', () => {
+      const cardinalDownwellingCases: Array<[number, number]> = [
+        [270, 180], // West-facing coast, wind from South
+        [0, 270], // North-facing coast, wind from West
+        [90, 0], // East-facing coast, wind from North
+        [180, 90], // South-facing coast, wind from East
+      ];
+
+      const peakUpwelling = upwellingIndex(lat, 270, speed, 0);
+      for (const [normal, windDir] of cardinalDownwellingCases) {
+        expect(upwellingIndex(lat, normal, speed, windDir)).toBeCloseTo(-peakUpwelling, 9);
+      }
+    });
+
+    it('produces zero cross-shore transport when wind blows perpendicular to the coast (onshore or offshore)', () => {
+      for (const normal of [0, 45, 90, 135, 180, 225, 270, 315]) {
+        expect(upwellingIndex(lat, normal, speed, normal)).toBeCloseTo(0, 10);
+        expect(upwellingIndex(lat, normal, speed, normal + 180)).toBeCloseTo(0, 10);
+      }
+    });
+
+    it('projects wind stress sinusoidally with sin(windDirection - coastlineNormal)', () => {
+      const peak = upwellingIndex(lat, 270, speed, 0);
+      expect(upwellingIndex(lat, 270, speed, 45)).toBeCloseTo(peak * Math.SQRT1_2, 9);
+      expect(upwellingIndex(lat, 270, speed, 315)).toBeCloseTo(peak * Math.SQRT1_2, 9);
+      expect(upwellingIndex(lat, 270, speed, 135)).toBeCloseTo(-peak * Math.SQRT1_2, 9);
+      expect(upwellingIndex(lat, 270, speed, 30)).toBeCloseTo(peak * Math.cos(30 * DEG_TO_RAD), 9);
+    });
+  });
+
+  describe('symmetries and periodicity', () => {
+    it('is periodic modulo 360 degrees for both coastlineNormalDeg and windDirectionDeg', () => {
+      const baseline = upwellingIndex(35, 270, 20, 330);
+
+      expect(upwellingIndex(35, -90, 20, 330)).toBeCloseTo(baseline, 9);
+      expect(upwellingIndex(35, 630, 20, 330)).toBeCloseTo(baseline, 9);
+      expect(upwellingIndex(35, 270, 20, -30)).toBeCloseTo(baseline, 9);
+      expect(upwellingIndex(35, 270, 20, 690)).toBeCloseTo(baseline, 9);
+      expect(upwellingIndex(35, 270 + 720, 20, 330 - 720)).toBeCloseTo(baseline, 9);
+    });
+
+    it('negates the index when wind direction is reversed by 180 degrees', () => {
+      const forward = upwellingIndex(42, 260, 18, 15);
+      const reversed = upwellingIndex(42, 260, 18, 195);
+      expect(reversed).toBeCloseTo(-forward, 9);
+    });
+
+    it('negates the index when coastline normal is reversed by 180 degrees', () => {
+      const original = upwellingIndex(42, 260, 18, 15);
+      const flippedCoast = upwellingIndex(42, 80, 18, 15);
+      expect(flippedCoast).toBeCloseTo(-original, 9);
+    });
+
+    it('is invariant under simultaneous rotation of coastline normal and wind direction', () => {
+      const base = upwellingIndex(38, 270, 22, 340);
+      for (const offset of [-135, -45, 37, 90, 180, 243]) {
+        expect(upwellingIndex(38, 270 + offset, 22, 340 + offset)).toBeCloseTo(base, 9);
+      }
+    });
+
+    it('reverses sign for negative latitudes (Southern Hemisphere Coriolis sign)', () => {
+      const northern = upwellingIndex(33, 270, 16, 0);
+      const southern = upwellingIndex(-33, 270, 16, 0);
+      expect(southern).toBeCloseTo(-northern, 9);
+    });
+  });
+
+  describe('scaling laws', () => {
+    it('scales quadratically with wind speed', () => {
+      const v10 = upwellingIndex(45, 270, 10, 0);
+      const v20 = upwellingIndex(45, 270, 20, 0);
+      const v30 = upwellingIndex(45, 270, 30, 0);
+      const v5 = upwellingIndex(45, 270, 5, 0);
+
+      expect(v20).toBeCloseTo(4 * v10, 9);
+      expect(v30).toBeCloseTo(9 * v10, 9);
+      expect(v5).toBeCloseTo(0.25 * v10, 9);
+    });
+
+    it('scales inversely with sin(latitude)', () => {
+      const ui15 = upwellingIndex(15, 270, 20, 0);
+      const ui30 = upwellingIndex(30, 270, 20, 0);
+      const ui45 = upwellingIndex(45, 270, 20, 0);
+      const ui60 = upwellingIndex(60, 270, 20, 0);
+      const ui90 = upwellingIndex(90, 270, 20, 0);
+
+      expect(ui15).toBeGreaterThan(ui30);
+      expect(ui30).toBeGreaterThan(ui45);
+      expect(ui45).toBeGreaterThan(ui60);
+      expect(ui60).toBeGreaterThan(ui90);
+
+      expect(ui15 * Math.sin(15 * DEG_TO_RAD)).toBeCloseTo(ui90, 9);
+      expect(ui30 * Math.sin(30 * DEG_TO_RAD)).toBeCloseTo(ui90, 9);
+      expect(ui45 * Math.sin(45 * DEG_TO_RAD)).toBeCloseTo(ui90, 9);
+      expect(ui60 * Math.sin(60 * DEG_TO_RAD)).toBeCloseTo(ui90, 9);
+    });
+
+    it('returns zero when wind speed is 0 or -0', () => {
+      for (const normal of [0, 90, 180, 270]) {
+        for (const windDir of [0, 90, 180, 270]) {
+          expect(Math.abs(upwellingIndex(36, normal, 0, windDir))).toBe(0);
+          expect(Math.abs(upwellingIndex(36, normal, -0, windDir))).toBe(0);
+        }
+      }
+    });
+  });
+
+  describe('edge cases and non-finite inputs', () => {
+    it('returns NaN at the equator where Coriolis parameter f is zero', () => {
+      expect(upwellingIndex(0, 270, 20, 0)).toBeNaN();
+      expect(upwellingIndex(-0, 270, 20, 0)).toBeNaN();
+      expect(upwellingIndex(0, 0, 0, 0)).toBeNaN();
+    });
+
+    it('handles very small non-zero latitudes without returning NaN', () => {
+      const northNearEquator = upwellingIndex(1e-6, 270, 20, 0);
+      const southNearEquator = upwellingIndex(-1e-6, 270, 20, 0);
+
+      expect(Number.isFinite(northNearEquator)).toBe(true);
+      expect(northNearEquator).toBeGreaterThan(1e8);
+      expect(southNearEquator).toBeCloseTo(-northNearEquator, 3);
+    });
+
+    it('treats negative windSpeedKnots quadratically identically to positive speed due to speed * wx/wy', () => {
+      const positive = upwellingIndex(35, 270, 15, 25);
+      const negative = upwellingIndex(35, 270, -15, 25);
+      expect(negative).toBeCloseTo(positive, 9);
+    });
+
+    it('returns NaN when any input is NaN', () => {
+      expect(upwellingIndex(NaN, 270, 20, 0)).toBeNaN();
+      expect(upwellingIndex(36, NaN, 20, 0)).toBeNaN();
+      expect(upwellingIndex(36, 270, NaN, 0)).toBeNaN();
+      expect(upwellingIndex(36, 270, 20, NaN)).toBeNaN();
+    });
+
+    it('returns NaN when latitude or angles are +/-Infinity', () => {
+      expect(upwellingIndex(Infinity, 270, 20, 0)).toBeNaN();
+      expect(upwellingIndex(-Infinity, 270, 20, 0)).toBeNaN();
+      expect(upwellingIndex(36, Infinity, 20, 0)).toBeNaN();
+      expect(upwellingIndex(36, -Infinity, 20, 0)).toBeNaN();
+      expect(upwellingIndex(36, 270, 20, Infinity)).toBeNaN();
+      expect(upwellingIndex(36, 270, 20, -Infinity)).toBeNaN();
+    });
+  });
+});
+

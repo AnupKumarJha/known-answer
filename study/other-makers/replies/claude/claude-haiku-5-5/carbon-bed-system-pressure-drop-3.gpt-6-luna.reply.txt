@@ -1,0 +1,55 @@
+import { describe, expect, it } from "vitest";
+import { carbonAdsorberSystemPressureDrop } from "./carbon-bed-system-pressure-drop.ts";
+
+describe("carbonAdsorberSystemPressureDrop", () => {
+  it("returns the bed thickness multiplied by the superficial bed velocity", () => {
+    expect(carbonAdsorberSystemPressureDrop(2, 3)).toBe(6);
+  });
+
+  it("returns zero when the bed thickness is zero", () => {
+    expect(carbonAdsorberSystemPressureDrop(0, 12)).toBe(0);
+  });
+
+  it("returns zero when the superficial bed velocity is zero", () => {
+    expect(carbonAdsorberSystemPressureDrop(4, 0)).toBe(0);
+  });
+
+  it("returns zero when both inputs are zero", () => {
+    expect(carbonAdsorberSystemPressureDrop(0, 0)).toBe(0);
+  });
+
+  it("accepts finite non-negative fractional inputs", () => {
+    expect(carbonAdsorberSystemPressureDrop(0.5, 2.5)).toBe(1.25);
+  });
+
+  it("accepts negative zero as a non-negative input", () => {
+    expect(carbonAdsorberSystemPressureDrop(-0, -0)).toBe(0);
+  });
+
+  it.each([
+    ["negative bed thickness", -1, 2, "bedThicknessFt"],
+    ["negative bed velocity", 1, -2, "superficialBedVelocityFtPerMin"],
+    ["NaN bed thickness", Number.NaN, 2, "bedThicknessFt"],
+    ["NaN bed velocity", 1, Number.NaN, "superficialBedVelocityFtPerMin"],
+    ["positive infinite bed thickness", Number.POSITIVE_INFINITY, 2, "bedThicknessFt"],
+    ["negative infinite bed thickness", Number.NEGATIVE_INFINITY, 2, "bedThicknessFt"],
+    ["positive infinite bed velocity", 1, Number.POSITIVE_INFINITY, "superficialBedVelocityFtPerMin"],
+    ["negative infinite bed velocity", 1, Number.NEGATIVE_INFINITY, "superficialBedVelocityFtPerMin"],
+  ])("throws RangeError for %s", (_case, thickness, velocity, parameterName) => {
+    expect(() => carbonAdsorberSystemPressureDrop(thickness, velocity)).toThrow(RangeError);
+    expect(() => carbonAdsorberSystemPressureDrop(thickness, velocity)).toThrow(
+      `${parameterName} must be a non-negative finite number`,
+    );
+  });
+
+  it("validates bed thickness before bed velocity when both are invalid", () => {
+    expect(() => carbonAdsorberSystemPressureDrop(-1, -2)).toThrow(
+      "bedThicknessFt must be a non-negative finite number",
+    );
+  });
+
+  it("rejects non-finite values even when the other input is zero", () => {
+    expect(() => carbonAdsorberSystemPressureDrop(0, Number.POSITIVE_INFINITY)).toThrow(RangeError);
+    expect(() => carbonAdsorberSystemPressureDrop(Number.NaN, 0)).toThrow(RangeError);
+  });
+});

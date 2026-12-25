@@ -1,0 +1,126 @@
+```typescript
+// Note: these tests check the implemented formula, R = 1.12 · cot θ · sqrt(H · Lo).
+// That is not the equation quoted in the source comment, R/H = a / (b + sqrt(H/Lo) · cot θ)
+// with a = 0.956 and b = 0.398, which has a different functional form. The mismatch
+// should be resolved before relying on this function as an implementation of Technical Paper No. 81-5.
+import { describe, expect, it } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+const G = 9.81;
+const COEFF = 1.12;
+
+/** Reference implementation written out independently of the code under test. */
+function expectedRunup(H: number, T: number, cot: number): number {
+  const Lo = (G * T ** 2) / (2 * Math.PI);
+  return COEFF * cot * Math.sqrt(H * Lo);
+}
+
+describe('riprapWaveRunupM', () => {
+  describe('known values', () => {
+    it('matches a hand-computed case (H = 1 m, T = 1 s, cot θ = 2)', () => {
+      // Lo = 9.81 / (2π) ≈ 1.56131; sqrt(1 · Lo) ≈ 1.24952; R ≈ 1.12 · 2 · 1.24952 ≈ 2.7989
+      expect(riprapWaveRunupM(1, 1, 2)).toBeCloseTo(2.7989, 3);
+    });
+
+    it('matches a hand-computed case (H = 2 m, T = 8 s, cot θ = 3)', () => {
+      // Lo ≈ 99.9235 m; sqrt(2 · Lo) ≈ 14.1369; R ≈ 1.12 · 3 · 14.1369 ≈ 47.50 m
+      expect(riprapWaveRunupM(2, 8, 3)).toBeCloseTo(47.5, 1);
+    });
+
+    it('matches the reference expression across a range of inputs', () => {
+      const cases: Array<[number, number, number]> = [
+        [0.5, 4, 1.5],
+        [1.2, 6.5, 2.0],
+        [3.0, 10, 2.5],
+        [0.1, 2, 4.0],
+        [5.0, 12, 1.0],
+      ];
+      for (const [H, T, cot] of cases) {
+        expect(riprapWaveRunupM(H, T, cot)).toBeCloseTo(expectedRunup(H, T, cot), 10);
+      }
+    });
+  });
+
+  describe('scaling behavior', () => {
+    it('scales linearly with the cotangent of the slope angle', () => {
+      const base = riprapWaveRunupM(1.5, 7, 2);
+      expect(riprapWaveRunupM(1.5, 7, 4)).toBeCloseTo(2 * base, 10);
+      expect(riprapWaveRunupM(1.5, 7, 6)).toBeCloseTo(3 * base, 10);
+    });
+
+    it('scales with the square root of wave height', () => {
+      const base = riprapWaveRunupM(1, 7, 2.5);
+      expect(riprapWaveRunupM(4, 7, 2.5)).toBeCloseTo(2 * base, 10);
+      expect(riprapWaveRunupM(9, 7, 2.5)).toBeCloseTo(3 * base, 10);
+    });
+
+    it('scales linearly with wave period', () => {
+      // Lo ∝ T², so sqrt(H · Lo) ∝ T
+      const base = riprapWaveRunupM(2, 5, 2);
+      expect(riprapWaveRunupM(2, 10, 2)).toBeCloseTo(2 * base, 10);
+      expect(riprapWaveRunupM(2, 15, 2)).toBeCloseTo(3 * base, 10);
+    });
+
+    it('is invariant to scaling wave height and period by the same factor only through the expected exponents', () => {
+      // R ∝ sqrt(H) · T, so R(k²H, kT) = k² · R(H, T)
+      const k = 3;
+      const base = riprapWaveRunupM(1.2, 6, 2);
+      expect(riprapWaveRunupM(k * k * 1.2, k * 6, 2)).toBeCloseTo(k * k * base, 8);
+    });
+
+    it('is monotonically increasing in each of its positive inputs', () => {
+      expect(riprapWaveRunupM(2, 6, 2)).toBeGreaterThan(riprapWaveRunupM(1, 6, 2));
+      expect(riprapWaveRunupM(1, 8, 2)).toBeGreaterThan(riprapWaveRunupM(1, 6, 2));
+      expect(riprapWaveRunupM(1, 6, 3)).toBeGreaterThan(riprapWaveRunupM(1, 6, 2));
+    });
+  });
+
+  describe('boundary and degenerate inputs', () => {
+    it('returns 0 when wave height is 0', () => {
+      expect(riprapWaveRunupM(0, 8, 2)).toBe(0);
+    });
+
+    it('returns 0 when wave period is 0', () => {
+      expect(riprapWaveRunupM(2, 0, 2)).toBe(0);
+    });
+
+    it('returns 0 when the cotangent is 0 (vertical face)', () => {
+      expect(riprapWaveRunupM(2, 8, 0)).toBe(0);
+    });
+
+    it('returns a negative value for a negative cotangent', () => {
+      const positive = riprapWaveRunupM(2, 8, 2);
+      expect(riprapWaveRunupM(2, 8, -2)).toBeCloseTo(-positive, 10);
+    });
+
+    it('is symmetric in the sign of the wave period, since only T² enters', () => {
+      expect(riprapWaveRunupM(2, -8, 2)).toBeCloseTo(riprapWaveRunupM(2, 8, 2), 10);
+    });
+
+    it('returns NaN for a negative wave height, since the square root is undefined', () => {
+      expect(riprapWaveRunupM(-1, 8, 2)).toBeNaN();
+    });
+
+    it('propagates NaN from any input', () => {
+      expect(riprapWaveRunupM(NaN, 8, 2)).toBeNaN();
+      expect(riprapWaveRunupM(2, NaN, 2)).toBeNaN();
+      expect(riprapWaveRunupM(2, 8, NaN)).toBeNaN();
+    });
+  });
+
+  describe('output properties', () => {
+    it('returns a finite number for typical positive inputs', () => {
+      const result = riprapWaveRunupM(1.5, 7, 2);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+
+    it('returns a value that is deterministic across repeated calls', () => {
+      const first = riprapWaveRunupM(1.7, 9, 2.2);
+      for (let i = 0; i < 5; i++) {
+        expect(riprapWaveRunupM(1.7, 9, 2.2)).toBe(first);
+      }
+    });
+  });
+});
+```

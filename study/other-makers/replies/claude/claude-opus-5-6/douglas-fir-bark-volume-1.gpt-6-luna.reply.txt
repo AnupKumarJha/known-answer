@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest';
+import { douglasFirBarkVolume } from './douglas-fir-bark-volume.ts';
+
+describe('douglasFirBarkVolume', () => {
+  it('calculates gross total stem bark volume for typical inputs', () => {
+    expect(douglasFirBarkVolume(10, 80)).toBeCloseTo(0.7277502, 6);
+    expect(douglasFirBarkVolume(20, 120)).toBeCloseTo(3.982417, 6);
+  });
+
+  it('returns zero when either dimension is zero', () => {
+    expect(douglasFirBarkVolume(0, 80)).toBe(0);
+    expect(douglasFirBarkVolume(10, 0)).toBe(0);
+    expect(douglasFirBarkVolume(0, 0)).toBe(0);
+  });
+
+  it('increases as diameter or height increases', () => {
+    const baseline = douglasFirBarkVolume(10, 80);
+
+    expect(douglasFirBarkVolume(11, 80)).toBeGreaterThan(baseline);
+    expect(douglasFirBarkVolume(10, 81)).toBeGreaterThan(baseline);
+  });
+
+  it('scales by the expected power when one input changes', () => {
+    const base = douglasFirBarkVolume(10, 80);
+
+    expect(douglasFirBarkVolume(20, 80) / base).toBeCloseTo(Math.pow(2, 1.21260351329), 12);
+    expect(douglasFirBarkVolume(10, 160) / base).toBeCloseTo(Math.pow(2, 1.978577263767), 12);
+  });
+
+  it('matches the model formula across varied positive inputs', () => {
+    const cases = [
+      [1, 1],
+      [6, 30],
+      [24, 150],
+      [60, 300],
+    ] as const;
+
+    for (const [dbhIn, heightFt] of cases) {
+      const expected =
+        0.000031886237 *
+        Math.pow(dbhIn, 1.21260351329) *
+        Math.pow(heightFt, 1.978577263767);
+
+      expect(douglasFirBarkVolume(dbhIn, heightFt)).toBeCloseTo(expected, 12);
+    }
+  });
+
+  it('propagates non-finite values according to JavaScript arithmetic', () => {
+    expect(douglasFirBarkVolume(Number.NaN, 80)).toBeNaN();
+    expect(douglasFirBarkVolume(10, Number.NaN)).toBeNaN();
+    expect(douglasFirBarkVolume(Number.POSITIVE_INFINITY, 80)).toBe(Infinity);
+    expect(douglasFirBarkVolume(10, Number.POSITIVE_INFINITY)).toBe(Infinity);
+  });
+
+  it('returns NaN for negative inputs raised to fractional powers', () => {
+    expect(douglasFirBarkVolume(-10, 80)).toBeNaN();
+    expect(douglasFirBarkVolume(10, -80)).toBeNaN();
+    expect(douglasFirBarkVolume(-10, -80)).toBeNaN();
+  });
+});

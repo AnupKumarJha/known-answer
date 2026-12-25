@@ -1,0 +1,348 @@
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+function expectRelativeClose(
+  actual: number,
+  expected: number,
+  relativeTolerance = 1e-12,
+): void {
+  expect(Number.isFinite(actual)).toBe(true);
+  if (expected === 0) {
+    expect(actual).toBe(0);
+    return;
+  }
+  const relativeError = Math.abs(actual - expected) / Math.abs(expected);
+  expect(relativeError).toBeLessThan(relativeTolerance);
+}
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('exact and reference evaluations', () => {
+    it('returns the leading empirical constant 1.35e-7 when all arguments are 1', () => {
+      expect(turbulentGasMassTransferCoefficient(1, 1, 1, 1, 1, 1)).toBe(1.35e-7);
+    });
+
+    it('computes exact values for rational-power inputs', () => {
+      // 32^0.4 = 4, 4^0.5 = 2, 0.08 / 80 = 1e-3 => 1.35e-7 * 4 * 2 * 1e-3 = 1.08e-9
+      expectRelativeClose(
+        turbulentGasMassTransferCoefficient(1, 32, 4, 1, 0.08, 80),
+        1.08e-9,
+      );
+
+      // 243^0.4 = 9, 0.25^0.5 = 0.5, 0.2 / 50 = 4e-3 => 1.35e-7 * 9 * 0.5 * 4e-3 = 2.43e-9
+      expectRelativeClose(
+        turbulentGasMassTransferCoefficient(1, 243, 0.25, 1, 0.2, 50),
+        2.43e-9,
+      );
+    });
+
+    it('computes exact base-10 turbulent impoundment case', () => {
+      // (1e5)^1.42 * 10^0.4 * 10^0.5 * 1^-0.21 * (0.1 / 100) = 10^(7.1 + 0.4 + 0.5 - 3) = 1e5
+      // 1.35e-7 * 1e5 = 0.0135
+      expectRelativeClose(
+        turbulentGasMassTransferCoefficient(1e5, 10, 10, 1, 0.1, 100),
+        0.0135,
+      );
+    });
+
+    it('computes exact base-2 turbulent impoundment case', () => {
+      // 1048576 = 2^20 => (2^20)^1.42 * (2^-1)^0.4 * (2^2)^0.5 = 2^(28.4 - 0.4 + 1) = 2^29
+      // 1.35e-7 * 2^29 * (0.08 / 100) = 0.057982058496
+      expectRelativeClose(
+        turbulentGasMassTransferCoefficient(1048576, 0.5, 4, 1, 0.08, 100),
+        0.057982058496,
+      );
+    });
+
+    it('evaluates extreme positive powers of 10 accurately for Re and Fr', () => {
+      // (1e50)^1.42 = 1e71 => 1.35e-7 * 1e71 = 1.35e64
+      expectRelativeClose(
+        turbulentGasMassTransferCoefficient(1e50, 1, 1, 1, 1, 1),
+        1.35e64,
+      );
+
+      // (1e-50)^1.42 = 1e-71 => 1.35e-7 * 1e-71 = 1.35e-78
+      expectRelativeClose(
+        turbulentGasMassTransferCoefficient(1e-50, 1, 1, 1, 1, 1),
+        1.35e-78,
+      );
+
+      // (1e100)^-0.21 = 1e-21 => 1.35e-7 * 1e-21 = 1.35e-28
+      expectRelativeClose(
+        turbulentGasMassTransferCoefficient(1, 1, 1, 1e100, 1, 1),
+        1.35e-28,
+      );
+
+      // (1e-100)^-0.21 = 1e21 => 1.35e-7 * 1e21 = 1.35e14
+      expectRelativeClose(
+        turbulentGasMassTransferCoefficient(1, 1, 1, 1e-100, 1, 1),
+        1.35e14,
+      );
+    });
+  });
+
+  describe('scaling laws, exponents, and monotonicity', () => {
+    const base = {
+      re: 1.5e6,
+      np: 1.3,
+      sc: 1.2,
+      fr: 0.25,
+      da: 0.088,
+      d: 120,
+    };
+
+    const callWith = (overrides: Partial<typeof base> = {}) => {
+      const p = { ...base, ...overrides };
+      return turbulentGasMassTransferCoefficient(
+        p.re,
+        p.np,
+        p.sc,
+        p.fr,
+        p.da,
+        p.d,
+      );
+    };
+
+    it('produces a positive, finite coefficient for realistic EPA AP-42 aeration inputs', () => {
+      const kG = callWith();
+      expect(Number.isFinite(kG)).toBe(true);
+      expect(kG).toBeGreaterThan(0);
+    });
+
+    it('scales linearly with diffusivityInAirCm2PerS', () => {
+      const k1 = callWith();
+      const k2 = callWith({ da: base.da * 2 });
+      const k3 = callWith({ da: base.da * 3.5 });
+
+      expectRelativeClose(k2 / k1, 2);
+      expectRelativeClose(k3 / k1, 3.5);
+    });
+
+    it('scales inversely with impellerDiameterCm', () => {
+      const k1 = callWith();
+      const k2 = callWith({ d: base.d * 2 });
+      const k3 = callWith({ d: base.d * 0.25 });
+
+      expectRelativeClose(k2 / k1, 0.5);
+      expectRelativeClose(k3 / k1, 4);
+    });
+
+    it('exhibits exact power-law exponents for Re (1.42), Np (0.4), Sc (0.5), and Fr (-0.21)', () => {
+      const kBase = callWith();
+
+      const reSlope =
+        Math.log(callWith({ re: base.re * 4 }) / kBase) / Math.log(4);
+      expectRelativeClose(reSlope, 1.42);
+
+      const npSlope =
+        Math.log(callWith({ np: base.np * 5 }) / kBase) / Math.log(5);
+      expectRelativeClose(npSlope, 0.4);
+
+      const scSlope =
+        Math.log(callWith({ sc: base.sc * 3 }) / kBase) / Math.log(3);
+      expectRelativeClose(scSlope, 0.5);
+
+      const frSlope =
+        Math.log(callWith({ fr: base.fr * 6 }) / kBase) / Math.log(6);
+      expectRelativeClose(frSlope, -0.21);
+    });
+
+    it('satisfies exact discrete power multipliers for Np and Sc', () => {
+      const kBase = callWith();
+
+      expectRelativeClose(callWith({ np: base.np * 32 }) / kBase, 4);
+      expectRelativeClose(callWith({ np: base.np * 1024 }) / kBase, 16);
+      expectRelativeClose(callWith({ sc: base.sc * 4 }) / kBase, 2);
+      expectRelativeClose(callWith({ sc: base.sc * 9 }) / kBase, 3);
+    });
+
+    it('scales linearly with factor k when Re scales by k and Fr scales by k^2', () => {
+      // k^1.42 * (k^2)^-0.21 = k^(1.42 - 0.42) = k
+      const kBase = callWith();
+
+      expectRelativeClose(
+        callWith({ re: base.re * 2, fr: base.fr * 4 }) / kBase,
+        2,
+      );
+      expectRelativeClose(
+        callWith({ re: base.re * 10, fr: base.fr * 100 }) / kBase,
+        10,
+      );
+    });
+
+    it('is strictly increasing in Re, Np, Sc, and Da, and strictly decreasing in Fr and d', () => {
+      const kBase = callWith();
+
+      expect(callWith({ re: base.re * 1.01 })).toBeGreaterThan(kBase);
+      expect(callWith({ np: base.np * 1.01 })).toBeGreaterThan(kBase);
+      expect(callWith({ sc: base.sc * 1.01 })).toBeGreaterThan(kBase);
+      expect(callWith({ da: base.da * 1.01 })).toBeGreaterThan(kBase);
+
+      expect(callWith({ fr: base.fr * 1.01 })).toBeLessThan(kBase);
+      expect(callWith({ d: base.d * 1.01 })).toBeLessThan(kBase);
+    });
+  });
+
+  describe('zero boundary cases', () => {
+    it('returns +0 when reynoldsNumber, powerNumber, gasSchmidtNumber, or diffusivity is 0 (with positive finite others)', () => {
+      expect(
+        Object.is(turbulentGasMassTransferCoefficient(0, 1.3, 1.2, 0.25, 0.08, 100), 0),
+      ).toBe(true);
+      expect(
+        Object.is(turbulentGasMassTransferCoefficient(-0, 1.3, 1.2, 0.25, 0.08, 100), 0),
+      ).toBe(true);
+      expect(
+        Object.is(turbulentGasMassTransferCoefficient(1e5, 0, 1.2, 0.25, 0.08, 100), 0),
+      ).toBe(true);
+      expect(
+        Object.is(turbulentGasMassTransferCoefficient(1e5, 1.3, 0, 0.25, 0.08, 100), 0),
+      ).toBe(true);
+      expect(
+        Object.is(turbulentGasMassTransferCoefficient(1e5, 1.3, 1.2, 0.25, 0, 100), 0),
+      ).toBe(true);
+    });
+
+    it('preserves -0 when diffusivityInAirCm2PerS is -0 and other inputs are positive finite', () => {
+      expect(
+        Object.is(turbulentGasMassTransferCoefficient(1e5, 1.3, 1.2, 0.25, -0, 100), -0),
+      ).toBe(true);
+    });
+
+    it('returns Infinity when froudeNumber is 0 and all other inputs are positive finite', () => {
+      expect(
+        turbulentGasMassTransferCoefficient(1e5, 1.3, 1.2, 0, 0.08, 100),
+      ).toBe(Infinity);
+    });
+
+    it('returns Infinity when impellerDiameterCm is 0 and all other inputs are positive finite', () => {
+      expect(
+        turbulentGasMassTransferCoefficient(1e5, 1.3, 1.2, 0.25, 0.08, 0),
+      ).toBe(Infinity);
+    });
+
+    it('returns NaN for indeterminate 0 * Infinity and 0 / 0 combinations', () => {
+      expect(
+        turbulentGasMassTransferCoefficient(0, 1.3, 1.2, 0, 0.08, 100),
+      ).toBeNaN();
+      expect(
+        turbulentGasMassTransferCoefficient(1e5, 1.3, 1.2, 0.25, 0, 0),
+      ).toBeNaN();
+      expect(
+        turbulentGasMassTransferCoefficient(0, 1.3, 1.2, 0.25, 0.08, 0),
+      ).toBeNaN();
+    });
+  });
+
+  describe('negative inputs', () => {
+    it('returns NaN when any finite power-law base (Re, Np, Sc, Fr) is negative', () => {
+      expect(
+        turbulentGasMassTransferCoefficient(-100, 1.3, 1.2, 0.25, 0.08, 100),
+      ).toBeNaN();
+      expect(
+        turbulentGasMassTransferCoefficient(1e5, -1.3, 1.2, 0.25, 0.08, 100),
+      ).toBeNaN();
+      expect(
+        turbulentGasMassTransferCoefficient(1e5, 1.3, -1.2, 0.25, 0.08, 100),
+      ).toBeNaN();
+      expect(
+        turbulentGasMassTransferCoefficient(1e5, 1.3, 1.2, -0.25, 0.08, 100),
+      ).toBeNaN();
+    });
+
+    it('evaluates linear sign propagation for negative diffusivity or diameter', () => {
+      expect(turbulentGasMassTransferCoefficient(1, 1, 1, 1, -1, 1)).toBe(-1.35e-7);
+      expect(turbulentGasMassTransferCoefficient(1, 1, 1, 1, 1, -1)).toBe(-1.35e-7);
+      expect(turbulentGasMassTransferCoefficient(1, 1, 1, 1, -1, -1)).toBe(1.35e-7);
+      expect(turbulentGasMassTransferCoefficient(1, 1, 1, 1, -0.08, 0)).toBe(-Infinity);
+    });
+  });
+
+  describe('non-finite, overflow, and underflow behavior', () => {
+    it('propagates NaN from any parameter', () => {
+      expect(turbulentGasMassTransferCoefficient(NaN, 1, 1, 1, 1, 1)).toBeNaN();
+      expect(turbulentGasMassTransferCoefficient(1, NaN, 1, 1, 1, 1)).toBeNaN();
+      expect(turbulentGasMassTransferCoefficient(1, 1, NaN, 1, 1, 1)).toBeNaN();
+      expect(turbulentGasMassTransferCoefficient(1, 1, 1, NaN, 1, 1)).toBeNaN();
+      expect(turbulentGasMassTransferCoefficient(1, 1, 1, 1, NaN, 1)).toBeNaN();
+      expect(turbulentGasMassTransferCoefficient(1, 1, 1, 1, 1, NaN)).toBeNaN();
+    });
+
+    it('handles Infinity and -Infinity according to IEEE-754 / ECMAScript Math.pow rules', () => {
+      expect(
+        turbulentGasMassTransferCoefficient(Infinity, 1, 1, 1, 1, 1),
+      ).toBe(Infinity);
+      expect(
+        turbulentGasMassTransferCoefficient(1, Infinity, 1, 1, 1, 1),
+      ).toBe(Infinity);
+      expect(
+        turbulentGasMassTransferCoefficient(1, 1, Infinity, 1, 1, 1),
+      ).toBe(Infinity);
+      expect(
+        turbulentGasMassTransferCoefficient(1, 1, 1, 1, Infinity, 1),
+      ).toBe(Infinity);
+      expect(
+        turbulentGasMassTransferCoefficient(1, 1, 1, 1, -Infinity, 1),
+      ).toBe(-Infinity);
+
+      expect(
+        Object.is(turbulentGasMassTransferCoefficient(1, 1, 1, Infinity, 1, 1), 0),
+      ).toBe(true);
+      expect(
+        Object.is(turbulentGasMassTransferCoefficient(1, 1, 1, 1, 1, Infinity), 0),
+      ).toBe(true);
+      expect(
+        Object.is(turbulentGasMassTransferCoefficient(1, 1, 1, 1, 1, -Infinity), -0),
+      ).toBe(true);
+
+      // ECMAScript Math.pow(-Infinity, nonOddIntegerPositive) => +Infinity; negative exponent => +0
+      expect(
+        turbulentGasMassTransferCoefficient(-Infinity, 1, 1, 1, 1, 1),
+      ).toBe(Infinity);
+      expect(
+        Object.is(turbulentGasMassTransferCoefficient(1, 1, 1, -Infinity, 1, 1), 0),
+      ).toBe(true);
+
+      expect(
+        turbulentGasMassTransferCoefficient(Infinity, 1, 1, Infinity, 1, 1),
+      ).toBeNaN();
+      expect(
+        turbulentGasMassTransferCoefficient(Infinity, 1, 1, 1, 1, Infinity),
+      ).toBeNaN();
+      expect(
+        turbulentGasMassTransferCoefficient(1, 1, 1, 1, Infinity, Infinity),
+      ).toBeNaN();
+    });
+
+    it('overflows to Infinity and underflows to 0 for extreme finite values', () => {
+      expect(turbulentGasMassTransferCoefficient(1e220, 1, 1, 1, 1, 1)).toBe(
+        Infinity,
+      );
+      expect(
+        Object.is(turbulentGasMassTransferCoefficient(1e-250, 1, 1, 1, 1, 1), 0),
+      ).toBe(true);
+    });
+  });
+
+  describe('purity and determinism', () => {
+    it('returns identical values across repeated calls with the same arguments', () => {
+      const first = turbulentGasMassTransferCoefficient(
+        2.4e6,
+        1.45,
+        1.35,
+        0.18,
+        0.092,
+        150,
+      );
+      const second = turbulentGasMassTransferCoefficient(
+        2.4e6,
+        1.45,
+        1.35,
+        0.18,
+        0.092,
+        150,
+      );
+
+      expect(typeof first).toBe('number');
+      expect(first).toBe(second);
+    });
+  });
+});

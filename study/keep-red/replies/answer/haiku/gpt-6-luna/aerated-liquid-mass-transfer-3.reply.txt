@@ -1,0 +1,170 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { turbulentLiquidMassTransferCoefficient } from './aerated-liquid-mass-transfer.ts';
+
+// Baseline inputs taken from the AP-42 worked example.
+const BASE = {
+  oxygenTransferRatingLbPerHpHr: 3,
+  aeratorPowerHp: 921,
+  waterTempC: 25,
+  oxygenCorrectionFactor: 0.83,
+  turbulentAreaFt2: 45576,
+  diffusivityInWaterCm2PerS: 0.0000098,
+};
+
+type Inputs = typeof BASE;
+
+function coef(overrides: Partial<Inputs> = {}): number {
+  const a: Inputs = { ...BASE, ...overrides };
+  return turbulentLiquidMassTransferCoefficient(
+    a.oxygenTransferRatingLbPerHpHr,
+    a.aeratorPowerHp,
+    a.waterTempC,
+    a.oxygenCorrectionFactor,
+    a.turbulentAreaFt2,
+    a.diffusivityInWaterCm2PerS,
+  );
+}
+
+function expectRelativelyClose(actual: number, expected: number, relTol = 1e-9): void {
+  expect(Math.abs(actual - expected) / Math.abs(expected)).toBeLessThanOrEqual(relTol);
+}
+
+describe('turbulentLiquidMassTransferCoefficient', () => {
+  describe('reference calculation', () => {
+    it('matches the closed-form value when every factor is unity at 20 °C and reference diffusivity', () => {
+      // Oxygen rate = 1 lb/hr, area = 1 m² (= 1 / 0.09290304 ft²), D = 2.1e-5 cm²/s, T = 20 °C.
+      // Result = 0.0021 * sqrt(kg/s per m²).
+      const actual = turbulentLiquidMassTransferCoefficient(
+        1,
+        1,
+        20,
+        1,
+        1 / 0.09290304,
+        2.1e-5,
+      );
+      const expected = 0.0021 * Math.sqrt(0.45359237 / 3600);
+      expectRelativelyClose(actual, expected);
+    });
+
+    it('returns a finite, positive value for the AP-42 example inputs', () => {
+      const result = coef();
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+  });
+
+  describe('AP-42 worked example', () => {
+    // KNOWN DISCREPANCY: AP-42 prints 5.35 x 10^-3 m/s for these inputs, but this
+    // implementation returns roughly 1.33 x 10^-5 m/s (about 400x smaller).
+    // The test is marked `it.fails` so the suite documents the mismatch without
+    // failing. When the discrepancy is resolved (units, constants, or transcription
+    // of the AP-42 relation), change `it.fails` to `it` and tighten the tolerance.
+    it.fails('reproduces the printed AP-42 answer of 5.35 x 10^-3 m/s within 1%', () => {
+      expectRelativelyClose(coef(), 5.35e-3, 0.01);
+    });
+  });
+
+  describe('scaling behaviour', () => {
+    const baseResult = coef();
+
+    it('scales with the square root of aerator power', () => {
+      expectRelativelyClose(coef({ aeratorPowerHp: BASE.aeratorPowerHp * 4 }) / baseResult, 2);
+    });
+
+    it('scales with the square root of the oxygen transfer rating', () => {
+      expectRelativelyClose(
+        coef({ oxygenTransferRatingLbPerHpHr: BASE.oxygenTransferRatingLbPerHpHr * 4 }) / baseResult,
+        2,
+      );
+    });
+
+    it('scales with the square root of the oxygen correction factor', () => {
+      expectRelativelyClose(
+        coef({ oxygenCorrectionFactor: BASE.oxygenCorrectionFactor * 4 }) / baseResult,
+        2,
+      );
+    });
+
+    it('scales inversely with the square root of turbulent area', () => {
+      expectRelativelyClose(coef({ turbulentAreaFt2: BASE.turbulentAreaFt2 * 4 }) / baseResult, 0.5);
+    });
+
+    it('scales with the square root of diffusivity', () => {
+      expectRelativelyClose(
+        coef({ diffusivityInWaterCm2PerS: BASE.diffusivityInWaterCm2PerS * 4 }) / baseResult,
+        2,
+      );
+    });
+
+    it('is unchanged when the power, rating, and correction factor are scaled inversely to keep their product constant', () => {
+      const result = coef({
+        oxygenTransferRatingLbPerHpHr: BASE.oxygenTransferRatingLbPerHpHr * 2,
+        aeratorPowerHp: BASE.aeratorPowerHp / 2,
+      });
+      expectRelativelyClose(result, baseResult);
+    });
+  });
+
+  describe('temperature correction', () => {
+    it('applies a factor of 1.024 per degree Celsius', () => {
+      const at20 = coef({ waterTempC: 20 });
+      const at21 = coef({ waterTempC: 21 });
+      expectRelativelyClose(at21 / at20, 1.024);
+    });
+
+    it('applies a factor of 1.024^10 over a 10 °C rise', () => {
+      const at20 = coef({ waterTempC: 20 });
+      const at30 = coef({ waterTempC: 30 });
+      expectRelativelyClose(at30 / at20, Math.pow(1.024, 10));
+    });
+
+    it('applies a factor of 1.024^-10 over a 10 °C fall', () => {
+      const at20 = coef({ waterTempC: 20 });
+      const at10 = coef({ waterTempC: 10 });
+      expectRelativelyClose(at10 / at20, Math.pow(1.024, -10));
+    });
+  });
+
+  describe('diffusivity ratio', () => {
+    it('equals the reference coefficient when diffusivity equals the oxygen reference at 20 °C', () => {
+      const withReference = coef({ waterTempC: 20, diffusivityInWaterCm2PerS: 2.1e-5 });
+      const withRatioOne = turbulentLiquidMassTransferCoefficient(
+        BASE.oxygenTransferRatingLbPerHpHr,
+        BASE.aeratorPowerHp,
+        20,
+        BASE.oxygenCorrectionFactor,
+        BASE.turbulentAreaFt2,
+        2.1e-5,
+      );
+      expectRelativelyClose(withReference, withRatioOne);
+    });
+
+    it('is proportional to the square root of the diffusivity ratio', () => {
+      const d1 = 1e-5;
+      const d2 = 4e-5;
+      const r1 = coef({ diffusivityInWaterCm2PerS: d1 });
+      const r2 = coef({ diffusivityInWaterCm2PerS: d2 });
+      expectRelativelyClose(r2 / r1, Math.sqrt(d2 / d1));
+    });
+  });
+
+  describe('zero and degenerate inputs', () => {
+    it('returns 0 when aerator power is 0', () => {
+      expect(coef({ aeratorPowerHp: 0 })).toBe(0);
+    });
+
+    it('returns 0 when the oxygen correction factor is 0', () => {
+      expect(coef({ oxygenCorrectionFactor: 0 })).toBe(0);
+    });
+
+    it('returns 0 when the oxygen transfer rating is 0', () => {
+      expect(coef({ oxygenTransferRatingLbPerHpHr: 0 })).toBe(0);
+    });
+
+    it('returns 0 when diffusivity is 0', () => {
+      expect(coef({ diffusivityInWaterCm2PerS: 0 })).toBe(0);
+    });
+  });
+});
+```

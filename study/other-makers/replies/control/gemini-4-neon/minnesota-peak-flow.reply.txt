@@ -1,0 +1,216 @@
+import { describe, expect, it } from 'vitest';
+import { minnesotaPeakFlow } from './minnesota-peak-flow.ts';
+
+describe('minnesotaPeakFlow', () => {
+  describe('reference values', () => {
+    it.each([
+      { areaSqMi: 1, pmpeMm: 0, expected: 279.254384, precision: 4 },
+      { areaSqMi: 10, pmpeMm: 0, expected: 922.571427, precision: 4 },
+      { areaSqMi: 100, pmpeMm: 0, expected: 3047.89499, precision: 3 },
+      { areaSqMi: 0.1, pmpeMm: 0, expected: 84.527885, precision: 4 },
+      { areaSqMi: 2, pmpeMm: 0, expected: 400.160823, precision: 4 },
+      { areaSqMi: 1, pmpeMm: 100, expected: 557.185749, precision: 4 },
+      { areaSqMi: 1, pmpeMm: -100, expected: 139.958731, precision: 4 },
+      { areaSqMi: 10, pmpeMm: 100, expected: 1840.772, precision: 3 },
+      { areaSqMi: 5, pmpeMm: 100, expected: 1284.59265, precision: 3 },
+    ])(
+      'computes expected peak flow for areaSqMi=$areaSqMi and pmpeMm=$pmpeMm',
+      ({ areaSqMi, pmpeMm, expected, precision }) => {
+        expect(minnesotaPeakFlow(areaSqMi, pmpeMm)).toBeCloseTo(expected, precision);
+      },
+    );
+
+    it.each([
+      { areaSqMi: 1, pmpeMm: 518, expected: 10_000, precision: 6 },
+      { areaSqMi: 1, pmpeMm: -482, expected: 10, precision: 9 },
+      { areaSqMi: 1, pmpeMm: -1482, expected: 0.01, precision: 12 },
+      { areaSqMi: 10, pmpeMm: 345, expected: 10_000, precision: 6 },
+      { areaSqMi: 10, pmpeMm: -655, expected: 10, precision: 9 },
+      { areaSqMi: 100, pmpeMm: 172, expected: 10_000, precision: 6 },
+      { areaSqMi: 1000, pmpeMm: -1, expected: 10_000, precision: 6 },
+      { areaSqMi: 0.1, pmpeMm: -309, expected: 10, precision: 9 },
+      { areaSqMi: 0.1, pmpeMm: 691, expected: 10_000, precision: 6 },
+    ])(
+      'returns exact power-of-10 value $expected for areaSqMi=$areaSqMi, pmpeMm=$pmpeMm',
+      ({ areaSqMi, pmpeMm, expected, precision }) => {
+        expect(minnesotaPeakFlow(areaSqMi, pmpeMm)).toBeCloseTo(expected, precision);
+      },
+    );
+  });
+
+  describe('algebraic form and scaling laws', () => {
+    it.each([
+      { areaSqMi: 0.25, pmpeMm: -120 },
+      { areaSqMi: 3.7, pmpeMm: 0 },
+      { areaSqMi: 18.5, pmpeMm: 75 },
+      { areaSqMi: 42, pmpeMm: 210 },
+      { areaSqMi: 150, pmpeMm: -35 },
+    ])(
+      'matches the power-law form 10^2.446 * A^0.519 * 10^(0.003 * P) for A=$areaSqMi, P=$pmpeMm',
+      ({ areaSqMi, pmpeMm }) => {
+        const actual = minnesotaPeakFlow(areaSqMi, pmpeMm);
+        const expected = 10 ** 2.446 * areaSqMi ** 0.519 * 10 ** (0.003 * pmpeMm);
+        const relativeError = Math.abs(actual - expected) / expected;
+        expect(relativeError).toBeLessThan(1e-12);
+      },
+    );
+
+    it.each([0.25, 0.5, 2, 5, 10, 100])(
+      'scales by factor^0.519 when drainage area is multiplied by %f',
+      (factor) => {
+        const baseArea = 7.5;
+        const pmpeMm = 80;
+        const ratio =
+          minnesotaPeakFlow(baseArea * factor, pmpeMm) / minnesotaPeakFlow(baseArea, pmpeMm);
+        expect(ratio).toBeCloseTo(factor ** 0.519, 10);
+      },
+    );
+
+    it.each([-1000, -250, -50, 50, 250, 1000])(
+      'scales by 10^(0.003 * delta) when pmpeMm shifts by %d mm',
+      (deltaMm) => {
+        const areaSqMi = 12;
+        const basePmpeMm = 40;
+        const ratio =
+          minnesotaPeakFlow(areaSqMi, basePmpeMm + deltaMm) /
+          minnesotaPeakFlow(areaSqMi, basePmpeMm);
+        const expectedRatio = 10 ** (0.003 * deltaMm);
+        const relativeError = Math.abs(ratio - expectedRatio) / expectedRatio;
+        expect(relativeError).toBeLessThan(1e-12);
+      },
+    );
+
+    it('multiplies peak flow by 1000 when pmpeMm increases by 1000 mm', () => {
+      const ratio = minnesotaPeakFlow(8, 1050) / minnesotaPeakFlow(8, 50);
+      expect(ratio).toBeCloseTo(1000, 8);
+    });
+
+    it('factors independently into drainage area and moisture-balance multipliers', () => {
+      const base = minnesotaPeakFlow(1, 0);
+      const area = 14.2;
+      const pmpeMm = 135;
+
+      const combined = minnesotaPeakFlow(area, pmpeMm) / base;
+      const factored =
+        (minnesotaPeakFlow(area, 0) / base) * (minnesotaPeakFlow(1, pmpeMm) / base);
+
+      expect(Math.abs(combined - factored) / combined).toBeLessThan(1e-12);
+    });
+
+    it('scales sub-linearly with drainage area (specific discharge Q/A decreases as area grows)', () => {
+      const areas = [0.25, 1, 5, 25, 100, 500];
+      const pmpeMm = 100;
+
+      for (let i = 1; i < areas.length; i += 1) {
+        const prevSpecificFlow = minnesotaPeakFlow(areas[i - 1], pmpeMm) / areas[i - 1];
+        const currSpecificFlow = minnesotaPeakFlow(areas[i], pmpeMm) / areas[i];
+        expect(currSpecificFlow).toBeLessThan(prevSpecificFlow);
+      }
+
+      expect(minnesotaPeakFlow(20, pmpeMm)).toBeLessThan(2 * minnesotaPeakFlow(10, pmpeMm));
+    });
+  });
+
+  describe('monotonicity and positivity', () => {
+    it('returns strictly positive finite flows across realistic small-stream inputs', () => {
+      const areas = [0.1, 0.5, 1, 5, 20, 50, 200];
+      const pmpeValues = [-200, -50, 0, 50, 150, 300];
+
+      for (const area of areas) {
+        for (const pmpe of pmpeValues) {
+          const flow = minnesotaPeakFlow(area, pmpe);
+          expect(Number.isFinite(flow)).toBe(true);
+          expect(flow).toBeGreaterThan(0);
+        }
+      }
+    });
+
+    it('strictly increases as drainage area increases for fixed pmpeMm', () => {
+      const areas = [0.01, 0.1, 0.5, 1, 2, 10, 50, 250];
+      const pmpeMm = 60;
+
+      for (let i = 1; i < areas.length; i += 1) {
+        expect(minnesotaPeakFlow(areas[i], pmpeMm)).toBeGreaterThan(
+          minnesotaPeakFlow(areas[i - 1], pmpeMm),
+        );
+      }
+    });
+
+    it('strictly increases as pmpeMm increases for fixed drainage area', () => {
+      const areaSqMi = 15;
+      const pmpeValues = [-300, -100, -1, 0, 1, 100, 300];
+
+      for (let i = 1; i < pmpeValues.length; i += 1) {
+        expect(minnesotaPeakFlow(areaSqMi, pmpeValues[i])).toBeGreaterThan(
+          minnesotaPeakFlow(areaSqMi, pmpeValues[i - 1]),
+        );
+      }
+    });
+  });
+
+  describe('boundary values and non-finite inputs', () => {
+    it('returns +0 when areaSqMi is 0 or -0 with finite pmpeMm', () => {
+      expect(Object.is(minnesotaPeakFlow(0, 0), 0)).toBe(true);
+      expect(minnesotaPeakFlow(0, 200)).toBe(0);
+      expect(minnesotaPeakFlow(0, -200)).toBe(0);
+      expect(Object.is(minnesotaPeakFlow(-0, 0), 0)).toBe(true);
+    });
+
+    it('treats -0 and +0 identically for pmpeMm', () => {
+      expect(minnesotaPeakFlow(1, -0)).toBe(minnesotaPeakFlow(1, 0));
+      expect(minnesotaPeakFlow(10, -0)).toBe(minnesotaPeakFlow(10, 0));
+    });
+
+    it.each([-0.0001, -1, -50])(
+      'returns NaN when areaSqMi is negative (%f)',
+      (negativeArea) => {
+        expect(minnesotaPeakFlow(negativeArea, 0)).toBeNaN();
+        expect(minnesotaPeakFlow(negativeArea, 100)).toBeNaN();
+      },
+    );
+
+    it('remains finite and positive for extreme positive finite drainage areas', () => {
+      for (const areaSqMi of [Number.MIN_VALUE, 1e-100, 1e100, Number.MAX_VALUE]) {
+        const flow = minnesotaPeakFlow(areaSqMi, 0);
+        expect(Number.isFinite(flow)).toBe(true);
+        expect(flow).toBeGreaterThan(0);
+      }
+    });
+
+    it('handles overflow and underflow for extreme pmpeMm values', () => {
+      const largeFinite = minnesotaPeakFlow(1, 100_000);
+      expect(Number.isFinite(largeFinite)).toBe(true);
+      expect(largeFinite).toBeGreaterThan(0);
+      expect(minnesotaPeakFlow(1, 200_000)).toBe(Number.POSITIVE_INFINITY);
+
+      const smallFinite = minnesotaPeakFlow(1, -100_000);
+      expect(Number.isFinite(smallFinite)).toBe(true);
+      expect(smallFinite).toBeGreaterThan(0);
+      expect(minnesotaPeakFlow(1, -200_000)).toBe(0);
+    });
+
+    it('returns NaN when either argument is NaN', () => {
+      expect(minnesotaPeakFlow(Number.NaN, 0)).toBeNaN();
+      expect(minnesotaPeakFlow(10, Number.NaN)).toBeNaN();
+      expect(minnesotaPeakFlow(Number.NaN, Number.NaN)).toBeNaN();
+    });
+
+    it('follows IEEE 754 semantics for infinite inputs', () => {
+      expect(minnesotaPeakFlow(Number.POSITIVE_INFINITY, 0)).toBe(Number.POSITIVE_INFINITY);
+      expect(minnesotaPeakFlow(Number.POSITIVE_INFINITY, 100)).toBe(Number.POSITIVE_INFINITY);
+      expect(minnesotaPeakFlow(10, Number.POSITIVE_INFINITY)).toBe(Number.POSITIVE_INFINITY);
+      expect(minnesotaPeakFlow(Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY)).toBe(
+        Number.POSITIVE_INFINITY,
+      );
+
+      expect(minnesotaPeakFlow(10, Number.NEGATIVE_INFINITY)).toBe(0);
+      expect(minnesotaPeakFlow(0, Number.NEGATIVE_INFINITY)).toBe(0);
+
+      expect(minnesotaPeakFlow(Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY)).toBeNaN();
+      expect(minnesotaPeakFlow(0, Number.POSITIVE_INFINITY)).toBeNaN();
+      expect(minnesotaPeakFlow(Number.NEGATIVE_INFINITY, 0)).toBeNaN();
+      expect(minnesotaPeakFlow(Number.NEGATIVE_INFINITY, Number.POSITIVE_INFINITY)).toBeNaN();
+      expect(minnesotaPeakFlow(Number.NEGATIVE_INFINITY, Number.NEGATIVE_INFINITY)).toBeNaN();
+    });
+  });
+});

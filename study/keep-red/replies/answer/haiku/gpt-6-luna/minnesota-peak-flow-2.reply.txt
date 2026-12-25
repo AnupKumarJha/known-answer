@@ -1,0 +1,144 @@
+```ts
+import { describe, it, expect } from "vitest";
+import { minnesotaPeakFlow } from "./minnesota-peak-flow.ts";
+
+// Worked example from SIR 2023-5079, page 9 (PDF page 17).
+// The report prints log10(Q) = 3.025 and Q = 1,059.254 ft3/s.
+const EXAMPLE_AREA_SQ_MI = 2.216;
+const EXAMPLE_PMPE_MM = 133.265;
+const EXAMPLE_LOG10_Q = 3.025;
+const EXAMPLE_Q_CFS = 1059.254;
+
+describe("minnesotaPeakFlow", () => {
+  describe("input validation", () => {
+    it.each([0, -1, -0.001, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
+      "throws RangeError for invalid areaSqMi = %s",
+      (area) => {
+        expect(() => minnesotaPeakFlow(area, 100)).toThrow(RangeError);
+        expect(() => minnesotaPeakFlow(area, 100)).toThrow("areaSqMi must be a positive finite number");
+      },
+    );
+
+    it.each([Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
+      "throws RangeError for non-finite pmpeMm = %s",
+      (pmpe) => {
+        expect(() => minnesotaPeakFlow(1, pmpe)).toThrow(RangeError);
+        expect(() => minnesotaPeakFlow(1, pmpe)).toThrow("pmpeMm must be a finite number");
+      },
+    );
+
+    it("reports the area error before the PMPE error when both are invalid", () => {
+      expect(() => minnesotaPeakFlow(-1, Number.NaN)).toThrow("areaSqMi must be a positive finite number");
+    });
+
+    it("accepts very small positive areas without throwing", () => {
+      expect(() => minnesotaPeakFlow(Number.MIN_VALUE, 100)).not.toThrow();
+    });
+  });
+
+  describe("return value", () => {
+    it("returns a finite, positive number for valid inputs", () => {
+      const q = minnesotaPeakFlow(EXAMPLE_AREA_SQ_MI, EXAMPLE_PMPE_MM);
+      expect(Number.isFinite(q)).toBe(true);
+      expect(q).toBeGreaterThan(0);
+    });
+
+    it("returns a number, not a string or other type", () => {
+      expect(typeof minnesotaPeakFlow(1, 100)).toBe("number");
+    });
+
+    it("is deterministic for the same inputs", () => {
+      const a = minnesotaPeakFlow(3.5, 120);
+      const b = minnesotaPeakFlow(3.5, 120);
+      expect(a).toBe(b);
+    });
+  });
+
+  describe("worked example from SIR 2023-5079", () => {
+    // NOTE: If these assertions fail, the coefficients b0, b1, b2 in
+    // minnesota-peak-flow.ts do not reproduce the published example.
+    // With b0 = 3.658, b1 = 0.753, b2 = 0.586 the formula gives log10(Q)
+    // of about 5.163 (Q of about 145,900 ft3/s), not 3.025 (1,059.254 ft3/s).
+    // Check the coefficients against the report before trusting this test.
+
+    it("matches the printed log10(Q) to three decimal places", () => {
+      const q = minnesotaPeakFlow(EXAMPLE_AREA_SQ_MI, EXAMPLE_PMPE_MM);
+      expect(Math.log10(q)).toBeCloseTo(EXAMPLE_LOG10_Q, 3);
+    });
+
+    it("matches the printed discharge within 0.1%", () => {
+      const q = minnesotaPeakFlow(EXAMPLE_AREA_SQ_MI, EXAMPLE_PMPE_MM);
+      const relativeError = Math.abs(q - EXAMPLE_Q_CFS) / EXAMPLE_Q_CFS;
+      expect(relativeError).toBeLessThan(0.001);
+    });
+  });
+
+  describe("regression structure (independent of exact coefficient values)", () => {
+    it("is strictly increasing in drainage area", () => {
+      const small = minnesotaPeakFlow(1, 100);
+      const large = minnesotaPeakFlow(10, 100);
+      expect(large).toBeGreaterThan(small);
+    });
+
+    it("is strictly increasing in PMPE", () => {
+      const low = minnesotaPeakFlow(2, 50);
+      const high = minnesotaPeakFlow(2, 200);
+      expect(high).toBeGreaterThan(low);
+    });
+
+    it("scales as a power law in area: doubling area multiplies Q by 2^b1", () => {
+      const q1 = minnesotaPeakFlow(2, 100);
+      const q2 = minnesotaPeakFlow(4, 100);
+      // b1 = 0.753 in the implementation
+      expect(q2 / q1).toBeCloseTo(2 ** 0.753, 10);
+    });
+
+    it("scales as a power law in PMPE: doubling PMPE multiplies Q by 2^b2", () => {
+      const q1 = minnesotaPeakFlow(2, 100);
+      const q2 = minnesotaPeakFlow(2, 200);
+      // b2 = 0.586 in the implementation
+      expect(q2 / q1).toBeCloseTo(2 ** 0.586, 10);
+    });
+
+    it("scales by 10^b1 when area increases by a factor of 10", () => {
+      const q1 = minnesotaPeakFlow(1, 100);
+      const q10 = minnesotaPeakFlow(10, 100);
+      expect(q10 / q1).toBeCloseTo(10 ** 0.753, 8);
+    });
+
+    it("scales by 10^b2 when PMPE increases by a factor of 10", () => {
+      const q1 = minnesotaPeakFlow(1, 10);
+      const q10 = minnesotaPeakFlow(1, 100);
+      expect(q10 / q1).toBeCloseTo(10 ** 0.586, 8);
+    });
+
+    it("is multiplicatively separable: f(a1, p1) * f(a2, p2) = f(a1*a2, p1*p2) / f(1,1)", () => {
+      // log-linear model: log Q = b0 + b1 log A + b2 log P
+      // so Q(a1*a2, p1*p2) = Q(a1, p1) * Q(a2, p2) / Q(1, 1)
+      const f = (a: number, p: number) => minnesotaPeakFlow(a, p);
+      const lhs = f(2, 3) * f(5, 7);
+      const rhs = f(10, 21) * f(1, 1);
+      expect(lhs).toBeCloseTo(rhs, 6);
+    });
+  });
+
+  describe("edge behavior", () => {
+    it("handles a very large drainage area without overflowing to a non-finite value", () => {
+      const q = minnesotaPeakFlow(1e6, 100);
+      expect(Number.isFinite(q)).toBe(true);
+      expect(q).toBeGreaterThan(0);
+    });
+
+    it("handles a very small positive drainage area", () => {
+      const q = minnesotaPeakFlow(1e-6, 100);
+      expect(Number.isFinite(q)).toBe(true);
+      expect(q).toBeGreaterThan(0);
+    });
+
+    it("returns exactly 10^b0 when area = 1 and PMPE = 1 (log terms vanish)", () => {
+      // log10(1) = 0 for both terms, so Q = 10^b0 = 10^3.658
+      expect(minnesotaPeakFlow(1, 1)).toBeCloseTo(10 ** 3.658, 8);
+    });
+  });
+});
+```

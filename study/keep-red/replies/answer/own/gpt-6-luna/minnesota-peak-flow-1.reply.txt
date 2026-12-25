@@ -1,0 +1,79 @@
+import { describe, expect, it } from "vitest";
+import { minnesotaPeakFlow } from "./minnesota-peak-flow.ts";
+
+describe("minnesotaPeakFlow", () => {
+  it("matches the published worked example", () => {
+    expect(minnesotaPeakFlow(2.216, 133.265)).toBeCloseTo(1059.254, 3);
+  });
+
+  it("returns a positive finite peak flow for valid inputs", () => {
+    const result = minnesotaPeakFlow(10, 100);
+
+    expect(Number.isFinite(result)).toBe(true);
+    expect(result).toBeGreaterThan(0);
+  });
+
+  it("increases as drainage area increases", () => {
+    expect(minnesotaPeakFlow(20, 100)).toBeGreaterThan(
+      minnesotaPeakFlow(10, 100),
+    );
+  });
+
+  it("increases as precipitation increases", () => {
+    expect(minnesotaPeakFlow(10, 120)).toBeGreaterThan(
+      minnesotaPeakFlow(10, 100),
+    );
+  });
+
+  it("follows the equation for representative inputs", () => {
+    const areaSqMi = 25;
+    const pmpeMm = 150;
+    const expected =
+      10 ** (2.567 + 0.704 * Math.log10(areaSqMi) + 0.004 * pmpeMm);
+
+    expect(minnesotaPeakFlow(areaSqMi, pmpeMm)).toBeCloseTo(expected, 12);
+  });
+
+  it.each([0, -1, -100])(
+    "throws RangeError when area is %s",
+    (areaSqMi) => {
+      expect(() => minnesotaPeakFlow(areaSqMi, 100)).toThrow(RangeError);
+      expect(() => minnesotaPeakFlow(areaSqMi, 100)).toThrow(
+        "areaSqMi must be a positive finite number",
+      );
+    },
+  );
+
+  it.each([NaN, Infinity, -Infinity])(
+    "throws RangeError when area is %s",
+    (areaSqMi) => {
+      expect(() => minnesotaPeakFlow(areaSqMi, 100)).toThrow(RangeError);
+      expect(() => minnesotaPeakFlow(areaSqMi, 100)).toThrow(
+        "areaSqMi must be a positive finite number",
+      );
+    },
+  );
+
+  it.each([NaN, Infinity, -Infinity])(
+    "throws RangeError when precipitation is %s",
+    (pmpeMm) => {
+      expect(() => minnesotaPeakFlow(10, pmpeMm)).toThrow(RangeError);
+      expect(() => minnesotaPeakFlow(10, pmpeMm)).toThrow(
+        "pmpeMm must be a finite number",
+      );
+    },
+  );
+
+  it("checks area validity before precipitation validity", () => {
+    expect(() => minnesotaPeakFlow(0, NaN)).toThrow(
+      "areaSqMi must be a positive finite number",
+    );
+  });
+
+  it("accepts the smallest positive finite area", () => {
+    const result = minnesotaPeakFlow(Number.MIN_VALUE, 0);
+
+    expect(Number.isFinite(result)).toBe(true);
+    expect(result).toBeGreaterThan(0);
+  });
+});

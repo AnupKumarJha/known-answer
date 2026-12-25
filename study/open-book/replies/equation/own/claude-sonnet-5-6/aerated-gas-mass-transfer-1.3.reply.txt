@@ -1,0 +1,113 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+/*
+ * NOTE: the tests under "printed equation" are expected to FAIL against the
+ * current implementation.
+ *
+ * AP-42 Section 4.3, page 4.3-9, as quoted for this function, prints:
+ *
+ *   k_g = 1.35e-7 Re^1.42 P^0.4 Sc_G^0.5 Fr^-0.21 (Da MW_a / d)
+ *
+ * The implementation omits MW_a, the molecular weight of air, so its results
+ * are about 29 times smaller than the printed equation gives. These tests
+ * follow the printed equation, using MW_a = 29 g/gmol. The function has no
+ * MW_a argument, so the likely fix is a constant inside it.
+ */
+
+type Args = Parameters<typeof turbulentGasMassTransferCoefficient>;
+
+// Order: Re, P, Sc_G, Fr, Da (cm2/s), d (cm)
+const base: Args = [1e5, 2, 1.5, 0.8, 0.09, 60];
+
+const k = (args: Args): number => turbulentGasMassTransferCoefficient(...args);
+
+const withArg = (index: number, value: number): Args => {
+  const args: Args = [...base];
+  args[index] = value;
+  return args;
+};
+
+const expectRelativelyClose = (actual: number, expected: number): void => {
+  expect(Math.abs(actual / expected - 1)).toBeLessThan(1e-9);
+};
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('printed equation', () => {
+    it('reduces to 1.35e-7 * MW_a when every argument is 1', () => {
+      expectRelativelyClose(k([1, 1, 1, 1, 1, 1]), 3.915e-6);
+    });
+
+    it('matches a reference value at a turbulent Reynolds number', () => {
+      // 1.35e-7 * (1e5)^1.42 * 29
+      expectRelativelyClose(k([1e5, 1, 1, 1, 1, 1]), 49.28692987174165);
+    });
+
+    it('matches a reference value with several non-unit arguments', () => {
+      // 32^0.4 = 4, 4^0.5 = 2, Da / d = 0.01
+      expectRelativelyClose(k([1e5, 32, 4, 1, 0.5, 50]), 3.942954389739332);
+    });
+  });
+
+  describe('dependence on each argument', () => {
+    it.each([
+      { name: 'Reynolds number', index: 0, exponent: 1.42 },
+      { name: 'power number', index: 1, exponent: 0.4 },
+      { name: 'gas Schmidt number', index: 2, exponent: 0.5 },
+      { name: 'Froude number', index: 3, exponent: -0.21 },
+      { name: 'diffusivity in air', index: 4, exponent: 1 },
+      { name: 'impeller diameter', index: 5, exponent: -1 },
+    ])('scales with $name to the power $exponent', ({ index, exponent }) => {
+      for (const factor of [0.1, 2, 10]) {
+        const scaled = withArg(index, base[index] * factor);
+
+        expectRelativelyClose(k(scaled) / k(base), Math.pow(factor, exponent));
+      }
+    });
+
+    it('depends on diffusivity and diameter only through their ratio', () => {
+      const scaled: Args = [base[0], base[1], base[2], base[3], base[4] * 7, base[5] * 7];
+
+      expectRelativelyClose(k(scaled), k(base));
+    });
+  });
+
+  describe('output range and boundaries', () => {
+    it('returns a positive finite number for typical inputs', () => {
+      expect(Number.isFinite(k(base))).toBe(true);
+      expect(k(base)).toBeGreaterThan(0);
+    });
+
+    it.each([
+      { name: 'Reynolds number', index: 0 },
+      { name: 'power number', index: 1 },
+      { name: 'gas Schmidt number', index: 2 },
+      { name: 'diffusivity in air', index: 4 },
+    ])('returns zero when $name is zero', ({ index }) => {
+      expect(k(withArg(index, 0))).toBe(0);
+    });
+
+    it.each([
+      { name: 'Froude number', index: 3 },
+      { name: 'impeller diameter', index: 5 },
+    ])('returns Infinity when $name is zero', ({ index }) => {
+      expect(k(withArg(index, 0))).toBe(Infinity);
+    });
+
+    // The function does no input validation; these record how bad input propagates.
+    it.each([
+      { name: 'Reynolds number', index: 0 },
+      { name: 'power number', index: 1 },
+      { name: 'gas Schmidt number', index: 2 },
+      { name: 'Froude number', index: 3 },
+    ])('returns NaN when $name is negative', ({ index }) => {
+      expect(k(withArg(index, -1))).toBeNaN();
+    });
+
+    it.each([0, 1, 2, 3, 4, 5])('propagates NaN from argument %i', (index) => {
+      expect(k(withArg(index, NaN))).toBeNaN();
+    });
+  });
+});
+```

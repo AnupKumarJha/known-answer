@@ -1,0 +1,15 @@
+/**
+ * Flood flow in cubic feet per second that has a 1 percent chance of being
+ * exceeded in any year, for a stream in region 3 of Wisconsin.
+ *
+ * The regional regression equation and coefficients are needed to calculate
+ * this value. Provide them from USGS Scientific Investigations Report
+ * 2022-5118 before implementing this function.
+ */
+export function wisconsinPeakFlow(
+  areaSqMi: number,
+  openWaterPct: number,
+  wetlandPct: number,
+): number {
+  throw new Error("Region 3 regression equation is not specified.");
+}

@@ -1,0 +1,15 @@
+/** Permissible concentration of an organic contaminant in water, in milligrams per cubic centimetre, for dermal contact while bathing or showering when the exposure event is not longer than the time to reach steady state, by Equation D.4 of Appendix D (Sample Screening Calculations) of EPA/540/R/99/005, 2004, Risk Assessment Guidance for Superfund, Volume I: Human Health Evaluation Manual (Part E, Supplemental Guidance for Dermal Risk Assessment); absorbedDosePerEventMgPerCm2 is the absorbed dose per event in milligrams per square centimetre of skin, fractionAbsorbed is the unitless fraction absorbed, permeabilityCmPerHr is the dermal permeability coefficient in centimetres per hour, lagTimeHr is the lag time per event in hours and eventDurationHr is the duration of the event in hours. */
+export function permissibleWaterConcentrationMgPerCm3(
+  absorbedDosePerEventMgPerCm2: number,
+  fractionAbsorbed: number,
+  permeabilityCmPerHr: number,
+  lagTimeHr: number,
+  eventDurationHr: number,
+): number {
+  return absorbedDosePerEventMgPerCm2 / (
+    2 *
+    fractionAbsorbed *
+    permeabilityCmPerHr *
+    Math.sqrt((6 * lagTimeHr * eventDurationHr) / Math.PI)
+  );
+}

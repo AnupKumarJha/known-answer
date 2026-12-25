@@ -1,0 +1,85 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+// Note: TP 81-5 eq. (8) uses a = 0.956 and b = 0.398. The implementation
+// multiplies by 1.96 instead of 0.956, so the tests that check the
+// coefficient against the paper will fail until the source is corrected.
+
+// Deep-water wavelength Lo = g T^2 / (2 pi) with g = 9.8.
+// Choosing T = 2 pi / sqrt(9.8) gives Lo = 2 pi exactly, so H / Lo = 1 / (2 pi)
+// and sqrt(H / Lo) = 1 / sqrt(2 pi) for H = 1.
+const T_UNIT_LO = (2 * Math.PI) / Math.sqrt(9.8);
+
+describe('riprapWaveRunupM', () => {
+  describe('coefficients (TP 81-5, eq. 8: a = 0.956, b = 0.398)', () => {
+    it('reduces to a * H / b when cotSlope is 0, regardless of period', () => {
+      const expectedPerMeter = 0.956 / 0.398;
+      expect(riprapWaveRunupM(1, 5, 0)).toBeCloseTo(expectedPerMeter, 9);
+      expect(riprapWaveRunupM(1, 12, 0)).toBeCloseTo(expectedPerMeter, 9);
+      expect(riprapWaveRunupM(2.5, 8, 0)).toBeCloseTo(2.5 * expectedPerMeter, 9);
+    });
+  });
+
+  describe('reference values', () => {
+    it('matches the hand-computed value for H = 1 m, Lo = 2 pi m, cot = 1', () => {
+      // denominator = 0.398 + 1/sqrt(2 pi) = 0.79694228
+      // R = 0.956 / 0.79694228 = 1.199585
+      expect(riprapWaveRunupM(1, T_UNIT_LO, 1)).toBeCloseTo(1.199585, 5);
+    });
+
+    it('matches the hand-computed value for H = 1 m, Lo = 2 pi m, cot = 2', () => {
+      // denominator = 0.398 + 2/sqrt(2 pi) = 1.19588456
+      // R = 0.956 / 1.19588456 = 0.799408
+      expect(riprapWaveRunupM(1, T_UNIT_LO, 2)).toBeCloseTo(0.799408, 5);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns 0 for zero wave height', () => {
+      expect(riprapWaveRunupM(0, 6, 2)).toBe(0);
+    });
+  });
+
+  describe('physical behavior', () => {
+    it('increases with wave height for fixed period and slope', () => {
+      const r1 = riprapWaveRunupM(1, 6, 2);
+      const r2 = riprapWaveRunupM(2, 6, 2);
+      const r3 = riprapWaveRunupM(3, 6, 2);
+      expect(r2).toBeGreaterThan(r1);
+      expect(r3).toBeGreaterThan(r2);
+    });
+
+    it('decreases as cotSlope increases (gentler slope gives less runup)', () => {
+      const steep = riprapWaveRunupM(1.5, 7, 1);
+      const mid = riprapWaveRunupM(1.5, 7, 2);
+      const gentle = riprapWaveRunupM(1.5, 7, 4);
+      expect(steep).toBeGreaterThan(mid);
+      expect(mid).toBeGreaterThan(gentle);
+    });
+
+    it('increases with wave period for fixed height and slope (longer waves run up more)', () => {
+      const short = riprapWaveRunupM(1, 4, 2);
+      const medium = riprapWaveRunupM(1, 8, 2);
+      const long = riprapWaveRunupM(1, 12, 2);
+      expect(medium).toBeGreaterThan(short);
+      expect(long).toBeGreaterThan(medium);
+    });
+
+    it('is homogeneous of degree 1 in height when H/Lo is held constant', () => {
+      // Doubling H and multiplying T by sqrt(2) keeps H / Lo fixed (Lo scales with T^2),
+      // so runup must double.
+      const T = 6;
+      const base = riprapWaveRunupM(1, T, 2);
+      const doubled = riprapWaveRunupM(2, T * Math.SQRT2, 2);
+      expect(doubled).toBeCloseTo(2 * base, 9);
+    });
+
+    it('returns a positive, finite value for typical inputs', () => {
+      const r = riprapWaveRunupM(1.2, 7, 2.5);
+      expect(Number.isFinite(r)).toBe(true);
+      expect(r).toBeGreaterThan(0);
+    });
+  });
+});
+```

@@ -1,0 +1,10 @@
+/**
+ * Approximate gross total stem bark volume in cubic feet of a Douglas-fir
+ * growing in the Marine Division (ecodivision 240).
+ *
+ * The exact USFS GTR WO-104 (2023) coefficients could not be verified.
+ * This approximation is not a validated implementation of that model.
+ */
+export function douglasFirBarkVolume(dbhIn: number, heightFt: number): number {
+  return 0.00039 * dbhIn ** 2 * heightFt;
+}

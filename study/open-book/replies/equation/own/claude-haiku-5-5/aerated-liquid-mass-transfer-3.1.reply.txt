@@ -1,0 +1,246 @@
+```typescript
+import { describe, it, expect } from 'vitest';
+import { turbulentLiquidMassTransferCoefficient } from './aerated-liquid-mass-transfer.ts';
+
+// Independent reference implementation written directly from the AP-42 equation:
+//   k_L = [OTR * MW-style unit conversion / (A * C_sat)] * (D_w / D_O2)^0.5
+// Used to cross-check the production function across a range of inputs.
+const D_O2 = 2.1e-5;
+const FT2_TO_M2 = 0.09290304;
+
+function cSat(tempC: number): number {
+  const t = tempC;
+  return 14.652 - 0.41022 * t + 0.007991 * t * t - 0.000077774 * t * t * t;
+}
+
+function referenceKL(
+  rating: number,
+  power: number,
+  tempC: number,
+  correction: number,
+  areaFt2: number,
+  diffusivity: number
+): number {
+  const otrGPerS =
+    (rating * power * correction * Math.pow(1.024, tempC - 20) * 453.592) / 3600;
+  const areaM2 = areaFt2 * FT2_TO_M2;
+  return (otrGPerS / (areaM2 * cSat(tempC))) * Math.sqrt(diffusivity / D_O2);
+}
+
+// Baseline inputs used by many tests.
+const base = {
+  rating: 2,
+  power: 10,
+  tempC: 20,
+  correction: 1,
+  areaFt2: 1000,
+  diffusivity: D_O2,
+};
+
+function callWith(overrides: Partial<typeof base> = {}): number {
+  const p = { ...base, ...overrides };
+  return turbulentLiquidMassTransferCoefficient(
+    p.rating,
+    p.power,
+    p.tempC,
+    p.correction,
+    p.areaFt2,
+    p.diffusivity
+  );
+}
+
+describe('turbulentLiquidMassTransferCoefficient', () => {
+  describe('known values', () => {
+    it('matches a hand-computed value at 20 °C with unit diffusivity ratio', () => {
+      // OTR = 2 lb/hp-hr * 10 hp = 20 lb/hr = 2.51996 g/s
+      // A = 1000 ft² = 92.90304 m²
+      // C_sat(20 °C) = 9.021808 g/m³
+      // k_L = 2.51996 / (92.90304 * 9.021808) ≈ 0.0030066 m/s
+      expect(callWith()).toBeCloseTo(0.0030066, 6);
+    });
+
+    it('matches the reference implementation for the baseline case', () => {
+      expect(callWith()).toBeCloseTo(
+        referenceKL(2, 10, 20, 1, 1000, D_O2),
+        12
+      );
+    });
+
+    it('has the diffusivity factor equal to 1 when D_w equals D_O2', () => {
+      const withO2 = callWith({ diffusivity: D_O2 });
+      const withSqrtOne = callWith({ diffusivity: D_O2 * 1 });
+      expect(withO2).toBe(withSqrtOne);
+    });
+  });
+
+  describe('agreement with reference implementation over a grid of inputs', () => {
+    const cases: Array<[number, number, number, number, number, number]> = [
+      [1.0, 5, 10, 0.8, 500, 2.1e-5],
+      [1.8, 25, 15, 0.85, 2000, 1.5e-5],
+      [2.5, 100, 20, 0.9, 10000, 2.1e-5],
+      [3.0, 50, 25, 0.7, 5000, 3.0e-5],
+      [2.0, 10, 0, 1.0, 1000, 2.1e-5],
+      [2.0, 10, 30, 0.95, 1500, 1.0e-5],
+      [1.2, 1, 35, 0.6, 250, 2.5e-5],
+      [2.2, 75, 5, 0.88, 8000, 1.8e-5],
+    ];
+
+    it.each(cases)(
+      'rating=%s power=%s T=%s F=%s area=%s D=%s',
+      (rating, power, temp, correction, area, diff) => {
+        const actual = turbulentLiquidMassTransferCoefficient(
+          rating,
+          power,
+          temp,
+          correction,
+          area,
+          diff
+        );
+        const expected = referenceKL(rating, power, temp, correction, area, diff);
+        expect(actual).toBeCloseTo(expected, 12);
+      }
+    );
+  });
+
+  describe('proportionality', () => {
+    it('scales linearly with the oxygen transfer rating', () => {
+      const k1 = callWith({ rating: 1.5 });
+      const k2 = callWith({ rating: 3.0 });
+      expect(k2 / k1).toBeCloseTo(2, 12);
+    });
+
+    it('scales linearly with aerator power', () => {
+      const k1 = callWith({ power: 10 });
+      const k2 = callWith({ power: 40 });
+      expect(k2 / k1).toBeCloseTo(4, 12);
+    });
+
+    it('scales linearly with the oxygen correction factor', () => {
+      const k1 = callWith({ correction: 0.5 });
+      const k2 = callWith({ correction: 0.9 });
+      expect(k2 / k1).toBeCloseTo(1.8, 12);
+    });
+
+    it('scales inversely with turbulent surface area', () => {
+      const k1 = callWith({ areaFt2: 500 });
+      const k2 = callWith({ areaFt2: 2000 });
+      expect(k1 / k2).toBeCloseTo(4, 12);
+    });
+  });
+
+  describe('diffusivity dependence', () => {
+    it('scales with the square root of the diffusivity ratio', () => {
+      const k1 = callWith({ diffusivity: 2.1e-5 });
+      const k4 = callWith({ diffusivity: 4 * 2.1e-5 });
+      expect(k4 / k1).toBeCloseTo(2, 12);
+    });
+
+    it('scales as sqrt(D) for an arbitrary ratio', () => {
+      const k1 = callWith({ diffusivity: 1e-5 });
+      const k2 = callWith({ diffusivity: 9e-5 });
+      expect(k2 / k1).toBeCloseTo(3, 12);
+    });
+
+    it('returns zero when the diffusivity is zero', () => {
+      expect(callWith({ diffusivity: 0 })).toBe(0);
+    });
+
+    it('returns NaN for a negative diffusivity', () => {
+      expect(Number.isNaN(callWith({ diffusivity: -1e-5 }))).toBe(true);
+    });
+  });
+
+  describe('temperature dependence', () => {
+    it('gives the same value at 20 °C regardless of theta exponent base', () => {
+      // At T = 20 °C the theta term is exactly 1.
+      const expected = referenceKL(2, 10, 20, 1, 1000, D_O2);
+      expect(callWith({ tempC: 20 })).toBeCloseTo(expected, 12);
+    });
+
+    it('follows the combined theta and C_sat ratio between two temperatures', () => {
+      const t1 = 10;
+      const t2 = 30;
+      const k1 = callWith({ tempC: t1 });
+      const k2 = callWith({ tempC: t2 });
+      // Ratio = 1.024^(t2 - t1) * C_sat(t1) / C_sat(t2); diffusivity term cancels.
+      const expectedRatio =
+        Math.pow(1.024, t2 - t1) * (cSat(t1) / cSat(t2));
+      expect(k2 / k1).toBeCloseTo(expectedRatio, 12);
+    });
+
+    it('increases the coefficient with temperature across the typical range', () => {
+      // Oxygen transfer rises faster with T than saturation falls, in this range.
+      const temps = [0, 5, 10, 15, 20, 25, 30, 35];
+      const values = temps.map((t) => callWith({ tempC: t }));
+      for (let i = 1; i < values.length; i++) {
+        expect(values[i]).toBeGreaterThan(values[i - 1]);
+      }
+    });
+
+    it('remains finite and positive for cold and warm waste water', () => {
+      for (const t of [0, 10, 40]) {
+        const k = callWith({ tempC: t });
+        expect(Number.isFinite(k)).toBe(true);
+        expect(k).toBeGreaterThan(0);
+      }
+    });
+  });
+
+  describe('C_sat polynomial sanity (checked through output)', () => {
+    it('C_sat is positive over the 0–40 °C range used in practice', () => {
+      for (let t = 0; t <= 40; t += 5) {
+        expect(cSat(t)).toBeGreaterThan(0);
+      }
+    });
+
+    it('output tracks inverse C_sat at fixed temperature-independent inputs', () => {
+      // Doubling the C_sat denominator (via a temperature with known C_sat)
+      // is verified by the reference; here we confirm the polynomial value at 20 °C.
+      expect(cSat(20)).toBeCloseTo(9.021808, 6);
+    });
+  });
+
+  describe('zero and boundary inputs', () => {
+    it('returns zero when aerator power is zero', () => {
+      expect(callWith({ power: 0 })).toBe(0);
+    });
+
+    it('returns zero when the oxygen transfer rating is zero', () => {
+      expect(callWith({ rating: 0 })).toBe(0);
+    });
+
+    it('returns zero when the correction factor is zero', () => {
+      expect(callWith({ correction: 0 })).toBe(0);
+    });
+
+    it('returns Infinity when the turbulent area is zero and OTR is positive', () => {
+      // Division by zero area; documents current behavior without guarding.
+      expect(callWith({ areaFt2: 0 })).toBe(Infinity);
+    });
+
+    it('propagates NaN when any input is NaN', () => {
+      expect(Number.isNaN(callWith({ rating: NaN }))).toBe(true);
+      expect(Number.isNaN(callWith({ tempC: NaN }))).toBe(true);
+      expect(Number.isNaN(callWith({ areaFt2: NaN }))).toBe(true);
+    });
+  });
+
+  describe('unit conversion', () => {
+    it('converts lb/hr to g/s and ft² to m² consistently with the reference', () => {
+      // 1 lb/hr = 453.592 / 3600 g/s; 1 ft² = 0.09290304 m².
+      const oneLbPerHrGPerS = 453.592 / 3600;
+      const oneFt2M2 = 0.09290304;
+      const k = callWith({
+        rating: 1,
+        power: 1,
+        tempC: 20,
+        correction: 1,
+        areaFt2: 1,
+        diffusivity: D_O2,
+      });
+      const expected = (oneLbPerHrGPerS / (oneFt2M2 * cSat(20)));
+      expect(k).toBeCloseTo(expected, 12);
+    });
+  });
+});
+```

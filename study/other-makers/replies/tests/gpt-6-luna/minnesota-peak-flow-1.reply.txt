@@ -1,0 +1,75 @@
+import { describe, expect, it } from "vitest";
+import { minnesotaPeakFlow } from "./minnesota-peak-flow.ts";
+
+describe("minnesotaPeakFlow", () => {
+  it("computes the Region F peak flow for a representative watershed", () => {
+    const areaSqMi = 100;
+    const pmpeMm = 100;
+
+    const expected = 10 ** (2.567 + 0.704 * Math.log10(areaSqMi) + 0.004 * pmpeMm);
+
+    expect(minnesotaPeakFlow(areaSqMi, pmpeMm)).toBeCloseTo(expected, 12);
+  });
+
+  it("returns the equation's result for a unit area and zero precipitation", () => {
+    expect(minnesotaPeakFlow(1, 0)).toBeCloseTo(10 ** 2.567, 12);
+  });
+
+  it("increases when watershed area increases", () => {
+    const pmpeMm = 75;
+
+    expect(minnesotaPeakFlow(200, pmpeMm)).toBeGreaterThan(
+      minnesotaPeakFlow(100, pmpeMm),
+    );
+  });
+
+  it("increases when precipitation increases", () => {
+    const areaSqMi = 50;
+
+    expect(minnesotaPeakFlow(areaSqMi, 150)).toBeGreaterThan(
+      minnesotaPeakFlow(areaSqMi, 100),
+    );
+  });
+
+  it.each([0, -1, -100, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
+    "throws RangeError for invalid area %s",
+    (areaSqMi) => {
+      expect(() => minnesotaPeakFlow(areaSqMi, 100)).toThrow(RangeError);
+      expect(() => minnesotaPeakFlow(areaSqMi, 100)).toThrow(
+        "areaSqMi must be a positive finite number",
+      );
+    },
+  );
+
+  it.each([Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
+    "throws RangeError for invalid precipitation %s",
+    (pmpeMm) => {
+      expect(() => minnesotaPeakFlow(100, pmpeMm)).toThrow(RangeError);
+      expect(() => minnesotaPeakFlow(100, pmpeMm)).toThrow(
+        "pmpeMm must be a finite number",
+      );
+    },
+  );
+
+  it("validates area before precipitation when both arguments are invalid", () => {
+    expect(() => minnesotaPeakFlow(0, Number.NaN)).toThrow(
+      "areaSqMi must be a positive finite number",
+    );
+  });
+
+  it("accepts the smallest positive finite area", () => {
+    const areaSqMi = Number.MIN_VALUE;
+    const pmpeMm = 0;
+    const expected = 10 ** (2.567 + 0.704 * Math.log10(areaSqMi));
+
+    expect(minnesotaPeakFlow(areaSqMi, pmpeMm)).toBeCloseTo(expected, 12);
+  });
+
+  it("accepts negative finite precipitation", () => {
+    const areaSqMi = 10;
+    const pmpeMm = -25;
+    const expected = 10 ** (2.567 + 0.704 * Math.log10(areaSqMi) + 0.004 * pmpeMm);
+
+    expect(minnesotaPeakFlow(areaSqMi, pmpeMm)).toBeCloseTo(expected, 12);
+  });
+});

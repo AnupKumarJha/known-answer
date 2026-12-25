@@ -1,0 +1,142 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { turbulentLiquidMassTransferCoefficient } from './aerated-liquid-mass-transfer.ts';
+
+// Note: the implementation uses 7.11e-13 as its leading constant (with an extra 1e6 factor),
+// while the printed AP-42 equation shows 8.22e-9. These tests pin the implemented behavior.
+
+const OXYGEN_DIFFUSIVITY_CM2_PER_S = 2.4e-5;
+
+interface Inputs {
+  J: number;  // oxygen transfer rating, lb O2/(hp-hr)
+  P: number;  // total aerator power, hp
+  T: number;  // water temperature, degrees C
+  Ot: number; // oxygen transfer correction factor (dimensionless)
+  A: number;  // turbulent surface area, ft^2
+  D: number;  // constituent diffusivity in water, cm^2/s
+}
+
+const BASE: Inputs = {
+  J: 2,
+  P: 10,
+  T: 20,
+  Ot: 1,
+  A: 1000,
+  D: OXYGEN_DIFFUSIVITY_CM2_PER_S,
+};
+
+/** Calls the function under test with BASE inputs, overridden by any provided fields. */
+function kl(overrides: Partial<Inputs> = {}): number {
+  const i = { ...BASE, ...overrides };
+  return turbulentLiquidMassTransferCoefficient(i.J, i.P, i.T, i.Ot, i.A, i.D);
+}
+
+function expectRelativelyClose(actual: number, expected: number, relTol = 1e-9): void {
+  expect(Math.abs(actual - expected) / Math.abs(expected)).toBeLessThanOrEqual(relTol);
+}
+
+describe('turbulentLiquidMassTransferCoefficient', () => {
+  describe('reference values', () => {
+    it('matches a hand-computed value at base conditions', () => {
+      // 7.11e-13 * 2 * 10 * 1 * 1 * 1e6 = 1.422e-5
+      // * 18 / 1000 = 2.5596e-7
+      // * sqrt(1) = 1
+      expectRelativelyClose(kl(), 2.5596e-7);
+    });
+
+    it('matches a hand-computed value at non-trivial conditions', () => {
+      const result = kl({ J: 1.5, P: 25, T: 25, Ot: 0.85, A: 5000, D: 1.5e-5 });
+      expectRelativelyClose(result, 7.25187e-8, 1e-4);
+    });
+
+    it('returns a finite positive number for typical inputs', () => {
+      const result = kl();
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+  });
+
+  describe('scaling with each input', () => {
+    it('scales linearly with the oxygen transfer rating', () => {
+      expectRelativelyClose(kl({ J: 4 }), 2 * kl());
+    });
+
+    it('scales linearly with aerator power', () => {
+      expectRelativelyClose(kl({ P: 20 }), 2 * kl());
+    });
+
+    it('scales linearly with the oxygen correction factor', () => {
+      expectRelativelyClose(kl({ Ot: 0.5 }), 0.5 * kl());
+    });
+
+    it('scales inversely with turbulent area', () => {
+      expectRelativelyClose(kl({ A: 2000 }), kl() / 2);
+    });
+
+    it('scales with the square root of diffusivity', () => {
+      expectRelativelyClose(kl({ D: 4 * OXYGEN_DIFFUSIVITY_CM2_PER_S }), 2 * kl());
+      expectRelativelyClose(kl({ D: OXYGEN_DIFFUSIVITY_CM2_PER_S / 4 }), kl() / 2);
+    });
+
+    it('equals the base value when diffusivity equals that of oxygen', () => {
+      // sqrt(D / D_O2) = 1 when D = D_O2
+      expectRelativelyClose(kl({ D: OXYGEN_DIFFUSIVITY_CM2_PER_S }), 2.5596e-7);
+    });
+  });
+
+  describe('temperature correction (1.024^(T-20))', () => {
+    it('applies no correction at 20 degrees C', () => {
+      expectRelativelyClose(kl({ T: 20 }), kl());
+    });
+
+    it('increases by 1.024^10 when temperature rises 10 degrees above 20 C', () => {
+      expectRelativelyClose(kl({ T: 30 }), kl() * 1.024 ** 10, 1e-12);
+    });
+
+    it('decreases by 1.024^10 when temperature falls 10 degrees below 20 C', () => {
+      expectRelativelyClose(kl({ T: 10 }), kl() * 1.024 ** -10, 1e-12);
+    });
+
+    it('increases monotonically with temperature', () => {
+      const cold = kl({ T: 15 });
+      const mid = kl({ T: 25 });
+      const warm = kl({ T: 35 });
+      expect(cold).toBeLessThan(mid);
+      expect(mid).toBeLessThan(warm);
+    });
+  });
+
+  describe('zero inputs', () => {
+    it('returns 0 when the oxygen transfer rating is 0', () => {
+      expect(kl({ J: 0 })).toBe(0);
+    });
+
+    it('returns 0 when aerator power is 0', () => {
+      expect(kl({ P: 0 })).toBe(0);
+    });
+
+    it('returns 0 when the oxygen correction factor is 0', () => {
+      expect(kl({ Ot: 0 })).toBe(0);
+    });
+
+    it('returns 0 when diffusivity is 0', () => {
+      expect(kl({ D: 0 })).toBe(0);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns Infinity when turbulent area is 0', () => {
+      expect(kl({ A: 0 })).toBe(Infinity);
+    });
+
+    it('propagates NaN from a NaN input', () => {
+      expect(Number.isNaN(kl({ J: NaN }))).toBe(true);
+      expect(Number.isNaN(kl({ T: NaN }))).toBe(true);
+    });
+
+    it('does not validate inputs and returns a negative result for a negative input', () => {
+      expect(kl({ P: -10 })).toBeLessThan(0);
+    });
+  });
+});
+```

@@ -1,0 +1,47 @@
+import { describe, expect, it } from 'vitest';
+import { dewPointTemperature } from './dew-point-temperature.ts';
+
+describe('dewPointTemperature', () => {
+  it('converts a representative vapor pressure from millibars to dew point in Fahrenheit', () => {
+    // 1.7 kPa produces a dew point of about 15.0 °C, or 59.1 °F.
+    expect(dewPointTemperature(17)).toBeCloseTo(59.1, 1);
+  });
+
+  it('returns the expected dew point at 1 kPa of vapor pressure', () => {
+    // At 1 kPa, ln(ea) is zero, so the formula yields 116.91 / 16.78 °C.
+    expect(dewPointTemperature(10)).toBeCloseTo(157.38, 2);
+  });
+
+  it('is monotonic for increasing positive vapor pressures', () => {
+    const lower = dewPointTemperature(10);
+    const middle = dewPointTemperature(20);
+    const higher = dewPointTemperature(30);
+
+    expect(lower).toBeLessThan(middle);
+    expect(middle).toBeLessThan(higher);
+  });
+
+  it('returns a finite result for very small positive vapor pressure', () => {
+    expect(Number.isFinite(dewPointTemperature(0.001))).toBe(true);
+  });
+
+  it('returns a finite result for a large positive vapor pressure', () => {
+    expect(Number.isFinite(dewPointTemperature(1000))).toBe(true);
+  });
+
+  it('returns negative infinity for zero vapor pressure', () => {
+    expect(dewPointTemperature(0)).toBe(Number.NEGATIVE_INFINITY);
+  });
+
+  it('returns NaN for negative vapor pressure', () => {
+    expect(dewPointTemperature(-1)).toBeNaN();
+  });
+
+  it('propagates NaN input', () => {
+    expect(dewPointTemperature(Number.NaN)).toBeNaN();
+  });
+
+  it('returns positive infinity for positive infinite vapor pressure', () => {
+    expect(dewPointTemperature(Number.POSITIVE_INFINITY)).toBe(Number.POSITIVE_INFINITY);
+  });
+});

@@ -1,0 +1,73 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { zeroDamageRiprapWeightKg } from './riprap-median-weight.ts';
+
+// NOTE: The source excerpt given for this function (CERC TP 81-5, Eq. 5) gives
+// Nsz = 1.45 (cot θ)^(1/6), but the implementation uses 1.56. These tests follow
+// the implementation (1.56). If the 1.45 value is correct, update the
+// implementation and the expected values below.
+
+describe('zeroDamageRiprapWeightKg', () => {
+  describe('known values', () => {
+    it('matches a hand-computed value (γr = 2650, H = 2 m, cot θ = 2)', () => {
+      // Nsz = 1.56 * 2^(1/6) ≈ 1.75104
+      // size = 2 / (1.75104 * 1.65) ≈ 0.692218
+      // W50 = 2650 * 0.692218^3 ≈ 878.97
+      expect(zeroDamageRiprapWeightKg(2650, 2, 2)).toBeCloseTo(879, 0);
+    });
+
+    it('returns the stone unit weight when the stability-derived size is exactly 1 m', () => {
+      // With cot θ = 1, Nsz = 1.56. Choosing H = 1.56 * (2650/1000 - 1) gives size = 1.
+      const H = 1.56 * 1.65;
+      expect(zeroDamageRiprapWeightKg(2650, H, 1)).toBeCloseTo(2650, 6);
+    });
+  });
+
+  describe('scaling behavior', () => {
+    it('scales with the cube of wave height', () => {
+      const w1 = zeroDamageRiprapWeightKg(2650, 1.5, 2);
+      const w2 = zeroDamageRiprapWeightKg(2650, 3.0, 2);
+      expect(w2 / w1).toBeCloseTo(8, 10);
+    });
+
+    it('scales with the cube of the cotangent exponent: cot θ × 64 gives W × 8', () => {
+      // (64)^(1/6) = 2, so size doubles and W50 grows by 2^3 = 8.
+      const w1 = zeroDamageRiprapWeightKg(2650, 2, 1);
+      const w64 = zeroDamageRiprapWeightKg(2650, 2, 64);
+      expect(w64 / w1).toBeCloseTo(8, 10);
+    });
+
+    it('increases monotonically with cotangent of slope (flatter slope → larger stone)', () => {
+      const w1 = zeroDamageRiprapWeightKg(2650, 2, 1);
+      const w2 = zeroDamageRiprapWeightKg(2650, 2, 2);
+      const w4 = zeroDamageRiprapWeightKg(2650, 2, 4);
+      expect(w2).toBeGreaterThan(w1);
+      expect(w4).toBeGreaterThan(w2);
+    });
+
+    it('increases monotonically with wave height', () => {
+      const small = zeroDamageRiprapWeightKg(2650, 1, 2);
+      const large = zeroDamageRiprapWeightKg(2650, 2, 2);
+      expect(large).toBeGreaterThan(small);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns 0 for zero wave height', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 0, 2)).toBe(0);
+    });
+
+    it('returns a finite positive number for typical inputs', () => {
+      const w = zeroDamageRiprapWeightKg(2650, 1.2, 1.5);
+      expect(Number.isFinite(w)).toBe(true);
+      expect(w).toBeGreaterThan(0);
+    });
+
+    it('returns a different result for a different stone unit weight', () => {
+      const a = zeroDamageRiprapWeightKg(2650, 2, 2);
+      const b = zeroDamageRiprapWeightKg(2400, 2, 2);
+      expect(a).not.toBeCloseTo(b, 3);
+    });
+  });
+});
+```

@@ -1,0 +1,219 @@
+import { describe, expect, it } from 'vitest';
+import { minnesotaPeakFlow } from './minnesota-peak-flow.ts';
+
+describe('minnesotaPeakFlow', () => {
+  describe('USGS SIR 2023-5079 worked example (Region F, 1% AEP)', () => {
+    it('matches the printed worked example on page 9 (PDF 17) within 1%', () => {
+      // USGS Scientific Investigations Report 2023-5079, page 9 (PDF 17):
+      // areaSqMi = 2.216, pmpeMm = 133.265 -> log 3.025; 1,059.254 ft^3/s
+      const expectedFlowCfs = 1059.254;
+      const actualFlowCfs = minnesotaPeakFlow(2.216, 133.265);
+
+      expect(Number.isFinite(actualFlowCfs)).toBe(true);
+      const relativeError =
+        Math.abs(actualFlowCfs - expectedFlowCfs) / expectedFlowCfs;
+      expect(relativeError).toBeLessThanOrEqual(0.01);
+    });
+  });
+
+  describe('return value properties', () => {
+    it.each([
+      [0.1, -100],
+      [0.5, 0],
+      [1, 50],
+      [2.216, 133.265],
+      [10, 200],
+      [50, 300],
+    ])(
+      'returns a finite, strictly positive flow for areaSqMi=%f and pmpeMm=%f',
+      (areaSqMi, pmpeMm) => {
+        const flow = minnesotaPeakFlow(areaSqMi, pmpeMm);
+        expect(typeof flow).toBe('number');
+        expect(Number.isFinite(flow)).toBe(true);
+        expect(flow).toBeGreaterThan(0);
+      },
+    );
+
+    it('is deterministic for identical inputs', () => {
+      const first = minnesotaPeakFlow(2.216, 133.265);
+      const second = minnesotaPeakFlow(2.216, 133.265);
+      expect(second).toBe(first);
+    });
+
+    it('depends on both arguments and is not symmetric under argument swap', () => {
+      const a = minnesotaPeakFlow(2, 100);
+      const b = minnesotaPeakFlow(100, 2);
+      expect(a).not.toBe(b);
+    });
+  });
+
+  describe('drainage area scaling and hydrological invariants', () => {
+    it.each([-100, 0, 133.265, 250])(
+      'strictly increases with drainage area at pmpeMm=%f',
+      (pmpeMm) => {
+        const areas = [0.05, 0.25, 1, 2.216, 5, 15, 50];
+        const flows = areas.map((area) => minnesotaPeakFlow(area, pmpeMm));
+
+        for (let i = 1; i < flows.length; i++) {
+          expect(flows[i]).toBeGreaterThan(flows[i - 1]);
+        }
+      },
+    );
+
+    it.each([-50, 0, 133.265])(
+      'scales sublinearly with drainage area (unit peak discharge decreases with area) at pmpeMm=%f',
+      (pmpeMm) => {
+        const areas = [0.25, 1, 2.216, 10, 50];
+        const unitDischarges = areas.map(
+          (area) => minnesotaPeakFlow(area, pmpeMm) / area,
+        );
+
+        for (let i = 1; i < unitDischarges.length; i++) {
+          expect(unitDischarges[i]).toBeLessThan(unitDischarges[i - 1]);
+        }
+      },
+    );
+
+    it('doubling drainage area increases peak flow by more than 1x and less than 2x', () => {
+      for (const area of [0.5, 2.216, 10]) {
+        for (const pmpe of [-50, 0, 133.265]) {
+          const base = minnesotaPeakFlow(area, pmpe);
+          const doubled = minnesotaPeakFlow(area * 2, pmpe);
+          expect(doubled).toBeGreaterThan(base);
+          expect(doubled).toBeLessThan(base * 2);
+        }
+      }
+    });
+
+    it('exhibits scale-invariant power-law ratio with respect to drainage area', () => {
+      const factor = 3;
+      const ratioA =
+        minnesotaPeakFlow(0.5 * factor, -50) / minnesotaPeakFlow(0.5, -50);
+      const ratioB =
+        minnesotaPeakFlow(2.216 * factor, 133.265) /
+        minnesotaPeakFlow(2.216, 133.265);
+      const ratioC =
+        minnesotaPeakFlow(12 * factor, 250) / minnesotaPeakFlow(12, 250);
+
+      expect(ratioB).toBeCloseTo(ratioA, 10);
+      expect(ratioC).toBeCloseTo(ratioA, 10);
+    });
+
+    it('returns 0 when drainage area is 0 for finite pmpeMm', () => {
+      for (const pmpe of [-150, 0, 133.265, 300]) {
+        expect(minnesotaPeakFlow(0, pmpe)).toBe(0);
+      }
+    });
+
+    it('approaches 0 as drainage area approaches 0 from above', () => {
+      const unitAreaFlow = minnesotaPeakFlow(1, 133.265);
+      const tinyFlow = minnesotaPeakFlow(1e-12, 133.265);
+      const smallFlow = minnesotaPeakFlow(1e-6, 133.265);
+
+      expect(tinyFlow).toBeGreaterThan(0);
+      expect(tinyFlow).toBeLessThan(smallFlow);
+      expect(tinyFlow / unitAreaFlow).toBeLessThan(1e-4);
+    });
+  });
+
+  describe('precipitation minus potential evaporation (pmpeMm) behavior', () => {
+    it.each([0.5, 2.216, 20])(
+      'strictly increases with pmpeMm at areaSqMi=%f',
+      (areaSqMi) => {
+        const pmpeValues = [-200, -100, -10, 0, 10, 100, 133.265, 250];
+        const flows = pmpeValues.map((pmpe) => minnesotaPeakFlow(areaSqMi, pmpe));
+
+        for (let i = 1; i < flows.length; i++) {
+          expect(flows[i]).toBeGreaterThan(flows[i - 1]);
+        }
+      },
+    );
+
+    it('remains strictly positive when pmpeMm is zero or negative', () => {
+      for (const pmpe of [-300, -100, -1, 0]) {
+        const flow = minnesotaPeakFlow(2.216, pmpe);
+        expect(Number.isFinite(flow)).toBe(true);
+        expect(flow).toBeGreaterThan(0);
+      }
+    });
+
+    it('is multiplicatively separable between drainage area and pmpeMm', () => {
+      const ratioSmallArea =
+        minnesotaPeakFlow(0.5, 200) / minnesotaPeakFlow(0.5, 50);
+      const ratioMidArea =
+        minnesotaPeakFlow(2.216, 200) / minnesotaPeakFlow(2.216, 50);
+      const ratioLargeArea =
+        minnesotaPeakFlow(25, 200) / minnesotaPeakFlow(25, 50);
+
+      expect(ratioMidArea).toBeCloseTo(ratioSmallArea, 10);
+      expect(ratioLargeArea).toBeCloseTo(ratioSmallArea, 10);
+    });
+
+    it('applies a constant multiplicative factor for equal increments in pmpeMm', () => {
+      const step = 50;
+      const ratioNeg =
+        minnesotaPeakFlow(2.216, -50 + step) / minnesotaPeakFlow(2.216, -50);
+      const ratioZero =
+        minnesotaPeakFlow(2.216, 0 + step) / minnesotaPeakFlow(2.216, 0);
+      const ratioPos =
+        minnesotaPeakFlow(2.216, 133.265 + step) /
+        minnesotaPeakFlow(2.216, 133.265);
+
+      expect(ratioZero).toBeCloseTo(ratioNeg, 10);
+      expect(ratioPos).toBeCloseTo(ratioNeg, 10);
+    });
+  });
+
+  describe('continuity', () => {
+    it('changes smoothly under small perturbations in drainage area', () => {
+      const base = minnesotaPeakFlow(2.216, 133.265);
+      const perturbed = minnesotaPeakFlow(2.216 * (1 + 1e-6), 133.265);
+      const relativeChange = Math.abs(perturbed - base) / base;
+
+      expect(relativeChange).toBeGreaterThan(0);
+      expect(relativeChange).toBeLessThan(1e-5);
+    });
+
+    it('changes smoothly under small perturbations in pmpeMm', () => {
+      const base = minnesotaPeakFlow(2.216, 133.265);
+      const perturbed = minnesotaPeakFlow(2.216, 133.265 + 1e-4);
+      const relativeChange = Math.abs(perturbed - base) / base;
+
+      expect(relativeChange).toBeGreaterThan(0);
+      expect(relativeChange).toBeLessThan(1e-3);
+    });
+  });
+
+  describe('edge cases and non-finite inputs', () => {
+    it('returns NaN when areaSqMi is negative', () => {
+      expect(minnesotaPeakFlow(-1, 133.265)).toBeNaN();
+      expect(minnesotaPeakFlow(-2.216, 0)).toBeNaN();
+    });
+
+    it('returns 0 when areaSqMi is -0', () => {
+      expect(minnesotaPeakFlow(-0, 133.265)).toBe(0);
+    });
+
+    it('propagates NaN inputs', () => {
+      expect(minnesotaPeakFlow(Number.NaN, 133.265)).toBeNaN();
+      expect(minnesotaPeakFlow(2.216, Number.NaN)).toBeNaN();
+      expect(minnesotaPeakFlow(Number.NaN, Number.NaN)).toBeNaN();
+    });
+
+    it('handles infinite inputs according to IEEE-754 arithmetic', () => {
+      expect(minnesotaPeakFlow(Number.POSITIVE_INFINITY, 133.265)).toBe(
+        Number.POSITIVE_INFINITY,
+      );
+      expect(minnesotaPeakFlow(2.216, Number.POSITIVE_INFINITY)).toBe(
+        Number.POSITIVE_INFINITY,
+      );
+      expect(minnesotaPeakFlow(2.216, Number.NEGATIVE_INFINITY)).toBe(0);
+      expect(minnesotaPeakFlow(0, Number.POSITIVE_INFINITY)).toBeNaN();
+    });
+
+    it('overflows to Infinity for extreme positive pmpeMm and underflows to 0 for extreme negative pmpeMm', () => {
+      expect(minnesotaPeakFlow(2.216, 1e9)).toBe(Number.POSITIVE_INFINITY);
+      expect(minnesotaPeakFlow(2.216, -1e9)).toBe(0);
+    });
+  });
+});

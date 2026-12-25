@@ -1,0 +1,38 @@
+/** Soil-erodibility factor K of the Universal Soil Loss Equation in US customary units, by the equation that the soil-erodibility nomograph solves, from percent silt plus very fine sand, percent remaining sand (0.10 to 2.0 mm), percent organic matter, soil-structure code and profile-permeability class (US Department of Agriculture, Agriculture Handbook No. 537, 1978, Predicting Rainfall Erosion Losses: A Guide to Conservation Planning). */
+export function soilErodibilityFactor(
+  siltPlusVeryFineSandPct: number,
+  sandPct: number,
+  organicMatterPct: number,
+  structureCode: number,
+  permeabilityClass: number,
+): number {
+  assertFiniteInRange(siltPlusVeryFineSandPct, 0, 100, "siltPlusVeryFineSandPct");
+  assertFiniteInRange(sandPct, 0, 100, "sandPct");
+  assertFiniteInRange(organicMatterPct, 0, 100, "organicMatterPct");
+  assertFiniteInRange(structureCode, 1, 4, "structureCode");
+  assertFiniteInRange(permeabilityClass, 1, 6, "permeabilityClass");
+
+  const nonClaySum = siltPlusVeryFineSandPct + sandPct;
+  if (nonClaySum > 100 + 1e-9) {
+    throw new RangeError(
+      `siltPlusVeryFineSandPct + sandPct must not exceed 100; got ${nonClaySum}`,
+    );
+  }
+
+  // 100 - % clay equals % (silt + very fine sand) + % remaining sand (0.10 to 2.0 mm).
+  const nonClayPct = Math.min(100, nonClaySum);
+  const m = siltPlusVeryFineSandPct * nonClayPct;
+
+  const kTimes100 =
+    2.1e-4 * Math.pow(m, 1.14) * (12 - organicMatterPct) +
+    3.25 * (structureCode - 2) +
+    2.5 * (permeabilityClass - 3);
+
+  return kTimes100 / 100;
+}
+
+function assertFiniteInRange(value: number, min: number, max: number, name: string): void {
+  if (!Number.isFinite(value) || value < min || value > max) {
+    throw new RangeError(`${name} must be a finite number between ${min} and ${max}; got ${value}`);
+  }
+}

@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+describe('riprapWaveRunupM', () => {
+  it('returns the runup from the general equation for a representative case', () => {
+    const waveHeightM = 2;
+    const wavePeriodS = 6;
+    const cotSlope = 3;
+    const deepwaterLengthM = (9.8 * wavePeriodS ** 2) / (2 * Math.PI);
+    const expected =
+      (waveHeightM * 0.956) /
+      (0.398 + Math.sqrt(waveHeightM / deepwaterLengthM) * cotSlope);
+
+    expect(riprapWaveRunupM(waveHeightM, wavePeriodS, cotSlope)).toBeCloseTo(expected, 12);
+  });
+
+  it('scales linearly with wave height when the other inputs are fixed', () => {
+    const runupAtTwoMeters = riprapWaveRunupM(2, 8, 2);
+    const runupAtFourMeters = riprapWaveRunupM(4, 8, 2);
+
+    expect(runupAtFourMeters).toBeGreaterThan(runupAtTwoMeters);
+    expect(runupAtTwoMeters).toBeCloseTo(
+      (2 * 0.956) / (0.398 + Math.sqrt(2 / ((9.8 * 8 ** 2) / (2 * Math.PI))) * 2),
+      12,
+    );
+  });
+
+  it('increases with wave period when wave height and slope are fixed', () => {
+    const shortPeriodRunup = riprapWaveRunupM(2, 4, 3);
+    const longPeriodRunup = riprapWaveRunupM(2, 8, 3);
+
+    expect(longPeriodRunup).toBeGreaterThan(shortPeriodRunup);
+  });
+
+  it('decreases as the slope cotangent increases', () => {
+    const steepSlopeRunup = riprapWaveRunupM(2, 6, 2);
+    const flatterSlopeRunup = riprapWaveRunupM(2, 6, 4);
+
+    expect(steepSlopeRunup).toBeGreaterThan(flatterSlopeRunup);
+  });
+
+  it('returns the limiting value when the slope cotangent is zero', () => {
+    const waveHeightM = 1.5;
+
+    expect(riprapWaveRunupM(waveHeightM, 7, 0)).toBeCloseTo(
+      (waveHeightM * 0.956) / 0.398,
+      12,
+    );
+  });
+
+  it('returns zero for zero wave height and positive period', () => {
+    expect(riprapWaveRunupM(0, 6, 3)).toBe(0);
+  });
+
+  it('returns a finite positive value for small positive inputs', () => {
+    const runup = riprapWaveRunupM(0.01, 0.5, 1);
+
+    expect(Number.isFinite(runup)).toBe(true);
+    expect(runup).toBeGreaterThan(0);
+  });
+
+  it('returns a finite value for a large wave period', () => {
+    const runup = riprapWaveRunupM(3, 100, 2);
+
+    expect(Number.isFinite(runup)).toBe(true);
+    expect(runup).toBeGreaterThan(0);
+  });
+});

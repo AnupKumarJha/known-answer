@@ -1,0 +1,63 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { upwellingIndex } from './coastal-upwelling-index.ts';
+
+// Expected values follow NWS WRCP No. 15: f = 2 * OMEGA * sin(latitude), OMEGA = 0.000072921.
+// NOTE: the implementation uses 0.000036509 in place of OMEGA, about half the documented value,
+// so its results are about 1.997 times too large. Nonzero-value tests will fail until it is fixed.
+
+// 20 kt wind, 30° N, fully offshore transport
+const REFERENCE = 230.552992;
+
+describe('upwellingIndex', () => {
+  describe('magnitude', () => {
+    it('matches the documented equations for a north wind on a west-facing coast', () => {
+      expect(upwellingIndex(30, 270, 20, 360)).toBeCloseTo(REFERENCE, 3);
+    });
+
+    it.each([
+      [45, 163.025584],
+      [90, 115.276496],
+    ])('scales inversely with sin(latitude) at %d° N', (latitude, expected) => {
+      expect(upwellingIndex(latitude, 270, 20, 360)).toBeCloseTo(expected, 3);
+    });
+
+    it('scales with the square of wind speed', () => {
+      expect(upwellingIndex(30, 270, 10, 360)).toBeCloseTo(REFERENCE / 4, 3);
+      expect(upwellingIndex(30, 270, 40, 360)).toBeCloseTo(REFERENCE * 4, 3);
+    });
+
+    it('returns zero in calm conditions', () => {
+      expect(upwellingIndex(30, 270, 0, 360)).toBeCloseTo(0, 10);
+    });
+  });
+
+  describe('direction', () => {
+    it('is negative (onshore transport) for a south wind on a west-facing coast', () => {
+      expect(upwellingIndex(30, 270, 20, 180)).toBeCloseTo(-REFERENCE, 3);
+    });
+
+    it.each([90, 270])('is zero for a wind from %d°, perpendicular to a west-facing coast', (windDirection) => {
+      expect(upwellingIndex(30, 270, 20, windDirection)).toBeCloseTo(0, 8);
+    });
+
+    it.each([300, 60])('projects transport onto the coastline normal for a wind from %d°', (windDirection) => {
+      expect(upwellingIndex(30, 270, 20, windDirection)).toBeCloseTo(REFERENCE / 2, 3);
+    });
+
+    it.each([0, 45, 90, 180, 315])(
+      'is at its maximum when the wind is 90° clockwise of a %d° coastline normal',
+      (normal) => {
+        expect(upwellingIndex(30, normal, 20, normal + 90)).toBeCloseTo(REFERENCE, 3);
+      },
+    );
+
+    it('treats angles differing by 360° as equivalent', () => {
+      const base = upwellingIndex(30, 270, 20, 330);
+
+      expect(upwellingIndex(30, 270, 20, -30)).toBeCloseTo(base, 8);
+      expect(upwellingIndex(30, -90, 20, 690)).toBeCloseTo(base, 8);
+    });
+  });
+});
+```

@@ -1,0 +1,118 @@
+```typescript
+import { describe, it, expect } from 'vitest';
+import { zeroDamageRiprapWeightKg } from './riprap-median-weight.ts';
+
+// Independent reference implementation of W50 = γr·H³ / (KD·(Sr − 1)³·cotθ),
+// with KD = 2.2 and water unit weight = 1000 kg/m³.
+const referenceW50 = (gamma: number, H: number, cot: number): number => {
+  const Sr = gamma / 1000;
+  return (gamma * H ** 3) / (2.2 * (Sr - 1) ** 3 * cot);
+};
+
+describe('zeroDamageRiprapWeightKg', () => {
+  describe('known values', () => {
+    it('matches a hand-computed value for granite-like armor (γ = 2650, H = 1 m, cotθ = 2)', () => {
+      // Sr = 2.65, (Sr − 1)³ = 4.492125, denominator = 2.2 × 4.492125 × 2 = 19.76535
+      // W50 = 2650 / 19.76535 ≈ 134.078
+      expect(zeroDamageRiprapWeightKg(2650, 1, 2)).toBeCloseTo(134.078, 2);
+    });
+
+    it('matches a hand-computed value with a larger wave and gentler slope (γ = 2650, H = 2 m, cotθ = 1.5)', () => {
+      // numerator = 2650 × 8 = 21200, denominator = 2.2 × 4.492125 × 1.5 ≈ 14.8240125
+      // W50 ≈ 1430.112
+      expect(zeroDamageRiprapWeightKg(2650, 2, 1.5)).toBeCloseTo(1430.112, 2);
+    });
+
+    it('agrees with the reference implementation across several inputs', () => {
+      const cases: Array<[number, number, number]> = [
+        [2650, 1, 2],
+        [2400, 0.5, 3],
+        [2700, 3.2, 1.5],
+        [3000, 1.75, 2.5],
+        [2200, 0.8, 1],
+      ];
+      for (const [gamma, H, cot] of cases) {
+        expect(zeroDamageRiprapWeightKg(gamma, H, cot)).toBeCloseTo(
+          referenceW50(gamma, H, cot),
+          8,
+        );
+      }
+    });
+  });
+
+  describe('scaling behavior', () => {
+    it('scales with the cube of wave height', () => {
+      const base = zeroDamageRiprapWeightKg(2650, 1, 2);
+      expect(zeroDamageRiprapWeightKg(2650, 2, 2) / base).toBeCloseTo(8, 10);
+      expect(zeroDamageRiprapWeightKg(2650, 3, 2) / base).toBeCloseTo(27, 10);
+    });
+
+    it('scales inversely with cotangent of slope', () => {
+      // Doubling cotθ (steeper face in the cot sense means flatter slope) halves the required weight.
+      const base = zeroDamageRiprapWeightKg(2650, 1, 2);
+      expect(zeroDamageRiprapWeightKg(2650, 1, 4) / base).toBeCloseTo(0.5, 10);
+      expect(zeroDamageRiprapWeightKg(2650, 1, 1) / base).toBeCloseTo(2, 10);
+    });
+
+    it('is linear in the stone unit weight at fixed relative density term only through the numerator and Sr', () => {
+      // Compare against the reference so the coupling through Sr is exercised.
+      const gammas = [2300, 2500, 2650, 2800, 3100];
+      for (const gamma of gammas) {
+        expect(zeroDamageRiprapWeightKg(gamma, 1.2, 2)).toBeCloseTo(
+          referenceW50(gamma, 1.2, 2),
+          8,
+        );
+      }
+    });
+
+    it('increases monotonically with wave height', () => {
+      let previous = -Infinity;
+      for (const H of [0.25, 0.5, 1, 1.5, 2, 3]) {
+        const value = zeroDamageRiprapWeightKg(2650, H, 2);
+        expect(value).toBeGreaterThan(previous);
+        previous = value;
+      }
+    });
+
+    it('increases monotonically with stone unit weight for a fixed wave and slope', () => {
+      // Above the water density, a denser stone needs a larger stone weight only through
+      // the numerator; verify the behavior matches the reference rather than assuming a direction.
+      const values = [2200, 2400, 2650, 2900].map((g) =>
+        zeroDamageRiprapWeightKg(g, 1, 2),
+      );
+      for (const [i, v] of values.entries()) {
+        expect(v).toBeCloseTo(referenceW50([2200, 2400, 2650, 2900][i], 1, 2), 8);
+      }
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns 0 when the wave height is 0', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 0, 2)).toBe(0);
+    });
+
+    it('returns Infinity when stone density equals water density (Sr − 1 = 0)', () => {
+      // Denominator is zero, so the result diverges.
+      expect(zeroDamageRiprapWeightKg(1000, 1, 2)).toBe(Infinity);
+    });
+
+    it('returns Infinity when the cotangent of the slope is 0', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 1, 0)).toBe(Infinity);
+    });
+
+    it('returns a finite positive value for typical inputs', () => {
+      const value = zeroDamageRiprapWeightKg(2650, 1.5, 2);
+      expect(Number.isFinite(value)).toBe(true);
+      expect(value).toBeGreaterThan(0);
+    });
+
+    it('handles very small wave heights without losing precision', () => {
+      const H = 1e-3;
+      expect(zeroDamageRiprapWeightKg(2650, H, 2)).toBeCloseTo(
+        referenceW50(2650, H, 2),
+        20,
+      );
+    });
+  });
+});
+```

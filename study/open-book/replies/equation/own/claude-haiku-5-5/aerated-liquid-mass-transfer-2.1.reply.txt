@@ -1,0 +1,182 @@
+```typescript
+import { describe, it, expect } from 'vitest';
+import { turbulentLiquidMassTransferCoefficient } from './aerated-liquid-mass-transfer.ts';
+
+const O2_DIFFUSIVITY_CM2_PER_S = 2.0e-5;
+const LIQUID_FILM_CONSTANT = 2.78e-6;
+
+/**
+ * Independent re-derivation of the AP-42 equation used as a cross-check:
+ * kL = 2.78e-6 * sqrt(OTR / A) * sqrt(D / D_O2)
+ * where OTR = rating * power * correction * 1.024^(T - 20).
+ */
+function referenceKl(
+  rating: number,
+  power: number,
+  tempC: number,
+  correction: number,
+  area: number,
+  diffusivity: number
+): number {
+  const otr = rating * power * correction * Math.pow(1.024, tempC - 20);
+  const flux = otr / area;
+  return LIQUID_FILM_CONSTANT * Math.sqrt(flux) * Math.sqrt(diffusivity / O2_DIFFUSIVITY_CM2_PER_S);
+}
+
+function expectRelativelyClose(actual: number, expected: number, tolerance = 1e-9): void {
+  const relativeError = Math.abs(actual - expected) / Math.abs(expected);
+  expect(relativeError).toBeLessThan(tolerance);
+}
+
+// Baseline inputs: OTR = 2 * 10 * 1 * 1 = 20 lb/hr, flux = 20 / 100 = 0.2 lb/(hr·ft²), D = D_O2.
+const baseline = {
+  rating: 2,
+  power: 10,
+  tempC: 20,
+  correction: 1,
+  area: 100,
+  diffusivity: O2_DIFFUSIVITY_CM2_PER_S,
+};
+
+function callWith(overrides: Partial<typeof baseline> = {}): number {
+  const p = { ...baseline, ...overrides };
+  return turbulentLiquidMassTransferCoefficient(
+    p.rating,
+    p.power,
+    p.tempC,
+    p.correction,
+    p.area,
+    p.diffusivity
+  );
+}
+
+describe('turbulentLiquidMassTransferCoefficient', () => {
+  describe('baseline value', () => {
+    it('matches the hand-computed value for the reference inputs', () => {
+      // kL = 2.78e-6 * sqrt(0.2) * sqrt(1) = 2.78e-6 * 0.4472135955...
+      const expected = 2.78e-6 * Math.sqrt(0.2);
+      expectRelativelyClose(callWith(), expected);
+      expectRelativelyClose(callWith(), 1.2433337e-6, 1e-6);
+    });
+
+    it('returns a positive number for positive inputs', () => {
+      expect(callWith()).toBeGreaterThan(0);
+    });
+
+    it('is independent of the diffusivity reference only through the ratio D / D_O2', () => {
+      // With D equal to the O2 reference, the diffusivity factor is exactly 1.
+      expectRelativelyClose(callWith({ diffusivity: O2_DIFFUSIVITY_CM2_PER_S }), LIQUID_FILM_CONSTANT * Math.sqrt(0.2));
+    });
+  });
+
+  describe('scaling behaviour', () => {
+    it('scales with the square root of the oxygen transfer rating', () => {
+      const base = callWith();
+      expectRelativelyClose(callWith({ rating: baseline.rating * 4 }), base * 2);
+    });
+
+    it('scales with the square root of the aerator power', () => {
+      const base = callWith();
+      expectRelativelyClose(callWith({ power: baseline.power * 9 }), base * 3);
+    });
+
+    it('scales with the square root of the oxygen correction factor', () => {
+      const base = callWith();
+      expectRelativelyClose(callWith({ correction: baseline.correction * 0.25 }), base * 0.5);
+    });
+
+    it('scales with the inverse square root of the turbulent area', () => {
+      const base = callWith();
+      expectRelativelyClose(callWith({ area: baseline.area * 4 }), base / 2);
+    });
+
+    it('scales with the square root of the diffusivity ratio', () => {
+      const base = callWith();
+      expectRelativelyClose(callWith({ diffusivity: O2_DIFFUSIVITY_CM2_PER_S * 9 }), base * 3);
+      expectRelativelyClose(callWith({ diffusivity: O2_DIFFUSIVITY_CM2_PER_S / 4 }), base / 2);
+    });
+  });
+
+  describe('temperature correction', () => {
+    it('applies no correction at 20 °C', () => {
+      expectRelativelyClose(callWith({ tempC: 20 }), callWith());
+    });
+
+    it('scales by 1.024^5 when temperature rises 10 °C (sqrt of 1.024^10)', () => {
+      const ratio = callWith({ tempC: 30 }) / callWith({ tempC: 20 });
+      expectRelativelyClose(ratio, Math.pow(1.024, 5));
+    });
+
+    it('decreases below 20 °C', () => {
+      expect(callWith({ tempC: 10 })).toBeLessThan(callWith({ tempC: 20 }));
+    });
+
+    it('matches the reference formula at a non-standard temperature', () => {
+      const actual = callWith({ tempC: 35 });
+      expectRelativelyClose(actual, referenceKl(2, 10, 35, 1, 100, O2_DIFFUSIVITY_CM2_PER_S));
+    });
+  });
+
+  describe('cross-check against independent formula', () => {
+    const cases: Array<[number, number, number, number, number, number]> = [
+      // [rating, power, tempC, correction, area, diffusivity]
+      [1.8, 25, 15, 0.9, 5000, 2.0e-5],
+      [2.5, 5, 30, 0.85, 250, 1.5e-5],
+      [1.2, 100, 5, 1.0, 10000, 2.4e-5],
+      [3.0, 0.5, 25, 0.7, 10, 1.0e-5],
+      [1.5, 20, 20, 0.9, 500, 2.0e-5],
+    ];
+
+    it.each(cases)(
+      'rating=%f power=%f T=%f corr=%f area=%f D=%f',
+      (rating, power, tempC, correction, area, diffusivity) => {
+        const actual = turbulentLiquidMassTransferCoefficient(
+          rating,
+          power,
+          tempC,
+          correction,
+          area,
+          diffusivity
+        );
+        expectRelativelyClose(actual, referenceKl(rating, power, tempC, correction, area, diffusivity));
+      }
+    );
+  });
+
+  describe('edge cases', () => {
+    it('returns 0 when aerator power is 0', () => {
+      expect(callWith({ power: 0 })).toBe(0);
+    });
+
+    it('returns 0 when the oxygen transfer rating is 0', () => {
+      expect(callWith({ rating: 0 })).toBe(0);
+    });
+
+    it('returns 0 when the oxygen correction factor is 0', () => {
+      expect(callWith({ correction: 0 })).toBe(0);
+    });
+
+    it('returns 0 when the diffusivity is 0', () => {
+      expect(callWith({ diffusivity: 0 })).toBe(0);
+    });
+
+    it('returns Infinity when the turbulent area is 0 and transfer is positive', () => {
+      expect(callWith({ area: 0 })).toBe(Infinity);
+    });
+
+    it('returns NaN for a negative oxygen transfer rating (negative flux)', () => {
+      expect(Number.isNaN(callWith({ rating: -2 }))).toBe(true);
+    });
+
+    it('returns NaN for a negative diffusivity', () => {
+      expect(Number.isNaN(callWith({ diffusivity: -2.0e-5 }))).toBe(true);
+    });
+
+    it('returns a finite value for very small positive inputs', () => {
+      const result = callWith({ rating: 1e-6, power: 1e-6, area: 1e6 });
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+  });
+});
+```

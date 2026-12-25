@@ -1,0 +1,96 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { averageSnowCoverDensityGcm3 } from './seasonal-snow-density.ts';
+
+describe('averageSnowCoverDensityGcm3', () => {
+  describe('documented worked example (CRREL Special Report 95-23, p. 2 / PDF p. 6)', () => {
+    // NOTE: The document gives 0.222 for these inputs (Table 4, Anchorage, Nov).
+    // The current implementation returns 0.23 + 0.004*(-5.6) + 0.015*2.78 ≈ 0.2493,
+    // so this test is expected to FAIL until the coefficients are verified against
+    // the source document. Do not weaken the expected value to make it pass.
+    it('reproduces the printed result for T = -5.6 °C, wind = 2.78 m/s', () => {
+      expect(averageSnowCoverDensityGcm3(-5.6, 2.78)).toBeCloseTo(0.222, 3);
+    });
+  });
+
+  describe('base case', () => {
+    it('returns 0.23 g/cm³ at 0 °C and zero wind', () => {
+      expect(averageSnowCoverDensityGcm3(0, 0)).toBeCloseTo(0.23, 10);
+    });
+  });
+
+  describe('temperature dependence (slope 0.004 per °C)', () => {
+    it('increases by 0.004 per degree Celsius at zero wind', () => {
+      const base = averageSnowCoverDensityGcm3(0, 0);
+      expect(averageSnowCoverDensityGcm3(10, 0) - base).toBeCloseTo(0.04, 10);
+      expect(averageSnowCoverDensityGcm3(1, 0) - base).toBeCloseTo(0.004, 10);
+    });
+
+    it('decreases for sub-zero temperatures', () => {
+      expect(averageSnowCoverDensityGcm3(-10, 0)).toBeCloseTo(0.19, 10);
+      expect(averageSnowCoverDensityGcm3(-40, 0)).toBeCloseTo(0.07, 10);
+    });
+
+    it('is linear across the temperature range', () => {
+      const f = (t: number) => averageSnowCoverDensityGcm3(t, 3);
+      const mid = f(-10);
+      const avg = (f(-20) + f(0)) / 2;
+      expect(mid).toBeCloseTo(avg, 10);
+    });
+  });
+
+  describe('wind dependence (slope 0.015 per m/s)', () => {
+    it('increases by 0.015 per m/s at zero temperature', () => {
+      const base = averageSnowCoverDensityGcm3(0, 0);
+      expect(averageSnowCoverDensityGcm3(0, 10) - base).toBeCloseTo(0.15, 10);
+      expect(averageSnowCoverDensityGcm3(0, 1) - base).toBeCloseTo(0.015, 10);
+    });
+
+    it('is linear across the wind range', () => {
+      const f = (w: number) => averageSnowCoverDensityGcm3(-5, w);
+      const mid = f(4);
+      const avg = (f(0) + f(8)) / 2;
+      expect(mid).toBeCloseTo(avg, 10);
+    });
+  });
+
+  describe('combined inputs', () => {
+    it('sums the temperature and wind contributions', () => {
+      // 0.23 + 0.004*(-10) + 0.015*4 = 0.25
+      expect(averageSnowCoverDensityGcm3(-10, 4)).toBeCloseTo(0.25, 10);
+    });
+
+    it('is additive: f(t, w) - f(0, 0) = [f(t, 0) - f(0, 0)] + [f(0, w) - f(0, 0)]', () => {
+      const t = -12.5;
+      const w = 6.2;
+      const lhs = averageSnowCoverDensityGcm3(t, w) - averageSnowCoverDensityGcm3(0, 0);
+      const rhs =
+        (averageSnowCoverDensityGcm3(t, 0) - averageSnowCoverDensityGcm3(0, 0)) +
+        (averageSnowCoverDensityGcm3(0, w) - averageSnowCoverDensityGcm3(0, 0));
+      expect(lhs).toBeCloseTo(rhs, 10);
+    });
+  });
+
+  describe('edge and special values', () => {
+    it('handles negative wind speed arithmetically (no clamping is applied)', () => {
+      expect(averageSnowCoverDensityGcm3(0, -2)).toBeCloseTo(0.2, 10);
+    });
+
+    it('returns NaN when an input is NaN', () => {
+      expect(averageSnowCoverDensityGcm3(NaN, 1)).toBeNaN();
+      expect(averageSnowCoverDensityGcm3(0, NaN)).toBeNaN();
+    });
+
+    it('propagates infinities with the expected sign', () => {
+      expect(averageSnowCoverDensityGcm3(Infinity, 0)).toBe(Infinity);
+      expect(averageSnowCoverDensityGcm3(-Infinity, 0)).toBe(-Infinity);
+      expect(averageSnowCoverDensityGcm3(0, Infinity)).toBe(Infinity);
+    });
+
+    it('returns a finite number for typical Alaskan winter conditions', () => {
+      const result = averageSnowCoverDensityGcm3(-30, 8);
+      expect(Number.isFinite(result)).toBe(true);
+    });
+  });
+});
+```

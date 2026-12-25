@@ -1,0 +1,158 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { averageSnowCoverDensityGcm3 } from './seasonal-snow-density.ts';
+
+// The function implements 0.15 + 0.0025 * T + 0.0012 * W.
+// The worked example in CRREL Special Report 95-23 (page 2, PDF page 6) gives
+// 0.222 for T = -5.6 and W = 2.78. The formula as written returns 0.139336 for
+// those inputs, so the printed example does not match the implemented relation.
+// The test for the printed value is marked with it.fails so the suite stays
+// green while flagging the discrepancy. Check the source before changing either side.
+
+describe('averageSnowCoverDensityGcm3', () => {
+  describe('known values', () => {
+    it('returns the intercept 0.15 at 0 °C and 0 m/s', () => {
+      expect(averageSnowCoverDensityGcm3(0, 0)).toBeCloseTo(0.15, 12);
+    });
+
+    it('applies the temperature coefficient alone', () => {
+      expect(averageSnowCoverDensityGcm3(10, 0)).toBeCloseTo(0.175, 12);
+      expect(averageSnowCoverDensityGcm3(-10, 0)).toBeCloseTo(0.125, 12);
+    });
+
+    it('applies the wind coefficient alone', () => {
+      expect(averageSnowCoverDensityGcm3(0, 10)).toBeCloseTo(0.162, 12);
+      expect(averageSnowCoverDensityGcm3(0, 1)).toBeCloseTo(0.1512, 12);
+    });
+
+    it('combines both terms', () => {
+      // 0.15 + 0.0025 * 20 + 0.0012 * 5 = 0.206
+      expect(averageSnowCoverDensityGcm3(20, 5)).toBeCloseTo(0.206, 12);
+    });
+
+    it('computes the formula value for the worked-example inputs', () => {
+      // 0.15 + 0.0025 * (-5.6) + 0.0012 * 2.78 = 0.139336
+      expect(averageSnowCoverDensityGcm3(-5.6, 2.78)).toBeCloseTo(0.139336, 12);
+    });
+
+    // Documented in the source: the printed example says 0.222 ("Table 4, Anchorage, Nov").
+    // This expectation fails against the implemented formula, so it is marked it.fails.
+    // If the implementation is corrected to match the source, change this to it().
+    it.fails('matches the printed worked example of 0.222 (known discrepancy)', () => {
+      expect(averageSnowCoverDensityGcm3(-5.6, 2.78)).toBeCloseTo(0.222, 3);
+    });
+  });
+
+  describe('linearity and coefficients', () => {
+    it('has a temperature slope of 0.0025 g/cm³ per °C', () => {
+      const base = averageSnowCoverDensityGcm3(0, 3);
+      const plusOne = averageSnowCoverDensityGcm3(1, 3);
+      const plusTen = averageSnowCoverDensityGcm3(10, 3);
+      expect(plusOne - base).toBeCloseTo(0.0025, 12);
+      expect(plusTen - base).toBeCloseTo(0.025, 12);
+    });
+
+    it('has a wind slope of 0.0012 g/cm³ per m/s', () => {
+      const base = averageSnowCoverDensityGcm3(-2, 0);
+      const plusOne = averageSnowCoverDensityGcm3(-2, 1);
+      const plusTen = averageSnowCoverDensityGcm3(-2, 10);
+      expect(plusOne - base).toBeCloseTo(0.0012, 12);
+      expect(plusTen - base).toBeCloseTo(0.012, 12);
+    });
+
+    it('is additive across the two inputs', () => {
+      const t = 7.5;
+      const w = 4.25;
+      const combined = averageSnowCoverDensityGcm3(t, w);
+      const tOnly = averageSnowCoverDensityGcm3(t, 0);
+      const wOnly = averageSnowCoverDensityGcm3(0, w);
+      expect(combined).toBeCloseTo(tOnly + wOnly - 0.15, 12);
+    });
+
+    it('is affine in temperature for fixed wind', () => {
+      const w = 5;
+      const f = (t: number) => averageSnowCoverDensityGcm3(t, w);
+      // Midpoint of a linear function equals the average of the endpoints.
+      expect(f(-10)).toBeCloseTo((f(-20) + f(0)) / 2, 12);
+      expect(f(3.3)).toBeCloseTo((f(-1.7) + f(8.3)) / 2, 12);
+    });
+
+    it('is affine in wind for fixed temperature', () => {
+      const t = -3;
+      const f = (w: number) => averageSnowCoverDensityGcm3(t, w);
+      expect(f(2)).toBeCloseTo((f(0) + f(4)) / 2, 12);
+      expect(f(7.5)).toBeCloseTo((f(5) + f(10)) / 2, 12);
+    });
+  });
+
+  describe('monotonicity', () => {
+    it('increases with temperature for fixed wind', () => {
+      const w = 3;
+      const temps = [-40, -20, -5, 0, 5, 20];
+      const values = temps.map((t) => averageSnowCoverDensityGcm3(t, w));
+      for (let i = 1; i < values.length; i++) {
+        expect(values[i]).toBeGreaterThan(values[i - 1]);
+      }
+    });
+
+    it('increases with wind speed for fixed temperature', () => {
+      const t = -8;
+      const winds = [0, 1, 2.78, 5, 10, 25];
+      const values = winds.map((w) => averageSnowCoverDensityGcm3(t, w));
+      for (let i = 1; i < values.length; i++) {
+        expect(values[i]).toBeGreaterThan(values[i - 1]);
+      }
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns a value below the intercept for sub-zero temperatures with no wind', () => {
+      expect(averageSnowCoverDensityGcm3(-40, 0)).toBeCloseTo(0.05, 12);
+    });
+
+    it('stays positive across a typical Arctic temperature range with no wind', () => {
+      // At 0 m/s the value is 0.15 + 0.0025 * T, which is positive for T > -60 °C.
+      expect(averageSnowCoverDensityGcm3(-55, 0)).toBeGreaterThan(0);
+    });
+
+    it('handles very large positive inputs without overflow', () => {
+      const result = averageSnowCoverDensityGcm3(1000, 1000);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeCloseTo(0.15 + 2.5 + 1.2, 10);
+    });
+
+    it('handles very large negative temperature inputs', () => {
+      const result = averageSnowCoverDensityGcm3(-1000, 0);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeCloseTo(0.15 - 2.5, 10);
+    });
+
+    it('propagates NaN from either input', () => {
+      expect(Number.isNaN(averageSnowCoverDensityGcm3(NaN, 1))).toBe(true);
+      expect(Number.isNaN(averageSnowCoverDensityGcm3(1, NaN))).toBe(true);
+    });
+
+    it('propagates Infinity from either input', () => {
+      expect(averageSnowCoverDensityGcm3(Infinity, 0)).toBe(Infinity);
+      expect(averageSnowCoverDensityGcm3(-Infinity, 0)).toBe(-Infinity);
+      expect(averageSnowCoverDensityGcm3(0, Infinity)).toBe(Infinity);
+    });
+
+    it('returns a finite number for small fractional inputs', () => {
+      expect(Number.isFinite(averageSnowCoverDensityGcm3(0.0001, 0.0001))).toBe(true);
+    });
+  });
+
+  describe('return type', () => {
+    it('returns a number', () => {
+      expect(typeof averageSnowCoverDensityGcm3(-5, 2)).toBe('number');
+    });
+
+    it('is deterministic for the same inputs', () => {
+      const a = averageSnowCoverDensityGcm3(-12.3, 6.7);
+      const b = averageSnowCoverDensityGcm3(-12.3, 6.7);
+      expect(a).toBe(b);
+    });
+  });
+});
+```

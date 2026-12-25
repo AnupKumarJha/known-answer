@@ -1,0 +1,169 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentLiquidMassTransferCoefficient } from './aerated-liquid-mass-transfer.ts';
+
+type Inputs = Parameters<typeof turbulentLiquidMassTransferCoefficient>;
+
+interface Conditions {
+  oxygenTransferRating: number;
+  aeratorPower: number;
+  waterTemp: number;
+  correctionFactor: number;
+  turbulentArea: number;
+  diffusivity: number;
+}
+
+// With these conditions every variable factor is 1, so
+// k_l = 8.22e-9 * 1e6 * 18 = 0.14796 m/s
+const UNIT_CONDITIONS: Conditions = {
+  oxygenTransferRating: 1,
+  aeratorPower: 1,
+  waterTemp: 20,
+  correctionFactor: 1,
+  turbulentArea: 1,
+  diffusivity: 2.5e-5,
+};
+
+const TYPICAL_CONDITIONS: Conditions = {
+  oxygenTransferRating: 3,
+  aeratorPower: 75,
+  waterTemp: 20,
+  correctionFactor: 0.83,
+  turbulentArea: 1000,
+  diffusivity: 2.5e-5,
+};
+
+// 0.14796 * 3 * 75 * 0.83 / 1000
+const TYPICAL_RESULT = 0.02763153;
+
+function toArgs(c: Conditions): Inputs {
+  return [
+    c.oxygenTransferRating,
+    c.aeratorPower,
+    c.waterTemp,
+    c.correctionFactor,
+    c.turbulentArea,
+    c.diffusivity,
+  ];
+}
+
+function calculate(overrides: Partial<Conditions> = {}): number {
+  return turbulentLiquidMassTransferCoefficient(...toArgs({ ...TYPICAL_CONDITIONS, ...overrides }));
+}
+
+// The results span orders of magnitude, so compare by relative rather than absolute error.
+function expectRelativelyClose(actual: number, expected: number, tolerance = 1e-12): void {
+  expect(Math.abs(actual - expected)).toBeLessThanOrEqual(Math.abs(expected) * tolerance);
+}
+
+describe('turbulentLiquidMassTransferCoefficient', () => {
+  describe('reference values', () => {
+    it('reduces to the product of the equation constants under unit conditions', () => {
+      const result = turbulentLiquidMassTransferCoefficient(...toArgs(UNIT_CONDITIONS));
+
+      expectRelativelyClose(result, 0.14796);
+    });
+
+    it('matches a hand-calculated value for typical impoundment conditions', () => {
+      expectRelativelyClose(calculate(), TYPICAL_RESULT);
+    });
+
+    it('matches a hand-calculated value when every input differs from its reference', () => {
+      const result = turbulentLiquidMassTransferCoefficient(2, 50, 30, 0.8, 500, 1e-4);
+
+      // 0.14796 * (2 * 50 * 0.8 / 500) * 1.024^10 * sqrt(4)
+      expectRelativelyClose(result, 0.14796 * 0.16 * 1.2676506002282294 * 2);
+    });
+  });
+
+  describe('proportional inputs', () => {
+    it.each([
+      ['oxygen transfer rating', 'oxygenTransferRating'],
+      ['aerator power', 'aeratorPower'],
+      ['oxygen correction factor', 'correctionFactor'],
+    ] as const)('is directly proportional to %s', (_label, key) => {
+      const doubled = calculate({ [key]: TYPICAL_CONDITIONS[key] * 2 });
+
+      expectRelativelyClose(doubled, TYPICAL_RESULT * 2);
+    });
+
+    it.each([
+      ['oxygen transfer rating', 'oxygenTransferRating'],
+      ['aerator power', 'aeratorPower'],
+      ['oxygen correction factor', 'correctionFactor'],
+    ] as const)('returns zero when %s is zero', (_label, key) => {
+      expect(calculate({ [key]: 0 })).toBe(0);
+    });
+
+    it('is inversely proportional to turbulent area', () => {
+      expectRelativelyClose(calculate({ turbulentArea: 2000 }), TYPICAL_RESULT / 2);
+      expectRelativelyClose(calculate({ turbulentArea: 250 }), TYPICAL_RESULT * 4);
+    });
+
+    it('is unchanged when power and turbulent area scale together', () => {
+      expectRelativelyClose(calculate({ aeratorPower: 750, turbulentArea: 10_000 }), TYPICAL_RESULT);
+    });
+  });
+
+  describe('temperature correction', () => {
+    it.each([
+      [10, 0.7888609052210118],
+      [19, 0.9765625],
+      [20, 1],
+      [21, 1.024],
+      [30, 1.2676506002282294],
+    ])('applies the 1.024^(T - 20) factor at %d degrees C', (waterTemp, factor) => {
+      expectRelativelyClose(calculate({ waterTemp }), TYPICAL_RESULT * factor);
+    });
+
+    it('increases with water temperature', () => {
+      const results = [0, 10, 20, 30, 40].map((waterTemp) => calculate({ waterTemp }));
+
+      for (let i = 1; i < results.length; i++) {
+        expect(results[i]).toBeGreaterThan(results[i - 1]);
+      }
+    });
+  });
+
+  describe('diffusivity correction', () => {
+    it.each([
+      [1e-4, 2],
+      [2.5e-5, 1],
+      [6.25e-6, 0.5],
+      [2.5e-7, 0.1],
+    ])('scales with the square root of diffusivity (%s cm2/s)', (diffusivity, factor) => {
+      expectRelativelyClose(calculate({ diffusivity }), TYPICAL_RESULT * factor);
+    });
+
+    it('returns zero for a constituent with zero diffusivity', () => {
+      expect(calculate({ diffusivity: 0 })).toBe(0);
+    });
+  });
+
+  // The function does no input validation. These tests record its current behavior.
+  describe('invalid inputs', () => {
+    it('returns Infinity for zero turbulent area with nonzero oxygen transfer', () => {
+      expect(calculate({ turbulentArea: 0 })).toBe(Infinity);
+    });
+
+    it('returns NaN for zero turbulent area with zero aerator power', () => {
+      expect(calculate({ turbulentArea: 0, aeratorPower: 0 })).toBeNaN();
+    });
+
+    it('returns NaN for negative diffusivity', () => {
+      expect(calculate({ diffusivity: -1e-5 })).toBeNaN();
+    });
+
+    it.each([
+      'oxygenTransferRating',
+      'aeratorPower',
+      'waterTemp',
+      'correctionFactor',
+      'turbulentArea',
+      'diffusivity',
+    ] as const)('propagates NaN from %s', (key) => {
+      expect(calculate({ [key]: NaN })).toBeNaN();
+    });
+  });
+});
+```

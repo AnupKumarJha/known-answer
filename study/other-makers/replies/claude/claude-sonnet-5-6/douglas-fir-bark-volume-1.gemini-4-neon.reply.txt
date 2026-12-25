@@ -1,0 +1,248 @@
+import { describe, expect, it } from 'vitest';
+import { douglasFirBarkVolume } from './douglas-fir-bark-volume.ts';
+
+describe('douglasFirBarkVolume', () => {
+  describe('known reference values', () => {
+    it('returns the exact coefficient a (0.000647) for unit inputs', () => {
+      expect(douglasFirBarkVolume(1, 1)).toBe(0.000647);
+    });
+
+    it.each([
+      { dbhIn: 8, heightFt: 128, expected: 2.650112 },
+      { dbhIn: 16, heightFt: 64, expected: 5.300224 },
+      { dbhIn: 32, heightFt: 32, expected: 10.600448 },
+    ])(
+      'matches exact closed-form power-of-two result for dbh=$dbhIn in, height=$heightFt ft',
+      ({ dbhIn, heightFt, expected }) => {
+        expect(douglasFirBarkVolume(dbhIn, heightFt)).toBeCloseTo(expected, 10);
+      },
+    );
+
+    it('matches exact closed-form result for fractional power-of-two inputs', () => {
+      expect(douglasFirBarkVolume(0.5, 2)).toBeCloseTo(0.0003235, 12);
+    });
+
+    it.each([
+      { label: 'small sapling', dbhIn: 2.5, heightFt: 25, expected: 0.06685537, digits: 6 },
+      { label: 'sapling / small pole', dbhIn: 5, heightFt: 50, expected: 0.46560785, digits: 6 },
+      { label: 'pole timber', dbhIn: 10, heightFt: 100, expected: 3.2426814, digits: 6 },
+      { label: 'mature tree', dbhIn: 16, heightFt: 128, expected: 9.89056771, digits: 6 },
+      { label: 'large mature tree', dbhIn: 20, heightFt: 100, expected: 12.10211492, digits: 6 },
+      { label: 'old-growth tree', dbhIn: 40, heightFt: 200, expected: 84.28402365, digits: 5 },
+    ])(
+      'computes expected bark volume for a $label (dbh=$dbhIn in, height=$heightFt ft)',
+      ({ dbhIn, heightFt, expected, digits }) => {
+        expect(douglasFirBarkVolume(dbhIn, heightFt)).toBeCloseTo(expected, digits);
+      },
+    );
+
+    it('handles non-integer measurements accurately', () => {
+      expect(douglasFirBarkVolume(12.5, 1 / 12.5)).toBeCloseTo(0.0080875, 12);
+    });
+  });
+
+  describe('mathematical and allometric properties', () => {
+    it.each([0.5, 1.5, 2, 3])(
+      'scales by factor^1.9 when DBH is scaled by %s and height is fixed',
+      (factor) => {
+        const base = douglasFirBarkVolume(10, 80);
+        const scaled = douglasFirBarkVolume(10 * factor, 80);
+        expect(scaled / base).toBeCloseTo(Math.pow(factor, 1.9), 10);
+      },
+    );
+
+    it.each([0.5, 1.5, 2, 3])(
+      'scales by factor^0.9 when height is scaled by %s and DBH is fixed',
+      (factor) => {
+        const base = douglasFirBarkVolume(10, 80);
+        const scaled = douglasFirBarkVolume(10, 80 * factor);
+        expect(scaled / base).toBeCloseTo(Math.pow(factor, 0.9), 10);
+      },
+    );
+
+    it('scales jointly by dbhFactor^1.9 * heightFactor^0.9 when both inputs are scaled', () => {
+      const dbhFactor = 1.5;
+      const heightFactor = 2.25;
+      const base = douglasFirBarkVolume(12, 90);
+      const scaled = douglasFirBarkVolume(12 * dbhFactor, 90 * heightFactor);
+      const expectedRatio = Math.pow(dbhFactor, 1.9) * Math.pow(heightFactor, 0.9);
+
+      expect(scaled / base).toBeCloseTo(expectedRatio, 10);
+    });
+
+    it.each([0.1, 0.5, 2, 10, 25.5])(
+      'satisfies the reciprocal identity V(k, 1/k) = 0.000647 * k for k=%s',
+      (k) => {
+        expect(douglasFirBarkVolume(k, 1 / k)).toBeCloseTo(0.000647 * k, 12);
+      },
+    );
+
+    it('is strictly monotonically increasing in DBH for fixed positive height', () => {
+      const dbhValues = [0.1, 1, 5, 10, 20, 40, 80];
+      const volumes = dbhValues.map((dbh) => douglasFirBarkVolume(dbh, 100));
+
+      for (let i = 1; i < volumes.length; i++) {
+        expect(volumes[i]).toBeGreaterThan(volumes[i - 1]);
+      }
+    });
+
+    it('is strictly monotonically increasing in height for fixed positive DBH', () => {
+      const heightValues = [1, 10, 30, 60, 120, 200, 300];
+      const volumes = heightValues.map((height) => douglasFirBarkVolume(15, height));
+
+      for (let i = 1; i < volumes.length; i++) {
+        expect(volumes[i]).toBeGreaterThan(volumes[i - 1]);
+      }
+    });
+
+    it('grows superlinearly in DBH (b = 1.9 > 1) and sublinearly in height (c = 0.9 < 1)', () => {
+      const base = douglasFirBarkVolume(12, 90);
+
+      expect(douglasFirBarkVolume(24, 90)).toBeGreaterThan(2 * base);
+      expect(douglasFirBarkVolume(12, 180)).toBeLessThan(2 * base);
+    });
+
+    it.each([1.1, 1.5, 2, 5])(
+      'is more sensitive to a %sx increase in DBH than in height (b > c)',
+      (factor) => {
+        const dbhIncreased = douglasFirBarkVolume(14 * factor, 100);
+        const heightIncreased = douglasFirBarkVolume(14, 100 * factor);
+
+        expect(dbhIncreased).toBeGreaterThan(heightIncreased);
+      },
+    );
+
+    it('returns a positive finite number for all positive finite typical dimensions', () => {
+      const dbhValues = [0.5, 4, 12, 30, 60];
+      const heightValues = [5, 30, 100, 200, 320];
+
+      for (const dbh of dbhValues) {
+        for (const height of heightValues) {
+          const volume = douglasFirBarkVolume(dbh, height);
+          expect(Number.isFinite(volume)).toBe(true);
+          expect(volume).toBeGreaterThan(0);
+        }
+      }
+    });
+
+    it('is deterministic across repeated invocations', () => {
+      const first = douglasFirBarkVolume(18.75, 132.4);
+      const second = douglasFirBarkVolume(18.75, 132.4);
+
+      expect(Object.is(first, second)).toBe(true);
+    });
+  });
+
+  describe('zero and small boundary values', () => {
+    it('returns 0 when DBH is 0 and height is positive', () => {
+      expect(douglasFirBarkVolume(0, 100)).toBe(0);
+    });
+
+    it('returns 0 when height is 0 and DBH is positive', () => {
+      expect(douglasFirBarkVolume(12, 0)).toBe(0);
+    });
+
+    it('returns 0 when both DBH and height are 0', () => {
+      expect(douglasFirBarkVolume(0, 0)).toBe(0);
+    });
+
+    it('returns +0 (not -0) when either or both inputs are -0', () => {
+      expect(Object.is(douglasFirBarkVolume(-0, 100), 0)).toBe(true);
+      expect(Object.is(douglasFirBarkVolume(12, -0), 0)).toBe(true);
+      expect(Object.is(douglasFirBarkVolume(-0, -0), 0)).toBe(true);
+    });
+
+    it('remains positive and accurate for very small positive inputs', () => {
+      const volume = douglasFirBarkVolume(1e-50, 1e-50);
+      const expected = 6.47e-144;
+
+      expect(Number.isFinite(volume)).toBe(true);
+      expect(volume).toBeGreaterThan(0);
+      expect(Math.abs(volume - expected) / expected).toBeLessThan(1e-12);
+    });
+
+    it('underflows to 0 for subnormal inputs at Number.MIN_VALUE', () => {
+      expect(douglasFirBarkVolume(Number.MIN_VALUE, Number.MIN_VALUE)).toBe(0);
+    });
+  });
+
+  describe('non-standard and edge-case numeric inputs', () => {
+    it('returns NaN when DBH is negative', () => {
+      expect(douglasFirBarkVolume(-10, 100)).toBeNaN();
+    });
+
+    it('returns NaN when height is negative', () => {
+      expect(douglasFirBarkVolume(10, -100)).toBeNaN();
+    });
+
+    it('returns NaN when both DBH and height are negative', () => {
+      expect(douglasFirBarkVolume(-10, -100)).toBeNaN();
+    });
+
+    it.each([
+      [Number.NaN, 100],
+      [10, Number.NaN],
+      [Number.NaN, Number.NaN],
+    ])('returns NaN when an input is NaN (dbh=%s, height=%s)', (dbhIn, heightFt) => {
+      expect(douglasFirBarkVolume(dbhIn, heightFt)).toBeNaN();
+    });
+
+    it.each([
+      [Number.POSITIVE_INFINITY, 100],
+      [10, Number.POSITIVE_INFINITY],
+      [Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY],
+    ])(
+      'returns Infinity when an input is +Infinity and the other is positive (dbh=%s, height=%s)',
+      (dbhIn, heightFt) => {
+        expect(douglasFirBarkVolume(dbhIn, heightFt)).toBe(Number.POSITIVE_INFINITY);
+      },
+    );
+
+    it.each([
+      [Number.POSITIVE_INFINITY, 0],
+      [0, Number.POSITIVE_INFINITY],
+    ])(
+      'returns NaN when +Infinity is paired with 0 (dbh=%s, height=%s)',
+      (dbhIn, heightFt) => {
+        expect(douglasFirBarkVolume(dbhIn, heightFt)).toBeNaN();
+      },
+    );
+
+    it.each([
+      [Number.NEGATIVE_INFINITY, 100],
+      [10, Number.NEGATIVE_INFINITY],
+      [Number.NEGATIVE_INFINITY, Number.NEGATIVE_INFINITY],
+    ])(
+      'returns +Infinity for -Infinity with non-zero partner per IEEE 754 Math.pow (dbh=%s, height=%s)',
+      (dbhIn, heightFt) => {
+        expect(douglasFirBarkVolume(dbhIn, heightFt)).toBe(Number.POSITIVE_INFINITY);
+      },
+    );
+
+    it.each([
+      [Number.NEGATIVE_INFINITY, 0],
+      [0, Number.NEGATIVE_INFINITY],
+    ])(
+      'returns NaN when -Infinity is paired with 0 (dbh=%s, height=%s)',
+      (dbhIn, heightFt) => {
+        expect(douglasFirBarkVolume(dbhIn, heightFt)).toBeNaN();
+      },
+    );
+
+    it('overflows to Infinity when DBH^1.9 exceeds Number.MAX_VALUE', () => {
+      expect(douglasFirBarkVolume(Number.MAX_VALUE, 100)).toBe(Number.POSITIVE_INFINITY);
+      expect(douglasFirBarkVolume(1e170, 10)).toBe(Number.POSITIVE_INFINITY);
+    });
+
+    it('remains finite when height is Number.MAX_VALUE and DBH is modest', () => {
+      const volume = douglasFirBarkVolume(10, Number.MAX_VALUE);
+
+      expect(Number.isFinite(volume)).toBe(true);
+      expect(volume).toBeGreaterThan(0);
+    });
+
+    it('overflows to Infinity when the combined product exceeds Number.MAX_VALUE', () => {
+      expect(douglasFirBarkVolume(1e30, Number.MAX_VALUE)).toBe(Number.POSITIVE_INFINITY);
+    });
+  });
+});

@@ -1,0 +1,35 @@
+import { describe, expect, it } from 'vitest';
+import { carbonAdsorberSystemPressureDrop } from './carbon-bed-system-pressure-drop.ts';
+
+describe('carbonAdsorberSystemPressureDrop', () => {
+  it('matches the EPA worked example', () => {
+    expect(carbonAdsorberSystemPressureDrop(1.8, 75)).toBeCloseTo(7.09, 2);
+  });
+
+  it('adds the fixed 2-inch miscellaneous-loss allowance', () => {
+    expect(carbonAdsorberSystemPressureDrop(0, 0)).toBe(2);
+    expect(carbonAdsorberSystemPressureDrop(0, 75)).toBe(2);
+  });
+
+  it('calculates the bed pressure drop as thickness × 0.00013 × velocity squared', () => {
+    expect(carbonAdsorberSystemPressureDrop(1, 100)).toBeCloseTo(3.3, 12);
+  });
+
+  it('scales linearly with bed thickness', () => {
+    const oneFoot = carbonAdsorberSystemPressureDrop(1, 50);
+    const twoFeet = carbonAdsorberSystemPressureDrop(2, 50);
+
+    expect(twoFeet - 2).toBeCloseTo(2 * (oneFoot - 2), 12);
+  });
+
+  it('scales quadratically with superficial bed velocity', () => {
+    const velocity50 = carbonAdsorberSystemPressureDrop(1, 50);
+    const velocity100 = carbonAdsorberSystemPressureDrop(1, 100);
+
+    expect(velocity100 - 2).toBeCloseTo(4 * (velocity50 - 2), 12);
+  });
+
+  it('returns a number for fractional inputs', () => {
+    expect(carbonAdsorberSystemPressureDrop(0.5, 25)).toBeCloseTo(2.040625, 12);
+  });
+});

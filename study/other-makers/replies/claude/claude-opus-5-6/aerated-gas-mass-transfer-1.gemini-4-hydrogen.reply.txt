@@ -1,0 +1,340 @@
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+interface AeratedGasMassTransferParams {
+  reynoldsNumber: number;
+  powerNumber: number;
+  gasSchmidtNumber: number;
+  froudeNumber: number;
+  diffusivityInAirCm2PerS: number;
+  impellerDiameterCm: number;
+}
+
+const BASELINE_PARAMS: AeratedGasMassTransferParams = {
+  reynoldsNumber: 2.5e6,
+  powerNumber: 5,
+  gasSchmidtNumber: 0.72,
+  froudeNumber: 0.25,
+  diffusivityInAirCm2PerS: 0.085,
+  impellerDiameterCm: 150,
+};
+
+function callWithBaseline(
+  overrides: Partial<AeratedGasMassTransferParams> = {},
+): number {
+  const params = { ...BASELINE_PARAMS, ...overrides };
+  return turbulentGasMassTransferCoefficient(
+    params.reynoldsNumber,
+    params.powerNumber,
+    params.gasSchmidtNumber,
+    params.froudeNumber,
+    params.diffusivityInAirCm2PerS,
+    params.impellerDiameterCm,
+  );
+}
+
+function expectRelativeClose(
+  actual: number,
+  expected: number,
+  relativeTolerance = 1e-12,
+): void {
+  if (expected === 0) {
+    expect(actual).toBe(0);
+    return;
+  }
+  expect(Number.isFinite(actual)).toBe(true);
+  const relativeError = Math.abs(actual - expected) / Math.abs(expected);
+  expect(relativeError).toBeLessThan(relativeTolerance);
+}
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('reference and exact analytical values', () => {
+    it('returns the empirical constant 1.35e-7 when all inputs equal 1', () => {
+      const result = turbulentGasMassTransferCoefficient(1, 1, 1, 1, 1, 1);
+      expectRelativeClose(result, 1.35e-7);
+    });
+
+    it('matches exact hand-calculated rational power cases', () => {
+      // 1.35e-7 * 1^1.42 * 32^0.4 (= 4) * 9^0.5 (= 3) * 1^-0.21 * (0.25 / 50) = 8.1e-9
+      expectRelativeClose(
+        turbulentGasMassTransferCoefficient(1, 32, 9, 1, 0.25, 50),
+        8.1e-9,
+      );
+
+      // 1.35e-7 * 1^1.42 * 243^0.4 (= 9) * 0.64^0.5 (= 0.8) * 1^-0.21 * (0.08 / 100) = 7.776e-10
+      expectRelativeClose(
+        turbulentGasMassTransferCoefficient(1, 243, 0.64, 1, 0.08, 100),
+        7.776e-10,
+      );
+    });
+
+    it('produces a physically plausible finite positive coefficient for typical wastewater aeration parameters', () => {
+      const result = callWithBaseline();
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0.01);
+      expect(result).toBeLessThan(3);
+    });
+  });
+
+  describe('power-law exponents and dimensional scaling', () => {
+    it('scales with reynoldsNumber to the power of 1.42', () => {
+      const base = callWithBaseline();
+      const times2 = callWithBaseline({
+        reynoldsNumber: BASELINE_PARAMS.reynoldsNumber * 2,
+      });
+      const times10 = callWithBaseline({
+        reynoldsNumber: BASELINE_PARAMS.reynoldsNumber * 10,
+      });
+
+      expect(Math.log(times2 / base) / Math.LN2).toBeCloseTo(1.42, 12);
+      expect(Math.log(times10 / base) / Math.LN10).toBeCloseTo(1.42, 12);
+    });
+
+    it('scales with powerNumber to the power of 0.4', () => {
+      const base = callWithBaseline();
+      const times32 = callWithBaseline({
+        powerNumber: BASELINE_PARAMS.powerNumber * 32,
+      });
+      const times10 = callWithBaseline({
+        powerNumber: BASELINE_PARAMS.powerNumber * 10,
+      });
+
+      expect(times32 / base).toBeCloseTo(4, 12);
+      expect(Math.log(times10 / base) / Math.LN10).toBeCloseTo(0.4, 12);
+    });
+
+    it('scales with gasSchmidtNumber to the power of 0.5', () => {
+      const base = callWithBaseline();
+      const times4 = callWithBaseline({
+        gasSchmidtNumber: BASELINE_PARAMS.gasSchmidtNumber * 4,
+      });
+      const times9 = callWithBaseline({
+        gasSchmidtNumber: BASELINE_PARAMS.gasSchmidtNumber * 9,
+      });
+      const times10 = callWithBaseline({
+        gasSchmidtNumber: BASELINE_PARAMS.gasSchmidtNumber * 10,
+      });
+
+      expect(times4 / base).toBeCloseTo(2, 12);
+      expect(times9 / base).toBeCloseTo(3, 12);
+      expect(Math.log(times10 / base) / Math.LN10).toBeCloseTo(0.5, 12);
+    });
+
+    it('scales with froudeNumber to the power of -0.21', () => {
+      const base = callWithBaseline();
+      const times10 = callWithBaseline({
+        froudeNumber: BASELINE_PARAMS.froudeNumber * 10,
+      });
+
+      expect(Math.log(times10 / base) / Math.LN10).toBeCloseTo(-0.21, 12);
+    });
+
+    it('scales linearly with diffusivityInAirCm2PerS', () => {
+      const base = callWithBaseline();
+      const scaled = callWithBaseline({
+        diffusivityInAirCm2PerS: BASELINE_PARAMS.diffusivityInAirCm2PerS * 2.5,
+      });
+
+      expect(scaled / base).toBeCloseTo(2.5, 12);
+    });
+
+    it('scales inversely with impellerDiameterCm', () => {
+      const base = callWithBaseline();
+      const scaled = callWithBaseline({
+        impellerDiameterCm: BASELINE_PARAMS.impellerDiameterCm * 4,
+      });
+
+      expect(scaled / base).toBeCloseTo(0.25, 12);
+    });
+
+    it('remains invariant when diffusivityInAirCm2PerS and impellerDiameterCm scale by the same factor', () => {
+      const factor = 3.7;
+      const base = callWithBaseline();
+      const scaled = callWithBaseline({
+        diffusivityInAirCm2PerS:
+          BASELINE_PARAMS.diffusivityInAirCm2PerS * factor,
+        impellerDiameterCm: BASELINE_PARAMS.impellerDiameterCm * factor,
+      });
+
+      expectRelativeClose(scaled, base);
+    });
+  });
+
+  describe('monotonicity across physical operating ranges', () => {
+    it.each([
+      ['reynoldsNumber', 1e4, 1e5, 1e6],
+      ['powerNumber', 0.5, 2, 8],
+      ['gasSchmidtNumber', 0.2, 0.8, 2.5],
+      ['diffusivityInAirCm2PerS', 0.02, 0.08, 0.25],
+    ] as const)(
+      'increases strictly as %s increases',
+      (field, low, mid, high) => {
+        const kLow = callWithBaseline({ [field]: low });
+        const kMid = callWithBaseline({ [field]: mid });
+        const kHigh = callWithBaseline({ [field]: high });
+
+        expect(kLow).toBeLessThan(kMid);
+        expect(kMid).toBeLessThan(kHigh);
+      },
+    );
+
+    it.each([
+      ['froudeNumber', 0.05, 0.25, 1.25],
+      ['impellerDiameterCm', 50, 150, 300],
+    ] as const)(
+      'decreases strictly as %s increases',
+      (field, low, mid, high) => {
+        const kLow = callWithBaseline({ [field]: low });
+        const kMid = callWithBaseline({ [field]: mid });
+        const kHigh = callWithBaseline({ [field]: high });
+
+        expect(kLow).toBeGreaterThan(kMid);
+        expect(kMid).toBeGreaterThan(kHigh);
+      },
+    );
+  });
+
+  describe('zero and boundary inputs', () => {
+    it.each([
+      'reynoldsNumber',
+      'powerNumber',
+      'gasSchmidtNumber',
+      'diffusivityInAirCm2PerS',
+    ] as const)('returns 0 when %s is 0', (field) => {
+      expect(callWithBaseline({ [field]: 0 })).toBe(0);
+    });
+
+    it('returns +0 when reynoldsNumber is -0', () => {
+      const result = callWithBaseline({ reynoldsNumber: -0 });
+      expect(Object.is(result, 0)).toBe(true);
+    });
+
+    it('returns Infinity when froudeNumber is 0 or -0 and other inputs are positive', () => {
+      expect(callWithBaseline({ froudeNumber: 0 })).toBe(Infinity);
+      expect(callWithBaseline({ froudeNumber: -0 })).toBe(Infinity);
+    });
+
+    it('returns Infinity when impellerDiameterCm is 0 and -Infinity when it is -0', () => {
+      expect(callWithBaseline({ impellerDiameterCm: 0 })).toBe(Infinity);
+      expect(callWithBaseline({ impellerDiameterCm: -0 })).toBe(-Infinity);
+    });
+
+    it('returns NaN for 0 * Infinity or 0 / 0 indeterminate boundary combinations', () => {
+      expect(
+        callWithBaseline({ diffusivityInAirCm2PerS: 0, impellerDiameterCm: 0 }),
+      ).toBeNaN();
+      expect(
+        callWithBaseline({ reynoldsNumber: 0, froudeNumber: 0 }),
+      ).toBeNaN();
+      expect(
+        callWithBaseline({ reynoldsNumber: 0, impellerDiameterCm: 0 }),
+      ).toBeNaN();
+    });
+  });
+
+  describe('negative inputs', () => {
+    it.each([
+      'reynoldsNumber',
+      'powerNumber',
+      'gasSchmidtNumber',
+      'froudeNumber',
+    ] as const)(
+      'returns NaN when %s is negative due to fractional exponentiation',
+      (field) => {
+        expect(callWithBaseline({ [field]: -1 })).toBeNaN();
+      },
+    );
+
+    it('negates the output when only diffusivityInAirCm2PerS or impellerDiameterCm is negated', () => {
+      const base = callWithBaseline();
+
+      expectRelativeClose(
+        callWithBaseline({
+          diffusivityInAirCm2PerS: -BASELINE_PARAMS.diffusivityInAirCm2PerS,
+        }),
+        -base,
+      );
+      expectRelativeClose(
+        callWithBaseline({
+          impellerDiameterCm: -BASELINE_PARAMS.impellerDiameterCm,
+        }),
+        -base,
+      );
+    });
+
+    it('preserves positive sign when both diffusivityInAirCm2PerS and impellerDiameterCm are negated', () => {
+      const base = callWithBaseline();
+      const bothNegative = callWithBaseline({
+        diffusivityInAirCm2PerS: -BASELINE_PARAMS.diffusivityInAirCm2PerS,
+        impellerDiameterCm: -BASELINE_PARAMS.impellerDiameterCm,
+      });
+
+      expectRelativeClose(bothNegative, base);
+    });
+  });
+
+  describe('non-finite inputs (NaN and Infinity)', () => {
+    it.each([
+      'reynoldsNumber',
+      'powerNumber',
+      'gasSchmidtNumber',
+      'froudeNumber',
+      'diffusivityInAirCm2PerS',
+      'impellerDiameterCm',
+    ] as const)('returns NaN when %s is NaN', (field) => {
+      expect(callWithBaseline({ [field]: Number.NaN })).toBeNaN();
+    });
+
+    it.each([
+      'reynoldsNumber',
+      'powerNumber',
+      'gasSchmidtNumber',
+      'diffusivityInAirCm2PerS',
+    ] as const)('returns Infinity when %s is Infinity', (field) => {
+      expect(callWithBaseline({ [field]: Infinity })).toBe(Infinity);
+    });
+
+    it('returns 0 when froudeNumber or impellerDiameterCm is Infinity', () => {
+      expect(callWithBaseline({ froudeNumber: Infinity })).toBe(0);
+      expect(callWithBaseline({ impellerDiameterCm: Infinity })).toBe(0);
+    });
+
+    it('returns NaN for Infinity / Infinity and Infinity * 0 indeterminate combinations', () => {
+      expect(
+        callWithBaseline({
+          diffusivityInAirCm2PerS: Infinity,
+          impellerDiameterCm: Infinity,
+        }),
+      ).toBeNaN();
+      expect(
+        callWithBaseline({ reynoldsNumber: Infinity, froudeNumber: Infinity }),
+      ).toBeNaN();
+    });
+
+    it('follows IEEE/ECMAScript Math.pow and division rules for -Infinity', () => {
+      expect(callWithBaseline({ reynoldsNumber: -Infinity })).toBe(Infinity);
+      expect(callWithBaseline({ powerNumber: -Infinity })).toBe(Infinity);
+      expect(callWithBaseline({ gasSchmidtNumber: -Infinity })).toBe(Infinity);
+      expect(callWithBaseline({ froudeNumber: -Infinity })).toBe(0);
+      expect(callWithBaseline({ diffusivityInAirCm2PerS: -Infinity })).toBe(
+        -Infinity,
+      );
+      expect(
+        Object.is(callWithBaseline({ impellerDiameterCm: -Infinity }), -0),
+      ).toBe(true);
+    });
+  });
+
+  describe('extreme magnitudes (overflow and underflow)', () => {
+    it('overflows to Infinity for sufficiently large reynoldsNumber', () => {
+      expect(callWithBaseline({ reynoldsNumber: 1e220 })).toBe(Infinity);
+    });
+
+    it('underflows to 0 for sufficiently small positive inputs', () => {
+      expect(
+        turbulentGasMassTransferCoefficient(1e-250, 1, 1, 1, 1, 1),
+      ).toBe(0);
+    });
+  });
+});
+

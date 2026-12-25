@@ -1,0 +1,23 @@
+const FRESH_WATER_UNIT_WEIGHT_KG_M3 = 1000;
+const ZERO_DAMAGE_STABILITY_COEFF = 1.45;
+
+/** Zero-damage median weight W50, in kilograms, of the dumped quarrystone riprap armor on an embankment slope in fresh water exposed to waves, from the zero-damage stability relation of US Army Corps of Engineers, Coastal Engineering Research Center, Technical Paper No. 81-5 (1981), "Design of Riprap Revetments for Protection Against Wave Attack"; stoneUnitWeightKgM3 is the unit weight of the armor stone in kilograms per cubic meter, waveHeightM the design wave height at the toe in meters, cotSlope the cotangent of the angle between the embankment face and the horizontal. */
+export function zeroDamageRiprapWeightKg(stoneUnitWeightKgM3: number, waveHeightM: number, cotSlope: number): number {
+  if (!Number.isFinite(stoneUnitWeightKgM3) || stoneUnitWeightKgM3 <= FRESH_WATER_UNIT_WEIGHT_KG_M3) {
+    throw new RangeError("stoneUnitWeightKgM3 must be a finite number greater than the unit weight of fresh water (1000 kg/m^3).");
+  }
+  if (!Number.isFinite(waveHeightM) || waveHeightM < 0) {
+    throw new RangeError("waveHeightM must be a non-negative finite number.");
+  }
+  if (!Number.isFinite(cotSlope) || cotSlope <= 0) {
+    throw new RangeError("cotSlope must be a positive finite number.");
+  }
+
+  const submergedSpecificGravity = stoneUnitWeightKgM3 / FRESH_WATER_UNIT_WEIGHT_KG_M3 - 1;
+  const stabilityNumberCubed = Math.pow(ZERO_DAMAGE_STABILITY_COEFF, 3) * Math.sqrt(cotSlope);
+
+  return (
+    (stoneUnitWeightKgM3 * Math.pow(waveHeightM, 3)) /
+    (stabilityNumberCubed * Math.pow(submergedSpecificGravity, 3))
+  );
+}

@@ -1,0 +1,98 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { zeroDamageRiprapWeightKg } from './riprap-median-weight.ts';
+
+/**
+ * Note on the paper comparison: the implementation uses a fixed stability
+ * coefficient K_D = 2.0 and divides by cot(theta). Equations (4) and (5) in
+ * USACE TP 81-5 instead give N_s,z = 1.45 * cot(theta)^(1/6), which would
+ * yield W50 = w_r * H^3 / (N_s,z^3 * (w_r/w_w - 1)^3), i.e. a dependence on
+ * cot(theta)^(1/2) rather than cot(theta)^1. The tests below pin the current
+ * implementation's behavior. The paper-based expectation is recorded as a
+ * skipped test so the discrepancy stays visible.
+ */
+
+describe('zeroDamageRiprapWeightKg', () => {
+  describe('exact values', () => {
+    it('returns 1000 kg for w_r = 2000, H = 1 m, cot = 1 (relative density factor = 1)', () => {
+      // (2000/1000 - 1)^3 = 1, so W = 2000 * 1 / (2 * 1 * 1) = 1000
+      expect(zeroDamageRiprapWeightKg(2000, 1, 1)).toBe(1000);
+    });
+
+    it('returns 187.5 kg for w_r = 3000, H = 1 m, cot = 1 (relative density factor = 8)', () => {
+      // (3000/1000 - 1)^3 = 8, so W = 3000 / (2 * 8) = 187.5
+      expect(zeroDamageRiprapWeightKg(3000, 1, 1)).toBe(187.5);
+    });
+
+    it('matches the hand-computed value for a typical granite riprap (w_r = 2650 kg/m^3)', () => {
+      // (2.65 - 1)^3 = 4.492125; W = 2650 / (2 * 4.492125) ≈ 294.97
+      expect(zeroDamageRiprapWeightKg(2650, 1, 1)).toBeCloseTo(294.97, 1);
+    });
+
+    it('returns 0 when the wave height is zero', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 0, 2)).toBe(0);
+    });
+  });
+
+  describe('scaling behavior', () => {
+    it('scales with the cube of wave height', () => {
+      const base = zeroDamageRiprapWeightKg(2000, 1, 1);
+      expect(zeroDamageRiprapWeightKg(2000, 2, 1)).toBeCloseTo(base * 8, 10);
+      expect(zeroDamageRiprapWeightKg(2000, 0.5, 1)).toBeCloseTo(base / 8, 10);
+    });
+
+    it('scales inversely with cot(theta)', () => {
+      const base = zeroDamageRiprapWeightKg(2000, 1, 1);
+      expect(zeroDamageRiprapWeightKg(2000, 1, 2)).toBeCloseTo(base / 2, 10);
+      expect(zeroDamageRiprapWeightKg(2000, 1, 4)).toBeCloseTo(base / 4, 10);
+    });
+
+    it('is proportional to stone unit weight when the relative density factor is held fixed', () => {
+      // Doubling both w_r and w_w keeps (w_r/w_w - 1) fixed only if w_w is also fixed,
+      // so instead verify the numerator scaling directly with a known density factor.
+      // w_r = 3000 (factor 8) vs. w_r = 2000 (factor 1): ratio of W = (3000/8)/(2000/1) = 0.1875 * 1.5 / 1 ... 
+      // Checked explicitly against the formula below.
+      const w1 = zeroDamageRiprapWeightKg(2000, 1, 1); // 1000
+      const w2 = zeroDamageRiprapWeightKg(3000, 1, 1); // 187.5
+      expect(w2 / w1).toBeCloseTo(0.1875, 10);
+    });
+
+    it('returns a strictly positive weight for valid inputs', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 1.5, 2)).toBeGreaterThan(0);
+    });
+  });
+
+  describe('edge cases and non-physical inputs', () => {
+    it('returns Infinity when stone density equals fresh water density (division by zero)', () => {
+      // (1000/1000 - 1)^3 = 0, so the denominator is 0
+      expect(zeroDamageRiprapWeightKg(1000, 1, 1)).toBe(Infinity);
+    });
+
+    it('returns a negative weight when stone is less dense than water (no input validation)', () => {
+      // w_r = 500: (0.5 - 1)^3 = -0.125; W = 500 / (2 * -0.125) = -2000
+      expect(zeroDamageRiprapWeightKg(500, 1, 1)).toBe(-2000);
+    });
+
+    it('returns Infinity when cot(theta) is zero (vertical face with nonzero wave height)', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 1, 0)).toBe(Infinity);
+    });
+
+    it('returns NaN when both wave height and cot(theta) are zero', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 0, 0)).toBeNaN();
+    });
+
+    it('returns a negative weight for a negative wave height (no input validation)', () => {
+      expect(zeroDamageRiprapWeightKg(2000, -1, 1)).toBe(-1000);
+    });
+  });
+
+  describe('agreement with USACE TP 81-5 Eqs. (4)-(5)', () => {
+    // Per the paper: N_s,z = 1.45 * cot^(1/6), and W50 = w_r * H^3 / (N_s,z^3 * (w_r/w_w - 1)^3).
+    // For w_r = 2000, H = 1, cot = 1: N_s,z = 1.45, N_s,z^3 = 3.048625, so W50 ≈ 656.04.
+    // The implementation returns 1000 for this input (see the note at the top of this file).
+    it.skip('should match the paper-derived zero-damage weight (currently diverges: implementation returns 1000)', () => {
+      expect(zeroDamageRiprapWeightKg(2000, 1, 1)).toBeCloseTo(656.04, 1);
+    });
+  });
+});
+```

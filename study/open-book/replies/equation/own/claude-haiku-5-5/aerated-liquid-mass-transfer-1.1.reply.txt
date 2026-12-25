@@ -1,0 +1,125 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentLiquidMassTransferCoefficient } from './aerated-liquid-mass-transfer.ts';
+
+/**
+ * Oxygen saturation concentration in mg/L, using the same polynomial as the
+ * implementation. Used to derive expected ratios between temperatures.
+ */
+function saturationMgPerL(t: number): number {
+  return 14.652 - 0.41022 * t + 0.007991 * t * t - 0.000077774 * t * t * t;
+}
+
+const BASE = {
+  oxygenTransferRatingLbPerHpHr: 1,
+  aeratorPowerHp: 1,
+  waterTempC: 20,
+  oxygenCorrectionFactor: 1,
+  turbulentAreaFt2: 1,
+  diffusivityInWaterCm2PerS: 2.1e-5,
+};
+
+function kL(overrides: Partial<typeof BASE> = {}): number {
+  const p = { ...BASE, ...overrides };
+  return turbulentLiquidMassTransferCoefficient(
+    p.oxygenTransferRatingLbPerHpHr,
+    p.aeratorPowerHp,
+    p.waterTempC,
+    p.oxygenCorrectionFactor,
+    p.turbulentAreaFt2,
+    p.diffusivityInWaterCm2PerS,
+  );
+}
+
+describe('turbulentLiquidMassTransferCoefficient', () => {
+  describe('reference values', () => {
+    it('matches a hand-calculated value for unit inputs at 20 °C', () => {
+      // Saturation at 20 °C ≈ 9.021808 mg/L; O2 transfer ≈ 1.25998e-4 kg/s
+      // over 0.09290304 m² gives flux ≈ 1.35623e-3 kg/(m²·s).
+      // kL ≈ 1.35623e-3 / 9.021808e-3 ≈ 0.150328 m/s.
+      expect(kL()).toBeCloseTo(0.150328, 4);
+    });
+
+    it('matches a hand-calculated value at 0 °C', () => {
+      // Saturation at 0 °C = 14.652 mg/L, so kL ≈ 1.35623e-3 / 1.4652e-2 ≈ 0.092563 m/s.
+      expect(kL({ waterTempC: 0 })).toBeCloseTo(0.092563, 4);
+    });
+  });
+
+  describe('linear dependence on inputs', () => {
+    it('scales linearly with the oxygen transfer rating', () => {
+      expect(kL({ oxygenTransferRatingLbPerHpHr: 2 }) / kL()).toBeCloseTo(2, 10);
+      expect(kL({ oxygenTransferRatingLbPerHpHr: 3.5 }) / kL()).toBeCloseTo(3.5, 10);
+    });
+
+    it('scales linearly with aerator power', () => {
+      expect(kL({ aeratorPowerHp: 2 }) / kL()).toBeCloseTo(2, 10);
+      expect(kL({ aeratorPowerHp: 10 }) / kL()).toBeCloseTo(10, 10);
+    });
+
+    it('scales linearly with the oxygen correction factor', () => {
+      expect(kL({ oxygenCorrectionFactor: 0.85 }) / kL()).toBeCloseTo(0.85, 10);
+      expect(kL({ oxygenCorrectionFactor: 2 }) / kL()).toBeCloseTo(2, 10);
+    });
+
+    it('scales inversely with turbulent area', () => {
+      expect(kL({ turbulentAreaFt2: 2 }) / kL()).toBeCloseTo(0.5, 10);
+      expect(kL({ turbulentAreaFt2: 4 }) / kL()).toBeCloseTo(0.25, 10);
+    });
+
+    it('scales with the square root of diffusivity', () => {
+      expect(kL({ diffusivityInWaterCm2PerS: 4 * 2.1e-5 }) / kL()).toBeCloseTo(2, 10);
+      expect(kL({ diffusivityInWaterCm2PerS: 0.25 * 2.1e-5 }) / kL()).toBeCloseTo(0.5, 10);
+    });
+
+    it('is unchanged when diffusivity equals that of oxygen', () => {
+      expect(kL({ diffusivityInWaterCm2PerS: 2.1e-5 })).toBeCloseTo(kL(), 12);
+    });
+  });
+
+  describe('temperature dependence (via oxygen saturation)', () => {
+    it('is proportional to 1 / saturation concentration', () => {
+      const ratio = kL({ waterTempC: 0 }) / kL({ waterTempC: 20 });
+      expect(ratio).toBeCloseTo(saturationMgPerL(20) / saturationMgPerL(0), 8);
+    });
+
+    it('increases as water warms because saturation falls', () => {
+      expect(kL({ waterTempC: 30 })).toBeGreaterThan(kL({ waterTempC: 20 }));
+      expect(kL({ waterTempC: 20 })).toBeGreaterThan(kL({ waterTempC: 10 }));
+    });
+
+    it('matches the saturation ratio between 20 °C and 30 °C', () => {
+      const ratio = kL({ waterTempC: 30 }) / kL({ waterTempC: 20 });
+      expect(ratio).toBeCloseTo(saturationMgPerL(20) / saturationMgPerL(30), 8);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns 0 when aerator power is 0', () => {
+      expect(kL({ aeratorPowerHp: 0 })).toBe(0);
+    });
+
+    it('returns 0 when the oxygen transfer rating is 0', () => {
+      expect(kL({ oxygenTransferRatingLbPerHpHr: 0 })).toBe(0);
+    });
+
+    it('returns 0 when the correction factor is 0', () => {
+      expect(kL({ oxygenCorrectionFactor: 0 })).toBe(0);
+    });
+
+    it('returns 0 when diffusivity is 0', () => {
+      expect(kL({ diffusivityInWaterCm2PerS: 0 })).toBe(0);
+    });
+
+    it('returns Infinity when turbulent area is 0', () => {
+      expect(kL({ turbulentAreaFt2: 0 })).toBe(Infinity);
+    });
+
+    it('returns a finite positive value for typical inputs', () => {
+      const result = turbulentLiquidMassTransferCoefficient(1.8, 50, 25, 0.85, 20000, 2.0e-5);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+  });
+});
+```

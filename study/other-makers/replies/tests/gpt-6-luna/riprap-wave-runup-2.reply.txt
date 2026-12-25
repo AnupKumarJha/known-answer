@@ -1,0 +1,89 @@
+import { describe, expect, it } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+const deepWaterWavelengthM = (periodS: number) =>
+  (9.81 * periodS ** 2) / (2 * Math.PI);
+
+const expectedRunupM = (heightM: number, periodS: number, cotSlope: number) =>
+  1.65 *
+  heightM *
+  Math.sqrt(cotSlope) *
+  (heightM / deepWaterWavelengthM(periodS)) ** -0.25;
+
+describe('riprapWaveRunupM', () => {
+  it('matches the general runup equation for representative inputs', () => {
+    const cases = [
+      { heightM: 0.5, periodS: 2, cotSlope: 2 },
+      { heightM: 1.2, periodS: 4.5, cotSlope: 3 },
+      { heightM: 2, periodS: 8, cotSlope: 1.5 },
+    ];
+
+    for (const { heightM, periodS, cotSlope } of cases) {
+      expect(riprapWaveRunupM(heightM, periodS, cotSlope)).toBeCloseTo(
+        expectedRunupM(heightM, periodS, cotSlope),
+        12,
+      );
+    }
+  });
+
+  it('returns a finite positive runup for positive physical inputs', () => {
+    const result = riprapWaveRunupM(1, 5, 2);
+
+    expect(result).toBeGreaterThan(0);
+    expect(Number.isFinite(result)).toBe(true);
+  });
+
+  it('scales with wave height to the three-quarter power when period and slope are fixed', () => {
+    const base = riprapWaveRunupM(1, 4, 2);
+    const doubledHeight = riprapWaveRunupM(2, 4, 2);
+
+    expect(doubledHeight / base).toBeCloseTo(2 ** 0.75, 12);
+  });
+
+  it('scales linearly with the square root of cotSlope when other inputs are fixed', () => {
+    const base = riprapWaveRunupM(1, 4, 1);
+    const quadrupledCotSlope = riprapWaveRunupM(1, 4, 4);
+
+    expect(quadrupledCotSlope).toBeCloseTo(base * 2, 12);
+  });
+
+  it('scales with wave period to the one-half power when other inputs are fixed', () => {
+    const base = riprapWaveRunupM(1, 4, 2);
+    const doubledPeriod = riprapWaveRunupM(1, 8, 2);
+
+    expect(doubledPeriod / base).toBeCloseTo(Math.sqrt(2), 12);
+  });
+
+  it('returns zero when cotSlope is zero and the other inputs are positive', () => {
+    expect(riprapWaveRunupM(1, 4, 0)).toBe(0);
+  });
+
+  it('returns zero for positive wave height and cotSlope when wave period is zero', () => {
+    expect(riprapWaveRunupM(1, 0, 2)).toBe(0);
+  });
+
+  it('is unchanged when the sign of a nonzero period is reversed', () => {
+    expect(riprapWaveRunupM(1, -4, 2)).toBeCloseTo(
+      riprapWaveRunupM(1, 4, 2),
+      12,
+    );
+  });
+
+  it('returns NaN for a negative cotSlope', () => {
+    expect(riprapWaveRunupM(1, 4, -1)).toBeNaN();
+  });
+
+  it('returns NaN for a negative wave height', () => {
+    expect(riprapWaveRunupM(-1, 4, 2)).toBeNaN();
+  });
+
+  it('returns NaN when wave height is zero with a positive period and cotSlope', () => {
+    expect(riprapWaveRunupM(0, 4, 2)).toBeNaN();
+  });
+
+  it('propagates NaN inputs', () => {
+    expect(riprapWaveRunupM(Number.NaN, 4, 2)).toBeNaN();
+    expect(riprapWaveRunupM(1, Number.NaN, 2)).toBeNaN();
+    expect(riprapWaveRunupM(1, 4, Number.NaN)).toBeNaN();
+  });
+});

@@ -1,0 +1,105 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+// Reference implementation of the same equation, used to check the
+// proportionality and scaling properties independently of the function body.
+function referenceRunupM(H: number, T: number, cot: number): number {
+  const L0 = (9.81 * T ** 2) / (2 * Math.PI);
+  return 1.65 * H * Math.sqrt(cot) * (H / L0) ** -0.25;
+}
+
+// NOTE: The worked example in Technical Paper No. 81-5 (p. 16/18) gives
+// R = 1.41 m for H = 1.52 m, T = 4.7 s, cot = 3. Evaluating the equation as
+// written in riprapWaveRunupM gives about 9.48 m for these inputs (L0 ≈ 34.49 m,
+// H/L0 ≈ 0.0441, 1.65 * 1.52 * sqrt(3) * 0.0441^-0.25 ≈ 9.48). The test below
+// asserts the published value, so it is expected to FAIL until the discrepancy
+// between the function and the paper is resolved.
+describe('riprapWaveRunupM', () => {
+  describe('worked example from Technical Paper No. 81-5', () => {
+    it('reproduces the published runup of 1.41 m', () => {
+      const R = riprapWaveRunupM(1.52, 4.7, 3);
+      expect(R).toBeCloseTo(1.41, 2);
+    });
+  });
+
+  describe('matches the reference equation', () => {
+    it.each([
+      [0.5, 3, 2],
+      [1.0, 6, 1.5],
+      [2.5, 8, 4],
+      [0.3, 2.5, 1],
+      [3.0, 10, 6],
+    ])('H=%f T=%f cot=%f', (H, T, cot) => {
+      expect(riprapWaveRunupM(H, T, cot)).toBeCloseTo(
+        referenceRunupM(H, T, cot),
+        10,
+      );
+    });
+  });
+
+  describe('scaling behavior', () => {
+    const H = 1.2;
+    const T = 5;
+    const cot = 2.5;
+
+    it('scales as H^0.75 at fixed period and slope', () => {
+      const base = riprapWaveRunupM(H, T, cot);
+      const doubled = riprapWaveRunupM(2 * H, T, cot);
+      expect(doubled / base).toBeCloseTo(2 ** 0.75, 10);
+    });
+
+    it('scales as sqrt(T) at fixed wave height and slope', () => {
+      const base = riprapWaveRunupM(H, T, cot);
+      const doubled = riprapWaveRunupM(H, 2 * T, cot);
+      expect(doubled / base).toBeCloseTo(Math.SQRT2, 10);
+    });
+
+    it('scales as sqrt(cotSlope) at fixed wave height and period', () => {
+      const base = riprapWaveRunupM(H, T, cot);
+      const quadrupled = riprapWaveRunupM(H, T, 4 * cot);
+      expect(quadrupled / base).toBeCloseTo(2, 10);
+    });
+
+    it('increases monotonically with wave height', () => {
+      const heights = [0.2, 0.5, 1, 2, 4];
+      const runups = heights.map((h) => riprapWaveRunupM(h, T, cot));
+      for (let i = 1; i < runups.length; i++) {
+        expect(runups[i]).toBeGreaterThan(runups[i - 1]);
+      }
+    });
+
+    it('increases monotonically with wave period', () => {
+      const periods = [2, 4, 6, 8, 12];
+      const runups = periods.map((p) => riprapWaveRunupM(H, p, cot));
+      for (let i = 1; i < runups.length; i++) {
+        expect(runups[i]).toBeGreaterThan(runups[i - 1]);
+      }
+    });
+
+    it('increases monotonically with cotSlope (flatter slope gives less runup)', () => {
+      const cots = [1, 1.5, 2, 3, 4];
+      const runups = cots.map((c) => riprapWaveRunupM(H, T, c));
+      for (let i = 1; i < runups.length; i++) {
+        expect(runups[i]).toBeGreaterThan(runups[i - 1]);
+      }
+    });
+  });
+
+  describe('output validity', () => {
+    it('returns a positive, finite value for typical inputs', () => {
+      const R = riprapWaveRunupM(1.5, 5, 2);
+      expect(Number.isFinite(R)).toBe(true);
+      expect(R).toBeGreaterThan(0);
+    });
+
+    it('returns 0 when cotSlope is 0', () => {
+      expect(riprapWaveRunupM(1.5, 5, 0)).toBe(0);
+    });
+
+    it('returns NaN for a negative cotSlope', () => {
+      expect(Number.isNaN(riprapWaveRunupM(1.5, 5, -2))).toBe(true);
+    });
+  });
+});
+```

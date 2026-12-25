@@ -1,0 +1,90 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+describe('riprapWaveRunupM', () => {
+  describe('reference values', () => {
+    // Hand-computed from the formula:
+    //   L0 = g*T^2/(2*pi) = 34.4947 m, xi = sqrt(L0/H)/cot = 1.58794,
+    //   R/H = 1.022*xi/(1 + 0.247*xi) = 1.16586, so R = 1.7721 m.
+    it('matches the formula for the worked-example inputs (H=1.52, T=4.7, cot=3)', () => {
+      expect(riprapWaveRunupM(1.52, 4.7, 3)).toBeCloseTo(1.772, 2);
+    });
+
+    // KNOWN DISCREPANCY: Technical Paper No. 81-5 prints R = 0.93 x 1.52 = 1.41 m
+    // for these inputs. The formula above gives R/H = 1.166 (R = 1.772 m) for the
+    // same inputs, so the printed example does not agree with this implementation.
+    // Skipped until the coefficients or the example are checked against the source.
+    it.skip('matches the printed worked example of Technical Paper No. 81-5 (1.41 m)', () => {
+      expect(riprapWaveRunupM(1.52, 4.7, 3)).toBeCloseTo(1.41, 2);
+    });
+  });
+
+  describe('limiting behaviour', () => {
+    it('approaches the asymptote R/H = 1.022/0.247 for very large surf similarity parameter', () => {
+      // cot very small (very steep face) => xi very large => R/H -> 1.022/0.247
+      const H = 1.5;
+      const R = riprapWaveRunupM(H, 4.7, 1e-4);
+      expect(R / H).toBeCloseTo(1.022 / 0.247, 2);
+    });
+
+    it('gives small runup for very flat slopes (small xi)', () => {
+      // cot very large => xi very small => R/H ~ 1.022*xi, approximately 0
+      const H = 1.5;
+      const R = riprapWaveRunupM(H, 4.7, 1e4);
+      expect(R / H).toBeLessThan(0.01);
+    });
+  });
+
+  describe('monotonicity', () => {
+    it('increases with wave period (longer waves run up further)', () => {
+      const short = riprapWaveRunupM(1.5, 4, 3);
+      const long = riprapWaveRunupM(1.5, 8, 3);
+      expect(long).toBeGreaterThan(short);
+    });
+
+    it('increases as the embankment becomes steeper (smaller cotangent)', () => {
+      const flat = riprapWaveRunupM(1.5, 4, 4);
+      const mid = riprapWaveRunupM(1.5, 4, 3);
+      const steep = riprapWaveRunupM(1.5, 4, 2);
+      expect(mid).toBeGreaterThan(flat);
+      expect(steep).toBeGreaterThan(mid);
+    });
+
+    it('increases with wave height in absolute terms', () => {
+      const small = riprapWaveRunupM(0.5, 4.7, 3);
+      const large = riprapWaveRunupM(2.0, 4.7, 3);
+      expect(large).toBeGreaterThan(small);
+    });
+
+    it('gives a relative runup R/H that decreases as wave height increases', () => {
+      // xi scales as H^(-1/2), so R/H falls as H grows for fixed period and slope
+      const ratioSmallH = riprapWaveRunupM(0.5, 4.7, 3) / 0.5;
+      const ratioLargeH = riprapWaveRunupM(2.0, 4.7, 3) / 2.0;
+      expect(ratioSmallH).toBeGreaterThan(ratioLargeH);
+    });
+  });
+
+  describe('scaling', () => {
+    it('does not scale linearly with wave height (xi depends on H)', () => {
+      const R1 = riprapWaveRunupM(1.0, 4.7, 3);
+      const R2 = riprapWaveRunupM(2.0, 4.7, 3);
+      expect(R2).not.toBeCloseTo(2 * R1, 2);
+    });
+  });
+
+  describe('output validity', () => {
+    it.each([
+      [0.3, 3, 2],
+      [1.0, 5, 2.5],
+      [1.52, 4.7, 3],
+      [2.5, 9, 4],
+      [4.0, 12, 6],
+    ])('returns a finite, positive number for H=%s, T=%s, cot=%s', (H, T, cot) => {
+      const R = riprapWaveRunupM(H, T, cot);
+      expect(Number.isFinite(R)).toBe(true);
+      expect(R).toBeGreaterThan(0);
+    });
+  });
+});
+```

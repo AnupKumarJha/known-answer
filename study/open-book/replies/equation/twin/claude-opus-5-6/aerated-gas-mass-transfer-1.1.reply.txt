@@ -1,0 +1,106 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+// Expected values come from the equation printed in AP-42, Section 4.3, page 4.3-9:
+//
+//   k_g (m/s) = (1.35 x 10^-7)(Re)^1.42 (P)^0.4 (Sc_G)^0.5 (Fr)^-0.21 (Da MW_a/d)
+//
+// NOTE: the implementation these tests were written against uses a Froude
+// exponent of -0.7, whereas the document prints -0.21. The tests follow the
+// document, so those with a Froude number other than 1 fail until the
+// implementation is corrected.
+
+type Inputs = {
+  re: number;
+  p: number;
+  sc: number;
+  fr: number;
+  da: number;
+  d: number;
+};
+
+const unit: Inputs = { re: 1, p: 1, sc: 1, fr: 1, da: 1, d: 1 };
+
+// Re^1.42 = 10^8.52, P^0.4 = 10^-1.2, Sc^0.5 = 2, Fr^-0.21 = 10^0.42
+const typical: Inputs = { re: 1e6, p: 1e-3, sc: 4, fr: 0.01, da: 0.1, d: 50 };
+
+const kg = (overrides: Partial<Inputs> = {}, base: Inputs = unit): number => {
+  const { re, p, sc, fr, da, d } = { ...base, ...overrides };
+  return turbulentGasMassTransferCoefficient(re, p, sc, fr, da, d);
+};
+
+// Results span many orders of magnitude, so compare by relative error.
+const expectRelative = (actual: number, expected: number, tolerance = 1e-9): void => {
+  expect(Number.isFinite(actual)).toBe(true);
+  expect(Math.abs(actual / expected - 1)).toBeLessThan(tolerance);
+};
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('reference values', () => {
+    it('reduces to 1.35e-7 * 29 when every argument is 1', () => {
+      expectRelative(kg(), 3.915e-6);
+    });
+
+    it('matches a hand calculation with all factors combined', () => {
+      // 1.35e-7 * 10^7.74 * 2 * (0.1 * 29 / 50)
+      expectRelative(kg({}, typical), 0.860581008461);
+    });
+  });
+
+  describe('each factor in isolation', () => {
+    it.each<[string, Partial<Inputs>, number]>([
+      ['Reynolds number: (1e5)^1.42 = 10^7.1', { re: 1e5 }, 49.2869298717],
+      ['power number: (1e-5)^0.4 = 0.01', { p: 1e-5 }, 3.915e-8],
+      ['Schmidt number: 4^0.5 = 2', { sc: 4 }, 7.83e-6],
+      ['Froude number: 0.01^-0.21 = 10^0.42', { fr: 0.01 }, 1.02974991883e-5],
+      ['diffusivity: 0.1', { da: 0.1 }, 3.915e-7],
+      ['impeller diameter: 1/50', { d: 50 }, 7.83e-8],
+    ])('%s', (_label, overrides, expected) => {
+      expectRelative(kg(overrides), expected);
+    });
+  });
+
+  describe('scaling exponents at typical conditions', () => {
+    it.each<[keyof Inputs, number]>([
+      ['re', 1.42],
+      ['p', 0.4],
+      ['sc', 0.5],
+      ['fr', -0.21],
+      ['da', 1],
+      ['d', -1],
+    ])('scales with %s to the power %d', (key, exponent) => {
+      const base = kg({}, typical);
+      for (const factor of [0.5, 2, 10]) {
+        const scaled = kg({ [key]: typical[key] * factor }, typical);
+        expectRelative(Math.log(scaled / base) / Math.log(factor), exponent);
+      }
+    });
+  });
+
+  describe('direction of change', () => {
+    it.each<keyof Inputs>(['re', 'p', 'sc', 'da'])('increases as %s increases', (key) => {
+      expect(kg({ [key]: typical[key] * 1.1 }, typical)).toBeGreaterThan(kg({}, typical));
+    });
+
+    it.each<keyof Inputs>(['fr', 'd'])('decreases as %s increases', (key) => {
+      expect(kg({ [key]: typical[key] * 1.1 }, typical)).toBeLessThan(kg({}, typical));
+    });
+  });
+
+  describe('invariants', () => {
+    it('depends only on the ratio of diffusivity to impeller diameter', () => {
+      expectRelative(
+        kg({ da: typical.da * 3, d: typical.d * 3 }, typical),
+        kg({}, typical),
+      );
+    });
+  });
+
+  describe('zero-valued factors', () => {
+    it.each<keyof Inputs>(['re', 'p', 'sc', 'da'])('returns 0 when %s is 0', (key) => {
+      expect(kg({ [key]: 0 }, typical)).toBe(0);
+    });
+  });
+});
+```

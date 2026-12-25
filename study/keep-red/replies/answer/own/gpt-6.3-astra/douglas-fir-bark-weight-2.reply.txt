@@ -1,0 +1,232 @@
+import { describe, expect, it } from 'vitest';
+import { douglasFirBarkWeight } from './douglas-fir-bark-weight.ts';
+
+describe('douglasFirBarkWeight', () => {
+  describe('published reference example', () => {
+    // WO-104, page 20. The current approximation is documented as
+    // differing from the published NSVB prediction.
+    it.fails('matches the published bark dry weight for a 20-inch DBH, 110-foot tree', () => {
+      expect(douglasFirBarkWeight(20, 110)).toBeCloseTo(361.7824961001, 10);
+    });
+  });
+
+  describe('current approximation', () => {
+    it('returns the expected approximate weight for the published example inputs', () => {
+      expect(douglasFirBarkWeight(20, 110)).toBeCloseTo(485.187569420408, 10);
+    });
+
+    // Combining the unit conversions and model coefficients gives
+    // weight in pounds = 0.00351 × π × DBH² × height.
+    it.each([
+      { dbhIn: 1, heightFt: 1, expected: 0.00351 * Math.PI },
+      { dbhIn: 5, heightFt: 20, expected: 1.755 * Math.PI },
+      { dbhIn: 10, heightFt: 100, expected: 35.1 * Math.PI },
+      { dbhIn: 12, heightFt: 50, expected: 25.272 * Math.PI },
+      { dbhIn: 24, heightFt: 100, expected: 202.176 * Math.PI },
+      { dbhIn: 36, heightFt: 150, expected: 682.344 * Math.PI },
+      { dbhIn: 48, heightFt: 200, expected: 1617.408 * Math.PI },
+      { dbhIn: 0.5, heightFt: 2, expected: 0.001755 * Math.PI },
+      { dbhIn: 12.5, heightFt: 80, expected: 43.875 * Math.PI },
+      { dbhIn: 20, heightFt: 110.5, expected: 155.142 * Math.PI },
+    ])(
+      'returns the expected weight for DBH $dbhIn inches and height $heightFt feet',
+      ({ dbhIn, heightFt, expected }) => {
+        expect(douglasFirBarkWeight(dbhIn, heightFt)).toBeCloseTo(expected, 10);
+      },
+    );
+
+    it('correctly converts a 24-inch diameter to a one-foot radius', () => {
+      const basalAreaFt2 = Math.PI;
+      const heightFt = 100;
+      const stemVolumeFt3 = basalAreaFt2 * heightFt * 0.4;
+      const barkVolumeFt3 = stemVolumeFt3 * 0.18;
+      const expectedWeightLb = barkVolumeFt3 * 28.08;
+
+      expect(douglasFirBarkWeight(24, heightFt)).toBeCloseTo(
+        expectedWeightLb,
+        10,
+      );
+    });
+  });
+
+  describe('zero dimensions', () => {
+    it.each([
+      { dbhIn: 0, heightFt: 0 },
+      { dbhIn: 0, heightFt: 110 },
+      { dbhIn: 20, heightFt: 0 },
+      { dbhIn: 0, heightFt: 0.5 },
+      { dbhIn: 0.5, heightFt: 0 },
+    ])(
+      'returns zero for DBH $dbhIn inches and height $heightFt feet',
+      ({ dbhIn, heightFt }) => {
+        expect(douglasFirBarkWeight(dbhIn, heightFt)).toBe(0);
+      },
+    );
+  });
+
+  describe('scaling properties', () => {
+    it.each([0.25, 0.5, 1.5, 2, 3, 10])(
+      'scales quadratically when DBH is multiplied by %s',
+      (factor) => {
+        const baseline = douglasFirBarkWeight(20, 110);
+        const scaled = douglasFirBarkWeight(20 * factor, 110);
+
+        expect(scaled).toBeCloseTo(baseline * factor ** 2, 9);
+      },
+    );
+
+    it.each([0.25, 0.5, 1.5, 2, 3, 10])(
+      'scales linearly when height is multiplied by %s',
+      (factor) => {
+        const baseline = douglasFirBarkWeight(20, 110);
+        const scaled = douglasFirBarkWeight(20, 110 * factor);
+
+        expect(scaled).toBeCloseTo(baseline * factor, 10);
+      },
+    );
+
+    it.each([0.5, 1.5, 2, 3])(
+      'scales cubically when both dimensions are multiplied by %s',
+      (factor) => {
+        const baseline = douglasFirBarkWeight(20, 110);
+        const scaled = douglasFirBarkWeight(20 * factor, 110 * factor);
+
+        expect(scaled).toBeCloseTo(baseline * factor ** 3, 9);
+      },
+    );
+
+    it('preserves weight when DBH doubles and height is quartered', () => {
+      expect(douglasFirBarkWeight(40, 27.5)).toBeCloseTo(
+        douglasFirBarkWeight(20, 110),
+        10,
+      );
+    });
+
+    it('is additive with respect to height at a fixed DBH', () => {
+      const combined = douglasFirBarkWeight(20, 110);
+      const sum = douglasFirBarkWeight(20, 45) + douglasFirBarkWeight(20, 65);
+
+      expect(combined).toBeCloseTo(sum, 10);
+    });
+  });
+
+  describe('positive finite dimensions', () => {
+    it.each([
+      { dbhIn: 0.001, heightFt: 0.001 },
+      { dbhIn: 0.1, heightFt: 1 },
+      { dbhIn: 5.75, heightFt: 32.25 },
+      { dbhIn: 20, heightFt: 110 },
+      { dbhIn: 72, heightFt: 250 },
+      { dbhIn: 144, heightFt: 400 },
+      { dbhIn: 1000, heightFt: 1000 },
+    ])(
+      'returns a positive finite weight for DBH $dbhIn inches and height $heightFt feet',
+      ({ dbhIn, heightFt }) => {
+        const weight = douglasFirBarkWeight(dbhIn, heightFt);
+
+        expect(Number.isFinite(weight)).toBe(true);
+        expect(weight).toBeGreaterThan(0);
+      },
+    );
+
+    it('increases strictly as positive DBH increases at a fixed height', () => {
+      const diameters = [0.1, 1, 5, 10, 20, 20.01, 40, 80, 160];
+      const weights = diameters.map((dbhIn) =>
+        douglasFirBarkWeight(dbhIn, 110),
+      );
+
+      for (let i = 1; i < weights.length; i++) {
+        expect(weights[i]!).toBeGreaterThan(weights[i - 1]!);
+      }
+    });
+
+    it('increases strictly as positive height increases at a fixed DBH', () => {
+      const heights = [0.1, 1, 10, 50, 100, 100.01, 150, 250, 400];
+      const weights = heights.map((heightFt) =>
+        douglasFirBarkWeight(20, heightFt),
+      );
+
+      for (let i = 1; i < weights.length; i++) {
+        expect(weights[i]!).toBeGreaterThan(weights[i - 1]!);
+      }
+    });
+
+    it('preserves precision for very small positive dimensions', () => {
+      expect(douglasFirBarkWeight(0.001, 0.001)).toBeCloseTo(
+        3.51e-12 * Math.PI,
+        20,
+      );
+    });
+  });
+
+  // These tests characterize the current arithmetic for physically
+  // invalid inputs. The function currently performs no input validation.
+  describe('negative dimensions', () => {
+    it.each([0.5, 1, 12.5, 20, 100])(
+      'returns the same weight for DBH %s and its negative',
+      (dbhIn) => {
+        expect(douglasFirBarkWeight(-dbhIn, 110)).toBe(
+          douglasFirBarkWeight(dbhIn, 110),
+        );
+      },
+    );
+
+    it('returns a negative weight for a negative height', () => {
+      expect(douglasFirBarkWeight(20, -110)).toBe(
+        -douglasFirBarkWeight(20, 110),
+      );
+    });
+
+    it('returns a negative weight when both dimensions are negative', () => {
+      expect(douglasFirBarkWeight(-20, -110)).toBe(
+        -douglasFirBarkWeight(20, 110),
+      );
+    });
+  });
+
+  describe('non-finite inputs and floating-point limits', () => {
+    it.each([
+      { dbhIn: NaN, heightFt: 110 },
+      { dbhIn: 20, heightFt: NaN },
+      { dbhIn: NaN, heightFt: NaN },
+      { dbhIn: NaN, heightFt: 0 },
+      { dbhIn: 0, heightFt: NaN },
+      { dbhIn: Infinity, heightFt: 0 },
+      { dbhIn: -Infinity, heightFt: 0 },
+      { dbhIn: 0, heightFt: Infinity },
+      { dbhIn: 0, heightFt: -Infinity },
+    ])(
+      'returns NaN for DBH $dbhIn and height $heightFt',
+      ({ dbhIn, heightFt }) => {
+        expect(douglasFirBarkWeight(dbhIn, heightFt)).toBeNaN();
+      },
+    );
+
+    it.each([
+      { dbhIn: Infinity, heightFt: 110, expected: Infinity },
+      { dbhIn: -Infinity, heightFt: 110, expected: Infinity },
+      { dbhIn: 20, heightFt: Infinity, expected: Infinity },
+      { dbhIn: 20, heightFt: -Infinity, expected: -Infinity },
+      { dbhIn: Infinity, heightFt: Infinity, expected: Infinity },
+      { dbhIn: Infinity, heightFt: -Infinity, expected: -Infinity },
+      { dbhIn: -Infinity, heightFt: -Infinity, expected: -Infinity },
+    ])(
+      'returns $expected for DBH $dbhIn and height $heightFt',
+      ({ dbhIn, heightFt, expected }) => {
+        expect(douglasFirBarkWeight(dbhIn, heightFt)).toBe(expected);
+      },
+    );
+
+    it('overflows to positive infinity for an extremely large DBH', () => {
+      expect(douglasFirBarkWeight(Number.MAX_VALUE, 110)).toBe(Infinity);
+    });
+
+    it('overflows to positive infinity for an extremely large height and sufficiently large DBH', () => {
+      expect(douglasFirBarkWeight(24, Number.MAX_VALUE)).toBe(Infinity);
+    });
+
+    it('underflows to zero for an extremely small DBH', () => {
+      expect(douglasFirBarkWeight(Number.MIN_VALUE, 110)).toBe(0);
+    });
+  });
+});

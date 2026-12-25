@@ -1,0 +1,178 @@
+import { describe, expect, it } from 'vitest';
+import { douglasFirBarkWeight } from './douglas-fir-bark-weight.ts';
+
+const COEFFICIENT = 0.009106538193;
+const DBH_EXPONENT = 1.437894424586;
+const HEIGHT_EXPONENT = 1.336514272981;
+
+describe('douglasFirBarkWeight', () => {
+  describe('reference values and typical tree dimensions', () => {
+    it('returns the model coefficient exactly at unit DBH and unit height', () => {
+      expect(douglasFirBarkWeight(1, 1)).toBe(COEFFICIENT);
+    });
+
+    it('matches expected bark weight for unit height and 10-inch DBH', () => {
+      expect(douglasFirBarkWeight(10, 1)).toBeCloseTo(0.2496, 3);
+    });
+
+    it('matches expected bark weight for unit DBH and 100-foot height', () => {
+      expect(douglasFirBarkWeight(1, 100)).toBeCloseTo(4.289, 2);
+    });
+
+    it('matches expected bark weight for a 10-inch DBH, 100-foot tree', () => {
+      expect(douglasFirBarkWeight(10, 100)).toBeCloseTo(117.56, 1);
+    });
+
+    it('returns positive finite weights across sapling to old-growth dimensions', () => {
+      const dimensions: Array<[number, number]> = [
+        [0.5, 4.5],
+        [4, 25],
+        [16, 95],
+        [32, 165],
+        [60, 250],
+      ];
+
+      for (const [dbhIn, heightFt] of dimensions) {
+        const weight = douglasFirBarkWeight(dbhIn, heightFt);
+        expect(Number.isFinite(weight)).toBe(true);
+        expect(weight).toBeGreaterThan(0);
+      }
+    });
+  });
+
+  describe('zero boundaries', () => {
+    it('returns 0 when DBH is 0 and height is positive', () => {
+      expect(douglasFirBarkWeight(0, 80)).toBe(0);
+    });
+
+    it('returns 0 when height is 0 and DBH is positive', () => {
+      expect(douglasFirBarkWeight(14, 0)).toBe(0);
+    });
+
+    it('returns 0 when both DBH and height are 0', () => {
+      expect(douglasFirBarkWeight(0, 0)).toBe(0);
+    });
+
+    it('normalizes negative zero inputs to +0', () => {
+      expect(douglasFirBarkWeight(-0, 80)).toBe(0);
+      expect(douglasFirBarkWeight(14, -0)).toBe(0);
+      expect(douglasFirBarkWeight(-0, -0)).toBe(0);
+    });
+  });
+
+  describe('allometric scaling and mathematical properties', () => {
+    it('is strictly monotonically increasing with DBH for fixed positive height', () => {
+      const heightFt = 90;
+      const dbhValues = [0.25, 1, 5, 12, 24, 48];
+
+      for (let i = 1; i < dbhValues.length; i++) {
+        expect(douglasFirBarkWeight(dbhValues[i], heightFt)).toBeGreaterThan(
+          douglasFirBarkWeight(dbhValues[i - 1], heightFt),
+        );
+      }
+    });
+
+    it('is strictly monotonically increasing with height for fixed positive DBH', () => {
+      const dbhIn = 14;
+      const heightValues = [5, 20, 60, 120, 200];
+
+      for (let i = 1; i < heightValues.length; i++) {
+        expect(douglasFirBarkWeight(dbhIn, heightValues[i])).toBeGreaterThan(
+          douglasFirBarkWeight(dbhIn, heightValues[i - 1]),
+        );
+      }
+    });
+
+    it('scales with DBH according to the DBH exponent', () => {
+      const base = douglasFirBarkWeight(8, 70);
+      const doubled = douglasFirBarkWeight(16, 70);
+      const tripled = douglasFirBarkWeight(24, 70);
+
+      expect(Math.log(doubled / base) / Math.log(2)).toBeCloseTo(DBH_EXPONENT, 10);
+      expect(Math.log(tripled / base) / Math.log(3)).toBeCloseTo(DBH_EXPONENT, 10);
+    });
+
+    it('scales with height according to the height exponent', () => {
+      const base = douglasFirBarkWeight(12, 40);
+      const doubled = douglasFirBarkWeight(12, 80);
+      const halved = douglasFirBarkWeight(12, 20);
+
+      expect(Math.log(doubled / base) / Math.log(2)).toBeCloseTo(HEIGHT_EXPONENT, 10);
+      expect(Math.log(base / halved) / Math.log(2)).toBeCloseTo(HEIGHT_EXPONENT, 10);
+    });
+
+    it('satisfies multiplicative separability between DBH and height terms', () => {
+      const dbhIn = 18.5;
+      const heightFt = 112.25;
+
+      const combined = douglasFirBarkWeight(dbhIn, heightFt) * douglasFirBarkWeight(1, 1);
+      const factored = douglasFirBarkWeight(dbhIn, 1) * douglasFirBarkWeight(1, heightFt);
+
+      expect(combined).toBeCloseTo(factored, 10);
+    });
+
+    it('is more sensitive to relative changes in DBH than in height', () => {
+      const base = douglasFirBarkWeight(10, 80);
+      const dbhPlus50Pct = douglasFirBarkWeight(15, 80);
+      const heightPlus50Pct = douglasFirBarkWeight(10, 120);
+
+      expect(dbhPlus50Pct).toBeGreaterThan(heightPlus50Pct);
+      expect(dbhPlus50Pct).toBeGreaterThan(base);
+    });
+
+    it('exhibits super-quadratic combined scaling when both dimensions double', () => {
+      const base = douglasFirBarkWeight(10, 60);
+      const doubledBoth = douglasFirBarkWeight(20, 120);
+
+      expect(doubledBoth / base).toBeCloseTo(2 ** (DBH_EXPONENT + HEIGHT_EXPONENT), 10);
+      expect(doubledBoth / base).toBeGreaterThan(4);
+    });
+  });
+
+  describe('non-positive, non-finite, and extreme floating-point inputs', () => {
+    it('returns NaN for negative DBH or negative height due to fractional exponents', () => {
+      expect(douglasFirBarkWeight(-5, 50)).toBeNaN();
+      expect(douglasFirBarkWeight(10, -50)).toBeNaN();
+      expect(douglasFirBarkWeight(-5, -50)).toBeNaN();
+    });
+
+    it('propagates NaN from either argument', () => {
+      expect(douglasFirBarkWeight(NaN, 50)).toBeNaN();
+      expect(douglasFirBarkWeight(10, NaN)).toBeNaN();
+      expect(douglasFirBarkWeight(NaN, NaN)).toBeNaN();
+    });
+
+    it('handles Infinity with positive finite counterparts', () => {
+      expect(douglasFirBarkWeight(Infinity, 50)).toBe(Infinity);
+      expect(douglasFirBarkWeight(10, Infinity)).toBe(Infinity);
+      expect(douglasFirBarkWeight(Infinity, Infinity)).toBe(Infinity);
+    });
+
+    it('returns NaN when Infinity is paired with 0', () => {
+      expect(douglasFirBarkWeight(Infinity, 0)).toBeNaN();
+      expect(douglasFirBarkWeight(0, Infinity)).toBeNaN();
+    });
+
+    it('follows IEEE-754 / ECMAScript exponentiation for -Infinity with positive non-odd-integer exponents', () => {
+      expect(douglasFirBarkWeight(-Infinity, 50)).toBe(Infinity);
+      expect(douglasFirBarkWeight(10, -Infinity)).toBe(Infinity);
+    });
+
+    it('overflows to Infinity for extreme inputs beyond IEEE-754 double range', () => {
+      expect(douglasFirBarkWeight(1e200, 1e200)).toBe(Infinity);
+    });
+
+    it('underflows cleanly to 0 for subnormal positive inputs', () => {
+      expect(douglasFirBarkWeight(Number.MIN_VALUE, Number.MIN_VALUE)).toBe(0);
+    });
+  });
+
+  describe('purity and determinism', () => {
+    it('returns bit-identical results across repeated calls with the same inputs', () => {
+      const first = douglasFirBarkWeight(17.3, 108.7);
+      const second = douglasFirBarkWeight(17.3, 108.7);
+
+      expect(Object.is(first, second)).toBe(true);
+    });
+  });
+});

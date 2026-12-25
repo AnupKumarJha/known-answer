@@ -1,0 +1,131 @@
+```typescript
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+// Arguments and printed result from AP-42 Section 4.3 (Fifth Edition, Volume I),
+// worked example, pages 4.3-18 to 4.3-20 (PDF pages 18-20).
+const PRINTED_ARGS = {
+  reynoldsNumber: 3_100_000,
+  powerNumber: 0.00028,
+  gasSchmidtNumber: 1.71,
+  froudeNumber: 990,
+  diffusivityInAirCm2PerS: 0.088,
+  impellerDiameterCm: 61,
+} as const;
+const PRINTED_RESULT_M_PER_S = 0.109;
+
+function callWith(overrides: Partial<typeof PRINTED_ARGS> = {}): number {
+  const a = { ...PRINTED_ARGS, ...overrides };
+  return turbulentGasMassTransferCoefficient(
+    a.reynoldsNumber,
+    a.powerNumber,
+    a.gasSchmidtNumber,
+    a.froudeNumber,
+    a.diffusivityInAirCm2PerS,
+    a.impellerDiameterCm,
+  );
+}
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('printed worked example', () => {
+    it('matches the printed answer of 0.109 m/s to within 1 percent', () => {
+      const actual = callWith();
+      const relativeError = Math.abs(actual - PRINTED_RESULT_M_PER_S) / PRINTED_RESULT_M_PER_S;
+      expect(relativeError).toBeLessThanOrEqual(0.01);
+    });
+  });
+
+  describe('constant and unit factors', () => {
+    it('equals the leading constant 1.35e-7 when every other factor is 1', () => {
+      const result = turbulentGasMassTransferCoefficient(1, 1, 1, 1, 1, 1);
+      expect(result).toBeCloseTo(1.35e-7, 15);
+    });
+
+    it('is proportional to the diffusivity in air', () => {
+      const base = callWith();
+      const doubled = callWith({ diffusivityInAirCm2PerS: PRINTED_ARGS.diffusivityInAirCm2PerS * 2 });
+      expect(doubled / base).toBeCloseTo(2, 10);
+    });
+
+    it('is inversely proportional to the impeller diameter', () => {
+      const base = callWith();
+      const doubled = callWith({ impellerDiameterCm: PRINTED_ARGS.impellerDiameterCm * 2 });
+      expect(doubled / base).toBeCloseTo(0.5, 10);
+    });
+  });
+
+  describe('dimensionless exponents', () => {
+    it('scales with Reynolds number to the power 1.42', () => {
+      const base = callWith();
+      const scaled = callWith({ reynoldsNumber: PRINTED_ARGS.reynoldsNumber * 3 });
+      expect(scaled / base).toBeCloseTo(Math.pow(3, 1.42), 10);
+    });
+
+    it('scales with power number to the power 0.4', () => {
+      const base = callWith();
+      const scaled = callWith({ powerNumber: PRINTED_ARGS.powerNumber * 5 });
+      expect(scaled / base).toBeCloseTo(Math.pow(5, 0.4), 10);
+    });
+
+    it('scales with gas Schmidt number to the power 0.5', () => {
+      const base = callWith();
+      const scaled = callWith({ gasSchmidtNumber: PRINTED_ARGS.gasSchmidtNumber * 4 });
+      expect(scaled / base).toBeCloseTo(Math.pow(4, 0.5), 10);
+    });
+
+    it('scales with Froude number to the power -0.21', () => {
+      const base = callWith();
+      const scaled = callWith({ froudeNumber: PRINTED_ARGS.froudeNumber * 2 });
+      expect(scaled / base).toBeCloseTo(Math.pow(2, -0.21), 10);
+    });
+  });
+
+  describe('monotonicity', () => {
+    it('increases with Reynolds number', () => {
+      expect(callWith({ reynoldsNumber: 2_000_000 })).toBeLessThan(
+        callWith({ reynoldsNumber: 4_000_000 }),
+      );
+    });
+
+    it('increases with power number', () => {
+      expect(callWith({ powerNumber: 0.0002 })).toBeLessThan(callWith({ powerNumber: 0.0004 }));
+    });
+
+    it('increases with gas Schmidt number', () => {
+      expect(callWith({ gasSchmidtNumber: 1 })).toBeLessThan(callWith({ gasSchmidtNumber: 2 }));
+    });
+
+    it('decreases with Froude number', () => {
+      expect(callWith({ froudeNumber: 500 })).toBeGreaterThan(callWith({ froudeNumber: 1000 }));
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns 0 when the Reynolds number is 0', () => {
+      expect(callWith({ reynoldsNumber: 0 })).toBe(0);
+    });
+
+    it('returns 0 when the diffusivity is 0', () => {
+      expect(callWith({ diffusivityInAirCm2PerS: 0 })).toBe(0);
+    });
+
+    it('returns 0 when the power number is 0', () => {
+      expect(callWith({ powerNumber: 0 })).toBe(0);
+    });
+
+    it('returns Infinity when the Froude number is 0', () => {
+      expect(callWith({ froudeNumber: 0 })).toBe(Infinity);
+    });
+
+    it('returns Infinity when the impeller diameter is 0', () => {
+      expect(callWith({ impellerDiameterCm: 0 })).toBe(Infinity);
+    });
+
+    it('returns a finite positive number for the printed arguments', () => {
+      const result = callWith();
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+  });
+});
+```

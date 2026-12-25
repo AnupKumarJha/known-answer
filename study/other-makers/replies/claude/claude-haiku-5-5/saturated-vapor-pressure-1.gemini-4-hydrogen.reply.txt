@@ -1,0 +1,106 @@
+import { describe, expect, it } from 'vitest';
+import { saturatedVaporPressure } from './saturated-vapor-pressure.ts';
+
+describe('saturatedVaporPressure', () => {
+  it.each([
+    { temp: -40, expected: 0.1890407 },
+    { temp: -80 / 3, expected: 0.6971741 },
+    { temp: -10, expected: 2.8596826 },
+    { temp: 0, expected: 6.1172829 },
+    { temp: 10, expected: 12.2918833 },
+    { temp: 20, expected: 23.3808431 },
+    { temp: 100, expected: 1100.4600066 },
+  ])('computes expected pressure for input $temp', ({ temp, expected }) => {
+    expect(saturatedVaporPressure(temp)).toBeCloseTo(expected, 5);
+  });
+
+  it('handles zero and negative zero identically', () => {
+    const posZero = saturatedVaporPressure(0);
+    const negZero = saturatedVaporPressure(-0);
+
+    expect(negZero).toBe(posZero);
+    expect(Object.is(negZero, posZero)).toBe(true);
+  });
+
+  it('handles the Math.abs branch pivot at -80/3 where 1.8 * T + 48 === 0', () => {
+    const pivot = -80 / 3;
+    const expectedAtPivot =
+      33.8639 * ((0.00738 * pivot + 0.8072) ** 8 + 0.001316);
+
+    expect(saturatedVaporPressure(pivot)).toBeCloseTo(expectedAtPivot, 12);
+  });
+
+  it('evaluates the Math.abs term symmetrically on both sides of the pivot', () => {
+    const pivot = -80 / 3;
+    const delta = 15;
+    const above = pivot + delta;
+    const below = pivot - delta;
+
+    // The |1.8 * T + 48| term has equal magnitude at pivot ± delta, so it cancels in the difference.
+    const diff = saturatedVaporPressure(above) - saturatedVaporPressure(below);
+    const expectedPolyDiff =
+      33.8639 *
+      ((0.00738 * above + 0.8072) ** 8 - (0.00738 * below + 0.8072) ** 8);
+
+    expect(diff).toBeCloseTo(expectedPolyDiff, 10);
+  });
+
+  it('is continuous across the Math.abs pivot', () => {
+    const pivot = -80 / 3;
+    const eps = 1e-9;
+
+    const atPivot = saturatedVaporPressure(pivot);
+    const justBelow = saturatedVaporPressure(pivot - eps);
+    const justAbove = saturatedVaporPressure(pivot + eps);
+
+    expect(Math.abs(justBelow - atPivot)).toBeLessThan(1e-8);
+    expect(Math.abs(justAbove - atPivot)).toBeLessThan(1e-8);
+  });
+
+  it('is strictly monotonically increasing across standard meteorological temperatures', () => {
+    let previous = saturatedVaporPressure(-60);
+    for (let temp = -55; temp <= 150; temp += 5) {
+      const current = saturatedVaporPressure(temp);
+      expect(current).toBeGreaterThan(previous);
+      previous = current;
+    }
+  });
+
+  it('returns negative values near the eighth-power root (-0.8072 / 0.00738)', () => {
+    const root = -0.8072 / 0.00738;
+    const expected =
+      33.8639 * (-0.000019 * Math.abs(1.8 * root + 48) + 0.001316);
+
+    const result = saturatedVaporPressure(root);
+    expect(result).toBeLessThan(0);
+    expect(result).toBeCloseTo(expected, 12);
+    expect(result).toBeCloseTo(-0.0512253, 5);
+  });
+
+  it('increases again below the eighth-power root due to the even exponent', () => {
+    const atRoot = saturatedVaporPressure(-0.8072 / 0.00738);
+    const farBelowRoot = saturatedVaporPressure(-250);
+
+    expect(farBelowRoot).toBeGreaterThan(0);
+    expect(farBelowRoot).toBeGreaterThan(atRoot);
+  });
+
+  it('returns a finite number for finite inputs within overflow bounds', () => {
+    for (const temp of [-1000, -100, -1e-12, 1e-12, 50, 212, 1000]) {
+      expect(Number.isFinite(saturatedVaporPressure(temp))).toBe(true);
+    }
+  });
+
+  it('handles non-finite and overflowing inputs according to IEEE-754 arithmetic', () => {
+    expect(saturatedVaporPressure(Number.NaN)).toBeNaN();
+    // Infinity - Infinity from the 8th-power and abs terms produces NaN.
+    expect(saturatedVaporPressure(Number.POSITIVE_INFINITY)).toBeNaN();
+    expect(saturatedVaporPressure(Number.NEGATIVE_INFINITY)).toBeNaN();
+    expect(saturatedVaporPressure(Number.MAX_VALUE)).toBeNaN();
+    expect(saturatedVaporPressure(-Number.MAX_VALUE)).toBeNaN();
+
+    // When only the 8th-power term overflows while the abs term remains finite, result is +Infinity.
+    expect(saturatedVaporPressure(1e45)).toBe(Number.POSITIVE_INFINITY);
+    expect(saturatedVaporPressure(-1e45)).toBe(Number.POSITIVE_INFINITY);
+  });
+});

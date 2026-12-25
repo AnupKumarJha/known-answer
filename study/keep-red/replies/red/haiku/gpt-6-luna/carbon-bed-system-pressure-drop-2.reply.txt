@@ -1,0 +1,115 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { carbonAdsorberSystemPressureDrop } from './carbon-bed-system-pressure-drop.ts';
+
+// Expected values below are either the printed example from the EPA manual or
+// hand-calculated from the documented relation:
+//   total = bedThicknessFt * 0.00013 * velocity^2 + 2 (inches of water)
+// They are never taken from the function under test.
+
+describe('carbonAdsorberSystemPressureDrop', () => {
+  describe('printed worked example (EPA Air Pollution Control Cost Manual, 7th ed., Sec. 3.1, Ch. 1, p. 1-41)', () => {
+    // NOTE: For bedThicknessFt = 1.8 and velocity = 75 ft/min, the formula gives
+    // 1.8 * 0.00013 * 75^2 + 2 = 1.31625 + 2 = 3.31625 inches of water,
+    // while the manual prints 7.09 inches. This test is intentionally left
+    // as-is and is expected to fail until the discrepancy is resolved.
+    it('matches the printed answer of 7.09 inches of water within 1%', () => {
+      const printedAnswer = 7.09;
+      const actual = carbonAdsorberSystemPressureDrop(1.8, 75);
+
+      const relativeError = Math.abs(actual - printedAnswer) / printedAnswer;
+      expect(relativeError).toBeLessThan(0.01);
+    });
+  });
+
+  describe('hand-calculated values', () => {
+    it('returns 3.3 for 1 ft thickness at 100 ft/min', () => {
+      // 1 * 0.00013 * 10000 = 1.3; 1.3 + 2 = 3.3
+      expect(carbonAdsorberSystemPressureDrop(1, 100)).toBeCloseTo(3.3, 9);
+    });
+
+    it('returns 4.6 for 2 ft thickness at 100 ft/min', () => {
+      // 2 * 0.00013 * 10000 = 2.6; 2.6 + 2 = 4.6
+      expect(carbonAdsorberSystemPressureDrop(2, 100)).toBeCloseTo(4.6, 9);
+    });
+
+    it('returns 7.2 for 1 ft thickness at 200 ft/min', () => {
+      // 1 * 0.00013 * 40000 = 5.2; 5.2 + 2 = 7.2
+      expect(carbonAdsorberSystemPressureDrop(1, 200)).toBeCloseTo(7.2, 9);
+    });
+
+    it('returns 2.234 for 0.5 ft thickness at 60 ft/min', () => {
+      // 0.5 * 0.00013 * 3600 = 0.234; 0.234 + 2 = 2.234
+      expect(carbonAdsorberSystemPressureDrop(0.5, 60)).toBeCloseTo(2.234, 9);
+    });
+
+    it('returns 2.975 for 3 ft thickness at 50 ft/min', () => {
+      // 3 * 0.00013 * 2500 = 0.975; 0.975 + 2 = 2.975
+      expect(carbonAdsorberSystemPressureDrop(3, 50)).toBeCloseTo(2.975, 9);
+    });
+
+    it('returns 119 for 10 ft thickness at 300 ft/min', () => {
+      // 10 * 0.00013 * 90000 = 117; 117 + 2 = 119
+      expect(carbonAdsorberSystemPressureDrop(10, 300)).toBeCloseTo(119, 9);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns only the 2 inch miscellaneous allowance at zero bed thickness', () => {
+      expect(carbonAdsorberSystemPressureDrop(0, 75)).toBeCloseTo(2, 9);
+    });
+
+    it('returns only the 2 inch miscellaneous allowance at zero velocity', () => {
+      expect(carbonAdsorberSystemPressureDrop(1.8, 0)).toBeCloseTo(2, 9);
+    });
+
+    it('returns only the 2 inch miscellaneous allowance when both inputs are zero', () => {
+      expect(carbonAdsorberSystemPressureDrop(0, 0)).toBeCloseTo(2, 9);
+    });
+
+    it('returns a finite number for typical inputs', () => {
+      const result = carbonAdsorberSystemPressureDrop(1.8, 75);
+      expect(Number.isFinite(result)).toBe(true);
+    });
+  });
+
+  describe('scaling behavior', () => {
+    it('scales the bed drop linearly with thickness (1 ft -> 2 ft at 100 ft/min)', () => {
+      // Bed drop at 1 ft = 1.3, at 2 ft = 2.6, so the bed-only parts double.
+      const oneFoot = carbonAdsorberSystemPressureDrop(1, 100) - 2;
+      const twoFeet = carbonAdsorberSystemPressureDrop(2, 100) - 2;
+      expect(oneFoot).toBeCloseTo(1.3, 9);
+      expect(twoFeet).toBeCloseTo(2.6, 9);
+    });
+
+    it('scales the bed drop with the square of velocity (100 -> 200 ft/min at 1 ft)', () => {
+      // Bed drop at 100 ft/min = 1.3, at 200 ft/min = 5.2 (four times as large).
+      const at100 = carbonAdsorberSystemPressureDrop(1, 100) - 2;
+      const at200 = carbonAdsorberSystemPressureDrop(1, 200) - 2;
+      expect(at100).toBeCloseTo(1.3, 9);
+      expect(at200).toBeCloseTo(5.2, 9);
+    });
+
+    it('always adds exactly 2 inches of water on top of the bed drop', () => {
+      // Bed drop for 1 ft at 60 ft/min = 0.00013 * 3600 = 0.468
+      expect(carbonAdsorberSystemPressureDrop(1, 60)).toBeCloseTo(2.468, 9);
+    });
+
+    it('increases monotonically with velocity for a fixed thickness', () => {
+      const low = carbonAdsorberSystemPressureDrop(1.8, 50);
+      const mid = carbonAdsorberSystemPressureDrop(1.8, 75);
+      const high = carbonAdsorberSystemPressureDrop(1.8, 100);
+      expect(low).toBeLessThan(mid);
+      expect(mid).toBeLessThan(high);
+    });
+
+    it('increases monotonically with thickness for a fixed velocity', () => {
+      const thin = carbonAdsorberSystemPressureDrop(1, 75);
+      const medium = carbonAdsorberSystemPressureDrop(1.8, 75);
+      const thick = carbonAdsorberSystemPressureDrop(3, 75);
+      expect(thin).toBeLessThan(medium);
+      expect(medium).toBeLessThan(thick);
+    });
+  });
+});
+```

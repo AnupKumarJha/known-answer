@@ -1,0 +1,209 @@
+import { describe, expect, it } from 'vitest';
+import { douglasFirBarkVolume } from './douglas-fir-bark-volume.ts';
+
+describe('douglasFirBarkVolume', () => {
+  describe('geometric bark volume estimates', () => {
+    // Expected volumes are independently calculated from the geometric
+    // approximation, not the unverified USFS model.
+    it.each([
+      { dbhIn: 6, heightFt: 40, expected: 0.189 * Math.PI },
+      { dbhIn: 12, heightFt: 80, expected: 1.512 * Math.PI },
+      { dbhIn: 18, heightFt: 120, expected: 5.103 * Math.PI },
+      { dbhIn: 24, heightFt: 100, expected: 7.56 * Math.PI },
+      { dbhIn: 36, heightFt: 50, expected: 8.505 * Math.PI },
+      { dbhIn: 48, heightFt: 200, expected: 60.48 * Math.PI },
+      { dbhIn: 15, heightFt: 64.5, expected: 1.904765625 * Math.PI },
+      { dbhIn: 7.5, heightFt: 64, expected: 0.4725 * Math.PI },
+    ])(
+      'returns the expected cubic feet for a $dbhIn-inch DBH and $heightFt-foot height',
+      ({ dbhIn, heightFt, expected }) => {
+        expect(douglasFirBarkVolume(dbhIn, heightFt)).toBeCloseTo(
+          expected,
+          10,
+        );
+      },
+    );
+
+    it('converts diameter in inches to radius in feet', () => {
+      // A 24-inch diameter gives a 1-foot radius and π ft² basal area.
+      const expected = Math.PI * 0.42 * 0.18;
+
+      expect(douglasFirBarkVolume(24, 1)).toBeCloseTo(expected, 12);
+    });
+
+    it('applies the stem form factor and bark fraction to cylindrical volume', () => {
+      const dbhIn = 30;
+      const heightFt = 150;
+      const diameterFt = dbhIn / 12;
+      const cylinderVolume = (Math.PI / 4) * diameterFt ** 2 * heightFt;
+
+      const barkVolume = douglasFirBarkVolume(dbhIn, heightFt);
+
+      expect(barkVolume / cylinderVolume).toBeCloseTo(0.0756, 12);
+    });
+  });
+
+  describe('zero dimensions', () => {
+    it.each([
+      { dbhIn: 0, heightFt: 100 },
+      { dbhIn: 24, heightFt: 0 },
+      { dbhIn: 0, heightFt: 0 },
+    ])(
+      'returns zero for a $dbhIn-inch DBH and $heightFt-foot height',
+      ({ dbhIn, heightFt }) => {
+        expect(douglasFirBarkVolume(dbhIn, heightFt)).toBe(0);
+      },
+    );
+  });
+
+  describe('scaling properties', () => {
+    it.each([0.25, 0.5, 1.5, 2, 3, 10])(
+      'scales quadratically when DBH is multiplied by %s',
+      (factor) => {
+        const baseline = douglasFirBarkVolume(16, 90);
+        const scaled = douglasFirBarkVolume(16 * factor, 90);
+
+        expect(scaled).toBeCloseTo(baseline * factor ** 2, 10);
+      },
+    );
+
+    it.each([0.25, 0.5, 1.5, 2, 3, 10])(
+      'scales linearly when height is multiplied by %s',
+      (factor) => {
+        const baseline = douglasFirBarkVolume(16, 90);
+        const scaled = douglasFirBarkVolume(16, 90 * factor);
+
+        expect(scaled).toBeCloseTo(baseline * factor, 10);
+      },
+    );
+
+    it.each([0.5, 1.5, 2, 3])(
+      'scales cubically when both dimensions are multiplied by %s',
+      (factor) => {
+        const baseline = douglasFirBarkVolume(20, 100);
+        const scaled = douglasFirBarkVolume(20 * factor, 100 * factor);
+
+        expect(scaled).toBeCloseTo(baseline * factor ** 3, 10);
+      },
+    );
+
+    it('preserves volume when DBH doubles and height is quartered', () => {
+      expect(douglasFirBarkVolume(24, 30)).toBeCloseTo(
+        douglasFirBarkVolume(12, 120),
+        12,
+      );
+    });
+  });
+
+  describe('positive finite dimensions', () => {
+    it.each([
+      { dbhIn: 0.01, heightFt: 0.1 },
+      { dbhIn: 1, heightFt: 5 },
+      { dbhIn: 12.75, heightFt: 83.25 },
+      { dbhIn: 60, heightFt: 250 },
+      { dbhIn: 144, heightFt: 350 },
+    ])(
+      'returns a positive finite volume smaller than the cylindrical volume for DBH $dbhIn and height $heightFt',
+      ({ dbhIn, heightFt }) => {
+        const volume = douglasFirBarkVolume(dbhIn, heightFt);
+        const cylinderVolume =
+          (Math.PI / 4) * (dbhIn / 12) ** 2 * heightFt;
+
+        expect(Number.isFinite(volume)).toBe(true);
+        expect(volume).toBeGreaterThan(0);
+        expect(volume).toBeLessThan(cylinderVolume);
+      },
+    );
+
+    it('preserves precision for very small positive dimensions', () => {
+      const volume = douglasFirBarkVolume(0.024, 0.001);
+      const expected = Math.PI * 7.56e-11;
+
+      expect(volume).toBeGreaterThan(0);
+      expect(volume / expected).toBeCloseTo(1, 12);
+    });
+
+    it('increases strictly with DBH at a fixed positive height', () => {
+      const diameters = [1, 6, 12, 18, 24, 36, 48, 72];
+
+      for (let i = 1; i < diameters.length; i++) {
+        expect(douglasFirBarkVolume(diameters[i]!, 100)).toBeGreaterThan(
+          douglasFirBarkVolume(diameters[i - 1]!, 100),
+        );
+      }
+    });
+
+    it('increases strictly with height at a fixed positive DBH', () => {
+      const heights = [1, 10, 25, 50, 100, 150, 200, 300];
+
+      for (let i = 1; i < heights.length; i++) {
+        expect(douglasFirBarkVolume(24, heights[i]!)).toBeGreaterThan(
+          douglasFirBarkVolume(24, heights[i - 1]!),
+        );
+      }
+    });
+  });
+
+  describe('negative dimensions without input validation', () => {
+    // These tests document existing arithmetic behavior for physically
+    // invalid dimensions.
+    it('treats negative DBH the same as positive DBH because it is squared', () => {
+      expect(douglasFirBarkVolume(-24, 100)).toBe(
+        douglasFirBarkVolume(24, 100),
+      );
+    });
+
+    it('returns a negative volume for negative height', () => {
+      expect(douglasFirBarkVolume(24, -100)).toBe(
+        -douglasFirBarkVolume(24, 100),
+      );
+    });
+
+    it('returns a negative volume when both dimensions are negative', () => {
+      expect(douglasFirBarkVolume(-24, -100)).toBe(
+        -douglasFirBarkVolume(24, 100),
+      );
+    });
+  });
+
+  describe('non-finite inputs and floating-point limits', () => {
+    it.each([
+      { dbhIn: NaN, heightFt: 100 },
+      { dbhIn: 24, heightFt: NaN },
+      { dbhIn: NaN, heightFt: NaN },
+      { dbhIn: NaN, heightFt: 0 },
+      { dbhIn: 0, heightFt: NaN },
+      { dbhIn: Infinity, heightFt: 0 },
+      { dbhIn: -Infinity, heightFt: 0 },
+      { dbhIn: 0, heightFt: Infinity },
+      { dbhIn: 0, heightFt: -Infinity },
+    ])(
+      'returns NaN for DBH $dbhIn and height $heightFt',
+      ({ dbhIn, heightFt }) => {
+        expect(douglasFirBarkVolume(dbhIn, heightFt)).toBeNaN();
+      },
+    );
+
+    it.each([
+      { dbhIn: Infinity, heightFt: 100, expected: Infinity },
+      { dbhIn: -Infinity, heightFt: 100, expected: Infinity },
+      { dbhIn: 24, heightFt: Infinity, expected: Infinity },
+      { dbhIn: 24, heightFt: -Infinity, expected: -Infinity },
+      { dbhIn: Infinity, heightFt: -100, expected: -Infinity },
+      { dbhIn: Infinity, heightFt: Infinity, expected: Infinity },
+    ])(
+      'returns $expected for DBH $dbhIn and height $heightFt',
+      ({ dbhIn, heightFt, expected }) => {
+        expect(douglasFirBarkVolume(dbhIn, heightFt)).toBe(expected);
+      },
+    );
+
+    it('overflows to Infinity for an extremely large finite DBH', () => {
+      expect(douglasFirBarkVolume(Number.MAX_VALUE, 100)).toBe(Infinity);
+    });
+
+    it('underflows to zero for the smallest positive finite DBH', () => {
+      expect(douglasFirBarkVolume(Number.MIN_VALUE, 100)).toBe(0);
+    });
+  });
+});

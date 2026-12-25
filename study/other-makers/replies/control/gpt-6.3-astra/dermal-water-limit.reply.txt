@@ -1,0 +1,343 @@
+import { describe, expect, it } from 'vitest';
+import { permissibleWaterConcentrationMgPerCm3 } from './dermal-water-limit.ts';
+
+describe('permissibleWaterConcentrationMgPerCm3', () => {
+  const calculate = permissibleWaterConcentrationMgPerCm3;
+
+  describe('Equation D.4 calculations', () => {
+    it('returns the expected concentration when all inputs are one', () => {
+      expect(calculate(1, 1, 1, 1, 1)).toBeCloseTo(
+        0.3618006272791338,
+        14,
+      );
+    });
+
+    it('returns half the absorbed dose when the square root and both coefficients are one', () => {
+      expect(calculate(10, 1, 1, Math.PI / 6, 1)).toBeCloseTo(5, 14);
+    });
+
+    it('accounts for the factor of two in the denominator', () => {
+      expect(calculate(8, 0.5, 1, Math.PI / 6, 1)).toBeCloseTo(8, 14);
+    });
+
+    it('correctly evaluates a non-unit square root', () => {
+      // sqrt(6 * (2π / 3) * 1 / π) = 2.
+      expect(calculate(12, 1, 1, (2 * Math.PI) / 3, 1)).toBeCloseTo(
+        3,
+        14,
+      );
+    });
+
+    it('correctly combines non-unit values for every parameter', () => {
+      // sqrt(6 * (π / 3) * 2 / π) = 2.
+      // 0.012 / (2 * 0.75 * 0.004 * 2) = 1.
+      expect(
+        calculate(0.012, 0.75, 0.004, Math.PI / 3, 2),
+      ).toBeCloseTo(1, 14);
+    });
+
+    it('calculates a concentration for a 15-minute exposure with a 30-minute lag time', () => {
+      expect(calculate(2e-6, 0.8, 0.0025, 0.5, 0.25)).toBeCloseTo(
+        0.0010233267079464885,
+        16,
+      );
+    });
+
+    it('handles equal lag time and event duration', () => {
+      expect(calculate(1, 1, 1, 0.5, 0.5)).toBeCloseTo(
+        0.7236012545582676,
+        14,
+      );
+    });
+
+    it('handles complete absorption', () => {
+      expect(calculate(0.004, 1, 0.002, Math.PI / 6, 1)).toBeCloseTo(
+        1,
+        14,
+      );
+    });
+
+    it('handles a very small positive absorbed dose without rounding it to zero', () => {
+      const result = calculate(1e-20, 1, 1, Math.PI / 6, 1);
+
+      expect(result).toBeGreaterThan(0);
+      expect(result / 5e-21).toBeCloseTo(1, 14);
+    });
+
+    it('handles a very small positive permeability coefficient', () => {
+      const result = calculate(1, 1, 1e-12, Math.PI / 6, 1);
+
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result / 5e11).toBeCloseTo(1, 14);
+    });
+
+    it('handles a very short positive exposure duration', () => {
+      // sqrt(6 * (π / 6) * 1e-12 / π) = 1e-6.
+      const result = calculate(1, 1, 1, Math.PI / 6, 1e-12);
+
+      expect(result / 5e5).toBeCloseTo(1, 14);
+    });
+  });
+
+  describe('parameter scaling', () => {
+    const dose = 0.003;
+    const fraction = 0.25;
+    const permeability = 0.012;
+    const lagTime = 0.8;
+    const duration = 0.2;
+
+    const baseline = calculate(
+      dose,
+      fraction,
+      permeability,
+      lagTime,
+      duration,
+    );
+
+    it('returns a finite positive concentration for positive inputs', () => {
+      expect(Number.isFinite(baseline)).toBe(true);
+      expect(baseline).toBeGreaterThan(0);
+    });
+
+    it.each([0.1, 0.5, 2, 10])(
+      'scales linearly when absorbed dose is multiplied by %s',
+      (factor) => {
+        const result = calculate(
+          dose * factor,
+          fraction,
+          permeability,
+          lagTime,
+          duration,
+        );
+
+        expect(result / baseline).toBeCloseTo(factor, 12);
+      },
+    );
+
+    it.each([0.1, 0.5, 2, 4])(
+      'scales inversely when the absorbed fraction is multiplied by %s',
+      (factor) => {
+        const result = calculate(
+          dose,
+          fraction * factor,
+          permeability,
+          lagTime,
+          duration,
+        );
+
+        expect(result / baseline).toBeCloseTo(1 / factor, 12);
+      },
+    );
+
+    it.each([0.1, 0.5, 2, 10])(
+      'scales inversely when permeability is multiplied by %s',
+      (factor) => {
+        const result = calculate(
+          dose,
+          fraction,
+          permeability * factor,
+          lagTime,
+          duration,
+        );
+
+        expect(result / baseline).toBeCloseTo(1 / factor, 12);
+      },
+    );
+
+    it.each([0.25, 0.5, 2, 4, 9])(
+      'scales inversely with the square root when lag time is multiplied by %s',
+      (factor) => {
+        const result = calculate(
+          dose,
+          fraction,
+          permeability,
+          lagTime * factor,
+          duration,
+        );
+
+        expect(result / baseline).toBeCloseTo(1 / Math.sqrt(factor), 12);
+      },
+    );
+
+    it.each([0.01, 0.25, 0.5, 2, 4])(
+      'scales inversely with the square root when event duration is multiplied by %s',
+      (factor) => {
+        const result = calculate(
+          dose,
+          fraction,
+          permeability,
+          lagTime,
+          duration * factor,
+        );
+
+        expect(result / baseline).toBeCloseTo(1 / Math.sqrt(factor), 12);
+      },
+    );
+
+    it('halves the concentration when both time parameters are doubled', () => {
+      const result = calculate(
+        dose,
+        fraction,
+        permeability,
+        lagTime * 2,
+        duration * 2,
+      );
+
+      expect(result / baseline).toBeCloseTo(0.5, 12);
+    });
+
+    it('preserves the concentration when the product of the time parameters is unchanged', () => {
+      const result = calculate(
+        dose,
+        fraction,
+        permeability,
+        lagTime * 4,
+        duration / 4,
+      );
+
+      expect(result).toBeCloseTo(baseline, 14);
+    });
+
+    it('preserves the concentration when dose and permeability scale equally', () => {
+      const result = calculate(
+        dose * 3,
+        fraction,
+        permeability * 3,
+        lagTime,
+        duration,
+      );
+
+      expect(result).toBeCloseTo(baseline, 14);
+    });
+
+    it('preserves the concentration when fraction and permeability scale reciprocally', () => {
+      const result = calculate(
+        dose,
+        fraction * 2,
+        permeability / 2,
+        lagTime,
+        duration,
+      );
+
+      expect(result).toBeCloseTo(baseline, 14);
+    });
+  });
+
+  describe('zero inputs', () => {
+    it('returns zero for zero absorbed dose and a positive denominator', () => {
+      expect(calculate(0, 0.8, 0.0025, 0.5, 0.25)).toBe(0);
+    });
+
+    it.each([
+      { parameter: 'fraction absorbed', args: [1, 0, 1, 1, 1] },
+      { parameter: 'permeability', args: [1, 1, 0, 1, 1] },
+      { parameter: 'lag time', args: [1, 1, 1, 0, 1] },
+      { parameter: 'event duration', args: [1, 1, 1, 1, 0] },
+      { parameter: 'both time parameters', args: [1, 1, 1, 0, 0] },
+    ] as const)(
+      'returns positive infinity for positive dose and zero $parameter',
+      ({ args }) => {
+        expect(calculate(...args)).toBe(Infinity);
+      },
+    );
+
+    it.each([
+      { parameter: 'fraction absorbed', args: [0, 0, 1, 1, 1] },
+      { parameter: 'permeability', args: [0, 1, 0, 1, 1] },
+      { parameter: 'lag time', args: [0, 1, 1, 0, 1] },
+      { parameter: 'event duration', args: [0, 1, 1, 1, 0] },
+      { parameter: 'all inputs', args: [0, 0, 0, 0, 0] },
+    ] as const)(
+      'returns NaN for zero dose and zero $parameter',
+      ({ args }) => {
+        expect(calculate(...args)).toBeNaN();
+      },
+    );
+  });
+
+  // The implementation performs arithmetic without validating physical ranges.
+  // These tests document its current JavaScript floating-point behavior.
+  describe('out-of-range finite inputs', () => {
+    it('returns a negative concentration for a negative absorbed dose', () => {
+      expect(calculate(-2, 1, 1, Math.PI / 6, 1)).toBeCloseTo(-1, 14);
+    });
+
+    it('returns a negative concentration for a negative absorbed fraction', () => {
+      expect(calculate(1, -0.5, 1, Math.PI / 6, 1)).toBeCloseTo(
+        -1,
+        14,
+      );
+    });
+
+    it('uses an absorbed fraction greater than one without clamping it', () => {
+      expect(calculate(1, 2, 1, Math.PI / 6, 1)).toBeCloseTo(0.25, 14);
+    });
+
+    it('returns a negative concentration for negative permeability', () => {
+      expect(calculate(2, 1, -1, Math.PI / 6, 1)).toBeCloseTo(-1, 14);
+    });
+
+    it('returns NaN for negative lag time and positive duration', () => {
+      expect(calculate(1, 1, 1, -1, 1)).toBeNaN();
+    });
+
+    it('returns NaN for positive lag time and negative duration', () => {
+      expect(calculate(1, 1, 1, 1, -1)).toBeNaN();
+    });
+
+    it('evaluates a positive radicand when both time parameters are negative', () => {
+      expect(calculate(1, 1, 1, -1, -1)).toBeCloseTo(
+        0.3618006272791338,
+        14,
+      );
+    });
+
+    it('returns a positive concentration when both denominator coefficients are negative', () => {
+      expect(calculate(2, -1, -1, Math.PI / 6, 1)).toBeCloseTo(1, 14);
+    });
+  });
+
+  describe('non-finite inputs', () => {
+    it.each([
+      { parameter: 'absorbed dose', args: [NaN, 1, 1, 1, 1] },
+      { parameter: 'fraction absorbed', args: [1, NaN, 1, 1, 1] },
+      { parameter: 'permeability', args: [1, 1, NaN, 1, 1] },
+      { parameter: 'lag time', args: [1, 1, 1, NaN, 1] },
+      { parameter: 'event duration', args: [1, 1, 1, 1, NaN] },
+    ] as const)('propagates NaN from $parameter', ({ args }) => {
+      expect(calculate(...args)).toBeNaN();
+    });
+
+    it('returns positive infinity for infinite absorbed dose', () => {
+      expect(calculate(Infinity, 1, 1, 1, 1)).toBe(Infinity);
+    });
+
+    it('returns negative infinity for negative infinite absorbed dose', () => {
+      expect(calculate(-Infinity, 1, 1, 1, 1)).toBe(-Infinity);
+    });
+
+    it.each([
+      { parameter: 'fraction absorbed', args: [1, Infinity, 1, 1, 1] },
+      { parameter: 'permeability', args: [1, 1, Infinity, 1, 1] },
+      { parameter: 'lag time', args: [1, 1, 1, Infinity, 1] },
+      { parameter: 'event duration', args: [1, 1, 1, 1, Infinity] },
+    ] as const)(
+      'returns zero for finite positive dose and infinite $parameter',
+      ({ args }) => {
+        expect(calculate(...args)).toBe(0);
+      },
+    );
+
+    it('returns NaN when both numerator and denominator are infinite', () => {
+      expect(calculate(Infinity, 1, Infinity, 1, 1)).toBeNaN();
+    });
+
+    it('returns NaN when infinite lag time is multiplied by zero duration', () => {
+      expect(calculate(1, 1, 1, Infinity, 0)).toBeNaN();
+    });
+
+    it('returns NaN when zero absorption is multiplied by infinite permeability', () => {
+      expect(calculate(1, 0, Infinity, 1, 1)).toBeNaN();
+    });
+  });
+});

@@ -1,0 +1,17 @@
+/** Predicted total stem bark dry weight (biomass) in pounds for a Douglas-fir tree in Marine Division (ecodivision 240), before reduction or harmonization.
+ *
+ * The WO-104 model coefficients for this species and ecodivision are not provided,
+ * so the prediction cannot be calculated from the inputs alone.
+ */
+export function douglasFirBarkWeight(dbhIn: number, heightFt: number): number {
+  if (!Number.isFinite(dbhIn) || dbhIn <= 0) {
+    throw new RangeError("dbhIn must be a finite positive number.");
+  }
+  if (!Number.isFinite(heightFt) || heightFt <= 0) {
+    throw new RangeError("heightFt must be a finite positive number.");
+  }
+
+  throw new Error(
+    "WO-104 coefficients for Douglas-fir bark weight in ecodivision 240 are required."
+  );
+}

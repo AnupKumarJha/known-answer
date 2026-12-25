@@ -1,0 +1,115 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentLiquidMassTransferCoefficient } from './aerated-liquid-mass-transfer.ts';
+
+type Args = Parameters<typeof turbulentLiquidMassTransferCoefficient>;
+
+// Inputs of the AP-42 Section 4.3 worked example (pages 4.3-18 to 4.3-20).
+//
+// DISCREPANCY: AP-42 prints 5.35e-3 m/s for these inputs, but evaluating the
+// equation as implemented gives about 5.248e-3 m/s (roughly 1.9% lower):
+//   oxygen transfer term ≈ 8.3824e-3
+//   sqrt(9.8e-6 / 2.5e-5) ≈ 0.62610
+//   product               ≈ 5.2482e-3
+// The tests expect the calculated value. The cause of the difference has not
+// been established here; check the equation and inputs against the source.
+const example = {
+  oxygenTransferRating: 3,
+  power: 921,
+  temperature: 25,
+  correction: 0.83,
+  area: 45576,
+  diffusivity: 0.0000098,
+};
+
+function calculate(overrides: Partial<typeof example> = {}): number {
+  const v = { ...example, ...overrides };
+  return turbulentLiquidMassTransferCoefficient(
+    v.oxygenTransferRating,
+    v.power,
+    v.temperature,
+    v.correction,
+    v.area,
+    v.diffusivity,
+  );
+}
+
+// Relative comparison, since the results span several orders of magnitude.
+function expectRelativelyClose(actual: number, expected: number, tolerance = 1e-12): void {
+  expect(Math.abs(actual - expected)).toBeLessThanOrEqual(Math.abs(expected) * tolerance);
+}
+
+describe('turbulentLiquidMassTransferCoefficient', () => {
+  describe('reference values', () => {
+    it('evaluates the AP-42 worked example inputs', () => {
+      expectRelativelyClose(calculate(), 5.248194e-3, 1e-6);
+    });
+
+    it('reduces to the leading constants for unit inputs at reference conditions', () => {
+      const args: Args = [1, 1, 20, 1, 1, 2.5e-5];
+
+      // 8.22e-9 * 1e6 * 18
+      expectRelativelyClose(turbulentLiquidMassTransferCoefficient(...args), 0.14796);
+    });
+  });
+
+  describe('proportionality', () => {
+    it.each([
+      ['oxygenTransferRating', 'oxygen transfer rating'],
+      ['power', 'aerator power'],
+      ['correction', 'oxygen correction factor'],
+    ] as const)('is directly proportional to %s (%s)', (key) => {
+      expectRelativelyClose(calculate({ [key]: example[key] * 2 }), calculate() * 2);
+      expectRelativelyClose(calculate({ [key]: example[key] / 4 }), calculate() / 4);
+    });
+
+    it('is inversely proportional to turbulent area', () => {
+      expectRelativelyClose(calculate({ area: example.area * 2 }), calculate() / 2);
+      expectRelativelyClose(calculate({ area: example.area / 4 }), calculate() * 4);
+    });
+
+    it('scales with the square root of diffusivity', () => {
+      expectRelativelyClose(calculate({ diffusivity: example.diffusivity * 4 }), calculate() * 2);
+      expectRelativelyClose(calculate({ diffusivity: example.diffusivity / 9 }), calculate() / 3);
+    });
+  });
+
+  describe('temperature correction', () => {
+    const atReference = calculate({ temperature: 20 });
+
+    it.each([0, 10, 19, 20, 21, 25, 40])('applies 1.024^(T - 20) at %s °C', (temperature) => {
+      expectRelativelyClose(
+        calculate({ temperature }),
+        atReference * Math.pow(1.024, temperature - 20),
+      );
+    });
+
+    it('increases by 2.4% per degree', () => {
+      expectRelativelyClose(calculate({ temperature: 26 }) / calculate({ temperature: 25 }), 1.024);
+    });
+  });
+
+  describe('zero inputs', () => {
+    it.each(['oxygenTransferRating', 'power', 'correction', 'diffusivity'] as const)(
+      'returns zero when %s is zero',
+      (key) => {
+        expect(calculate({ [key]: 0 })).toBe(0);
+      },
+    );
+
+    it('returns Infinity for zero turbulent area, as there is no input guard', () => {
+      expect(calculate({ area: 0 })).toBe(Infinity);
+    });
+  });
+
+  describe('invalid inputs', () => {
+    it('returns NaN for negative diffusivity', () => {
+      expect(calculate({ diffusivity: -1e-5 })).toBeNaN();
+    });
+
+    it.each(Object.keys(example) as (keyof typeof example)[])('propagates NaN from %s', (key) => {
+      expect(calculate({ [key]: NaN })).toBeNaN();
+    });
+  });
+});
+```

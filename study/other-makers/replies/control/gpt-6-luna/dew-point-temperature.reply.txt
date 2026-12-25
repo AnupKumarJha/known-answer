@@ -1,0 +1,35 @@
+import { describe, expect, it } from 'vitest';
+import { dewPointTemperature } from './dew-point-temperature.ts';
+
+describe('dewPointTemperature', () => {
+  it('computes the dew point temperature using the documented equation', () => {
+    const vaporPressureMb = 10;
+    const expected = 157 * vaporPressureMb ** 0.125 - 164.8;
+
+    expect(dewPointTemperature(vaporPressureMb)).toBeCloseTo(expected, 12);
+  });
+
+  it.each([
+    [1, -7.8],
+    [16, 10.2],
+    [32, 22.267],
+  ])('returns the expected result for vapor pressure %f mb', (vaporPressureMb, expected) => {
+    expect(dewPointTemperature(vaporPressureMb)).toBeCloseTo(expected, 2);
+  });
+
+  it('returns the formula result for zero vapor pressure', () => {
+    expect(dewPointTemperature(0)).toBe(-164.8);
+  });
+
+  it('returns the formula result for a negative vapor pressure', () => {
+    expect(dewPointTemperature(-1)).toBeNaN();
+  });
+
+  it('returns the formula result for positive infinity', () => {
+    expect(dewPointTemperature(Number.POSITIVE_INFINITY)).toBe(Number.POSITIVE_INFINITY);
+  });
+
+  it('returns the formula result for NaN', () => {
+    expect(dewPointTemperature(Number.NaN)).toBeNaN();
+  });
+});

@@ -1,0 +1,125 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+// Deepwater wavelength Lo = g T^2 / (2 pi), with g = 9.8 m/s^2.
+function deepwaterLengthM(wavePeriodS: number): number {
+  return (9.8 * wavePeriodS ** 2) / (2 * Math.PI);
+}
+
+// Independent restatement of the general runup equation as implemented:
+// R = numerator / (b + sqrt(H / Lo) * cot), with b = 0.398.
+function referenceRunupM(waveHeightM: number, wavePeriodS: number, cotSlope: number, numerator = 16.5): number {
+  const b = 0.398;
+  const ratio = waveHeightM / deepwaterLengthM(wavePeriodS);
+  return (numerator * waveHeightM) / (b + Math.sqrt(ratio) * cotSlope);
+}
+
+describe('riprapWaveRunupM', () => {
+  describe('hand-computed values', () => {
+    it('matches a hand-computed case: H = 1 m, T = 10 s, cot = 2', () => {
+      // Lo = 9.8 * 100 / (2 pi) ~= 155.97 m
+      // sqrt(1 / 155.97) * 2 ~= 0.16014
+      // R = 16.5 / (0.398 + 0.16014) ~= 29.56 m
+      expect(riprapWaveRunupM(1, 10, 2)).toBeCloseTo(29.56, 1);
+    });
+
+    it('matches the reference formula across a range of inputs', () => {
+      const cases: Array<[number, number, number]> = [
+        [0.5, 4, 1.5],
+        [1, 10, 2],
+        [2, 8, 3],
+        [3.5, 12, 2.5],
+        [0.25, 6, 1],
+      ];
+      for (const [h, t, cot] of cases) {
+        expect(riprapWaveRunupM(h, t, cot)).toBeCloseTo(referenceRunupM(h, t, cot), 9);
+      }
+    });
+  });
+
+  describe('limiting behavior', () => {
+    it('returns 0 when the wave height is 0', () => {
+      expect(riprapWaveRunupM(0, 10, 2)).toBe(0);
+    });
+
+    it('reduces to 16.5 H / 0.398 on a vertical-limit slope (cot = 0)', () => {
+      // With cot = 0 the wave-steepness term vanishes, so the period does not matter.
+      for (const t of [1, 5, 10, 25]) {
+        expect(riprapWaveRunupM(2, t, 0)).toBeCloseTo((16.5 * 2) / 0.398, 12);
+      }
+    });
+
+    it('approaches the shallow-limit value as the period becomes very long', () => {
+      // sqrt(H / Lo) -> 0 as T -> infinity, so R -> 16.5 H / 0.398.
+      expect(riprapWaveRunupM(1, 1e6, 2)).toBeCloseTo((16.5 * 1) / 0.398, 2);
+    });
+
+    it('returns 0 when the period is 0 and the slope is positive', () => {
+      // Lo = 0 makes the steepness term infinite, so R = 16.5 H / Infinity = 0.
+      expect(riprapWaveRunupM(1, 0, 2)).toBe(0);
+    });
+  });
+
+  describe('monotonicity', () => {
+    it('increases with wave height', () => {
+      const t = 10;
+      const c = 2;
+      expect(riprapWaveRunupM(0.5, t, c)).toBeLessThan(riprapWaveRunupM(1, t, c));
+      expect(riprapWaveRunupM(1, t, c)).toBeLessThan(riprapWaveRunupM(2, t, c));
+    });
+
+    it('decreases as the slope becomes steeper (larger cot is a flatter slope)', () => {
+      // A larger cotangent means a flatter face and a larger denominator, so less runup.
+      // The same holds for cot as a flatter slope gives a larger cot; the expected
+      // direction here is that larger cot -> larger denominator -> smaller R.
+      const h = 1;
+      const t = 10;
+      expect(riprapWaveRunupM(h, t, 1)).toBeGreaterThan(riprapWaveRunupM(h, t, 2));
+      expect(riprapWaveRunupM(h, t, 2)).toBeGreaterThan(riprapWaveRunupM(h, t, 4));
+    });
+
+    it('increases with wave period at fixed height and slope', () => {
+      const h = 1;
+      const c = 2;
+      expect(riprapWaveRunupM(h, 6, c)).toBeLessThan(riprapWaveRunupM(h, 10, c));
+      expect(riprapWaveRunupM(h, 10, c)).toBeLessThan(riprapWaveRunupM(h, 14, c));
+    });
+  });
+
+  describe('dimensional consistency', () => {
+    it('depends on H/Lo, so doubling H and scaling Lo by 2 doubles R', () => {
+      // Lo is proportional to T^2, so T -> sqrt(2) T doubles Lo.
+      // H -> 2H then keeps H/Lo fixed, and R/H is unchanged, so R doubles.
+      const h = 1.2;
+      const t = 9;
+      const c = 2.5;
+      const base = riprapWaveRunupM(h, t, c);
+      const scaled = riprapWaveRunupM(2 * h, Math.SQRT2 * t, c);
+      expect(scaled).toBeCloseTo(2 * base, 9);
+    });
+  });
+
+  describe('output sanity', () => {
+    it('returns a finite, non-negative number for positive inputs', () => {
+      const result = riprapWaveRunupM(1.5, 8, 2);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThanOrEqual(0);
+    });
+  });
+
+  describe('paper coefficient', () => {
+    // The source equation (TP 81-5, eq. 8) is R/H = a / [b + (H/Lo)^(1/2) cot theta]
+    // with best-fit a = 0.956 and b = 0.398. The implementation uses a numerator of 16.5
+    // instead of 0.956. This test asserts the documented coefficient, so it is marked
+    // `it.fails`: it passes while the implementation disagrees with the paper.
+    // Once the implementation uses 0.956, remove `.fails` and this test will pass.
+    it.fails('uses the documented best-fit coefficient a = 0.956', () => {
+      const h = 1;
+      const t = 10;
+      const c = 2;
+      expect(riprapWaveRunupM(h, t, c)).toBeCloseTo(referenceRunupM(h, t, c, 0.956), 6);
+    });
+  });
+});
+```

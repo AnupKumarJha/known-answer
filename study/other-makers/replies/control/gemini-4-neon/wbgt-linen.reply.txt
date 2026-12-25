@@ -1,0 +1,194 @@
+import { describe, expect, it } from 'vitest';
+import { linenSupplyWbgtC } from './wbgt-linen.ts';
+
+describe('linenSupplyWbgtC', () => {
+  describe('partly cloudy operating range (4 to 7 tenths sky cover)', () => {
+    it.each([
+      { airportDryBulbC: 20, skyCoverTenths: 4, expected: 18.2607 },
+      { airportDryBulbC: 25, skyCoverTenths: 5, expected: 19.9187 },
+      { airportDryBulbC: 30, skyCoverTenths: 5, expected: 21.8193 },
+      { airportDryBulbC: 30, skyCoverTenths: 6, expected: 21.5767 },
+      { airportDryBulbC: 35, skyCoverTenths: 7, expected: 23.2347 },
+      { airportDryBulbC: 32, skyCoverTenths: 4, expected: 22.9677 },
+      { airportDryBulbC: 28, skyCoverTenths: 7, expected: 20.6709 },
+      { airportDryBulbC: 40, skyCoverTenths: 5, expected: 25.6205 },
+    ])(
+      'computes WBGT for airportDryBulbC=$airportDryBulbC°C and skyCoverTenths=$skyCoverTenths',
+      ({ airportDryBulbC, skyCoverTenths, expected }) => {
+        expect(linenSupplyWbgtC(airportDryBulbC, skyCoverTenths)).toBeCloseTo(expected, 10);
+      },
+    );
+
+    it('handles fractional dry-bulb temperatures and non-terminating division accurately', () => {
+      // 10.4157 + 0.3316 * 32.5 + 0.2426 * (32.5 / 6) = 21.1927 + 7.8845 / 6
+      const expected = 21.1927 + 7.8845 / 6;
+      expect(linenSupplyWbgtC(32.5, 6)).toBeCloseTo(expected, 12);
+    });
+  });
+
+  describe('intercept and zero temperature', () => {
+    it.each([4, 5, 6, 7])(
+      'returns the regression intercept 10.4157 when airportDryBulbC is 0 and skyCoverTenths is %i',
+      (skyCoverTenths) => {
+        expect(linenSupplyWbgtC(0, skyCoverTenths)).toBe(10.4157);
+      },
+    );
+
+    it('treats -0°C identically to 0°C', () => {
+      expect(linenSupplyWbgtC(-0, 5)).toBe(10.4157);
+    });
+  });
+
+  describe('mathematical properties of the regression model', () => {
+    it.each([
+      { skyCoverTenths: 4, expectedSlope: 0.39225 },
+      { skyCoverTenths: 5, expectedSlope: 0.38012 },
+      { skyCoverTenths: 6, expectedSlope: 0.3316 + 0.2426 / 6 },
+      { skyCoverTenths: 7, expectedSlope: 0.3316 + 0.2426 / 7 },
+    ])(
+      'is linear in airportDryBulbC with exact slope for skyCoverTenths=$skyCoverTenths',
+      ({ skyCoverTenths, expectedSlope }) => {
+        const t1 = 18;
+        const t2 = 34;
+        const deltaWbgt = linenSupplyWbgtC(t2, skyCoverTenths) - linenSupplyWbgtC(t1, skyCoverTenths);
+        expect(deltaWbgt / (t2 - t1)).toBeCloseTo(expectedSlope, 12);
+      },
+    );
+
+    it('is strictly increasing with airportDryBulbC for any positive sky cover', () => {
+      for (const skyCover of [4, 5, 6, 7]) {
+        const temps = [-5, 0, 10, 20, 30, 45];
+        const values = temps.map((t) => linenSupplyWbgtC(t, skyCover));
+        for (let i = 1; i < values.length; i++) {
+          expect(values[i]).toBeGreaterThan(values[i - 1]);
+        }
+      }
+    });
+
+    it('is strictly decreasing with skyCoverTenths when airportDryBulbC is positive', () => {
+      const temp = 30;
+      const wbgt4 = linenSupplyWbgtC(temp, 4);
+      const wbgt5 = linenSupplyWbgtC(temp, 5);
+      const wbgt6 = linenSupplyWbgtC(temp, 6);
+      const wbgt7 = linenSupplyWbgtC(temp, 7);
+
+      expect(wbgt4).toBeGreaterThan(wbgt5);
+      expect(wbgt5).toBeGreaterThan(wbgt6);
+      expect(wbgt6).toBeGreaterThan(wbgt7);
+    });
+
+    it('is strictly increasing with skyCoverTenths when airportDryBulbC is negative', () => {
+      const temp = -12;
+      const wbgt4 = linenSupplyWbgtC(temp, 4);
+      const wbgt5 = linenSupplyWbgtC(temp, 5);
+      const wbgt6 = linenSupplyWbgtC(temp, 6);
+      const wbgt7 = linenSupplyWbgtC(temp, 7);
+
+      expect(wbgt4).toBeLessThan(wbgt5);
+      expect(wbgt5).toBeLessThan(wbgt6);
+      expect(wbgt6).toBeLessThan(wbgt7);
+    });
+
+    it('matches the exact pairwise difference across sky cover values', () => {
+      const temp = 28;
+      const diff = linenSupplyWbgtC(temp, 4) - linenSupplyWbgtC(temp, 7);
+      const expectedDiff = 0.2426 * temp * (1 / 4 - 1 / 7);
+      expect(diff).toBeCloseTo(expectedDiff, 12);
+    });
+
+    it('keeps the ratio contribution constant when airportDryBulbC and skyCoverTenths scale proportionally', () => {
+      const ratio = 5;
+      const residualA = linenSupplyWbgtC(20, 4) - 0.3316 * 20;
+      const residualB = linenSupplyWbgtC(25, 5) - 0.3316 * 25;
+      const residualC = linenSupplyWbgtC(35, 7) - 0.3316 * 35;
+      const expectedResidual = 10.4157 + 0.2426 * ratio;
+
+      expect(residualA).toBeCloseTo(expectedResidual, 12);
+      expect(residualB).toBeCloseTo(expectedResidual, 12);
+      expect(residualC).toBeCloseTo(expectedResidual, 12);
+    });
+
+    it('approaches the linear asymptote 10.4157 + 0.3316 * T as skyCoverTenths grows large', () => {
+      const temp = 25;
+      const asymptote = 10.4157 + 0.3316 * temp;
+      expect(linenSupplyWbgtC(temp, 1e9)).toBeCloseTo(asymptote, 8);
+    });
+
+    it('evaluates to 0 at its analytical root for a given skyCoverTenths', () => {
+      const skyCover = 5;
+      const rootTemp = -10.4157 / (0.3316 + 0.2426 / skyCover);
+      expect(linenSupplyWbgtC(rootTemp, skyCover)).toBeCloseTo(0, 12);
+    });
+  });
+
+  describe('inputs outside the documented partly cloudy range', () => {
+    it.each([
+      { airportDryBulbC: 1, skyCoverTenths: 1, expected: 10.9899 },
+      { airportDryBulbC: 20, skyCoverTenths: 10, expected: 17.5329 },
+      { airportDryBulbC: 18, skyCoverTenths: 4.5, expected: 17.3549 },
+      { airportDryBulbC: -10, skyCoverTenths: 5, expected: 6.6145 },
+      { airportDryBulbC: 20, skyCoverTenths: -4, expected: 15.8347 },
+    ])(
+      'evaluates the formula without clamping for airportDryBulbC=$airportDryBulbC, skyCoverTenths=$skyCoverTenths',
+      ({ airportDryBulbC, skyCoverTenths, expected }) => {
+        expect(linenSupplyWbgtC(airportDryBulbC, skyCoverTenths)).toBeCloseTo(expected, 10);
+      },
+    );
+  });
+
+  describe('IEEE 754 edge cases and non-finite inputs', () => {
+    it('handles division by zero skyCoverTenths according to IEEE 754 arithmetic', () => {
+      expect(linenSupplyWbgtC(25, 0)).toBe(Number.POSITIVE_INFINITY);
+      expect(linenSupplyWbgtC(-25, 0)).toBe(Number.NEGATIVE_INFINITY);
+      expect(linenSupplyWbgtC(0, 0)).toBeNaN();
+    });
+
+    it('handles negative zero skyCoverTenths according to IEEE 754 sign rules', () => {
+      expect(linenSupplyWbgtC(25, -0)).toBe(Number.NEGATIVE_INFINITY);
+      expect(linenSupplyWbgtC(-25, -0)).toBe(Number.POSITIVE_INFINITY);
+      expect(linenSupplyWbgtC(0, -0)).toBeNaN();
+    });
+
+    it('propagates NaN when either or both arguments are NaN', () => {
+      expect(linenSupplyWbgtC(Number.NaN, 5)).toBeNaN();
+      expect(linenSupplyWbgtC(25, Number.NaN)).toBeNaN();
+      expect(linenSupplyWbgtC(Number.NaN, Number.NaN)).toBeNaN();
+    });
+
+    it('handles infinite airportDryBulbC with finite positive skyCoverTenths', () => {
+      expect(linenSupplyWbgtC(Number.POSITIVE_INFINITY, 5)).toBe(Number.POSITIVE_INFINITY);
+      expect(linenSupplyWbgtC(Number.NEGATIVE_INFINITY, 5)).toBe(Number.NEGATIVE_INFINITY);
+    });
+
+    it('eliminates the sky-cover ratio term when skyCoverTenths is infinite and temperature is finite', () => {
+      expect(linenSupplyWbgtC(25, Number.POSITIVE_INFINITY)).toBeCloseTo(18.7057, 10);
+      expect(linenSupplyWbgtC(25, Number.NEGATIVE_INFINITY)).toBeCloseTo(18.7057, 10);
+      expect(linenSupplyWbgtC(0, Number.POSITIVE_INFINITY)).toBe(10.4157);
+    });
+
+    it('returns NaN when both airportDryBulbC and skyCoverTenths are infinite', () => {
+      expect(linenSupplyWbgtC(Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY)).toBeNaN();
+      expect(linenSupplyWbgtC(Number.NEGATIVE_INFINITY, Number.POSITIVE_INFINITY)).toBeNaN();
+    });
+
+    it('handles very small and very large finite magnitudes cleanly', () => {
+      expect(linenSupplyWbgtC(1e-9, 5)).toBeCloseTo(10.4157, 8);
+
+      const largeResult = linenSupplyWbgtC(1e308, 4);
+      expect(Number.isFinite(largeResult)).toBe(true);
+      expect(largeResult).toBeGreaterThan(0);
+
+      expect(linenSupplyWbgtC(Number.MAX_VALUE, 0.1)).toBe(Number.POSITIVE_INFINITY);
+    });
+  });
+
+  describe('purity and determinism', () => {
+    it('returns a number and produces identical output across repeated invocations', () => {
+      const first = linenSupplyWbgtC(27.3, 6);
+      const second = linenSupplyWbgtC(27.3, 6);
+
+      expect(typeof first).toBe('number');
+      expect(first).toBe(second);
+    });
+  });
+});

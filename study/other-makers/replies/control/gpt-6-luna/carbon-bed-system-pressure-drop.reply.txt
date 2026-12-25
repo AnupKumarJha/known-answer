@@ -1,0 +1,66 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { carbonAdsorberSystemPressureDrop } from './carbon-bed-system-pressure-drop.ts';
+
+describe('carbonAdsorberSystemPressureDrop', () => {
+  it('returns the miscellaneous loss allowance when velocity is zero', () => {
+    expect(carbonAdsorberSystemPressureDrop(5, 0)).toBe(1);
+  });
+
+  it('returns the allowance when bed thickness is zero', () => {
+    expect(carbonAdsorberSystemPressureDrop(0, 100)).toBe(1);
+  });
+
+  it('computes the pressure drop for a representative bed and velocity', () => {
+    // Per-foot bed drop: 0.03679 * 40 + 1.107e-4 * 40² = 1.65072
+    // Total: 6 * 1.65072 + 1 = 10.90432
+    expect(carbonAdsorberSystemPressureDrop(6, 40)).toBeCloseTo(10.90432, 12);
+  });
+
+  it('includes both linear and quadratic velocity terms', () => {
+    const velocity = 100;
+    const expectedBedDropPerFoot =
+      0.03679 * velocity + 1.107e-4 * velocity ** 2;
+
+    expect(carbonAdsorberSystemPressureDrop(2, velocity)).toBeCloseTo(
+      2 * expectedBedDropPerFoot + 1,
+      12,
+    );
+  });
+
+  it('scales the bed contribution linearly with bed thickness', () => {
+    const atOneFoot = carbonAdsorberSystemPressureDrop(1, 60);
+    const atThreeFeet = carbonAdsorberSystemPressureDrop(3, 60);
+
+    expect(atThreeFeet - 1).toBeCloseTo(3 * (atOneFoot - 1), 12);
+  });
+
+  it('returns the same result for equivalent bed-thickness and velocity products only when evaluated by the formula', () => {
+    const first = carbonAdsorberSystemPressureDrop(2, 30);
+    const second = carbonAdsorberSystemPressureDrop(4, 30);
+
+    expect(second - 1).toBeCloseTo(2 * (first - 1), 12);
+  });
+
+  it('handles fractional inputs', () => {
+    const bedThickness = 1.5;
+    const velocity = 12.5;
+    const expected =
+      bedThickness *
+        (0.03679 * velocity + 1.107e-4 * velocity ** 2) +
+      1;
+
+    expect(carbonAdsorberSystemPressureDrop(bedThickness, velocity)).toBeCloseTo(
+      expected,
+      12,
+    );
+  });
+
+  it('returns a finite result for large finite inputs', () => {
+    const result = carbonAdsorberSystemPressureDrop(100, 1_000);
+
+    expect(result).toBe(11_779);
+    expect(Number.isFinite(result)).toBe(true);
+  });
+});
+```

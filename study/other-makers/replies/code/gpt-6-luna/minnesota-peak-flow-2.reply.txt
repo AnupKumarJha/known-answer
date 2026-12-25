@@ -1,0 +1,16 @@
+export function minnesotaPeakFlow(areaSqMi: number, pmpeMm: number): number {
+  if (!Number.isFinite(areaSqMi) || areaSqMi <= 0) {
+    throw new RangeError("areaSqMi must be a positive finite number");
+  }
+  if (!Number.isFinite(pmpeMm)) {
+    throw new RangeError("pmpeMm must be a finite number");
+  }
+
+  // Region F, 1-percent annual exceedance probability regression:
+  // log10(Q) = b0 + b1*log10(A) + b2*log10(PMPE)
+  const b0 = 3.658;
+  const b1 = 0.753;
+  const b2 = 0.586;
+
+  return 10 ** (b0 + b1 * Math.log10(areaSqMi) + b2 * Math.log10(pmpeMm));
+}

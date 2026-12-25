@@ -1,0 +1,120 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+// NOTE: the implementation as supplied is expected to FAIL the worked example and
+// the Froude number scaling tests below. It uses froudeNumber ** -0.7, which gives
+// about 0.0037 m/s for the published example instead of the printed 0.109 m/s.
+// An exponent of -0.21, which is the one I recall for this AP-42 equation, gives
+// about 0.1086 m/s and matches the document. The fix belongs in the function,
+// not in these expectations; confirm the exponent against AP-42 Section 4.3.
+
+type Args = Parameters<typeof turbulentGasMassTransferCoefficient>;
+
+// Order: Reynolds, power, gas Schmidt, Froude, diffusivity (cm2/s), diameter (cm)
+const EXAMPLE: Args = [3_100_000, 0.00028, 1.71, 990, 0.088, 61];
+
+const REYNOLDS = 0;
+const POWER = 1;
+const SCHMIDT = 2;
+const FROUDE = 3;
+const DIFFUSIVITY = 4;
+const DIAMETER = 5;
+
+/** Result with one argument multiplied by `factor`, relative to the base result. */
+function scalingRatio(index: number, factor: number, base: Args = EXAMPLE): number {
+  const scaled = [...base] as Args;
+  scaled[index] *= factor;
+  return (
+    turbulentGasMassTransferCoefficient(...scaled) /
+    turbulentGasMassTransferCoefficient(...base)
+  );
+}
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('published worked example', () => {
+    it('reproduces the 0.109 m/s printed in AP-42 Section 4.3', () => {
+      expect(turbulentGasMassTransferCoefficient(...EXAMPLE)).toBeCloseTo(0.109, 3);
+    });
+  });
+
+  describe('reference values', () => {
+    it('reduces to 1.35e-7 times the molecular weight of air when all arguments are 1', () => {
+      const result = turbulentGasMassTransferCoefficient(1, 1, 1, 1, 1, 1);
+      expect(result / 3.915e-6).toBeCloseTo(1, 10);
+    });
+
+    it('matches a hand calculation of the example with the Froude term neutralised', () => {
+      // A Froude number of 1 contributes a factor of 1 whatever its exponent.
+      const result = turbulentGasMassTransferCoefficient(3_100_000, 0.00028, 1.71, 1, 0.088, 61);
+      expect(result).toBeCloseTo(0.4624, 3);
+    });
+  });
+
+  describe('scaling with each argument', () => {
+    it.each([
+      { name: 'Reynolds number', index: REYNOLDS, exponent: 1.42 },
+      { name: 'power number', index: POWER, exponent: 0.4 },
+      { name: 'gas Schmidt number', index: SCHMIDT, exponent: 0.5 },
+      { name: 'Froude number', index: FROUDE, exponent: -0.21 },
+      { name: 'diffusivity in air', index: DIFFUSIVITY, exponent: 1 },
+      { name: 'impeller diameter', index: DIAMETER, exponent: -1 },
+    ])('varies with $name to the power $exponent', ({ index, exponent }) => {
+      for (const factor of [0.5, 2, 10]) {
+        expect(scalingRatio(index, factor) / factor ** exponent).toBeCloseTo(1, 10);
+      }
+    });
+  });
+
+  describe('direction of change', () => {
+    it.each([
+      { name: 'Reynolds number', index: REYNOLDS },
+      { name: 'power number', index: POWER },
+      { name: 'gas Schmidt number', index: SCHMIDT },
+      { name: 'diffusivity in air', index: DIFFUSIVITY },
+    ])('increases as $name increases', ({ index }) => {
+      expect(scalingRatio(index, 1.1)).toBeGreaterThan(1);
+    });
+
+    it.each([
+      { name: 'Froude number', index: FROUDE },
+      { name: 'impeller diameter', index: DIAMETER },
+    ])('decreases as $name increases', ({ index }) => {
+      expect(scalingRatio(index, 1.1)).toBeLessThan(1);
+    });
+  });
+
+  describe('combined behaviour', () => {
+    it('is unchanged when diffusivity and impeller diameter scale together', () => {
+      const [re, p, sc, fr, da, d] = EXAMPLE;
+      const base = turbulentGasMassTransferCoefficient(...EXAMPLE);
+      const scaled = turbulentGasMassTransferCoefficient(re, p, sc, fr, da * 3, d * 3);
+      expect(scaled / base).toBeCloseTo(1, 10);
+    });
+
+    it.each<{ name: string; args: Args }>([
+      { name: 'low Reynolds number', args: [1e4, 0.00028, 1.71, 990, 0.088, 61] },
+      { name: 'high Reynolds number', args: [1e8, 0.00028, 1.71, 990, 0.088, 61] },
+      { name: 'Froude number below 1', args: [3.1e6, 0.00028, 1.71, 0.5, 0.088, 61] },
+      { name: 'large impeller', args: [3.1e6, 0.00028, 1.71, 990, 0.088, 300] },
+    ])('returns a finite positive value for $name', ({ args }) => {
+      const result = turbulentGasMassTransferCoefficient(...args);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+  });
+
+  describe('zero inputs', () => {
+    it.each([
+      { name: 'Reynolds number', index: REYNOLDS },
+      { name: 'power number', index: POWER },
+      { name: 'gas Schmidt number', index: SCHMIDT },
+      { name: 'diffusivity in air', index: DIFFUSIVITY },
+    ])('returns 0 when $name is 0', ({ index }) => {
+      const args = [...EXAMPLE] as Args;
+      args[index] = 0;
+      expect(turbulentGasMassTransferCoefficient(...args)).toBe(0);
+    });
+  });
+});
+```

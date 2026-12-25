@@ -1,0 +1,5 @@
+// I could not verify the Bates and Bilello (1966) coefficients in CRREL
+// Special Report 95-23. The empirical equation is required for implementation.
+export function averageSnowCoverDensityGcm3(averageAirTemperatureC: number, averageWindSpeedMs: number): number {
+  throw new Error("The Bates and Bilello (1966) empirical equation requires verification.");
+}

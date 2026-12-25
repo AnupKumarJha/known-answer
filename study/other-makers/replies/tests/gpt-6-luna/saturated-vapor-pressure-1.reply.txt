@@ -1,0 +1,59 @@
+import { describe, expect, it } from 'vitest';
+import { saturatedVaporPressure } from './saturated-vapor-pressure.ts';
+
+describe('saturatedVaporPressure', () => {
+  it('returns the reference pressure at the freezing point', () => {
+    expect(saturatedVaporPressure(32)).toBeCloseTo(6.108, 12);
+  });
+
+  it('converts Fahrenheit to Celsius before applying the equation', () => {
+    // 68°F is 20°C; the equation gives approximately 23.369 millibars.
+    expect(saturatedVaporPressure(68)).toBeCloseTo(23.369, 2);
+  });
+
+  it('matches known values across below-freezing, moderate, and hot temperatures', () => {
+    expect(saturatedVaporPressure(14)).toBeCloseTo(2.487, 2); // -10°C
+    expect(saturatedVaporPressure(50)).toBeCloseTo(12.272, 2); // 10°C
+    expect(saturatedVaporPressure(86)).toBeCloseTo(42.456, 2); // 30°C
+  });
+
+  it('increases as air temperature increases over ordinary conditions', () => {
+    const temperaturesF = [-4, 32, 68, 104];
+    const pressures = temperaturesF.map(saturatedVaporPressure);
+
+    for (let i = 1; i < pressures.length; i += 1) {
+      expect(pressures[i]).toBeGreaterThan(pressures[i - 1]);
+    }
+  });
+
+  it('returns a finite positive pressure for ordinary temperatures', () => {
+    for (const temperatureF of [-40, 0, 32, 68, 100, 120]) {
+      const pressure = saturatedVaporPressure(temperatureF);
+      expect(Number.isFinite(pressure)).toBe(true);
+      expect(pressure).toBeGreaterThan(0);
+    }
+  });
+
+  it('accepts fractional Fahrenheit temperatures', () => {
+    const pressure = saturatedVaporPressure(68.5);
+    const expected = 6.108 * Math.exp((17.27 * ((68.5 - 32) * (5 / 9))) / (((68.5 - 32) * (5 / 9)) + 237.3));
+
+    expect(pressure).toBeCloseTo(expected, 12);
+    expect(pressure).toBeGreaterThan(saturatedVaporPressure(68));
+  });
+
+  it('produces zero at the formula singularity of -237.3°C', () => {
+    // At the singularity, the exponent tends to negative infinity from above.
+    const temperatureF = -237.3 * (9 / 5) + 32;
+    expect(saturatedVaporPressure(temperatureF)).toBe(0);
+  });
+
+  it('propagates NaN for a NaN input', () => {
+    expect(Number.isNaN(saturatedVaporPressure(Number.NaN))).toBe(true);
+  });
+
+  it('returns NaN for positive and negative infinity inputs', () => {
+    expect(Number.isNaN(saturatedVaporPressure(Number.POSITIVE_INFINITY))).toBe(true);
+    expect(Number.isNaN(saturatedVaporPressure(Number.NEGATIVE_INFINITY))).toBe(true);
+  });
+});

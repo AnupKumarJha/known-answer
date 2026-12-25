@@ -1,0 +1,152 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+/** Relative difference |actual - expected| / |expected|. */
+function relativeError(actual: number, expected: number): number {
+  return Math.abs(actual - expected) / Math.abs(expected);
+}
+
+/** Arguments printed in the worked example (AP-42 Section 4.3, pages 4.3-18 to 4.3-20). */
+const printedExampleArgs = {
+  reynoldsNumber: 3_100_000,
+  powerNumber: 0.00028,
+  gasSchmidtNumber: 1.71,
+  froudeNumber: 990,
+  diffusivityInAirCm2PerS: 0.088,
+  impellerDiameterCm: 61,
+} as const;
+
+/** Baseline arguments where every dimensionless group equals 1. */
+const unitArgs = {
+  reynoldsNumber: 1,
+  powerNumber: 1,
+  gasSchmidtNumber: 1,
+  froudeNumber: 1,
+  diffusivityInAirCm2PerS: 1,
+  impellerDiameterCm: 1,
+} as const;
+
+function call(args: {
+  reynoldsNumber: number;
+  powerNumber: number;
+  gasSchmidtNumber: number;
+  froudeNumber: number;
+  diffusivityInAirCm2PerS: number;
+  impellerDiameterCm: number;
+}): number {
+  return turbulentGasMassTransferCoefficient(
+    args.reynoldsNumber,
+    args.powerNumber,
+    args.gasSchmidtNumber,
+    args.froudeNumber,
+    args.diffusivityInAirCm2PerS,
+    args.impellerDiameterCm,
+  );
+}
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('printed worked example', () => {
+    // The document prints 0.109 m/s for these arguments. The tolerance of 1% allows
+    // for rounding in the printed value. This test is intentionally not adjusted:
+    // if the function does not reproduce the printed result, it is expected to fail.
+    it('matches the printed answer of 0.109 m/s within 1%', () => {
+      const expected = 0.109;
+      const actual = call(printedExampleArgs);
+      expect(relativeError(actual, expected)).toBeLessThan(0.01);
+    });
+  });
+
+  describe('constant and baseline behaviour', () => {
+    it('equals the leading constant times 0.01 when every argument is 1', () => {
+      // With all groups equal to 1, the result is 1.35e-7 * 1 * 1 * 1 * 1 * (1 / 1) * 0.01.
+      expect(call(unitArgs)).toBeCloseTo(1.35e-9, 15);
+    });
+
+    it('returns a finite, positive value for positive inputs', () => {
+      const result = call(printedExampleArgs);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+
+    it('returns zero when the Reynolds number is zero', () => {
+      expect(call({ ...unitArgs, reynoldsNumber: 0 })).toBe(0);
+    });
+
+    it('returns zero when the power number is zero', () => {
+      expect(call({ ...unitArgs, powerNumber: 0 })).toBe(0);
+    });
+
+    it('returns zero when the gas Schmidt number is zero', () => {
+      expect(call({ ...unitArgs, gasSchmidtNumber: 0 })).toBe(0);
+    });
+
+    it('returns zero when the diffusivity is zero', () => {
+      expect(call({ ...unitArgs, diffusivityInAirCm2PerS: 0 })).toBe(0);
+    });
+  });
+
+  describe('power-law dependence on dimensionless groups', () => {
+    const base = printedExampleArgs;
+    const baseResult = call(base);
+
+    it('scales with the Reynolds number to the power 1.42', () => {
+      const ratio = call({ ...base, reynoldsNumber: base.reynoldsNumber * 2 }) / baseResult;
+      expect(ratio).toBeCloseTo(2 ** 1.42, 10);
+    });
+
+    it('scales with the power number to the power 0.4', () => {
+      const ratio = call({ ...base, powerNumber: base.powerNumber * 2 }) / baseResult;
+      expect(ratio).toBeCloseTo(2 ** 0.4, 10);
+    });
+
+    it('scales with the gas Schmidt number to the power 0.5', () => {
+      const ratio = call({ ...base, gasSchmidtNumber: base.gasSchmidtNumber * 4 }) / baseResult;
+      expect(ratio).toBeCloseTo(4 ** 0.5, 10);
+    });
+
+    it('scales with the Froude number to the power -0.21', () => {
+      const ratio = call({ ...base, froudeNumber: base.froudeNumber * 4 }) / baseResult;
+      expect(ratio).toBeCloseTo(4 ** -0.21, 10);
+    });
+  });
+
+  describe('linear dependence on diffusivity and inverse dependence on impeller diameter', () => {
+    const base = printedExampleArgs;
+    const baseResult = call(base);
+
+    it('is directly proportional to the diffusivity in air', () => {
+      const ratio = call({
+        ...base,
+        diffusivityInAirCm2PerS: base.diffusivityInAirCm2PerS * 3,
+      }) / baseResult;
+      expect(ratio).toBeCloseTo(3, 10);
+    });
+
+    it('is inversely proportional to the impeller diameter', () => {
+      const ratio = call({
+        ...base,
+        impellerDiameterCm: base.impellerDiameterCm * 2,
+      }) / baseResult;
+      expect(ratio).toBeCloseTo(0.5, 10);
+    });
+  });
+
+  describe('combined scaling', () => {
+    it('scales multiplicatively when several inputs change together', () => {
+      const base = printedExampleArgs;
+      const baseResult = call(base);
+      const scaled = call({
+        reynoldsNumber: base.reynoldsNumber * 2,
+        powerNumber: base.powerNumber * 2,
+        gasSchmidtNumber: base.gasSchmidtNumber * 4,
+        froudeNumber: base.froudeNumber * 4,
+        diffusivityInAirCm2PerS: base.diffusivityInAirCm2PerS * 3,
+        impellerDiameterCm: base.impellerDiameterCm * 2,
+      });
+      const expectedRatio = 2 ** 1.42 * 2 ** 0.4 * 4 ** 0.5 * 4 ** -0.21 * 3 * 0.5;
+      expect(scaled / baseResult).toBeCloseTo(expectedRatio, 10);
+    });
+  });
+});
+```

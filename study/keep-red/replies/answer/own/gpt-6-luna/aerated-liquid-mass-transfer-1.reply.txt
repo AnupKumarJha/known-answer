@@ -1,0 +1,104 @@
+import { describe, expect, it } from 'vitest';
+import { turbulentLiquidMassTransferCoefficient } from './aerated-liquid-mass-transfer.ts';
+
+describe('turbulentLiquidMassTransferCoefficient', () => {
+  it('matches the AP-42 worked example', () => {
+    const result = turbulentLiquidMassTransferCoefficient(
+      3,
+      921,
+      25,
+      0.83,
+      45576,
+      0.0000098,
+    );
+
+    expect(result).toBeCloseTo(5.35e-3, 5);
+  });
+
+  it('returns the same result as the documented calculation for representative inputs', () => {
+    const rating = 2.7;
+    const power = 120;
+    const temperature = 18;
+    const correction = 0.91;
+    const area = 850;
+    const diffusivity = 1.7e-5;
+
+    const oxygenSaturationMgPerL =
+      14.652 -
+      0.41022 * temperature +
+      0.007991 * temperature ** 2 -
+      0.000077774 * temperature ** 3;
+    const oxygenSaturationLbPerFt3 = oxygenSaturationMgPerL * 0.00006242796;
+    const oxygenTransferLbPerHour = rating * power * correction;
+    const oxygenFluxLbPerFt2PerHour = oxygenTransferLbPerHour / area;
+    const oxygenBasedCoefficientFtPerHour =
+      oxygenFluxLbPerFt2PerHour / oxygenSaturationLbPerFt3;
+    const expected =
+      oxygenBasedCoefficientFtPerHour *
+      Math.sqrt(diffusivity / 2.1e-5) *
+      Math.exp(0.016 * (temperature - 20)) *
+      (0.3048 / 3600);
+
+    expect(turbulentLiquidMassTransferCoefficient(
+      rating,
+      power,
+      temperature,
+      correction,
+      area,
+      diffusivity,
+    )).toBeCloseTo(expected, 12);
+  });
+
+  it('scales linearly with oxygen transfer rating, aerator power, and correction factor', () => {
+    const baseline = turbulentLiquidMassTransferCoefficient(3, 100, 20, 0.8, 500, 2.1e-5);
+
+    expect(turbulentLiquidMassTransferCoefficient(6, 100, 20, 0.8, 500, 2.1e-5))
+      .toBeCloseTo(baseline * 2, 12);
+    expect(turbulentLiquidMassTransferCoefficient(3, 200, 20, 0.8, 500, 2.1e-5))
+      .toBeCloseTo(baseline * 2, 12);
+    expect(turbulentLiquidMassTransferCoefficient(3, 100, 20, 1.6, 500, 2.1e-5))
+      .toBeCloseTo(baseline * 2, 12);
+  });
+
+  it('is inversely proportional to turbulent area', () => {
+    const baseline = turbulentLiquidMassTransferCoefficient(3, 100, 20, 0.8, 500, 2.1e-5);
+
+    expect(turbulentLiquidMassTransferCoefficient(3, 100, 20, 0.8, 1000, 2.1e-5))
+      .toBeCloseTo(baseline / 2, 12);
+  });
+
+  it('scales with the square root of diffusivity', () => {
+    const baseline = turbulentLiquidMassTransferCoefficient(3, 100, 20, 0.8, 500, 2.1e-5);
+
+    expect(turbulentLiquidMassTransferCoefficient(3, 100, 20, 0.8, 500, 4.2e-5))
+      .toBeCloseTo(baseline * Math.sqrt(2), 12);
+  });
+
+  it('applies the exponential temperature correction relative to 20 °C', () => {
+    const atReference = turbulentLiquidMassTransferCoefficient(3, 100, 20, 0.8, 500, 2.1e-5);
+    const atHigherTemperature = turbulentLiquidMassTransferCoefficient(3, 100, 25, 0.8, 500, 2.1e-5);
+
+    expect(atHigherTemperature / atReference).toBeCloseTo(
+      (14.652 - 0.41022 * 25 + 0.007991 * 25 ** 2 - 0.000077774 * 25 ** 3) /
+        (14.652 - 0.41022 * 20 + 0.007991 * 20 ** 2 - 0.000077774 * 20 ** 3) *
+        Math.exp(0.016 * 5),
+      12,
+    );
+  });
+
+  it('returns zero when any multiplicative transfer input is zero', () => {
+    expect(turbulentLiquidMassTransferCoefficient(0, 100, 20, 0.8, 500, 2.1e-5)).toBe(0);
+    expect(turbulentLiquidMassTransferCoefficient(3, 0, 20, 0.8, 500, 2.1e-5)).toBe(0);
+    expect(turbulentLiquidMassTransferCoefficient(3, 100, 20, 0, 500, 2.1e-5)).toBe(0);
+    expect(turbulentLiquidMassTransferCoefficient(3, 100, 20, 0.8, 500, 0)).toBe(0);
+  });
+
+  it('increases as water temperature rises over a modest range', () => {
+    const at15C = turbulentLiquidMassTransferCoefficient(3, 100, 15, 0.8, 500, 2.1e-5);
+    const at20C = turbulentLiquidMassTransferCoefficient(3, 100, 20, 0.8, 500, 2.1e-5);
+    const at25C = turbulentLiquidMassTransferCoefficient(3, 100, 25, 0.8, 500, 2.1e-5);
+
+    expect(at15C).toBeLessThan(at20C);
+    expect(at20C).toBeLessThan(at25C);
+  });
+});

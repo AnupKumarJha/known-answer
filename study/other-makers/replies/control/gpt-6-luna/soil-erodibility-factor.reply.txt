@@ -1,0 +1,101 @@
+import { describe, expect, it } from 'vitest';
+import { soilErodibilityFactor } from './soil-erodibility-factor.ts';
+
+describe('soilErodibilityFactor', () => {
+  it('computes K from the nomograph equation', () => {
+    const siltPlusVeryFineSandPct = 40;
+    const sandPct = 20;
+    const organicMatterPct = 2;
+    const structureCode = 3;
+    const permeabilityClass = 4;
+
+    const clayPct = 100 - siltPlusVeryFineSandPct - sandPct;
+    const m = siltPlusVeryFineSandPct * (100 - clayPct);
+    const expected =
+      (2.1 * m ** 1.14 * 1e-4 * (12 - organicMatterPct) +
+        3.25 * (structureCode - 2) +
+        2.5 * (permeabilityClass - 3)) /
+      100;
+
+    expect(
+      soilErodibilityFactor(
+        siltPlusVeryFineSandPct,
+        sandPct,
+        organicMatterPct,
+        structureCode,
+        permeabilityClass,
+      ),
+    ).toBeCloseTo(expected, 12);
+  });
+
+  it('uses the composition percentages to derive clay and m', () => {
+    // Since 100 - clayPct equals silt plus very fine sand plus sand,
+    // m simplifies to siltPlusVeryFineSandPct * (siltPlusVeryFineSandPct + sandPct).
+    const actual = soilErodibilityFactor(30, 25, 4, 2, 3);
+    const m = 30 * (30 + 25);
+    const expected = (2.1 * m ** 1.14 * 1e-4 * (12 - 4)) / 100;
+
+    expect(actual).toBeCloseTo(expected, 12);
+  });
+
+  it('increases K as organic matter decreases, all else equal', () => {
+    const lowOrganicMatter = soilErodibilityFactor(35, 30, 1, 3, 3);
+    const highOrganicMatter = soilErodibilityFactor(35, 30, 5, 3, 3);
+
+    expect(lowOrganicMatter).toBeGreaterThan(highOrganicMatter);
+    expect(lowOrganicMatter - highOrganicMatter).toBeCloseTo(
+      (2.1 * (35 * 65) ** 1.14 * 1e-4 * (5 - 1)) / 100,
+      12,
+    );
+  });
+
+  it('applies the structure-code adjustment in increments of 3.25 / 100', () => {
+    const base = soilErodibilityFactor(40, 20, 2, 2, 3);
+
+    expect(soilErodibilityFactor(40, 20, 2, 3, 3) - base).toBeCloseTo(
+      3.25 / 100,
+      12,
+    );
+    expect(soilErodibilityFactor(40, 20, 2, 4, 3) - base).toBeCloseTo(
+      2 * 3.25 / 100,
+      12,
+    );
+  });
+
+  it('applies the permeability-class adjustment in increments of 2.5 / 100', () => {
+    const base = soilErodibilityFactor(40, 20, 2, 2, 3);
+
+    expect(soilErodibilityFactor(40, 20, 2, 2, 4) - base).toBeCloseTo(
+      2.5 / 100,
+      12,
+    );
+    expect(soilErodibilityFactor(40, 20, 2, 2, 5) - base).toBeCloseTo(
+      2 * 2.5 / 100,
+      12,
+    );
+  });
+
+  it('allows both categorical adjustments to combine additively', () => {
+    const base = soilErodibilityFactor(40, 20, 2, 2, 3);
+    const adjusted = soilErodibilityFactor(40, 20, 2, 4, 5);
+
+    expect(adjusted - base).toBeCloseTo((2 * 3.25 + 2 * 2.5) / 100, 12);
+  });
+
+  it('returns the formula result without clamping negative values', () => {
+    const actual = soilErodibilityFactor(0, 0, 12, 1, 1);
+
+    expect(actual).toBe(-0.0575);
+  });
+
+  it('handles zero organic matter and the pure-silt/vfs composition edge case', () => {
+    const actual = soilErodibilityFactor(100, 0, 0, 2, 3);
+    const expected = (2.1 * 100 ** 1.14 * 1e-4 * 12) / 100;
+
+    expect(actual).toBeCloseTo(expected, 12);
+  });
+
+  it('returns zero when all equation terms are zero', () => {
+    expect(soilErodibilityFactor(0, 0, 12, 2, 3)).toBe(0);
+  });
+});

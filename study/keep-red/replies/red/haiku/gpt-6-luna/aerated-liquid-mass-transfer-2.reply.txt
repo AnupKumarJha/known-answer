@@ -1,0 +1,150 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { turbulentLiquidMassTransferCoefficient } from './aerated-liquid-mass-transfer.ts';
+
+// Baseline arguments taken from the worked example in AP-42 Section 4.3
+// (Waste Water Collection, Treatment and Storage, pp. 4.3-18 to 4.3-20).
+const documentArgs = {
+  oxygenTransferRatingLbPerHpHr: 3,
+  aeratorPowerHp: 921,
+  waterTempC: 25,
+  oxygenCorrectionFactor: 0.83,
+  turbulentAreaFt2: 45576,
+  diffusivityInWaterCm2PerS: 0.0000098,
+};
+
+function call(overrides: Partial<typeof documentArgs> = {}): number {
+  const a = { ...documentArgs, ...overrides };
+  return turbulentLiquidMassTransferCoefficient(
+    a.oxygenTransferRatingLbPerHpHr,
+    a.aeratorPowerHp,
+    a.waterTempC,
+    a.oxygenCorrectionFactor,
+    a.turbulentAreaFt2,
+    a.diffusivityInWaterCm2PerS,
+  );
+}
+
+describe('turbulentLiquidMassTransferCoefficient', () => {
+  describe('worked example from AP-42 Section 4.3', () => {
+    // The printed answer is 5.35 x 10^-3 m/s. The document rounds, so the
+    // comparison allows a 1% relative tolerance.
+    //
+    // Note: a hand calculation of the formula as written gives roughly
+    // 5.8e-5 m/s, about 90 times smaller than the printed value. This test
+    // is intentionally not skipped or marked as expected to fail. If it
+    // fails, the function and the document disagree and that needs to be
+    // resolved.
+    it('matches the printed answer of 5.35e-3 m/s within 1%', () => {
+      const printedAnswerMPerS = 5.35e-3;
+      const result = call();
+      const relativeError = Math.abs(result - printedAnswerMPerS) / printedAnswerMPerS;
+      expect(relativeError).toBeLessThanOrEqual(0.01);
+    });
+  });
+
+  describe('scaling with aerator power and oxygen rating', () => {
+    it('is proportional to aerator power', () => {
+      const base = call();
+      const doubled = call({ aeratorPowerHp: documentArgs.aeratorPowerHp * 2 });
+      expect(doubled / base).toBeCloseTo(2, 10);
+    });
+
+    it('is proportional to oxygen transfer rating', () => {
+      const base = call();
+      const tripled = call({
+        oxygenTransferRatingLbPerHpHr: documentArgs.oxygenTransferRatingLbPerHpHr * 3,
+      });
+      expect(tripled / base).toBeCloseTo(3, 10);
+    });
+
+    it('is proportional to the oxygen correction factor', () => {
+      const base = call();
+      const halved = call({
+        oxygenCorrectionFactor: documentArgs.oxygenCorrectionFactor / 2,
+      });
+      expect(halved / base).toBeCloseTo(0.5, 10);
+    });
+
+    it('returns zero when aerator power is zero', () => {
+      expect(call({ aeratorPowerHp: 0 })).toBe(0);
+    });
+
+    it('returns zero when the oxygen transfer rating is zero', () => {
+      expect(call({ oxygenTransferRatingLbPerHpHr: 0 })).toBe(0);
+    });
+  });
+
+  describe('scaling with turbulent area', () => {
+    it('is inversely proportional to turbulent area', () => {
+      const base = call();
+      const quadrupled = call({ turbulentAreaFt2: documentArgs.turbulentAreaFt2 * 4 });
+      expect(quadrupled / base).toBeCloseTo(0.25, 10);
+    });
+  });
+
+  describe('dependence on diffusivity', () => {
+    it('scales with the square root of diffusivity', () => {
+      const base = call();
+      const quadrupled = call({
+        diffusivityInWaterCm2PerS: documentArgs.diffusivityInWaterCm2PerS * 4,
+      });
+      expect(quadrupled / base).toBeCloseTo(2, 10);
+    });
+
+    it('scales with the square root of diffusivity for a 100x change', () => {
+      const base = call();
+      const scaled = call({
+        diffusivityInWaterCm2PerS: documentArgs.diffusivityInWaterCm2PerS * 100,
+      });
+      expect(scaled / base).toBeCloseTo(10, 10);
+    });
+
+    it('returns zero when diffusivity is zero', () => {
+      expect(call({ diffusivityInWaterCm2PerS: 0 })).toBe(0);
+    });
+
+    it('returns a finite, non-negative value for typical diffusivities', () => {
+      const result = call();
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+  });
+
+  describe('dependence on water temperature', () => {
+    // Oxygen saturation falls as temperature rises, and the coefficient is
+    // computed by dividing by saturation. So a warmer tank should give a
+    // larger coefficient with all else equal.
+    it('increases with water temperature because saturation decreases', () => {
+      const cool = call({ waterTempC: 15 });
+      const base = call({ waterTempC: 25 });
+      const warm = call({ waterTempC: 35 });
+      expect(base).toBeGreaterThan(cool);
+      expect(warm).toBeGreaterThan(base);
+    });
+
+    it('is finite across a realistic range of temperatures', () => {
+      for (const t of [0, 5, 10, 15, 20, 25, 30, 35, 40]) {
+        expect(Number.isFinite(call({ waterTempC: t }))).toBe(true);
+      }
+    });
+  });
+
+  describe('edge and robustness checks', () => {
+    it('does not return NaN for the document arguments', () => {
+      expect(Number.isNaN(call())).toBe(false);
+    });
+
+    it('is deterministic for identical inputs', () => {
+      expect(call()).toBe(call());
+    });
+
+    it('returns a value in SI units of m/s, which is far below 1 for these inputs', () => {
+      // Mass transfer coefficients for surface aerators are typically
+      // on the order of 1e-4 to 1e-2 m/s. A value above 1 m/s would
+      // indicate a unit-conversion error.
+      expect(call()).toBeLessThan(1);
+    });
+  });
+});
+```

@@ -1,0 +1,38 @@
+/** Coastal upwelling index in metric tons per second per 100 meters of coast. */
+export function upwellingIndex(
+  latitudeDeg: number,
+  coastlineNormalDeg: number,
+  windSpeedKnots: number,
+  windDirectionDeg: number,
+): number {
+  const airDensityKgM3 = 1.22;
+  const waterDensityKgM3 = 1025;
+  const dragCoefficient = 1.3e-3;
+  const earthRotationRadS = 7.2921159e-5;
+  const knotsToMetersPerSecond = 0.514444;
+  const radiansPerDegree = Math.PI / 180;
+
+  const latitudeRad = latitudeDeg * radiansPerDegree;
+  const coriolisParameter =
+    2 * earthRotationRadS * Math.sin(latitudeRad);
+
+  if (coriolisParameter === 0) return NaN;
+
+  const windSpeedMps = windSpeedKnots * knotsToMetersPerSecond;
+  const windStressPa =
+    airDensityKgM3 * dragCoefficient * windSpeedMps ** 2;
+
+  // Ekman transport in the Northern Hemisphere is 90° to the right
+  // of the direction the wind blows toward.
+  const ekmanDirectionDeg = windDirectionDeg + 270;
+  const offshoreComponent =
+    Math.cos((ekmanDirectionDeg - coastlineNormalDeg) * radiansPerDegree);
+
+  // Convert m³/s per 100 m to metric tons/s using seawater density.
+  return (
+    (windStressPa / (waterDensityKgM3 * coriolisParameter)) *
+    100 *
+    waterDensityKgM3 *
+    offshoreComponent
+  );
+}

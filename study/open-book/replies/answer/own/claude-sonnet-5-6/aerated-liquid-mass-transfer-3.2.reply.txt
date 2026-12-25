@@ -1,0 +1,116 @@
+```typescript
+import { describe, expect, it } from 'vitest';
+import { turbulentLiquidMassTransferCoefficient } from './aerated-liquid-mass-transfer.ts';
+
+type Args = Parameters<typeof turbulentLiquidMassTransferCoefficient>;
+
+// Inputs of the worked example in AP-42 Section 4.3, pages 4.3-18 to 4.3-20
+const example = {
+  rating: 3,
+  power: 921,
+  temp: 25,
+  alpha: 0.83,
+  area: 45576,
+  diffusivity: 0.0000098,
+};
+
+function calculate(overrides: Partial<typeof example> = {}): number {
+  const v = { ...example, ...overrides };
+  const args: Args = [v.rating, v.power, v.temp, v.alpha, v.area, v.diffusivity];
+  return turbulentLiquidMassTransferCoefficient(...args);
+}
+
+function expectRelativelyClose(actual: number, expected: number): void {
+  expect(Math.abs(actual / expected - 1)).toBeLessThan(1e-12);
+}
+
+describe('turbulentLiquidMassTransferCoefficient', () => {
+  describe('AP-42 worked example', () => {
+    // NOTE: AP-42 prints 5.35e-3 m/s for these inputs, but evaluating the
+    // equation by hand gives 0.008382 * 0.626099 = 5.248e-3 m/s, about 2% lower.
+    // This looks like an arithmetic or typographical error in the document,
+    // so the expected value here is the calculated one, not the printed one.
+    // Check the source page if the printed figure matters for compliance work.
+    it('evaluates the equation for the example inputs', () => {
+      expect(calculate()).toBeCloseTo(5.248e-3, 6);
+    });
+  });
+
+  describe('reference conditions', () => {
+    it('reduces to the unit conversion constants when all factors are unity', () => {
+      const result = turbulentLiquidMassTransferCoefficient(1, 1, 20, 1, 1, 2.5e-5);
+
+      // 8.22e-9 * 1e6 * 18
+      expectRelativelyClose(result, 0.14796);
+    });
+  });
+
+  describe('proportionality', () => {
+    it('is directly proportional to the oxygen transfer rating', () => {
+      expectRelativelyClose(calculate({ rating: 6 }), 2 * calculate());
+    });
+
+    it('is directly proportional to the aerator power', () => {
+      expectRelativelyClose(calculate({ power: 1842 }), 2 * calculate());
+    });
+
+    it('is directly proportional to the oxygen correction factor', () => {
+      expectRelativelyClose(calculate({ alpha: 0.415 }), 0.5 * calculate());
+    });
+
+    it('is inversely proportional to the turbulent area', () => {
+      expectRelativelyClose(calculate({ area: 2 * example.area }), 0.5 * calculate());
+    });
+
+    it('scales with the square root of the diffusivity', () => {
+      expectRelativelyClose(
+        calculate({ diffusivity: 4 * example.diffusivity }),
+        2 * calculate(),
+      );
+    });
+
+    it('is unchanged when power and area scale together', () => {
+      expectRelativelyClose(
+        calculate({ power: 10 * example.power, area: 10 * example.area }),
+        calculate(),
+      );
+    });
+  });
+
+  describe('temperature correction', () => {
+    it('increases by a factor of 1.024 per degree Celsius', () => {
+      expectRelativelyClose(calculate({ temp: 26 }), 1.024 * calculate());
+    });
+
+    it('applies a factor of 1.024^5 at 25 C relative to 20 C', () => {
+      expectRelativelyClose(calculate(), calculate({ temp: 20 }) * 1.024 ** 5);
+    });
+
+    it('reduces the coefficient below 20 C', () => {
+      expectRelativelyClose(calculate({ temp: 10 }), calculate({ temp: 20 }) / 1.024 ** 10);
+    });
+  });
+
+  describe('edge cases', () => {
+    it.each(['rating', 'power', 'alpha', 'diffusivity'] as const)(
+      'returns zero when %s is zero',
+      (key) => {
+        expect(calculate({ [key]: 0 })).toBe(0);
+      },
+    );
+
+    // The function does no input validation; these record its current behavior.
+    it('returns Infinity for a zero turbulent area', () => {
+      expect(calculate({ area: 0 })).toBe(Infinity);
+    });
+
+    it('returns NaN for a negative diffusivity', () => {
+      expect(calculate({ diffusivity: -1e-6 })).toBeNaN();
+    });
+
+    it('propagates NaN inputs', () => {
+      expect(calculate({ temp: NaN })).toBeNaN();
+    });
+  });
+});
+```

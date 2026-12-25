@@ -1,0 +1,291 @@
+import { describe, expect, it } from 'vitest';
+import { zeroDamageRiprapWeightKg } from './riprap-median-weight.ts';
+
+describe('zeroDamageRiprapWeightKg', () => {
+  describe('reference calculations', () => {
+    it.each([
+      {
+        stoneUnitWeightKgM3: 2000,
+        waveHeightM: 1,
+        cotSlope: 1,
+        expectedKg: 2000 / 2.2,
+      },
+      {
+        stoneUnitWeightKgM3: 2500,
+        waveHeightM: 1,
+        cotSlope: 4,
+        expectedKg: 2500 / 14.85,
+      },
+      {
+        stoneUnitWeightKgM3: 2650,
+        waveHeightM: 1.2,
+        cotSlope: 2.25,
+        expectedKg: 4579.2 / 14.8240125,
+      },
+      {
+        stoneUnitWeightKgM3: 2700,
+        waveHeightM: 2,
+        cotSlope: 1,
+        expectedKg: 21600 / 10.8086,
+      },
+      {
+        stoneUnitWeightKgM3: 3000,
+        waveHeightM: 2,
+        cotSlope: 4,
+        expectedKg: 24000 / 35.2,
+      },
+      {
+        stoneUnitWeightKgM3: 2000,
+        waveHeightM: 0.5,
+        cotSlope: 0.25,
+        expectedKg: 250 / 1.1,
+      },
+      {
+        stoneUnitWeightKgM3: 2600,
+        waveHeightM: 1.5,
+        cotSlope: 2,
+        expectedKg: 8775 / (9.0112 * Math.SQRT2),
+      },
+    ])(
+      'returns the expected weight for stone density $stoneUnitWeightKgM3 kg/m³, wave height $waveHeightM m, and cotSlope $cotSlope',
+      ({ stoneUnitWeightKgM3, waveHeightM, cotSlope, expectedKg }) => {
+        expect(
+          zeroDamageRiprapWeightKg(stoneUnitWeightKgM3, waveHeightM, cotSlope),
+        ).toBeCloseTo(expectedKg, 9);
+      },
+    );
+
+    it('uses a freshwater density of 1000 kg/m³ and stability coefficient of 2.2', () => {
+      // At 2000 kg/m³, the submerged relative density is exactly 1.
+      // A unit wave height and unit cotangent isolate the coefficient.
+      expect(zeroDamageRiprapWeightKg(2000, 1, 1)).toBeCloseTo(
+        909.090909090909,
+        9,
+      );
+    });
+  });
+
+  describe('wave height dependence', () => {
+    it('returns zero for zero wave height', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 0, 2)).toBe(0);
+    });
+
+    it.each([0.1, 0.5, 1.5, 2, 3, 10])(
+      'scales weight cubically when wave height is multiplied by %s',
+      (factor) => {
+        const baselineKg = zeroDamageRiprapWeightKg(2650, 1.2, 2);
+        const scaledKg = zeroDamageRiprapWeightKg(2650, 1.2 * factor, 2);
+
+        expect(scaledKg / baselineKg).toBeCloseTo(factor ** 3, 10);
+      },
+    );
+
+    it('requires eight times the weight when wave height doubles', () => {
+      const originalKg = zeroDamageRiprapWeightKg(2700, 1, 3);
+      const doubledKg = zeroDamageRiprapWeightKg(2700, 2, 3);
+
+      expect(doubledKg).toBeCloseTo(8 * originalKg, 9);
+    });
+
+    it('returns a positive, finite weight for a very small positive wave height', () => {
+      const weightKg = zeroDamageRiprapWeightKg(2000, 0.001, 1);
+
+      expect(Number.isFinite(weightKg)).toBe(true);
+      expect(weightKg).toBeGreaterThan(0);
+      expect(weightKg).toBeCloseTo(9.090909090909091e-7, 16);
+    });
+  });
+
+  describe('slope dependence', () => {
+    it.each([0.25, 0.5, 2, 4, 9, 16])(
+      'scales weight by the inverse square root when cotSlope is multiplied by %s',
+      (factor) => {
+        const baselineKg = zeroDamageRiprapWeightKg(2650, 1.5, 2);
+        const scaledKg = zeroDamageRiprapWeightKg(2650, 1.5, 2 * factor);
+
+        expect(scaledKg / baselineKg).toBeCloseTo(
+          1 / Math.sqrt(factor),
+          12,
+        );
+      },
+    );
+
+    it('halves the required weight when cotSlope quadruples', () => {
+      const originalKg = zeroDamageRiprapWeightKg(2600, 2, 1);
+      const flatterSlopeKg = zeroDamageRiprapWeightKg(2600, 2, 4);
+
+      expect(flatterSlopeKg).toBeCloseTo(originalKg / 2, 10);
+    });
+
+    it('requires more weight for a steeper embankment', () => {
+      const steepKg = zeroDamageRiprapWeightKg(2650, 1, 1);
+      const moderateKg = zeroDamageRiprapWeightKg(2650, 1, 2);
+      const gentleKg = zeroDamageRiprapWeightKg(2650, 1, 3);
+
+      expect(steepKg).toBeGreaterThan(moderateKg);
+      expect(moderateKg).toBeGreaterThan(gentleKg);
+    });
+
+    it('returns a large finite weight for a near-vertical slope', () => {
+      const weightKg = zeroDamageRiprapWeightKg(2000, 1, 1e-12);
+      const baselineKg = zeroDamageRiprapWeightKg(2000, 1, 1);
+
+      expect(Number.isFinite(weightKg)).toBe(true);
+      expect(weightKg / baselineKg).toBeCloseTo(1e6, 6);
+    });
+  });
+
+  describe('stone density dependence', () => {
+    it('requires less weight as stone density increases above freshwater density', () => {
+      const lightStoneKg = zeroDamageRiprapWeightKg(2200, 1.5, 2);
+      const mediumStoneKg = zeroDamageRiprapWeightKg(2650, 1.5, 2);
+      const heavyStoneKg = zeroDamageRiprapWeightKg(3000, 1.5, 2);
+
+      expect(lightStoneKg).toBeGreaterThan(mediumStoneKg);
+      expect(mediumStoneKg).toBeGreaterThan(heavyStoneKg);
+    });
+
+    it('accounts for density in both the numerator and submerged relative density term', () => {
+      const weightAt2000 = zeroDamageRiprapWeightKg(2000, 1, 1);
+      const weightAt3000 = zeroDamageRiprapWeightKg(3000, 1, 1);
+
+      // Density increases by 3/2 while submerged relative density doubles.
+      expect(weightAt3000 / weightAt2000).toBeCloseTo(3 / 16, 12);
+    });
+
+    it('returns a large finite weight just above freshwater density', () => {
+      const weightKg = zeroDamageRiprapWeightKg(1001, 1, 1);
+
+      expect(Number.isFinite(weightKg)).toBe(true);
+      expect(weightKg).toBeGreaterThan(0);
+      expect(weightKg / 4.55e11).toBeCloseTo(1, 10);
+    });
+
+    it('increases sharply as stone density approaches freshwater density from above', () => {
+      const weightAt1010 = zeroDamageRiprapWeightKg(1010, 1, 1);
+      const weightAt1001 = zeroDamageRiprapWeightKg(1001, 1, 1);
+
+      expect(weightAt1001 / weightAt1010).toBeCloseTo(
+        (1001 / 1010) * 1000,
+        8,
+      );
+    });
+  });
+
+  describe('physically valid inputs', () => {
+    it.each([
+      [2100, 0.1, 0.5],
+      [2400, 0.75, 1.5],
+      [2650, 1.25, 2],
+      [2700, 2.5, 3],
+      [2900, 4, 4],
+      [3200, 10, 10],
+    ])(
+      'returns a positive finite weight for density %s, wave height %s, and cotSlope %s',
+      (stoneUnitWeightKgM3, waveHeightM, cotSlope) => {
+        const weightKg = zeroDamageRiprapWeightKg(
+          stoneUnitWeightKgM3,
+          waveHeightM,
+          cotSlope,
+        );
+
+        expect(Number.isFinite(weightKg)).toBe(true);
+        expect(weightKg).toBeGreaterThan(0);
+      },
+    );
+  });
+
+  describe('singularities and physically invalid inputs', () => {
+    // These tests document the current arithmetic behavior.
+    // The function does not explicitly validate its arguments.
+
+    it('returns positive infinity when stone density equals freshwater density', () => {
+      expect(zeroDamageRiprapWeightKg(1000, 1, 2)).toBe(Infinity);
+    });
+
+    it('returns positive infinity for zero cotSlope and positive wave height', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 1, 0)).toBe(Infinity);
+    });
+
+    it('returns NaN for zero wave height at freshwater density', () => {
+      expect(zeroDamageRiprapWeightKg(1000, 0, 2)).toBeNaN();
+    });
+
+    it('returns NaN when both wave height and cotSlope are zero', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 0, 0)).toBeNaN();
+    });
+
+    it.each([-0.1, -1, -4])(
+      'returns NaN for negative cotSlope %s',
+      (cotSlope) => {
+        expect(zeroDamageRiprapWeightKg(2650, 1, cotSlope)).toBeNaN();
+      },
+    );
+
+    it('returns a negative weight for positive stone density below freshwater density', () => {
+      expect(zeroDamageRiprapWeightKg(500, 1, 1)).toBeCloseTo(
+        -500 / 0.275,
+        9,
+      );
+    });
+
+    it('returns negative zero for zero stone density', () => {
+      expect(zeroDamageRiprapWeightKg(0, 1, 1)).toBe(-0);
+    });
+
+    it('preserves the sign of the cubed wave height for negative wave heights', () => {
+      const positiveKg = zeroDamageRiprapWeightKg(2650, 1.5, 2);
+      const negativeKg = zeroDamageRiprapWeightKg(2650, -1.5, 2);
+
+      expect(negativeKg).toBe(-positiveKg);
+    });
+
+    it('returns negative infinity for negative wave height and zero cotSlope', () => {
+      expect(zeroDamageRiprapWeightKg(2650, -1, 0)).toBe(-Infinity);
+    });
+  });
+
+  describe('non-finite inputs', () => {
+    it.each([
+      [NaN, 1, 2],
+      [2650, NaN, 2],
+      [2650, 1, NaN],
+      [NaN, NaN, NaN],
+    ])(
+      'propagates NaN for density %s, wave height %s, and cotSlope %s',
+      (stoneUnitWeightKgM3, waveHeightM, cotSlope) => {
+        expect(
+          zeroDamageRiprapWeightKg(stoneUnitWeightKgM3, waveHeightM, cotSlope),
+        ).toBeNaN();
+      },
+    );
+
+    it('returns NaN for infinite stone density', () => {
+      expect(zeroDamageRiprapWeightKg(Infinity, 1, 2)).toBeNaN();
+    });
+
+    it('returns NaN for negative infinite stone density', () => {
+      expect(zeroDamageRiprapWeightKg(-Infinity, 1, 2)).toBeNaN();
+    });
+
+    it('returns positive infinity for infinite wave height', () => {
+      expect(zeroDamageRiprapWeightKg(2650, Infinity, 2)).toBe(Infinity);
+    });
+
+    it('returns negative infinity for negative infinite wave height', () => {
+      expect(zeroDamageRiprapWeightKg(2650, -Infinity, 2)).toBe(-Infinity);
+    });
+
+    it('returns zero for infinite cotSlope', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 1, Infinity)).toBe(0);
+    });
+
+    it('returns NaN for negative infinite cotSlope', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 1, -Infinity)).toBeNaN();
+    });
+
+    it('returns NaN when both wave height and cotSlope are infinite', () => {
+      expect(zeroDamageRiprapWeightKg(2650, Infinity, Infinity)).toBeNaN();
+    });
+  });
+});

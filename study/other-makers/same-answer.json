@@ -1,0 +1,146 @@
+{
+ "all": {
+  "wrong_functions": 114,
+  "from_formulas": 15,
+  "same_wrong_number_as_another_makers_model": 30,
+  "in_formulas": [
+   "aerated-gas-mass-transfer",
+   "coastal-upwelling-index",
+   "riprap-median-weight"
+  ],
+  "pairs_of_wrong_functions_from_two_makers": 385,
+  "of_these_with_the_same_number": 38,
+  "groups": [
+   {
+    "formula": "aerated-gas-mass-transfer",
+    "answer": 0.00374539897886003,
+    "times_the_printed_answer": 0.0344,
+    "functions": 8,
+    "models": {
+     "claude-opus-5-6": 1,
+     "claude-sonnet-5-6": 2,
+     "gemini-4-hydrogen": 2,
+     "gemini-4-neon": 3
+    }
+   },
+   {
+    "formula": "aerated-gas-mass-transfer",
+    "answer": 3.74539897886003e-05,
+    "times_the_printed_answer": 0.0003,
+    "functions": 3,
+    "models": {
+     "gemini-4-hydrogen": 1,
+     "gpt-6.3-astra": 2
+    }
+   },
+   {
+    "formula": "coastal-upwelling-index",
+    "answer": 222.90807416477264,
+    "times_the_printed_answer": 0.9986,
+    "functions": 6,
+    "models": {
+     "claude-opus-5-6": 3,
+     "gemini-4-hydrogen": 2,
+     "gemini-4-neon": 1
+    }
+   },
+   {
+    "formula": "coastal-upwelling-index",
+    "answer": 222.90768901059914,
+    "times_the_printed_answer": 0.9986,
+    "functions": 5,
+    "models": {
+     "claude-sonnet-5-6": 1,
+     "gemini-4-hydrogen": 1,
+     "gemini-4-neon": 2,
+     "gpt-6.3-astra": 1
+    }
+   },
+   {
+    "formula": "coastal-upwelling-index",
+    "answer": 222.9072304858316,
+    "times_the_printed_answer": 0.9986,
+    "functions": 2,
+    "models": {
+     "claude-sonnet-5-6": 1,
+     "gpt-6-luna": 1
+    }
+   },
+   {
+    "formula": "riprap-median-weight",
+    "answer": 316.6232770232428,
+    "times_the_printed_answer": 0.7975,
+    "functions": 3,
+    "models": {
+     "claude-haiku-5-5": 1,
+     "gpt-6.3-astra": 2
+    }
+   },
+   {
+    "formula": "riprap-median-weight",
+    "answer": 348.28560472556705,
+    "times_the_printed_answer": 0.8773,
+    "functions": 3,
+    "models": {
+     "claude-haiku-5-5": 1,
+     "gpt-6-luna": 2
+    }
+   }
+  ]
+ },
+ "more_than_1_percent_off": {
+  "wrong_functions": 80,
+  "from_formulas": 15,
+  "same_wrong_number_as_another_makers_model": 17,
+  "in_formulas": [
+   "aerated-gas-mass-transfer",
+   "riprap-median-weight"
+  ],
+  "pairs_of_wrong_functions_from_two_makers": 180,
+  "of_these_with_the_same_number": 21,
+  "groups": [
+   {
+    "formula": "aerated-gas-mass-transfer",
+    "answer": 0.00374539897886003,
+    "times_the_printed_answer": 0.0344,
+    "functions": 8,
+    "models": {
+     "claude-opus-5-6": 1,
+     "claude-sonnet-5-6": 2,
+     "gemini-4-hydrogen": 2,
+     "gemini-4-neon": 3
+    }
+   },
+   {
+    "formula": "aerated-gas-mass-transfer",
+    "answer": 3.74539897886003e-05,
+    "times_the_printed_answer": 0.0003,
+    "functions": 3,
+    "models": {
+     "gemini-4-hydrogen": 1,
+     "gpt-6.3-astra": 2
+    }
+   },
+   {
+    "formula": "riprap-median-weight",
+    "answer": 316.6232770232428,
+    "times_the_printed_answer": 0.7975,
+    "functions": 3,
+    "models": {
+     "claude-haiku-5-5": 1,
+     "gpt-6.3-astra": 2
+    }
+   },
+   {
+    "formula": "riprap-median-weight",
+    "answer": 348.28560472556705,
+    "times_the_printed_answer": 0.8773,
+    "functions": 3,
+    "models": {
+     "claude-haiku-5-5": 1,
+     "gpt-6-luna": 2
+    }
+   }
+  ]
+ }
+}

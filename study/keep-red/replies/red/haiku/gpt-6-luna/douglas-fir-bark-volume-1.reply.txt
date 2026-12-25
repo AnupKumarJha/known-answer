@@ -1,0 +1,116 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { douglasFirBarkVolume } from './douglas-fir-bark-volume.ts';
+
+// Coefficients from the model as published, used only to build independent
+// reference values in the tests below.
+const B0 = -4.1909;
+const B1 = 1.8867;
+const B2 = 0.0356;
+const B3 = -0.0016;
+
+// Independent reference: the same model written out directly in the test.
+function referenceVolume(dbhIn: number, heightFt: number): number {
+  const ld = Math.log(dbhIn);
+  const lh = Math.log(heightFt);
+  return Math.exp(B0 + B1 * ld + B2 * lh + B3 * ld * lh);
+}
+
+function relativeError(actual: number, expected: number): number {
+  return Math.abs(actual - expected) / Math.abs(expected);
+}
+
+describe('douglasFirBarkVolume', () => {
+  describe('published worked example', () => {
+    it('matches the printed answer for dbhIn = 20, heightFt = 110 within 1%', () => {
+      const printed = 13.191436232306;
+      const actual = douglasFirBarkVolume(20, 110);
+      expect(relativeError(actual, printed)).toBeLessThanOrEqual(0.01);
+    });
+  });
+
+  describe('closed-form cases', () => {
+    it('returns exp(b0) when dbhIn = 1 and heightFt = 1 (both logs are zero)', () => {
+      const actual = douglasFirBarkVolume(1, 1);
+      expect(actual).toBeCloseTo(Math.exp(B0), 12);
+    });
+
+    it('agrees with the reference formula for dbhIn = 1 at any height', () => {
+      // ln(1) = 0, so the dbh and interaction terms vanish.
+      expect(douglasFirBarkVolume(1, 50)).toBeCloseTo(referenceVolume(1, 50), 10);
+    });
+
+    it('agrees with the reference formula for heightFt = 1 at any dbh', () => {
+      // ln(1) = 0, so the height and interaction terms vanish.
+      expect(douglasFirBarkVolume(30, 1)).toBeCloseTo(referenceVolume(30, 1), 10);
+    });
+  });
+
+  describe('agreement with the reference formula', () => {
+    const cases: Array<[number, number]> = [
+      [5, 30],
+      [8, 45],
+      [12, 60],
+      [15, 75],
+      [20, 110],
+      [25, 130],
+      [36, 150],
+      [50, 200],
+    ];
+
+    it.each(cases)('dbhIn = %s, heightFt = %s matches the reference formula', (d, h) => {
+      expect(douglasFirBarkVolume(d, h)).toBeCloseTo(referenceVolume(d, h), 9);
+    });
+  });
+
+  describe('output properties', () => {
+    it('returns a finite, strictly positive value for typical inputs', () => {
+      const inputs: Array<[number, number]> = [
+        [2, 10],
+        [10, 50],
+        [20, 110],
+        [40, 180],
+      ];
+      for (const [d, h] of inputs) {
+        const v = douglasFirBarkVolume(d, h);
+        expect(Number.isFinite(v)).toBe(true);
+        expect(v).toBeGreaterThan(0);
+      }
+    });
+
+    it('is strictly increasing in dbhIn at fixed height', () => {
+      const h = 110;
+      let previous = douglasFirBarkVolume(5, h);
+      for (let d = 6; d <= 60; d++) {
+        const current = douglasFirBarkVolume(d, h);
+        expect(current).toBeGreaterThan(previous);
+        previous = current;
+      }
+    });
+
+    it('is strictly increasing in heightFt at fixed dbh', () => {
+      const d = 20;
+      let previous = douglasFirBarkVolume(d, 10);
+      for (let h = 11; h <= 250; h++) {
+        const current = douglasFirBarkVolume(d, h);
+        expect(current).toBeGreaterThan(previous);
+        previous = current;
+      }
+    });
+
+    it('scales by 2^(b1 + b3 * ln h) when dbhIn is doubled', () => {
+      const h = 110;
+      const ratio = douglasFirBarkVolume(40, h) / douglasFirBarkVolume(20, h);
+      const expectedRatio = Math.pow(2, B1 + B3 * Math.log(h));
+      expect(relativeError(ratio, expectedRatio)).toBeLessThan(1e-9);
+    });
+
+    it('scales by 2^(b2 + b3 * ln d) when heightFt is doubled', () => {
+      const d = 20;
+      const ratio = douglasFirBarkVolume(d, 220) / douglasFirBarkVolume(d, 110);
+      const expectedRatio = Math.pow(2, B2 + B3 * Math.log(d));
+      expect(relativeError(ratio, expectedRatio)).toBeLessThan(1e-9);
+    });
+  });
+});
+```

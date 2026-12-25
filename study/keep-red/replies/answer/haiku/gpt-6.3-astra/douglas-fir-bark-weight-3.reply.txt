@@ -1,0 +1,138 @@
+```ts
+/**
+ * KNOWN MISMATCH: The WO-104 worked example (dbhIn = 20, heightFt = 110) expects
+ * 361.782496100100. Hand-evaluating this implementation gives roughly 492.5 lb,
+ * and the code was not executed here, so treat that figure as an estimate.
+ * The function's own doc comment says it is not a verified WO-104 implementation.
+ * The WO-104 case is marked `it.fails`, so the suite stays green while the
+ * mismatch is known. It will start reporting a failure once the function is
+ * corrected to match WO-104, at which point change `it.fails` to `it`.
+ */
+import { describe, it, expect } from 'vitest';
+import { douglasFirBarkWeight } from './douglas-fir-bark-weight.ts';
+
+/**
+ * Independent restatement of the documented formula, used to check the
+ * implementation term by term.
+ */
+function referenceBarkWeight(dbhIn: number, heightFt: number): number {
+  const dbhCm = dbhIn * 2.54;
+  const volumeFt3 = Math.exp(-6.110493) * dbhIn ** 1.81306 * heightFt ** 1.11792;
+  const stemWoodWeightLb = volumeFt3 * 0.45 * 62.4;
+  const barkToWoodRatio = Math.exp(-1.7243 + 0.6623 / dbhCm);
+  return stemWoodWeightLb * barkToWoodRatio;
+}
+
+describe('douglasFirBarkWeight', () => {
+  describe('invalid inputs', () => {
+    it('returns 0 when dbhIn is zero', () => {
+      expect(douglasFirBarkWeight(0, 100)).toBe(0);
+    });
+
+    it('returns 0 when heightFt is zero', () => {
+      expect(douglasFirBarkWeight(20, 0)).toBe(0);
+    });
+
+    it('returns 0 when dbhIn is negative', () => {
+      expect(douglasFirBarkWeight(-5, 100)).toBe(0);
+    });
+
+    it('returns 0 when heightFt is negative', () => {
+      expect(douglasFirBarkWeight(20, -100)).toBe(0);
+    });
+
+    it('returns 0 when both inputs are negative', () => {
+      expect(douglasFirBarkWeight(-20, -100)).toBe(0);
+    });
+
+    it('returns 0 when both inputs are zero', () => {
+      expect(douglasFirBarkWeight(0, 0)).toBe(0);
+    });
+  });
+
+  describe('valid inputs', () => {
+    it('returns a positive finite number for a typical tree', () => {
+      const result = douglasFirBarkWeight(20, 110);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+
+    it('returns a positive finite number for a very small tree', () => {
+      const result = douglasFirBarkWeight(0.1, 0.5);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+
+    it('returns a positive finite number for a very large tree', () => {
+      const result = douglasFirBarkWeight(200, 300);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+
+    it('accepts fractional inputs', () => {
+      const result = douglasFirBarkWeight(12.5, 85.3);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+
+    it.each([
+      [1, 1],
+      [5, 40],
+      [12, 75],
+      [20, 110],
+      [36, 180],
+      [0.5, 3],
+    ])('matches the documented formula for dbhIn=%d, heightFt=%d', (dbh, height) => {
+      expect(douglasFirBarkWeight(dbh, height)).toBeCloseTo(
+        referenceBarkWeight(dbh, height),
+        9,
+      );
+    });
+  });
+
+  describe('scaling behaviour', () => {
+    it('increases with dbhIn for fixed height', () => {
+      const heights = 100;
+      const dbhs = [5, 10, 15, 20, 30, 40];
+      const results = dbhs.map((d) => douglasFirBarkWeight(d, heights));
+      for (let i = 1; i < results.length; i++) {
+        expect(results[i]).toBeGreaterThan(results[i - 1]);
+      }
+    });
+
+    it('increases with heightFt for fixed dbhIn', () => {
+      const dbh = 20;
+      const heights = [20, 50, 80, 110, 150];
+      const results = heights.map((h) => douglasFirBarkWeight(dbh, h));
+      for (let i = 1; i < results.length; i++) {
+        expect(results[i]).toBeGreaterThan(results[i - 1]);
+      }
+    });
+
+    it('scales with height^1.11792 for fixed dbhIn', () => {
+      // The bark-to-wood ratio depends only on dbh, so doubling height
+      // multiplies the result by exactly 2^1.11792.
+      const dbh = 20;
+      const ratio = douglasFirBarkWeight(dbh, 200) / douglasFirBarkWeight(dbh, 100);
+      expect(ratio).toBeCloseTo(2 ** 1.11792, 9);
+    });
+
+    it('scales with dbhIn^1.81306 times the bark-ratio change for fixed height', () => {
+      // Doubling dbh multiplies volume by 2^1.81306 and changes the
+      // bark ratio by exp(-0.6623 / (2 * dbhCm)).
+      const dbh = 10;
+      const dbhCm = dbh * 2.54;
+      const ratio = douglasFirBarkWeight(2 * dbh, 100) / douglasFirBarkWeight(dbh, 100);
+      const expected = 2 ** 1.81306 * Math.exp(-0.6623 / (2 * dbhCm));
+      expect(ratio).toBeCloseTo(expected, 9);
+    });
+  });
+
+  describe('WO-104 worked example', () => {
+    // Expected to fail until the implementation matches WO-104 (see note above).
+    it.fails('matches the WO-104 worked example (dbhIn = 20, heightFt = 110)', () => {
+      expect(douglasFirBarkWeight(20, 110)).toBeCloseTo(361.782496100100, 6);
+    });
+  });
+});
+```

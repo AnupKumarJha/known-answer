@@ -1,0 +1,129 @@
+```typescript
+import { describe, expect, it } from 'vitest';
+import { turbulentLiquidMassTransferCoefficient } from './aerated-liquid-mass-transfer.ts';
+
+type Args = Parameters<typeof turbulentLiquidMassTransferCoefficient>;
+
+// Arguments of the worked example in AP-42 Section 4.3, pages 4.3-18 to 4.3-20
+const example = {
+  oxygenTransferRating: 3,
+  aeratorPower: 921,
+  waterTemp: 25,
+  correctionFactor: 0.83,
+  area: 45576,
+  diffusivity: 9.8e-6,
+};
+
+function coefficient(overrides: Partial<typeof example> = {}): number {
+  const a = { ...example, ...overrides };
+  const args: Args = [
+    a.oxygenTransferRating,
+    a.aeratorPower,
+    a.waterTemp,
+    a.correctionFactor,
+    a.area,
+    a.diffusivity,
+  ];
+  return turbulentLiquidMassTransferCoefficient(...args);
+}
+
+function expectRatio(actual: number, base: number, ratio: number): void {
+  expect(actual / base).toBeCloseTo(ratio, 10);
+}
+
+describe('turbulentLiquidMassTransferCoefficient', () => {
+  describe('AP-42 worked example', () => {
+    // EXPECTED TO FAIL with the implementation as written (not run here).
+    // By hand calculation, the code returns about 8.41e-5 m/s, roughly 64 times
+    // lower than the printed 5.35e-3 m/s. The code uses a leading constant of
+    // 1.29e-10. A constant of 8.22e-9 gives about 5.356e-3 m/s, which agrees
+    // with the printed answer to within its apparent rounding. Check the
+    // constant against the equation in the source before changing this test.
+    it('reproduces the printed answer of 5.35e-3 m/s', () => {
+      expect(Math.abs(coefficient() - 5.35e-3)).toBeLessThan(1e-5);
+    });
+  });
+
+  // These tests check how the result scales with each argument.
+  // They do not depend on the value of the leading constant.
+  describe('proportionality', () => {
+    it.each([0.5, 2, 10])('is linear in oxygen transfer rating (x%s)', (k) => {
+      expectRatio(
+        coefficient({ oxygenTransferRating: example.oxygenTransferRating * k }),
+        coefficient(),
+        k,
+      );
+    });
+
+    it.each([0.5, 2, 10])('is linear in aerator power (x%s)', (k) => {
+      expectRatio(
+        coefficient({ aeratorPower: example.aeratorPower * k }),
+        coefficient(),
+        k,
+      );
+    });
+
+    it.each([0.5, 1.2])('is linear in oxygen correction factor (x%s)', (k) => {
+      expectRatio(
+        coefficient({ correctionFactor: example.correctionFactor * k }),
+        coefficient(),
+        k,
+      );
+    });
+
+    it.each([0.5, 2, 10])('is inversely proportional to turbulent area (x%s)', (k) => {
+      expectRatio(coefficient({ area: example.area * k }), coefficient(), 1 / k);
+    });
+
+    it.each([0.25, 4, 9])('varies with the square root of diffusivity (x%s)', (k) => {
+      expectRatio(
+        coefficient({ diffusivity: example.diffusivity * k }),
+        coefficient(),
+        Math.sqrt(k),
+      );
+    });
+
+    it('is unchanged when power and area scale together', () => {
+      expectRatio(
+        coefficient({ aeratorPower: example.aeratorPower * 3, area: example.area * 3 }),
+        coefficient(),
+        1,
+      );
+    });
+  });
+
+  describe('temperature correction', () => {
+    it.each([0, 10, 20, 25, 40])('scales as 1.024^(T - 20) at %s degrees C', (waterTemp) => {
+      expectRatio(
+        coefficient({ waterTemp }),
+        coefficient({ waterTemp: 20 }),
+        1.024 ** (waterTemp - 20),
+      );
+    });
+
+    it('increases by 2.4 percent per degree', () => {
+      expectRatio(coefficient({ waterTemp: 26 }), coefficient({ waterTemp: 25 }), 1.024);
+    });
+  });
+
+  describe('zero inputs', () => {
+    it.each([
+      ['oxygen transfer rating', { oxygenTransferRating: 0 }],
+      ['aerator power', { aeratorPower: 0 }],
+      ['oxygen correction factor', { correctionFactor: 0 }],
+      ['diffusivity', { diffusivity: 0 }],
+    ])('returns zero when %s is zero', (_name, overrides) => {
+      expect(coefficient(overrides)).toBe(0);
+    });
+  });
+
+  describe('output', () => {
+    it('is positive and finite for the example inputs', () => {
+      const result = coefficient();
+
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+  });
+});
+```

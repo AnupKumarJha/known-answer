@@ -1,0 +1,121 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+const GRAVITY_M_PER_S2 = 9.81;
+
+// Independent reference implementation of the same general runup equation,
+// used to cross-check the function over a range of inputs.
+function referenceRunupM(waveHeightM: number, wavePeriodS: number, cotSlope: number): number {
+  const deepWaterWavelengthM = (GRAVITY_M_PER_S2 * wavePeriodS ** 2) / (2 * Math.PI);
+  const surfSimilarity = (1 / cotSlope) / Math.sqrt(waveHeightM / deepWaterWavelengthM);
+  return waveHeightM * surfSimilarity ** 0.5;
+}
+
+describe('riprapWaveRunupM', () => {
+  describe('worked example from Technical Paper No. 81-5', () => {
+    // The paper prints R = 0.93 x 1.52 = 1.41 m for these inputs. The current
+    // implementation uses coefficient A = 1.0 and exponent B = 0.5, which gives
+    // about 1.915 m for the same inputs. This test is expected to fail until the
+    // coefficients are reconciled with the paper's worked example.
+    it('reproduces the paper example (R = 1.41 m for H = 1.52 m, T = 4.7 s, cot = 3)', () => {
+      const runup = riprapWaveRunupM(1.52, 4.7, 3);
+      expect(runup).toBeCloseTo(1.41, 2);
+    });
+  });
+
+  describe('hand-checked value', () => {
+    // Deep-water wavelength L0 = 9.81 * 10^2 / (2π) ≈ 156.13 m
+    // ξ = (1/2) / sqrt(1 / 156.13) ≈ 6.2476
+    // R = 1 * sqrt(6.2476) ≈ 2.4995 m
+    it('matches a value computed by hand for H = 1 m, T = 10 s, cot = 2', () => {
+      expect(riprapWaveRunupM(1, 10, 2)).toBeCloseTo(2.4995, 3);
+    });
+  });
+
+  describe('agreement with the general runup equation', () => {
+    const cases: Array<[number, number, number]> = [
+      [0.5, 3, 2],
+      [0.5, 6, 4],
+      [1.0, 5, 1.5],
+      [1.52, 4.7, 3],
+      [2.0, 8, 2.5],
+      [3.5, 12, 3],
+      [0.25, 2, 1],
+      [4.0, 14, 5],
+    ];
+
+    it.each(cases)(
+      'H=%f m, T=%f s, cot=%f matches the reference formula',
+      (waveHeightM, wavePeriodS, cotSlope) => {
+        expect(riprapWaveRunupM(waveHeightM, wavePeriodS, cotSlope)).toBeCloseTo(
+          referenceRunupM(waveHeightM, wavePeriodS, cotSlope),
+          10,
+        );
+      },
+    );
+  });
+
+  describe('output properties', () => {
+    it('returns a finite, positive number for typical inputs', () => {
+      const runup = riprapWaveRunupM(1.2, 6, 2.5);
+      expect(Number.isFinite(runup)).toBe(true);
+      expect(runup).toBeGreaterThan(0);
+    });
+
+    it('exceeds the wave height when surf similarity is greater than 1', () => {
+      // Steep slope and long period give ξ > 1, so R > H.
+      const waveHeightM = 1.0;
+      const wavePeriodS = 10;
+      const cotSlope = 1;
+      expect(riprapWaveRunupM(waveHeightM, wavePeriodS, cotSlope)).toBeGreaterThan(waveHeightM);
+    });
+
+    it('scales as H^0.75 with wave height at fixed period and slope', () => {
+      // ξ ∝ H^(-1/2), so R = H * ξ^0.5 ∝ H^0.75.
+      const base = riprapWaveRunupM(1.0, 6, 2);
+      const scaled = riprapWaveRunupM(4.0, 6, 2);
+      expect(scaled / base).toBeCloseTo(4 ** 0.75, 10);
+    });
+
+    it('scales as T^0.5 with wave period at fixed height and slope', () => {
+      // ξ ∝ T, so R ∝ T^0.5. Quadrupling T doubles R.
+      const base = riprapWaveRunupM(1.0, 3, 2);
+      const longer = riprapWaveRunupM(1.0, 12, 2);
+      expect(longer / base).toBeCloseTo(2, 10);
+    });
+
+    it('scales as cot^(-0.5) with slope at fixed height and period', () => {
+      // tan = 1/cot, and R ∝ tan^0.5. Quadrupling cot halves R.
+      const steep = riprapWaveRunupM(1.0, 6, 2);
+      const gentle = riprapWaveRunupM(1.0, 6, 8);
+      expect(gentle / steep).toBeCloseTo(0.5, 10);
+    });
+
+    it('increases with wave height', () => {
+      const values = [0.5, 1.0, 1.5, 2.0].map((h) => riprapWaveRunupM(h, 6, 2));
+      for (let i = 1; i < values.length; i++) {
+        expect(values[i]).toBeGreaterThan(values[i - 1]);
+      }
+    });
+
+    it('increases with wave period', () => {
+      const values = [3, 5, 8, 12].map((t) => riprapWaveRunupM(1.0, t, 2));
+      for (let i = 1; i < values.length; i++) {
+        expect(values[i]).toBeGreaterThan(values[i - 1]);
+      }
+    });
+
+    it('is larger on a steeper slope than on a gentler one', () => {
+      // Smaller cot means steeper slope, which means more runup.
+      const steep = riprapWaveRunupM(1.0, 6, 1.5);
+      const gentle = riprapWaveRunupM(1.0, 6, 4);
+      expect(steep).toBeGreaterThan(gentle);
+    });
+  });
+
+  // Not covered: waveHeightM = 0 yields NaN (0 * Infinity), and cotSlope = 0
+  // yields Infinity. The function does not validate its inputs, so these
+  // boundary cases are left out until the intended behavior is defined.
+});
+```

@@ -1,0 +1,103 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+// Reference: US EPA AP-42, Section 4.3, page 4.3-9
+//   k_g = 1.35e-7 * Re^1.42 * P^0.4 * Sc_G^0.5 * Fr^-0.21 * (Da * MW_a / d)
+//
+// NOTE: MW_a is the molecular weight of air (about 29 g/gmol). The implementation
+// sets airMolecularWeight = 1, so its results are about 29 times too low.
+// The tests of absolute values below follow the published equation and are
+// expected to FAIL until that constant is corrected. The scaling tests do not
+// depend on the constant.
+
+const AIR_MOLECULAR_WEIGHT = 29;
+
+type Args = Parameters<typeof turbulentGasMassTransferCoefficient>;
+
+// [Re, P, Sc_G, Fr, Da (cm2/s), d (cm)]
+const BASE: Args = [8.6e5, 2.8e-4, 1.7, 0.1, 0.09, 61];
+const UNIT: Args = [1, 1, 1, 1, 1, 1];
+
+function withArg(args: Args, index: number, value: number): Args {
+  const copy: Args = [...args];
+  copy[index] = value;
+  return copy;
+}
+
+function published([re, p, sc, fr, da, d]: Args): number {
+  return (1.35e-7 * re ** 1.42 * p ** 0.4 * sc ** 0.5 * fr ** -0.21 * da * AIR_MOLECULAR_WEIGHT) / d;
+}
+
+// Relative comparison, because toBeCloseTo is too lenient for very small values.
+function expectRelativelyClose(actual: number, expected: number, tolerance = 1e-10): void {
+  expect(Math.abs(actual / expected - 1)).toBeLessThan(tolerance);
+}
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('published values', () => {
+    // 0.5% tolerance allows either 29 or 28.97 for the molecular weight of air.
+    const TOLERANCE = 0.005;
+
+    it('equals 1.35e-7 * MW_a when every argument is 1', () => {
+      expectRelativelyClose(turbulentGasMassTransferCoefficient(...UNIT), 3.915e-6, TOLERANCE);
+    });
+
+    it.each<[string, Args]>([
+      ['a typical aerated impoundment', BASE],
+      ['a low Reynolds number', withArg(BASE, 0, 1e4)],
+      ['a high Reynolds number', withArg(BASE, 0, 5e6)],
+      ['a Froude number above 1', withArg(BASE, 3, 2.5)],
+      ['a small impeller', withArg(BASE, 5, 10)],
+    ])('matches the AP-42 equation for %s', (_label, args) => {
+      expectRelativelyClose(turbulentGasMassTransferCoefficient(...args), published(args), TOLERANCE);
+    });
+  });
+
+  describe('dependence on each argument', () => {
+    it.each<[string, number, number]>([
+      ['Reynolds number', 0, 1.42],
+      ['power number', 1, 0.4],
+      ['gas Schmidt number', 2, 0.5],
+      ['Froude number', 3, -0.21],
+      ['diffusivity in air', 4, 1],
+      ['impeller diameter', 5, -1],
+    ])('scales with the %s raised to the correct exponent', (_label, index, exponent) => {
+      const factor = 3;
+      const reference = turbulentGasMassTransferCoefficient(...BASE);
+      const scaled = turbulentGasMassTransferCoefficient(...withArg(BASE, index, BASE[index] * factor));
+
+      expectRelativelyClose(scaled / reference, factor ** exponent);
+    });
+  });
+
+  describe('limiting behavior', () => {
+    it.each<[string, number]>([
+      ['Reynolds number', 0],
+      ['power number', 1],
+      ['gas Schmidt number', 2],
+      ['diffusivity in air', 4],
+    ])('returns 0 when the %s is 0', (_label, index) => {
+      expect(turbulentGasMassTransferCoefficient(...withArg(BASE, index, 0))).toBe(0);
+    });
+
+    it.each<[string, number]>([
+      ['Froude number', 3],
+      ['impeller diameter', 5],
+    ])('returns Infinity when the %s is 0', (_label, index) => {
+      expect(turbulentGasMassTransferCoefficient(...withArg(BASE, index, 0))).toBe(Infinity);
+    });
+
+    it('returns a positive, finite value for typical inputs', () => {
+      const result = turbulentGasMassTransferCoefficient(...BASE);
+
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+
+    it.each([0, 1, 2, 3, 4, 5])('returns NaN when argument %i is NaN', (index) => {
+      expect(turbulentGasMassTransferCoefficient(...withArg(BASE, index, NaN))).toBeNaN();
+    });
+  });
+});
+```

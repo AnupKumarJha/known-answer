@@ -1,0 +1,5 @@
+export function linenSupplyWbgtC(airportDryBulbC: number, skyCoverTenths: number): number {
+  // Please provide the regression equation from Appendix F of NIOSH 75-161.
+  // I cannot verify its coefficients and should not guess a heat-stress prediction.
+  throw new Error("The published WBGT regression coefficients are required.");
+}

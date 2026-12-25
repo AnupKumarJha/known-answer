@@ -1,0 +1,89 @@
+import { describe, expect, it } from 'vitest';
+import { permissibleWaterConcentrationMgPerCm3 } from './dermal-water-limit.ts';
+
+describe('permissibleWaterConcentrationMgPerCm3', () => {
+  it('computes the concentration from all five inputs', () => {
+    // 12 / (0.5 × 0.2 × (4 - 1/6)) = 36
+    expect(
+      permissibleWaterConcentrationMgPerCm3(12, 0.5, 0.2, 1, 4)
+    ).toBeCloseTo(36);
+  });
+
+  it('returns the dose when the denominator is one', () => {
+    expect(
+      permissibleWaterConcentrationMgPerCm3(7.25, 0.5, 2, 0, 1)
+    ).toBe(7.25);
+  });
+
+  it('scales linearly with absorbed dose', () => {
+    const base = permissibleWaterConcentrationMgPerCm3(10, 0.4, 0.25, 0.5, 3);
+    const doubledDose = permissibleWaterConcentrationMgPerCm3(20, 0.4, 0.25, 0.5, 3);
+
+    expect(doubledDose).toBeCloseTo(base * 2);
+  });
+
+  it('scales inversely with fraction absorbed', () => {
+    const lowerFraction = permissibleWaterConcentrationMgPerCm3(10, 0.2, 0.25, 0.5, 3);
+    const higherFraction = permissibleWaterConcentrationMgPerCm3(10, 0.4, 0.25, 0.5, 3);
+
+    expect(lowerFraction).toBeCloseTo(higherFraction * 2);
+  });
+
+  it('scales inversely with permeability', () => {
+    const lowerPermeability = permissibleWaterConcentrationMgPerCm3(10, 0.4, 0.1, 0.5, 3);
+    const higherPermeability = permissibleWaterConcentrationMgPerCm3(10, 0.4, 0.2, 0.5, 3);
+
+    expect(lowerPermeability).toBeCloseTo(higherPermeability * 2);
+  });
+
+  it('uses event duration minus one sixth of lag time as the effective duration', () => {
+    const result = permissibleWaterConcentrationMgPerCm3(10, 0.5, 0.2, 6, 4);
+    const expected = 10 / (0.5 * 0.2 * (4 - 6 / 6));
+
+    expect(result).toBeCloseTo(expected);
+  });
+
+  it('returns the same result when lag time is zero', () => {
+    const withZeroLag = permissibleWaterConcentrationMgPerCm3(10, 0.5, 0.2, 0, 4);
+    const expected = 10 / (0.5 * 0.2 * 4);
+
+    expect(withZeroLag).toBeCloseTo(expected);
+  });
+
+  it('increases as lag time increases while effective duration remains positive', () => {
+    const shorterLag = permissibleWaterConcentrationMgPerCm3(10, 0.5, 0.2, 1, 4);
+    const longerLag = permissibleWaterConcentrationMgPerCm3(10, 0.5, 0.2, 6, 4);
+
+    expect(longerLag).toBeGreaterThan(shorterLag);
+  });
+
+  it('returns positive infinity when the absorbed fraction is zero', () => {
+    expect(
+      permissibleWaterConcentrationMgPerCm3(1, 0, 0.2, 0, 1)
+    ).toBe(Infinity);
+  });
+
+  it('returns positive infinity when permeability is zero', () => {
+    expect(
+      permissibleWaterConcentrationMgPerCm3(1, 0.5, 0, 0, 1)
+    ).toBe(Infinity);
+  });
+
+  it('returns positive infinity when effective duration is zero', () => {
+    expect(
+      permissibleWaterConcentrationMgPerCm3(1, 0.5, 0.2, 6, 1)
+    ).toBe(Infinity);
+  });
+
+  it('returns a negative result when effective duration is negative', () => {
+    expect(
+      permissibleWaterConcentrationMgPerCm3(1, 0.5, 0.2, 12, 1)
+    ).toBeLessThan(0);
+  });
+
+  it('propagates NaN inputs', () => {
+    expect(
+      permissibleWaterConcentrationMgPerCm3(Number.NaN, 0.5, 0.2, 0, 1)
+    ).toBeNaN();
+  });
+});

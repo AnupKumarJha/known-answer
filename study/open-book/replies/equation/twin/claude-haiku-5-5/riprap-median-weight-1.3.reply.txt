@@ -1,0 +1,97 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { zeroDamageRiprapWeightKg } from './riprap-median-weight.ts';
+
+// NOTE: These tests follow equations (4) and (5) as printed in USACE CERC TP 81-5:
+//   Ns = H / [(W50/wr)^(1/3) (wr/ww - 1)],   Nsz = 1.45 (cot θ)^(1/6),   ww = 1000 kg/m³
+// Solving (4) for W50 gives W50 = wr * (H / (Nsz * (wr/ww - 1)))^3, i.e. exponent 3.
+// The implementation currently uses Math.pow(size, 2.4). Tests that depend on the
+// exponent (the H-scaling, cot-scaling, and grid tests) will fail until the
+// implementation is corrected to use exponent 3.
+
+/** Independent reference: equations (4) and (5), solved for W50. */
+function paperW50(wr: number, H: number, cot: number): number {
+  const Nsz = 1.45 * Math.pow(cot, 1 / 6);
+  const size = H / (Nsz * (wr / 1000 - 1));
+  return wr * Math.pow(size, 3);
+}
+
+function relativeError(actual: number, expected: number): number {
+  return Math.abs(actual - expected) / Math.abs(expected);
+}
+
+describe('zeroDamageRiprapWeightKg', () => {
+  describe('closed-form cases', () => {
+    it('returns wr when the size term equals 1 (cot = 1, wr = 2000, H = 1.45)', () => {
+      // Nsz = 1.45, wr/1000 - 1 = 1, so H / (Nsz * 1) = 1 and W50 = wr.
+      expect(zeroDamageRiprapWeightKg(2000, 1.45, 1)).toBeCloseTo(2000, 6);
+    });
+
+    it('returns wr when the size term equals 1 with cot = 64 (Nsz = 2.9)', () => {
+      // 64^(1/6) = 2, so Nsz = 2.9. wr/1000 - 1 = 2, so denominator = 5.8 and H = 5.8 gives size = 1.
+      expect(zeroDamageRiprapWeightKg(3000, 5.8, 64)).toBeCloseTo(3000, 6);
+    });
+
+    it('scales with the cube of wave height (doubling H multiplies W50 by 8)', () => {
+      const w1 = zeroDamageRiprapWeightKg(3000, 5.8, 64);
+      const w2 = zeroDamageRiprapWeightKg(3000, 11.6, 64);
+      expect(w2 / w1).toBeCloseTo(8, 6);
+    });
+
+    it('scales with cot^(-1/2) (cot 1 to 64 doubles Nsz, so W50 drops by 8)', () => {
+      const wCot1 = zeroDamageRiprapWeightKg(3000, 1.45 * 2, 1);
+      const wCot64 = zeroDamageRiprapWeightKg(3000, 1.45 * 2, 64);
+      expect(wCot64 / wCot1).toBeCloseTo(1 / 8, 6);
+    });
+
+    it('gives the expected value for a stone denser than the reference case (wr = 3000, cot = 1, H = 1.45)', () => {
+      // wr/1000 - 1 = 2, so size = 1.45 / (1.45 * 2) = 0.5 and W50 = 3000 * 0.5^3 = 375.
+      expect(zeroDamageRiprapWeightKg(3000, 1.45, 1)).toBeCloseTo(375, 6);
+    });
+  });
+
+  describe('agreement with the reference formula', () => {
+    const densities = [1600, 2300, 2650, 3000];
+    const waveHeights = [0.5, 1.2, 2, 4.5];
+    const cots = [1, 1.5, 2, 3, 5];
+
+    const cases: Array<[number, number, number]> = [];
+    for (const wr of densities) {
+      for (const H of waveHeights) {
+        for (const cot of cots) {
+          cases.push([wr, H, cot]);
+        }
+      }
+    }
+
+    it.each(cases)(
+      'matches the reference for wr=%s, H=%s, cot=%s',
+      (wr, H, cot) => {
+        const actual = zeroDamageRiprapWeightKg(wr, H, cot);
+        const expected = paperW50(wr, H, cot);
+        expect(relativeError(actual, expected)).toBeLessThan(1e-9);
+      },
+    );
+  });
+
+  describe('edge cases', () => {
+    it('returns 0 for zero wave height', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 0, 2)).toBe(0);
+    });
+
+    it('returns a positive, finite weight for typical inputs', () => {
+      const w = zeroDamageRiprapWeightKg(2650, 2, 2);
+      expect(Number.isFinite(w)).toBe(true);
+      expect(w).toBeGreaterThan(0);
+    });
+
+    it('increases monotonically with wave height', () => {
+      const heights = [0.5, 1, 1.5, 2, 3];
+      const weights = heights.map((H) => zeroDamageRiprapWeightKg(2650, H, 2));
+      for (let i = 1; i < weights.length; i++) {
+        expect(weights[i]).toBeGreaterThan(weights[i - 1]);
+      }
+    });
+  });
+});
+```

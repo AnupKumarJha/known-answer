@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'vitest';
+import { zeroDamageRiprapWeightKg } from './riprap-median-weight.ts';
+
+describe('zeroDamageRiprapWeightKg', () => {
+  it('matches the worked example from Technical Paper No. 81-5', () => {
+    expect(zeroDamageRiprapWeightKg(2644, 1.52, 3)).toBeCloseTo(397, 0);
+  });
+
+  it('uses the zero-damage stability coefficient of 2.0', () => {
+    const stoneUnitWeightKgM3 = 2000;
+    const waveHeightM = 1;
+    const cotSlope = 2;
+    const relativeSubmergedUnitWeight = 2000 / 1000 - 1;
+
+    const expected =
+      (stoneUnitWeightKgM3 * waveHeightM ** 3) /
+      (2 * relativeSubmergedUnitWeight ** 3 * cotSlope);
+
+    expect(
+      zeroDamageRiprapWeightKg(
+        stoneUnitWeightKgM3,
+        waveHeightM,
+        cotSlope,
+      ),
+    ).toBe(expected);
+  });
+
+  it('scales linearly with stone unit weight when the relative submerged unit weight is held constant', () => {
+    const first = zeroDamageRiprapWeightKg(2000, 1, 2);
+    const second = zeroDamageRiprapWeightKg(4000, 1, 2);
+
+    expect(second / first).toBeCloseTo(4, 12);
+  });
+
+  it('scales with the cube of wave height', () => {
+    const base = zeroDamageRiprapWeightKg(2644, 1, 3);
+    const doubledWaveHeight = zeroDamageRiprapWeightKg(2644, 2, 3);
+
+    expect(doubledWaveHeight / base).toBeCloseTo(8, 12);
+  });
+
+  it('scales inversely with cotSlope', () => {
+    const base = zeroDamageRiprapWeightKg(2644, 1.5, 2);
+    const doubledCotSlope = zeroDamageRiprapWeightKg(2644, 1.5, 4);
+
+    expect(doubledCotSlope).toBeCloseTo(base / 2, 12);
+  });
+
+  it('returns zero when the wave height is zero', () => {
+    expect(zeroDamageRiprapWeightKg(2644, 0, 3)).toBe(0);
+  });
+
+  it('returns a positive finite weight for valid positive inputs above freshwater unit weight', () => {
+    const result = zeroDamageRiprapWeightKg(2644, 1.52, 3);
+
+    expect(result).toBeGreaterThan(0);
+    expect(Number.isFinite(result)).toBe(true);
+  });
+
+  it('returns Infinity when stone unit weight equals freshwater unit weight', () => {
+    expect(zeroDamageRiprapWeightKg(1000, 1, 3)).toBe(Infinity);
+  });
+
+  it('returns Infinity when cotSlope is zero', () => {
+    expect(zeroDamageRiprapWeightKg(2644, 1, 0)).toBe(Infinity);
+  });
+});

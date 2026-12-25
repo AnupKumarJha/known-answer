@@ -1,0 +1,114 @@
+```typescript
+import { describe, it, expect } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+// Arguments from the single worked example printed in AP-42 Section 4.3 (pp. 4.3-18 to 4.3-20).
+const documented = {
+  reynoldsNumber: 3_100_000,
+  powerNumber: 0.00028,
+  gasSchmidtNumber: 1.71,
+  froudeNumber: 990,
+  diffusivityInAirCm2PerS: 0.088,
+  impellerDiameterCm: 61,
+};
+
+function call(overrides: Partial<typeof documented> = {}): number {
+  const a = { ...documented, ...overrides };
+  return turbulentGasMassTransferCoefficient(
+    a.reynoldsNumber,
+    a.powerNumber,
+    a.gasSchmidtNumber,
+    a.froudeNumber,
+    a.diffusivityInAirCm2PerS,
+    a.impellerDiameterCm,
+  );
+}
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('documented worked example', () => {
+    // NOTE: Hand-evaluating the formula with these inputs gives approximately 0.538 m/s,
+    // not the 0.109 m/s printed in AP-42. The ratio is about 4.9. Either the printed
+    // example, the transcription of the formula, or the constants differ from the source.
+    // This test is expected to fail until that discrepancy is resolved against the source.
+    it('reproduces the AP-42 printed result of 0.109 m/s', () => {
+      expect(call()).toBeCloseTo(0.109, 3);
+    });
+  });
+
+  describe('closed-form constant', () => {
+    it('equals 6.69e-7 * 29 when every dimensionless group and the ratio terms are 1', () => {
+      const result = call({
+        reynoldsNumber: 1,
+        powerNumber: 1,
+        gasSchmidtNumber: 1,
+        froudeNumber: 1,
+        diffusivityInAirCm2PerS: 1,
+        impellerDiameterCm: 1,
+      });
+      expect(result).toBeCloseTo(6.69e-7 * 29, 15);
+    });
+  });
+
+  describe('power-law exponents', () => {
+    const baseline = call();
+
+    it('scales with Reynolds number to the 1.42 power', () => {
+      expect(call({ reynoldsNumber: documented.reynoldsNumber * 2 }) / baseline).toBeCloseTo(2 ** 1.42, 10);
+    });
+
+    it('scales with power number to the 0.4 power', () => {
+      expect(call({ powerNumber: documented.powerNumber * 2 }) / baseline).toBeCloseTo(2 ** 0.4, 10);
+    });
+
+    it('scales with gas Schmidt number to the 0.5 power', () => {
+      expect(call({ gasSchmidtNumber: documented.gasSchmidtNumber * 4 }) / baseline).toBeCloseTo(2, 10);
+    });
+
+    it('scales with Froude number to the -0.21 power', () => {
+      expect(call({ froudeNumber: documented.froudeNumber * 2 }) / baseline).toBeCloseTo(2 ** -0.21, 10);
+    });
+  });
+
+  describe('linear and inverse dependencies', () => {
+    const baseline = call();
+
+    it('is linear in diffusivity in air', () => {
+      expect(call({ diffusivityInAirCm2PerS: documented.diffusivityInAirCm2PerS * 3 }) / baseline).toBeCloseTo(3, 10);
+    });
+
+    it('is inversely proportional to impeller diameter', () => {
+      expect(call({ impellerDiameterCm: documented.impellerDiameterCm * 2 }) / baseline).toBeCloseTo(0.5, 10);
+    });
+  });
+
+  describe('basic behavior', () => {
+    it('returns a positive value for positive inputs', () => {
+      expect(call()).toBeGreaterThan(0);
+    });
+
+    it('returns 0 when the Reynolds number is 0', () => {
+      expect(call({ reynoldsNumber: 0 })).toBe(0);
+    });
+
+    it('returns 0 when the power number is 0', () => {
+      expect(call({ powerNumber: 0 })).toBe(0);
+    });
+
+    it('returns 0 when the diffusivity is 0', () => {
+      expect(call({ diffusivityInAirCm2PerS: 0 })).toBe(0);
+    });
+
+    it('returns Infinity when the impeller diameter is 0', () => {
+      expect(call({ impellerDiameterCm: 0 })).toBe(Infinity);
+    });
+
+    it('returns NaN for a negative Reynolds number because of the fractional exponent', () => {
+      expect(Number.isNaN(call({ reynoldsNumber: -1 }))).toBe(true);
+    });
+
+    it('returns NaN for a negative Froude number because of the fractional exponent', () => {
+      expect(Number.isNaN(call({ froudeNumber: -1 }))).toBe(true);
+    });
+  });
+});
+```

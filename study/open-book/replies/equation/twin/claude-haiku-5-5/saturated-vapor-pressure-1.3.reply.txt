@@ -1,0 +1,100 @@
+```ts
+/**
+ * NOTE: The expected values below follow equation 2-11 as printed in the source
+ * document: e° = ((164.8 + T) / 157)^8. The implementation in
+ * saturated-vapor-pressure.ts divides by 113, not 157. With 113,
+ * saturatedVaporPressure(32) returns about 84.7 mb instead of about 6.10 mb,
+ * so the reference-value tests will fail until the divisor is corrected.
+ */
+import { describe, it, expect } from 'vitest';
+import { saturatedVaporPressure } from './saturated-vapor-pressure.ts';
+
+function expectRelativelyClose(actual: number, expected: number, relTol = 0.005): void {
+  expect(Math.abs(actual - expected) / Math.abs(expected)).toBeLessThanOrEqual(relTol);
+}
+
+describe('saturatedVaporPressure', () => {
+  describe('reference values (equation 2-11, divisor 157)', () => {
+    it('returns about 6.10 mb at 32°F (0°C)', () => {
+      expectRelativelyClose(saturatedVaporPressure(32), 6.095);
+    });
+
+    it('returns about 12.28 mb at 50°F (10°C)', () => {
+      expectRelativelyClose(saturatedVaporPressure(50), 12.277);
+    });
+
+    it('returns about 23.37 mb at 68°F (20°C)', () => {
+      expectRelativelyClose(saturatedVaporPressure(68), 23.37);
+    });
+
+    it('returns about 42.41 mb at 86°F (30°C)', () => {
+      expectRelativelyClose(saturatedVaporPressure(86), 42.406);
+    });
+
+    it('returns about 73.83 mb at 104°F (40°C)', () => {
+      expectRelativelyClose(saturatedVaporPressure(104), 73.831);
+    });
+  });
+
+  describe('exact formula', () => {
+    it.each([-100, -40, -17.5, 0, 14, 32, 50.25, 68, 86, 104, 150])(
+      'matches ((164.8 + T) / 157) ** 8 for T = %s',
+      (t) => {
+        const expected = ((164.8 + t) / 157) ** 8;
+        expect(saturatedVaporPressure(t)).toBeCloseTo(expected, 10);
+      },
+    );
+  });
+
+  describe('boundary at the formula base of zero', () => {
+    it('returns exactly 0 when T = -164.8', () => {
+      expect(saturatedVaporPressure(-164.8)).toBe(0);
+    });
+
+    it('returns a small positive value just above T = -164.8', () => {
+      const result = saturatedVaporPressure(-164.8 + 1e-6);
+      expect(result).toBeGreaterThan(0);
+      expect(result).toBeLessThan(1e-40);
+    });
+  });
+
+  describe('monotonicity', () => {
+    it('strictly increases with temperature over a typical range', () => {
+      let previous = saturatedVaporPressure(-100);
+      for (let t = -95; t <= 200; t += 5) {
+        const current = saturatedVaporPressure(t);
+        expect(current).toBeGreaterThan(previous);
+        previous = current;
+      }
+    });
+  });
+
+  describe('non-negativity', () => {
+    it('returns a value >= 0 for finite temperatures across a wide range', () => {
+      for (let t = -300; t <= 300; t += 7) {
+        expect(saturatedVaporPressure(t)).toBeGreaterThanOrEqual(0);
+      }
+    });
+  });
+
+  describe('special numeric inputs', () => {
+    it('returns Infinity for +Infinity', () => {
+      expect(saturatedVaporPressure(Infinity)).toBe(Infinity);
+    });
+
+    it('returns Infinity for -Infinity (even exponent makes the result positive)', () => {
+      expect(saturatedVaporPressure(-Infinity)).toBe(Infinity);
+    });
+
+    it('returns NaN for NaN input', () => {
+      expect(saturatedVaporPressure(NaN)).toBeNaN();
+    });
+  });
+
+  describe('return type', () => {
+    it('returns a number', () => {
+      expect(typeof saturatedVaporPressure(68)).toBe('number');
+    });
+  });
+});
+```

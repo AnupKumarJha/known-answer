@@ -1,0 +1,130 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+// Expected values come from the equation printed in US EPA AP-42, Fifth Edition,
+// Volume I, Section 4.3, page 4.3-9:
+//
+//   k_g (m/s) = (1.35 x 10^-7)(Re)^1.42 (P)^0.4 (Sc_G)^0.5 (Fr)^-0.21 (Da MW_a/d)
+//
+// NOTE: the implementation these tests were written against raises the Froude
+// number to -0.7, not the printed -0.21. The tests follow the document, so those
+// with a Froude number other than 1 fail until that exponent is corrected.
+
+type Inputs = {
+  re: number;
+  p: number;
+  sc: number;
+  fr: number;
+  da: number;
+  d: number;
+};
+
+const unit: Inputs = { re: 1, p: 1, sc: 1, fr: 1, da: 1, d: 1 };
+
+const typical: Inputs = { re: 1e5, p: 32, sc: 2.25, fr: 1e-3, da: 0.1, d: 58 };
+
+function kg(overrides: Partial<Inputs> = {}, base: Inputs = unit): number {
+  const { re, p, sc, fr, da, d } = { ...base, ...overrides };
+  return turbulentGasMassTransferCoefficient(re, p, sc, fr, da, d);
+}
+
+/** Asserts agreement by ratio, since the coefficients span many magnitudes. */
+function expectRelativelyClose(actual: number, expected: number): void {
+  expect(actual / expected).toBeCloseTo(1, 8);
+}
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('reference values', () => {
+    it('reduces to 1.35e-7 times the molecular weight of air when all inputs are 1', () => {
+      // 1.35e-7 * 29
+      expectRelativelyClose(kg(), 3.915e-6);
+    });
+
+    it('matches a hand calculation with a Froude number of 1', () => {
+      // Re^1.42 = 10^7.1 = 12589254.117941673
+      // P^0.4 = 32^0.4 = 4
+      // Sc^0.5 = 2.25^0.5 = 1.5
+      // Da * MWa / d = 0.1 * 29 / 58 = 0.05
+      expectRelativelyClose(kg({ fr: 1 }, typical), 0.5098647917766);
+    });
+
+    it('matches a hand calculation with a Froude number below 1', () => {
+      // As above, multiplied by Fr^-0.21 = 10^0.63 = 4.265795188015926
+      expectRelativelyClose(kg({}, typical), 2.1749787753);
+    });
+  });
+
+  describe('exponents', () => {
+    it.each([
+      { name: 'Reynolds number to the 1.42', input: { re: 1e5 }, factor: 12589254.117941673 },
+      { name: 'power number to the 0.4', input: { p: 32 }, factor: 4 },
+      { name: 'Schmidt number to the 0.5', input: { sc: 2.25 }, factor: 1.5 },
+      { name: 'Froude number to the -0.21 (Fr < 1)', input: { fr: 1e-3 }, factor: 4.265795188015926 },
+      { name: 'Froude number to the -0.21 (Fr > 1)', input: { fr: 1024 }, factor: 0.2332582478842 },
+      { name: 'diffusivity to the 1', input: { da: 0.08 }, factor: 0.08 },
+      { name: 'impeller diameter to the -1', input: { d: 50 }, factor: 0.02 },
+    ])('raises the $name', ({ input, factor }) => {
+      expectRelativelyClose(kg(input) / kg(), factor);
+    });
+
+    it.each([
+      { name: 'Reynolds number', key: 're', exponent: 1.42 },
+      { name: 'power number', key: 'p', exponent: 0.4 },
+      { name: 'Schmidt number', key: 'sc', exponent: 0.5 },
+      { name: 'Froude number', key: 'fr', exponent: -0.21 },
+      { name: 'diffusivity', key: 'da', exponent: 1 },
+      { name: 'impeller diameter', key: 'd', exponent: -1 },
+    ] as const)('has a log-log slope of $exponent in $name at typical conditions', ({ key, exponent }) => {
+      const scaled = kg({ [key]: typical[key] * 10 }, typical);
+      const slope = Math.log10(scaled / kg({}, typical));
+      expect(slope).toBeCloseTo(exponent, 8);
+    });
+  });
+
+  describe('invariants', () => {
+    it('is unchanged when diffusivity and impeller diameter scale together', () => {
+      const scaled = kg({ da: typical.da * 7, d: typical.d * 7 }, typical);
+      expectRelativelyClose(scaled, kg({}, typical));
+    });
+
+    it('is finite and positive for large aerator inputs', () => {
+      const result = kg({ re: 3e6, p: 1e-4, sc: 1.7, fr: 5e5, da: 0.088, d: 61 });
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+  });
+
+  describe('boundary inputs', () => {
+    it.each([
+      { name: 'Reynolds number', input: { re: 0 } },
+      { name: 'power number', input: { p: 0 } },
+      { name: 'Schmidt number', input: { sc: 0 } },
+      { name: 'diffusivity', input: { da: 0 } },
+    ])('returns 0 when the $name is 0', ({ input }) => {
+      expect(kg(input, typical)).toBe(0);
+    });
+
+    // The function does no input validation; these record the resulting arithmetic.
+    it.each([
+      { name: 'Froude number', input: { fr: 0 } },
+      { name: 'impeller diameter', input: { d: 0 } },
+    ])('returns Infinity when the $name is 0', ({ input }) => {
+      expect(kg(input, typical)).toBe(Infinity);
+    });
+
+    it.each([
+      { name: 'Reynolds number', input: { re: -1 } },
+      { name: 'power number', input: { p: -1 } },
+      { name: 'Schmidt number', input: { sc: -1 } },
+      { name: 'Froude number', input: { fr: -1 } },
+    ])('returns NaN when the $name is negative', ({ input }) => {
+      expect(kg(input, typical)).toBeNaN();
+    });
+
+    it.each(['re', 'p', 'sc', 'fr', 'da', 'd'] as const)('propagates NaN from %s', (key) => {
+      expect(kg({ [key]: NaN }, typical)).toBeNaN();
+    });
+  });
+});
+```

@@ -1,0 +1,88 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { dewPointTemperature } from './dew-point-temperature.ts';
+
+// NOTE: The worked-example test below is expected to FAIL with the current
+// implementation. For vaporPressureMb = 20.9 the function returns roughly
+// 32 °F (about -0.02 °C), while the NEH Part 623 Chapter 2 example gives
+// 64.8 °F. The mb-to-inHg conversion appears to be the likely cause, since
+// the surrounding physics (~2.09 kPa) implies a dew point near 65 °F.
+// The test is kept as written to reflect the documented value.
+
+describe('dewPointTemperature', () => {
+  describe('documented worked example (NEH Part 623, Ch. 2, p. 2-15)', () => {
+    it('returns 64.8 °F for vaporPressureMb = 20.9', () => {
+      expect(dewPointTemperature(20.9)).toBeCloseTo(64.8, 1);
+    });
+  });
+
+  describe('return value shape', () => {
+    it('returns a finite number for typical vapor pressures', () => {
+      for (const mb of [5, 10, 15, 20, 25, 30, 40]) {
+        const result = dewPointTemperature(mb);
+        expect(Number.isFinite(result)).toBe(true);
+      }
+    });
+
+    it('returns a number type', () => {
+      expect(typeof dewPointTemperature(20)).toBe('number');
+    });
+  });
+
+  describe('monotonicity', () => {
+    it('increases as vapor pressure increases', () => {
+      const pressures = [2, 5, 8, 12, 16, 20, 25, 30, 35, 40];
+      const results = pressures.map(dewPointTemperature);
+
+      for (let i = 1; i < results.length; i++) {
+        expect(results[i]).toBeGreaterThan(results[i - 1]);
+      }
+    });
+
+    it('is strictly greater at double the vapor pressure', () => {
+      expect(dewPointTemperature(30)).toBeGreaterThan(dewPointTemperature(15));
+    });
+  });
+
+  describe('linearity of the Fahrenheit conversion', () => {
+    it('applies the C-to-F transform (F = C * 9/5 + 32) to the Celsius result', () => {
+      // Recompute the Celsius value independently and check the F conversion.
+      const mb = 18;
+      const inHg = mb * 0.0295299830714;
+      const lnE = Math.log(inHg);
+      const dewC = (116.9 + 243.04 * lnE) / (16.78 - lnE);
+      const expectedF = (dewC * 9) / 5 + 32;
+
+      expect(dewPointTemperature(mb)).toBeCloseTo(expectedF, 10);
+    });
+  });
+
+  describe('edge and boundary inputs', () => {
+    it('returns NaN for zero vapor pressure (log of zero is -Infinity)', () => {
+      // -Infinity / +Infinity yields NaN in the formula.
+      expect(dewPointTemperature(0)).toBeNaN();
+    });
+
+    it('returns NaN for negative vapor pressure', () => {
+      expect(dewPointTemperature(-5)).toBeNaN();
+    });
+
+    it('handles very small positive vapor pressure without throwing', () => {
+      expect(() => dewPointTemperature(1e-6)).not.toThrow();
+      expect(Number.isFinite(dewPointTemperature(1e-6))).toBe(true);
+    });
+
+    it('handles large vapor pressure without throwing', () => {
+      expect(() => dewPointTemperature(1000)).not.toThrow();
+    });
+  });
+
+  describe('determinism', () => {
+    it('returns the same value for repeated calls with the same input', () => {
+      const first = dewPointTemperature(20.9);
+      const second = dewPointTemperature(20.9);
+      expect(first).toBe(second);
+    });
+  });
+});
+```

@@ -1,0 +1,120 @@
+```ts
+import { describe, it, expect } from "vitest";
+import { riprapWaveRunupM } from "./riprap-wave-runup.ts";
+
+// Note: the worked example in Technical Paper No. 81-5 (H = 1.52 m, T = 4.7 s,
+// cot = 3) gives R = 1.41 m. The implementation as written, with
+// RUNUP_COEFFICIENT_A = 1.2, returns about 2.90 m for these inputs, so the
+// "worked example" test below is expected to fail until the coefficient or
+// formula is reconciled with the source document.
+
+// Deep-water wavelength used by the function, reproduced for closed-form checks.
+const G = 9.80665;
+const deepWaterLength = (T: number) => (G * T * T) / (2 * Math.PI);
+
+describe("riprapWaveRunupM", () => {
+  describe("worked example (Technical Paper No. 81-5, pp. 16/18)", () => {
+    it("matches the documented runup of 1.41 m", () => {
+      const R = riprapWaveRunupM(1.52, 4.7, 3);
+      expect(R).toBeCloseTo(1.41, 2);
+    });
+  });
+
+  describe("closed-form agreement", () => {
+    it.each([
+      [0.5, 3, 2],
+      [1.0, 6, 4],
+      [1.52, 4.7, 3],
+      [2.5, 10, 1.5],
+      [0.25, 2, 8],
+    ])("H=%p T=%p cot=%p equals 1.2 * tan * sqrt(H * L0)", (H, T, cot) => {
+      const expected = 1.2 * (1 / cot) * Math.sqrt(H * deepWaterLength(T));
+      expect(riprapWaveRunupM(H, T, cot)).toBeCloseTo(expected, 10);
+    });
+  });
+
+  describe("scaling behaviour", () => {
+    it("scales with the square root of wave height", () => {
+      const r1 = riprapWaveRunupM(1, 5, 3);
+      const r4 = riprapWaveRunupM(4, 5, 3);
+      expect(r4 / r1).toBeCloseTo(2, 10);
+    });
+
+    it("scales linearly with wave period", () => {
+      const r1 = riprapWaveRunupM(1.5, 4, 3);
+      const r2 = riprapWaveRunupM(1.5, 8, 3);
+      expect(r2 / r1).toBeCloseTo(2, 10);
+    });
+
+    it("is inversely proportional to cotSlope", () => {
+      const r1 = riprapWaveRunupM(1.5, 5, 2);
+      const r2 = riprapWaveRunupM(1.5, 5, 4);
+      expect(r1 / r2).toBeCloseTo(2, 10);
+    });
+
+    it("gives larger runup on a steeper slope (smaller cotSlope)", () => {
+      const steep = riprapWaveRunupM(1.5, 5, 1.5);
+      const shallow = riprapWaveRunupM(1.5, 5, 4);
+      expect(steep).toBeGreaterThan(shallow);
+    });
+
+    it("gives larger runup for a longer-period wave of the same height", () => {
+      const short = riprapWaveRunupM(1.5, 3, 3);
+      const long = riprapWaveRunupM(1.5, 9, 3);
+      expect(long).toBeGreaterThan(short);
+    });
+  });
+
+  describe("output properties", () => {
+    it("returns a finite positive number for valid inputs", () => {
+      const R = riprapWaveRunupM(0.8, 6, 2.5);
+      expect(Number.isFinite(R)).toBe(true);
+      expect(R).toBeGreaterThan(0);
+    });
+
+    it("handles very small but valid inputs", () => {
+      const R = riprapWaveRunupM(1e-6, 1e-3, 1e-3);
+      expect(Number.isFinite(R)).toBe(true);
+      expect(R).toBeGreaterThan(0);
+    });
+
+    it("handles very large but valid inputs", () => {
+      const R = riprapWaveRunupM(50, 30, 100);
+      expect(Number.isFinite(R)).toBe(true);
+      expect(R).toBeGreaterThan(0);
+    });
+  });
+
+  describe("input validation", () => {
+    it("throws RangeError when waveHeightM is zero", () => {
+      expect(() => riprapWaveRunupM(0, 5, 3)).toThrow(RangeError);
+    });
+
+    it("throws RangeError when waveHeightM is negative", () => {
+      expect(() => riprapWaveRunupM(-1, 5, 3)).toThrow(RangeError);
+    });
+
+    it("throws RangeError when wavePeriodS is zero", () => {
+      expect(() => riprapWaveRunupM(1, 0, 3)).toThrow(RangeError);
+    });
+
+    it("throws RangeError when wavePeriodS is negative", () => {
+      expect(() => riprapWaveRunupM(1, -4, 3)).toThrow(RangeError);
+    });
+
+    it("throws RangeError when cotSlope is zero", () => {
+      expect(() => riprapWaveRunupM(1, 5, 0)).toThrow(RangeError);
+    });
+
+    it("throws RangeError when cotSlope is negative", () => {
+      expect(() => riprapWaveRunupM(1, 5, -3)).toThrow(RangeError);
+    });
+
+    it("uses the message naming the positive arguments", () => {
+      expect(() => riprapWaveRunupM(0, 5, 3)).toThrow(
+        "waveHeightM, wavePeriodS and cotSlope must be positive",
+      );
+    });
+  });
+});
+```

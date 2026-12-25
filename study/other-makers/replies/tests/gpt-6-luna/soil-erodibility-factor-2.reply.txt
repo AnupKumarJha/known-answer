@@ -1,0 +1,111 @@
+import { describe, expect, it } from 'vitest';
+import { soilErodibilityFactor } from './soil-erodibility-factor.ts';
+
+function referenceFactor(
+  siltPlusVeryFineSandPct: number,
+  sandPct: number,
+  organicMatterPct: number,
+  structureCode: number,
+  permeabilityClass: number,
+): number {
+  const silt = siltPlusVeryFineSandPct;
+  const M = silt * (100 - sandPct);
+  const a = 0.2 + 0.3 * Math.exp(-0.0256 * silt * (1 - organicMatterPct / 100));
+  const b = Math.pow(silt / (silt + sandPct), 0.3);
+  const c =
+    1 -
+    (0.25 * organicMatterPct) /
+      (organicMatterPct + Math.exp(3.72 - 2.95 * organicMatterPct));
+  const d =
+    1 -
+    (0.7 * (1 - silt / 100)) /
+      ((1 - silt / 100) + Math.exp(-5.51 + 22.9 * (1 - silt / 100)));
+  const structureFactor = [undefined, 1, 2, 2, 3, 3][structureCode];
+  const permeabilityFactor = [undefined, 6, 5, 4, 3, 2, 1][permeabilityClass];
+
+  return (
+    (a * b * c * d) / 7.59 +
+    (structureFactor - 2) / 100 +
+    (permeabilityFactor - 3) / 100
+  );
+}
+
+describe('soilErodibilityFactor', () => {
+  it('matches an independently expanded nomograph equation for representative inputs', () => {
+    const cases = [
+      [40, 20, 2, 3, 4],
+      [65, 10, 0.5, 1, 6],
+      [20, 60, 4, 5, 2],
+      [50, 30, 1, 2, 3],
+    ] as const;
+
+    for (const args of cases) {
+      expect(soilErodibilityFactor(...args)).toBeCloseTo(referenceFactor(...args), 12);
+    }
+  });
+
+  it('applies structure-code adjustments for each supported code', () => {
+    const base = soilErodibilityFactor(40, 20, 2, 2, 3);
+
+    for (const code of [1, 2, 3, 4, 5]) {
+      const actual = soilErodibilityFactor(40, 20, 2, code, 3);
+      const adjustment = ([undefined, 1, 2, 2, 3, 3][code]! - 2) / 100;
+      expect(actual - base).toBeCloseTo(adjustment, 12);
+    }
+  });
+
+  it('applies permeability-class adjustments for each supported class', () => {
+    const base = soilErodibilityFactor(40, 20, 2, 2, 3);
+
+    for (const permeabilityClass of [1, 2, 3, 4, 5, 6]) {
+      const actual = soilErodibilityFactor(40, 20, 2, 2, permeabilityClass);
+      const adjustment = ([undefined, 6, 5, 4, 3, 2, 1][permeabilityClass]! - 3) / 100;
+      expect(actual - base).toBeCloseTo(adjustment, 12);
+    }
+  });
+
+  it('returns the same value when structure codes share a factor', () => {
+    expect(soilErodibilityFactor(40, 20, 2, 2, 3)).toBeCloseTo(
+      soilErodibilityFactor(40, 20, 2, 3, 3),
+      12,
+    );
+    expect(soilErodibilityFactor(40, 20, 2, 4, 3)).toBeCloseTo(
+      soilErodibilityFactor(40, 20, 2, 5, 3),
+      12,
+    );
+  });
+
+  it('decreases as permeability class numbers indicate slower permeability', () => {
+    const values = [1, 2, 3, 4, 5, 6].map((permeabilityClass) =>
+      soilErodibilityFactor(40, 20, 2, 2, permeabilityClass),
+    );
+
+    for (let i = 1; i < values.length; i += 1) {
+      expect(values[i - 1]).toBeGreaterThan(values[i]);
+    }
+  });
+
+  it('returns a finite value for valid representative soil inputs', () => {
+    expect(soilErodibilityFactor(35, 25, 3, 4, 2)).toBeFinite();
+  });
+
+  it('reflects the additive structure and permeability corrections', () => {
+    const neutral = soilErodibilityFactor(40, 20, 2, 2, 3);
+    const higherStructure = soilErodibilityFactor(40, 20, 2, 4, 3);
+    const lowerPermeability = soilErodibilityFactor(40, 20, 2, 2, 5);
+
+    expect(higherStructure - neutral).toBeCloseTo(0.01, 12);
+    expect(lowerPermeability - neutral).toBeCloseTo(-0.01, 12);
+  });
+
+  it('produces NaN when a composition makes the silt-to-sand ratio undefined', () => {
+    expect(soilErodibilityFactor(0, 0, 2, 2, 3)).toBeNaN();
+  });
+
+  it('does not silently coerce out-of-range factor codes into supported classes', () => {
+    expect(soilErodibilityFactor(40, 20, 2, 0, 3)).toBeNaN();
+    expect(soilErodibilityFactor(40, 20, 2, 6, 3)).toBeNaN();
+    expect(soilErodibilityFactor(40, 20, 2, 2, 0)).toBeNaN();
+    expect(soilErodibilityFactor(40, 20, 2, 2, 7)).toBeNaN();
+  });
+});

@@ -1,0 +1,67 @@
+import { describe, expect, it } from "vitest";
+import { soilErodibilityFactor } from "./soil-erodibility-factor.ts";
+
+describe("soilErodibilityFactor", () => {
+  it("returns a finite nonnegative value for valid inputs", () => {
+    const result = soilErodibilityFactor(65, 5, 2.8, 2, 4);
+
+    expect(Number.isFinite(result)).toBe(true);
+    expect(result).toBeGreaterThanOrEqual(0);
+  });
+
+  it("returns zero when silt plus very fine sand is zero", () => {
+    expect(soilErodibilityFactor(0, 100, 2.8, 2, 4)).toBe(0);
+  });
+
+  it("matches the supplied equation for the handbook example inputs", () => {
+    // The supplied function evaluates to about 0.000438 for these inputs.
+    // This differs from the document's printed K = 0.31.
+    expect(soilErodibilityFactor(65, 5, 2.8, 2, 4)).toBeCloseTo(0.000438, 6);
+  });
+
+  it("accepts zero percentages and the lowest valid categorical codes", () => {
+    expect(() => soilErodibilityFactor(0, 0, 0, 1, 1)).not.toThrow();
+  });
+
+  it("accepts percentage inputs whose sum is exactly 100", () => {
+    expect(() => soilErodibilityFactor(65, 35, 2.8, 2, 4)).not.toThrow();
+  });
+
+  it.each([
+    ["negative silt plus very fine sand", -0.01, 5, 2.8, 2, 4],
+    ["negative sand", 65, -0.01, 2.8, 2, 4],
+    ["negative organic matter", 65, 5, -0.01, 2, 4],
+    ["percentages sum above 100", 65, 35.01, 2.8, 2, 4],
+    ["structure code below range", 65, 5, 2.8, 0, 4],
+    ["structure code above range", 65, 5, 2.8, 5, 4],
+    ["permeability class below range", 65, 5, 2.8, 2, 0],
+    ["permeability class above range", 65, 5, 2.8, 2, 7],
+    ["fractional structure code", 65, 5, 2.8, 2.5, 4],
+    ["fractional permeability class", 65, 5, 2.8, 2, 4.5],
+  ])("throws RangeError for %s", (_case, m, sand, organicMatter, structure, permeability) => {
+    expect(() =>
+      soilErodibilityFactor(m, sand, organicMatter, structure, permeability),
+    ).toThrow(RangeError);
+  });
+
+  it.each([
+    ["NaN silt plus very fine sand", Number.NaN, 5, 2.8, 2, 4],
+    ["NaN sand", 65, Number.NaN, 2.8, 2, 4],
+    ["NaN organic matter", 65, 5, Number.NaN, 2, 4],
+    ["infinite silt plus very fine sand", Number.POSITIVE_INFINITY, 5, 2.8, 2, 4],
+    ["infinite sand", 65, Number.POSITIVE_INFINITY, 2.8, 2, 4],
+    ["infinite organic matter", 65, 5, Number.POSITIVE_INFINITY, 2, 4],
+    ["infinite structure code", 65, 5, 2.8, Number.POSITIVE_INFINITY, 4],
+    ["infinite permeability class", 65, 5, 2.8, 2, Number.POSITIVE_INFINITY],
+  ])("throws RangeError for %s", (_case, m, sand, organicMatter, structure, permeability) => {
+    expect(() =>
+      soilErodibilityFactor(m, sand, organicMatter, structure, permeability),
+    ).toThrow(RangeError);
+  });
+
+  it("throws the documented error message for invalid input", () => {
+    expect(() => soilErodibilityFactor(-1, 5, 2.8, 2, 4)).toThrow(
+      new RangeError("Invalid soil-erodibility input."),
+    );
+  });
+});

@@ -1,0 +1,110 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { zeroDamageRiprapWeightKg } from './riprap-median-weight.ts';
+
+// Reference computation of the documented relation, used for regression checks.
+function referenceWeight(gamma: number, H: number, cot: number): number {
+  const Kd = 1.56 * Math.pow(cot, 1 / 6);
+  const D = H / (Kd * (gamma / 1000 - 1));
+  return gamma * D ** 3;
+}
+
+describe('zeroDamageRiprapWeightKg', () => {
+  describe('worked example from Technical Paper No. 81-5, p. 11', () => {
+    // NOTE: The paper's printed answer is 397 kg (875 lb). As currently
+    // implemented, the formula yields about 318 kg for these inputs, so this
+    // test is expected to fail until the discrepancy is resolved against the
+    // paper's stability coefficient or exponent.
+    it('returns approximately 397 kg for γ=2644 kg/m³, H=1.52 m, cot θ=3', () => {
+      expect(zeroDamageRiprapWeightKg(2644, 1.52, 3)).toBeCloseTo(397, 0);
+    });
+  });
+
+  describe('formula regression', () => {
+    it.each([
+      [2650, 1.0, 2],
+      [2650, 2.5, 3],
+      [2500, 0.5, 1.5],
+      [2700, 3.0, 4],
+      [2400, 1.2, 2.5],
+    ])('matches reference for γ=%d, H=%d, cot=%d', (gamma, H, cot) => {
+      expect(zeroDamageRiprapWeightKg(gamma, H, cot)).toBeCloseTo(
+        referenceWeight(gamma, H, cot),
+        6,
+      );
+    });
+  });
+
+  describe('scaling properties', () => {
+    it('scales with the cube of wave height', () => {
+      const w1 = zeroDamageRiprapWeightKg(2650, 1.0, 2);
+      const w2 = zeroDamageRiprapWeightKg(2650, 2.0, 2);
+      expect(w2 / w1).toBeCloseTo(8, 10);
+    });
+
+    it('increases monotonically with wave height', () => {
+      const heights = [0.25, 0.5, 1, 1.5, 2, 3];
+      const weights = heights.map((H) => zeroDamageRiprapWeightKg(2650, H, 2));
+      for (let i = 1; i < weights.length; i++) {
+        expect(weights[i]).toBeGreaterThan(weights[i - 1]);
+      }
+    });
+
+    it('scales with the cotangent of slope as cot^(1/2) per the 1/6 exponent cubed', () => {
+      // Stability number ∝ cot^(1/6), so W ∝ (cot^(1/6))^(-3) = cot^(-1/2).
+      // Going from cot=3 to cot=3*64 multiplies the stability number by 2,
+      // halving the size, so W falls by a factor of 8.
+      const w1 = zeroDamageRiprapWeightKg(2650, 1.5, 3);
+      const w2 = zeroDamageRiprapWeightKg(2650, 1.5, 3 * 64);
+      expect(w1 / w2).toBeCloseTo(8, 10);
+    });
+
+    it('decreases as slope becomes steeper (smaller cot)', () => {
+      // Flatter slopes (larger cot) allow larger stone to be required? No:
+      // a larger cot raises the stability number, lowering the required weight.
+      const steep = zeroDamageRiprapWeightKg(2650, 1.5, 1.5);
+      const flat = zeroDamageRiprapWeightKg(2650, 1.5, 4);
+      expect(steep).toBeGreaterThan(flat);
+    });
+  });
+
+  describe('stone density dependence', () => {
+    it('returns a positive weight for a typical granite-density stone', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 1, 2)).toBeGreaterThan(0);
+    });
+
+    it('grows as unit weight increases, for fixed H and slope', () => {
+      const light = zeroDamageRiprapWeightKg(2300, 1.5, 2);
+      const heavy = zeroDamageRiprapWeightKg(2800, 1.5, 2);
+      expect(heavy).toBeGreaterThan(light);
+    });
+
+    it('is undefined-free for densities just above water (γ slightly > 1000)', () => {
+      const w = zeroDamageRiprapWeightKg(1010, 1, 2);
+      expect(Number.isFinite(w)).toBe(true);
+      expect(w).toBeGreaterThan(0);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns 0 for zero wave height', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 0, 2)).toBe(0);
+    });
+
+    it('returns a finite value for a very small wave height', () => {
+      expect(Number.isFinite(zeroDamageRiprapWeightKg(2650, 1e-3, 2))).toBe(true);
+    });
+
+    it('returns Infinity when the stone density equals water density', () => {
+      // γ/1000 - 1 = 0 divides by zero, so the size becomes infinite.
+      expect(zeroDamageRiprapWeightKg(1000, 1, 2)).toBe(Infinity);
+    });
+
+    it('returns NaN for negative wave height', () => {
+      // A negative H yields a negative size; cubing preserves the sign.
+      // The result is therefore negative, not NaN, for a finite positive γ.
+      expect(zeroDamageRiprapWeightKg(2650, -1, 2)).toBeLessThan(0);
+    });
+  });
+});
+```

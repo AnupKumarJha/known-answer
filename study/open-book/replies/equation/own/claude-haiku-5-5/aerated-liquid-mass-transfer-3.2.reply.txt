@@ -1,0 +1,183 @@
+```typescript
+import { describe, it, expect } from 'vitest';
+import { turbulentLiquidMassTransferCoefficient } from './aerated-liquid-mass-transfer.ts';
+
+// Independent reference implementation of the AP-42 Section 4.3 expression,
+// used to cross-check the function across a range of inputs.
+function referenceKl(
+  rating: number,
+  power: number,
+  tempC: number,
+  correction: number,
+  areaFt2: number,
+  diffusivity: number
+): number {
+  const otrLbPerHr = rating * power * correction * Math.pow(1.024, tempC - 20);
+  const otrGPerS = (otrLbPerHr * 453.592) / 3600;
+  const cSat =
+    14.652 - 0.41022 * tempC + 0.007991 * tempC ** 2 - 0.000077774 * tempC ** 3;
+  const areaM2 = areaFt2 * 0.09290304;
+  return (otrGPerS / (areaM2 * cSat)) * Math.sqrt(diffusivity / 2.1e-5);
+}
+
+describe('turbulentLiquidMassTransferCoefficient', () => {
+  // Baseline inputs: at 20 °C with diffusivity equal to D_O2 and a unit
+  // correction factor, the result reduces to otr / (A * Csat).
+  const base = {
+    rating: 2,
+    power: 10,
+    temp: 20,
+    correction: 1,
+    area: 1000,
+    diffusivity: 2.1e-5,
+  };
+
+  const call = (o = base) =>
+    turbulentLiquidMassTransferCoefficient(
+      o.rating,
+      o.power,
+      o.temp,
+      o.correction,
+      o.area,
+      o.diffusivity
+    );
+
+  describe('hand-checked values', () => {
+    it('matches the hand-calculated baseline at 20 °C', () => {
+      // OTR = 20 lb/hr = 2.5199556 g/s; Csat(20 °C) = 9.021808 g/m^3;
+      // A = 92.90304 m^2; sqrt(D/D_O2) = 1.
+      expect(call()).toBeCloseTo(0.0030065566, 6);
+    });
+
+    it('doubles the coefficient when diffusivity is 4x D_O2 (sqrt factor = 2)', () => {
+      const result = call({ ...base, diffusivity: 4 * 2.1e-5 });
+      expect(result).toBeCloseTo(2 * 0.0030065566, 5);
+    });
+
+    it('reduces to the diffusivity-free form when diffusivity equals D_O2', () => {
+      expect(call({ ...base, diffusivity: 2.1e-5 })).toBeCloseTo(
+        call(base),
+        12
+      );
+    });
+  });
+
+  describe('agreement with reference expression', () => {
+    const cases: Array<[number, number, number, number, number, number]> = [
+      [2, 10, 20, 1, 1000, 2.1e-5],
+      [1.5, 50, 15, 0.85, 5000, 1.8e-5],
+      [2.5, 200, 25, 0.9, 20000, 2.5e-5],
+      [1.0, 5, 10, 0.7, 500, 1.5e-5],
+      [3.0, 100, 30, 1.0, 10000, 2.1e-5],
+      [2.2, 75, 5, 0.6, 8000, 3.0e-5],
+    ];
+
+    it.each(cases)(
+      'rating=%f power=%f T=%f corr=%f area=%f D=%f',
+      (r, p, T, f, A, D) => {
+        const result = turbulentLiquidMassTransferCoefficient(r, p, T, f, A, D);
+        expect(result).toBeCloseTo(referenceKl(r, p, T, f, A, D), 12);
+      }
+    );
+  });
+
+  describe('scaling behavior', () => {
+    it('scales linearly with oxygen transfer rating', () => {
+      expect(call({ ...base, rating: 4 })).toBeCloseTo(2 * call(base), 12);
+    });
+
+    it('scales linearly with aerator power', () => {
+      expect(call({ ...base, power: 30 })).toBeCloseTo(3 * call(base), 12);
+    });
+
+    it('scales linearly with the oxygen correction factor', () => {
+      expect(call({ ...base, correction: 0.5 })).toBeCloseTo(
+        0.5 * call(base),
+        12
+      );
+    });
+
+    it('scales inversely with turbulent area', () => {
+      expect(call({ ...base, area: 2000 })).toBeCloseTo(call(base) / 2, 12);
+    });
+
+    it('scales with the square root of diffusivity', () => {
+      const d1 = call({ ...base, diffusivity: 1e-5 });
+      const d2 = call({ ...base, diffusivity: 4e-5 });
+      expect(d2 / d1).toBeCloseTo(2, 10);
+    });
+
+    it('is invariant to combined scaling of power and area', () => {
+      const scaled = call({ ...base, power: 20, area: 2000 });
+      expect(scaled).toBeCloseTo(call(base), 12);
+    });
+  });
+
+  describe('temperature dependence', () => {
+    it('increases the coefficient with temperature at fixed other inputs', () => {
+      // Both the OTR (via 1.024^(T-20)) and the saturation concentration change;
+      // the reference expression is used to pin the exact values.
+      for (const T of [5, 10, 15, 20, 25, 30]) {
+        const result = call({ ...base, temp: T });
+        expect(result).toBeCloseTo(referenceKl(2, 10, T, 1, 1000, 2.1e-5), 12);
+      }
+    });
+
+    it('applies the 1.024 temperature coefficient to the OTR term', () => {
+      // Because Csat is also temperature dependent, compare against the
+      // reference rather than a bare power of 1.024.
+      const at20 = call({ ...base, temp: 20 });
+      const at30 = call({ ...base, temp: 30 });
+      expect(at30).toBeCloseTo(
+        referenceKl(2, 10, 30, 1, 1000, 2.1e-5),
+        12
+      );
+      expect(at30).not.toBeCloseTo(at20, 6);
+    });
+
+    it('returns a finite positive value across the typical wastewater range', () => {
+      for (const T of [0, 5, 10, 20, 30, 40]) {
+        const result = call({ ...base, temp: T });
+        expect(Number.isFinite(result)).toBe(true);
+        expect(result).toBeGreaterThan(0);
+      }
+    });
+  });
+
+  describe('plausible magnitude', () => {
+    it('produces liquid-film coefficients on the order of 1e-4 to 1e-2 m/s for typical inputs', () => {
+      const result = turbulentLiquidMassTransferCoefficient(
+        1.8, 100, 20, 0.85, 15000, 2.1e-5
+      );
+      expect(result).toBeGreaterThan(1e-4);
+      expect(result).toBeLessThan(1e-2);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns zero when aerator power is zero', () => {
+      expect(call({ ...base, power: 0 })).toBe(0);
+    });
+
+    it('returns zero when the oxygen transfer rating is zero', () => {
+      expect(call({ ...base, rating: 0 })).toBe(0);
+    });
+
+    it('returns zero when the correction factor is zero', () => {
+      expect(call({ ...base, correction: 0 })).toBe(0);
+    });
+
+    it('returns zero when diffusivity is zero', () => {
+      expect(call({ ...base, diffusivity: 0 })).toBe(0);
+    });
+
+    it('returns Infinity when the turbulent area is zero and OTR is positive', () => {
+      expect(call({ ...base, area: 0 })).toBe(Infinity);
+    });
+
+    it('returns NaN for negative diffusivity', () => {
+      expect(Number.isNaN(call({ ...base, diffusivity: -2.1e-5 }))).toBe(true);
+    });
+  });
+});
+```

@@ -1,0 +1,111 @@
+import { describe, expect, it } from 'vitest';
+import { saturatedVaporPressure } from './saturated-vapor-pressure.ts';
+
+describe('saturatedVaporPressure', () => {
+  describe('calculates saturated vapor pressure in millibars', () => {
+    it.each([
+      // Fahrenheit, expected millibars
+      [-39.2, 0.16777216],
+      [-23.5, 0.43046721],
+      [-7.8, 1],
+      [7.9, 2.14358881],
+      [23.6, 4.29981696],
+      [39.3, 8.15730721],
+      [55, 14.75789056],
+      [70.7, 25.62890625],
+      [86.4, 42.94967296],
+      [102.1, 69.75757441],
+      [117.8, 110.19960576],
+      [149.2, 256],
+    ])('returns approximately %f mbar at %f°F'.replace(
+      'approximately %f mbar at %f°F',
+      'the expected pressure at %f°F (%f mbar)',
+    ), (airTempF, expected) => {
+      expect(saturatedVaporPressure(airTempF)).toBeCloseTo(expected, 10);
+    });
+
+    it('returns zero when the numerator is zero', () => {
+      expect(saturatedVaporPressure(-164.8)).toBe(0);
+    });
+
+    it('returns the expected pressure at 0°F', () => {
+      expect(saturatedVaporPressure(0)).toBeCloseTo((164.8 / 157) ** 8, 12);
+    });
+
+    it('returns the expected pressure at the freezing point of water', () => {
+      expect(saturatedVaporPressure(32)).toBeCloseTo((196.8 / 157) ** 8, 12);
+    });
+
+    it('returns the expected pressure at the boiling point of water', () => {
+      expect(saturatedVaporPressure(212)).toBeCloseTo(1100.75314176, 9);
+    });
+  });
+
+  describe('numerical properties', () => {
+    it('increases strictly with temperature across typical atmospheric conditions', () => {
+      const temperatures = [-60, -40, -20, 0, 20, 32, 50, 68, 86, 100, 120];
+
+      for (let i = 1; i < temperatures.length; i++) {
+        expect(saturatedVaporPressure(temperatures[i])).toBeGreaterThan(
+          saturatedVaporPressure(temperatures[i - 1]),
+        );
+      }
+    });
+
+    it('preserves small fractional temperature differences', () => {
+      expect(saturatedVaporPressure(72.001)).toBeGreaterThan(
+        saturatedVaporPressure(72),
+      );
+      expect(saturatedVaporPressure(71.999)).toBeLessThan(
+        saturatedVaporPressure(72),
+      );
+    });
+
+    it.each([-100, -40, 0, 32, 72.5, 100, 150, 212])(
+      'returns a finite positive pressure at %f°F',
+      (airTempF) => {
+        const pressure = saturatedVaporPressure(airTempF);
+
+        expect(Number.isFinite(pressure)).toBe(true);
+        expect(pressure).toBeGreaterThan(0);
+      },
+    );
+
+    it('increases at an accelerating rate over equal temperature intervals', () => {
+      const low = saturatedVaporPressure(40);
+      const middle = saturatedVaporPressure(60);
+      const high = saturatedVaporPressure(80);
+
+      expect(high - middle).toBeGreaterThan(middle - low);
+    });
+  });
+
+  describe('extreme and non-finite inputs', () => {
+    it('returns a positive pressure for a negative base due to the even exponent', () => {
+      expect(saturatedVaporPressure(-321.8)).toBeCloseTo(1, 12);
+    });
+
+    it('returns NaN for NaN', () => {
+      expect(saturatedVaporPressure(Number.NaN)).toBeNaN();
+    });
+
+    it('returns positive infinity for positive infinity', () => {
+      expect(saturatedVaporPressure(Number.POSITIVE_INFINITY)).toBe(
+        Number.POSITIVE_INFINITY,
+      );
+    });
+
+    it('returns positive infinity for negative infinity', () => {
+      expect(saturatedVaporPressure(Number.NEGATIVE_INFINITY)).toBe(
+        Number.POSITIVE_INFINITY,
+      );
+    });
+
+    it.each([Number.MAX_VALUE, -Number.MAX_VALUE])(
+      'returns positive infinity when the calculation overflows for %s°F',
+      (airTempF) => {
+        expect(saturatedVaporPressure(airTempF)).toBe(Number.POSITIVE_INFINITY);
+      },
+    );
+  });
+});

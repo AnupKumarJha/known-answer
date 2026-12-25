@@ -1,0 +1,80 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { carbonAdsorberSystemPressureDrop } from './carbon-bed-system-pressure-drop.ts';
+
+// NOTE: The manual's worked example (EPA Air Pollution Control Cost Manual,
+// Carbon Adsorbers, Section 3.1, Ch. 1, p. 1-41) gives 7.09 inches for
+// thickness = 1.8 ft and velocity = 75 ft/min. The implemented formula
+// 0.025 * 1.8 * 75 + 1 evaluates to 4.375 inches, so the worked-example
+// test below is expected to fail until the discrepancy is resolved.
+
+describe('carbonAdsorberSystemPressureDrop', () => {
+  describe('worked example from the EPA manual', () => {
+    it('matches the documented result for 1.8 ft bed at 75 ft/min (7.09 in. H2O)', () => {
+      const result = carbonAdsorberSystemPressureDrop(1.8, 75);
+      expect(result).toBeCloseTo(7.09, 2);
+    });
+  });
+
+  describe('miscellaneous losses', () => {
+    it('returns 1 inch H2O when bed thickness is zero', () => {
+      expect(carbonAdsorberSystemPressureDrop(0, 75)).toBe(1);
+    });
+
+    it('returns 1 inch H2O when superficial velocity is zero', () => {
+      expect(carbonAdsorberSystemPressureDrop(1.8, 0)).toBe(1);
+    });
+
+    it('returns 1 inch H2O when both inputs are zero', () => {
+      expect(carbonAdsorberSystemPressureDrop(0, 0)).toBe(1);
+    });
+  });
+
+  describe('bed pressure drop coefficient', () => {
+    it('applies a coefficient of 0.025 to the thickness-velocity product', () => {
+      // 0.025 * 1 * 100 = 2.5, plus 1 for miscellaneous losses
+      expect(carbonAdsorberSystemPressureDrop(1, 100)).toBeCloseTo(3.5, 10);
+    });
+
+    it('scales the bed pressure drop linearly with thickness', () => {
+      const v = 60;
+      const base = carbonAdsorberSystemPressureDrop(1, v);
+      const doubled = carbonAdsorberSystemPressureDrop(2, v);
+      expect(doubled - base).toBeCloseTo(0.025 * v, 10);
+    });
+
+    it('scales the bed pressure drop linearly with velocity', () => {
+      const t = 2.5;
+      const base = carbonAdsorberSystemPressureDrop(t, 50);
+      const doubled = carbonAdsorberSystemPressureDrop(t, 100);
+      expect(doubled - base).toBeCloseTo(0.025 * t * 50, 10);
+    });
+
+    it('scales the bed pressure drop by the product when both inputs double', () => {
+      const t = 1.2;
+      const v = 40;
+      const base = carbonAdsorberSystemPressureDrop(t, v) - 1;
+      const scaled = carbonAdsorberSystemPressureDrop(2 * t, 2 * v) - 1;
+      expect(scaled).toBeCloseTo(4 * base, 10);
+    });
+  });
+
+  describe('input handling', () => {
+    it('handles fractional thickness and velocity', () => {
+      // 0.025 * 0.5 * 12.5 = 0.15625, plus 1
+      expect(carbonAdsorberSystemPressureDrop(0.5, 12.5)).toBeCloseTo(1.15625, 10);
+    });
+
+    it('handles large inputs without losing the constant term', () => {
+      // 0.025 * 10 * 1000 = 250, plus 1
+      expect(carbonAdsorberSystemPressureDrop(10, 1000)).toBeCloseTo(251, 10);
+    });
+
+    it('always returns a finite number for finite inputs', () => {
+      const result = carbonAdsorberSystemPressureDrop(3.3, 88.8);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(typeof result).toBe('number');
+    });
+  });
+});
+```

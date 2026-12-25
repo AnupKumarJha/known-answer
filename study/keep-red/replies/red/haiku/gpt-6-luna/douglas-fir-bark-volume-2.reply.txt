@@ -1,0 +1,145 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { douglasFirBarkVolume } from './douglas-fir-bark-volume.ts';
+
+/** Asserts that `actual` is within `relTol` (relative) of `expected`. */
+function expectWithinRelative(actual: number, expected: number, relTol: number): void {
+  expect(Number.isFinite(actual)).toBe(true);
+  const relErr = Math.abs(actual - expected) / Math.abs(expected);
+  expect(relErr).toBeLessThanOrEqual(relTol);
+}
+
+describe('douglasFirBarkVolume', () => {
+  describe('printed worked example (WO-104, p. 15)', () => {
+    it('matches the printed answer for dbhIn=20, heightFt=110 within 1%', () => {
+      const printed = 13.191436232306;
+      expectWithinRelative(douglasFirBarkVolume(20, 110), printed, 0.01);
+    });
+  });
+
+  describe('return value basics', () => {
+    it('returns a finite number for typical inputs', () => {
+      expect(Number.isFinite(douglasFirBarkVolume(12, 80))).toBe(true);
+    });
+
+    it('returns a strictly positive value for typical inputs', () => {
+      expect(douglasFirBarkVolume(12, 80)).toBeGreaterThan(0);
+      expect(douglasFirBarkVolume(30, 150)).toBeGreaterThan(0);
+      expect(douglasFirBarkVolume(6, 40)).toBeGreaterThan(0);
+    });
+
+    it('is deterministic for the same inputs', () => {
+      expect(douglasFirBarkVolume(18, 95)).toBe(douglasFirBarkVolume(18, 95));
+    });
+  });
+
+  describe('monotonicity', () => {
+    it('increases with DBH at fixed height', () => {
+      const h = 100;
+      const dbhs = [4, 8, 12, 16, 20, 30, 40];
+      const vols = dbhs.map((d) => douglasFirBarkVolume(d, h));
+      for (let i = 1; i < vols.length; i++) {
+        expect(vols[i]).toBeGreaterThan(vols[i - 1]);
+      }
+    });
+
+    it('increases with height at fixed DBH', () => {
+      const d = 16;
+      const heights = [30, 50, 70, 90, 110, 130, 160];
+      const vols = heights.map((h) => douglasFirBarkVolume(d, h));
+      for (let i = 1; i < vols.length; i++) {
+        expect(vols[i]).toBeGreaterThan(vols[i - 1]);
+      }
+    });
+  });
+
+  describe('scale behaviour', () => {
+    it('gives a larger volume for a much larger tree than a small one', () => {
+      const small = douglasFirBarkVolume(8, 50);
+      const large = douglasFirBarkVolume(40, 200);
+      expect(large).toBeGreaterThan(small * 10);
+    });
+
+    it('gives a small volume for a small sapling', () => {
+      expect(douglasFirBarkVolume(1, 5)).toBeLessThan(1);
+    });
+  });
+
+  describe('log-linear model structure', () => {
+    it('equals exp of the documented log-linear expression (independent reimplementation of the equation)', () => {
+      // Oracle built directly from the published equation in the docstring, not from the
+      // function under test; checks the exp/log structure at several points.
+      const oracle = (d: number, h: number): number => {
+        const b1 = -2.5296;
+        const b2 = 1.9189;
+        const b3 = 0.9752;
+        const b4 = -0.0748;
+        const ld = Math.log(d);
+        const lh = Math.log(h);
+        return Math.exp(b1 + b2 * ld + b3 * lh + b4 * ld * lh);
+      };
+      const cases: Array<[number, number]> = [
+        [5, 40],
+        [10, 70],
+        [20, 110],
+        [35, 180],
+      ];
+      for (const [d, h] of cases) {
+        expectWithinRelative(douglasFirBarkVolume(d, h), oracle(d, h), 1e-9);
+      }
+    });
+
+    it('scales as a power of DBH when height is held fixed (log-log slope check)', () => {
+      // d/d(ln d) of ln V = b2 + b4 * ln h, so the local power-law exponent
+      // is b2 + b4 * ln(h). Compare the empirical log-log slope to that.
+      const h = 100;
+      const d1 = 10;
+      const d2 = 20;
+      const v1 = douglasFirBarkVolume(d1, h);
+      const v2 = douglasFirBarkVolume(d2, h);
+      const empiricalSlope = (Math.log(v2) - Math.log(v1)) / (Math.log(d2) - Math.log(d1));
+      const expectedSlope = 1.9189 + -0.0748 * Math.log(h);
+      expect(empiricalSlope).toBeCloseTo(expectedSlope, 6);
+    });
+
+    it('scales as a power of height when DBH is held fixed (log-log slope check)', () => {
+      const d = 15;
+      const h1 = 60;
+      const h2 = 120;
+      const v1 = douglasFirBarkVolume(d, h1);
+      const v2 = douglasFirBarkVolume(d, h2);
+      const empiricalSlope = (Math.log(v2) - Math.log(v1)) / (Math.log(h2) - Math.log(h1));
+      const expectedSlope = 0.9752 + -0.0748 * Math.log(d);
+      expect(empiricalSlope).toBeCloseTo(expectedSlope, 6);
+    });
+  });
+
+  describe('invalid or degenerate inputs', () => {
+    it('returns NaN for zero DBH (log of zero leads to an indeterminate sum)', () => {
+      expect(douglasFirBarkVolume(0, 100)).toBeNaN();
+    });
+
+    it('returns NaN for zero height (log of zero leads to an indeterminate sum)', () => {
+      expect(douglasFirBarkVolume(15, 0)).toBeNaN();
+    });
+
+    it('returns NaN for negative DBH', () => {
+      expect(douglasFirBarkVolume(-10, 100)).toBeNaN();
+    });
+
+    it('returns NaN for negative height', () => {
+      expect(douglasFirBarkVolume(10, -100)).toBeNaN();
+    });
+  });
+
+  describe('numerical robustness', () => {
+    it('handles fractional inputs', () => {
+      expect(douglasFirBarkVolume(12.5, 87.25)).toBeGreaterThan(0);
+    });
+
+    it('handles very large but finite inputs without throwing', () => {
+      expect(() => douglasFirBarkVolume(1000, 1000)).not.toThrow();
+    });
+  });
+});
+```

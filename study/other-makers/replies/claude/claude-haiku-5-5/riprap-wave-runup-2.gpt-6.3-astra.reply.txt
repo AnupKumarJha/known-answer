@@ -1,0 +1,340 @@
+import { describe, expect, it } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+describe('riprapWaveRunupM', () => {
+  describe('numerical correctness', () => {
+    it.each([
+      // [waveHeightM, wavePeriodS, cotSlope, expectedRunupM]
+      [1, 1, 1, 1.49917265],
+      [1, 4, 2, 2.99834529],
+      [4, 5, 2, 7.49586323],
+      [9, 6, 3, 8.99503588],
+      [0.25, 2, 4, 0.37479316],
+      [0.01, 1, 10, 0.01499173],
+      [16, 10, 5, 11.99338117],
+    ])(
+      'returns approximately %d m for waveHeightM=%d, wavePeriodS=%d, cotSlope=%d',
+      (waveHeightM, wavePeriodS, cotSlope, expectedRunupM) => {
+        expect(
+          riprapWaveRunupM(waveHeightM, wavePeriodS, cotSlope),
+        ).toBeCloseTo(expectedRunupM, 7);
+      },
+    );
+
+    it('uses the best-fit runup coefficient of 1.2 when xi equals 1', () => {
+      const wavePeriodS = 5;
+      const cotSlope = 2;
+      const deepWaterLengthM =
+        (9.80665 * wavePeriodS ** 2) / (2 * Math.PI);
+      const waveHeightM = deepWaterLengthM / cotSlope ** 2;
+
+      expect(
+        riprapWaveRunupM(waveHeightM, wavePeriodS, cotSlope),
+      ).toBeCloseTo(1.2 * waveHeightM, 12);
+    });
+
+    it('uses standard gravity of 9.80665 m/s²', () => {
+      const runupM = riprapWaveRunupM(1, 1, 1);
+      const impliedGravity = 2 * Math.PI * (runupM / 1.2) ** 2;
+
+      expect(impliedGravity).toBeCloseTo(9.80665, 12);
+    });
+
+    it.each([
+      [0.15, 1.75, 1.5],
+      [0.85, 3.2, 2.5],
+      [1.75, 6.5, 3.25],
+      [2.4, 8.3, 0.75],
+      [5.73, 12.45, 6.8],
+      [10.5, 15.25, 12.5],
+    ])(
+      'matches the algebraically simplified equation for H=%d, T=%d, cotSlope=%d',
+      (waveHeightM, wavePeriodS, cotSlope) => {
+        // R = (1.2 T / cotSlope) sqrt(g H / (2π))
+        const expectedRunupM =
+          ((1.2 * wavePeriodS) / cotSlope) *
+          Math.sqrt((9.80665 * waveHeightM) / (2 * Math.PI));
+
+        expect(
+          riprapWaveRunupM(waveHeightM, wavePeriodS, cotSlope),
+        ).toBeCloseTo(expectedRunupM, 12);
+      },
+    );
+  });
+
+  describe('scaling relationships', () => {
+    const waveHeightM = 1.6;
+    const wavePeriodS = 5.5;
+    const cotSlope = 2.75;
+
+    const baselineRunupM = riprapWaveRunupM(
+      waveHeightM,
+      wavePeriodS,
+      cotSlope,
+    );
+
+    it.each([0.01, 0.25, 0.5, 2, 4, 9, 100])(
+      'scales with the square root of wave height for a factor of %d',
+      (factor) => {
+        const runupM = riprapWaveRunupM(
+          waveHeightM * factor,
+          wavePeriodS,
+          cotSlope,
+        );
+
+        expect(runupM).toBeCloseTo(
+          baselineRunupM * Math.sqrt(factor),
+          12,
+        );
+      },
+    );
+
+    it.each([0.1, 0.5, 1.5, 2, 5, 10])(
+      'scales linearly with wave period for a factor of %d',
+      (factor) => {
+        const runupM = riprapWaveRunupM(
+          waveHeightM,
+          wavePeriodS * factor,
+          cotSlope,
+        );
+
+        expect(runupM).toBeCloseTo(baselineRunupM * factor, 12);
+      },
+    );
+
+    it.each([0.1, 0.5, 1.5, 2, 5, 10])(
+      'scales inversely with cotSlope for a factor of %d',
+      (factor) => {
+        const runupM = riprapWaveRunupM(
+          waveHeightM,
+          wavePeriodS,
+          cotSlope * factor,
+        );
+
+        expect(runupM).toBeCloseTo(baselineRunupM / factor, 12);
+      },
+    );
+
+    it.each([0.25, 0.5, 2, 4, 10])(
+      'preserves runup when wave period and cotSlope both scale by %d',
+      (factor) => {
+        const runupM = riprapWaveRunupM(
+          waveHeightM,
+          wavePeriodS * factor,
+          cotSlope * factor,
+        );
+
+        expect(runupM).toBeCloseTo(baselineRunupM, 12);
+      },
+    );
+
+    it('preserves runup when wave height quadruples and wave period halves', () => {
+      const runupM = riprapWaveRunupM(
+        waveHeightM * 4,
+        wavePeriodS / 2,
+        cotSlope,
+      );
+
+      expect(runupM).toBeCloseTo(baselineRunupM, 12);
+    });
+
+    it('preserves runup when wave height quadruples and cotSlope doubles', () => {
+      const runupM = riprapWaveRunupM(
+        waveHeightM * 4,
+        wavePeriodS,
+        cotSlope * 2,
+      );
+
+      expect(runupM).toBeCloseTo(baselineRunupM, 12);
+    });
+  });
+
+  describe('physical behavior', () => {
+    it('produces greater runup for higher waves', () => {
+      expect(riprapWaveRunupM(2, 5, 3)).toBeGreaterThan(
+        riprapWaveRunupM(1, 5, 3),
+      );
+    });
+
+    it('produces greater runup for longer wave periods', () => {
+      expect(riprapWaveRunupM(1, 8, 3)).toBeGreaterThan(
+        riprapWaveRunupM(1, 4, 3),
+      );
+    });
+
+    it('produces greater runup for steeper slopes', () => {
+      // A steeper slope has a smaller cotangent.
+      expect(riprapWaveRunupM(1, 5, 1.5)).toBeGreaterThan(
+        riprapWaveRunupM(1, 5, 3),
+      );
+    });
+
+    it('allows runup to exceed the incident wave height', () => {
+      const waveHeightM = 1;
+
+      expect(riprapWaveRunupM(waveHeightM, 6, 2)).toBeGreaterThan(
+        waveHeightM,
+      );
+    });
+
+    it('allows runup to be less than the incident wave height', () => {
+      const waveHeightM = 2;
+
+      expect(riprapWaveRunupM(waveHeightM, 1, 10)).toBeLessThan(
+        waveHeightM,
+      );
+    });
+  });
+
+  describe('positive boundary values', () => {
+    it.each([
+      [Number.EPSILON, 5, 2],
+      [1, Number.EPSILON, 2],
+      [1, 5, Number.EPSILON],
+      [1e-12, 1e-12, 1e-12],
+      [1e-6, 0.001, 1000],
+      [1e6, 1e4, 1e3],
+      [0.001, 100, 0.001],
+      [100, 0.01, 1000],
+    ])(
+      'returns a finite positive result for H=%d, T=%d, cotSlope=%d',
+      (waveHeightM, wavePeriodS, cotSlope) => {
+        const runupM = riprapWaveRunupM(
+          waveHeightM,
+          wavePeriodS,
+          cotSlope,
+        );
+
+        expect(Number.isFinite(runupM)).toBe(true);
+        expect(runupM).toBeGreaterThan(0);
+
+        const expectedRunupM =
+          ((1.2 * wavePeriodS) / cotSlope) *
+          Math.sqrt((9.80665 * waveHeightM) / (2 * Math.PI));
+
+        // Compare relative error across widely different magnitudes.
+        expect(runupM / expectedRunupM).toBeCloseTo(1, 12);
+      },
+    );
+  });
+
+  describe('input validation', () => {
+    const expectedMessage =
+      'waveHeightM, wavePeriodS and cotSlope must be positive';
+
+    const invalidValues = [
+      0,
+      -0,
+      -Number.MIN_VALUE,
+      -Number.EPSILON,
+      -0.001,
+      -1,
+      -100,
+      -Number.MAX_VALUE,
+      Number.NEGATIVE_INFINITY,
+    ];
+
+    it.each(invalidValues)(
+      'throws a RangeError for waveHeightM=%s',
+      (waveHeightM) => {
+        const calculate = () => riprapWaveRunupM(waveHeightM, 5, 2);
+
+        expect(calculate).toThrow(RangeError);
+        expect(calculate).toThrow(expectedMessage);
+      },
+    );
+
+    it.each(invalidValues)(
+      'throws a RangeError for wavePeriodS=%s',
+      (wavePeriodS) => {
+        const calculate = () => riprapWaveRunupM(1, wavePeriodS, 2);
+
+        expect(calculate).toThrow(RangeError);
+        expect(calculate).toThrow(expectedMessage);
+      },
+    );
+
+    it.each(invalidValues)(
+      'throws a RangeError for cotSlope=%s',
+      (cotSlope) => {
+        const calculate = () => riprapWaveRunupM(1, 5, cotSlope);
+
+        expect(calculate).toThrow(RangeError);
+        expect(calculate).toThrow(expectedMessage);
+      },
+    );
+
+    it.each([
+      [0, 0, 2],
+      [0, 5, 0],
+      [1, 0, 0],
+      [0, 0, 0],
+      [-1, -5, 2],
+      [-1, 5, -2],
+      [1, -5, -2],
+      [-1, -5, -2],
+      [0, -5, -2],
+      [-1, 0, -2],
+      [-1, -5, 0],
+    ])(
+      'throws a RangeError for multiple invalid inputs H=%d, T=%d, cotSlope=%d',
+      (waveHeightM, wavePeriodS, cotSlope) => {
+        const calculate = () =>
+          riprapWaveRunupM(waveHeightM, wavePeriodS, cotSlope);
+
+        expect(calculate).toThrow(RangeError);
+        expect(calculate).toThrow(expectedMessage);
+      },
+    );
+  });
+
+  describe('non-finite input behavior', () => {
+    // Characterize the current implementation's IEEE 754 behavior.
+    // The positivity checks do not explicitly reject NaN or positive infinity.
+
+    it.each([
+      [NaN, 5, 2],
+      [1, NaN, 2],
+      [1, 5, NaN],
+      [NaN, NaN, NaN],
+    ])(
+      'propagates NaN for H=%s, T=%s, cotSlope=%s',
+      (waveHeightM, wavePeriodS, cotSlope) => {
+        expect(
+          riprapWaveRunupM(waveHeightM, wavePeriodS, cotSlope),
+        ).toBeNaN();
+      },
+    );
+
+    it('returns NaN for infinite wave height', () => {
+      expect(riprapWaveRunupM(Infinity, 5, 2)).toBeNaN();
+    });
+
+    it('returns positive infinity for infinite wave period', () => {
+      expect(riprapWaveRunupM(1, Infinity, 2)).toBe(Infinity);
+    });
+
+    it('returns zero for infinite cotSlope', () => {
+      expect(riprapWaveRunupM(1, 5, Infinity)).toBe(0);
+    });
+
+    it.each([
+      [NaN, 0, 2],
+      [NaN, 5, -1],
+      [0, NaN, 2],
+      [1, NaN, 0],
+      [-1, 5, NaN],
+      [1, -5, NaN],
+      [Infinity, 0, 2],
+      [0, Infinity, 2],
+      [1, -1, Infinity],
+    ])(
+      'still rejects nonpositive inputs when another input is non-finite for H=%s, T=%s, cotSlope=%s',
+      (waveHeightM, wavePeriodS, cotSlope) => {
+        expect(() =>
+          riprapWaveRunupM(waveHeightM, wavePeriodS, cotSlope),
+        ).toThrow(RangeError);
+      },
+    );
+  });
+});

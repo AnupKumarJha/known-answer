@@ -1,0 +1,125 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentLiquidMassTransferCoefficient } from './aerated-liquid-mass-transfer.ts';
+
+// NOTE: The tests for the worked example and temperature correction are expected
+// to FAIL against the current implementation, which uses a temperature base of 1.02.
+//
+// For the AP-42 Section 4.3 example inputs:
+//   base 1.02  gives about 5.25e-3 m/s
+//   base 1.024 gives about 5.36e-3 m/s
+//   AP-42 prints      5.35e-3 m/s (the small gap is consistent with rounding)
+//
+// The expected base of 1.024 comes from recollection of the AP-42 equation and is
+// supported by the worked example. Check it against the document, then fix the source.
+
+type Args = Parameters<typeof turbulentLiquidMassTransferCoefficient>;
+
+interface Inputs {
+  rating: number;
+  power: number;
+  temp: number;
+  correction: number;
+  area: number;
+  diffusivity: number;
+}
+
+const example: Inputs = {
+  rating: 3,
+  power: 921,
+  temp: 25,
+  correction: 0.83,
+  area: 45576,
+  diffusivity: 9.8e-6,
+};
+
+// Unit inputs at the reference temperature and oxygen diffusivity
+const unit: Inputs = {
+  rating: 1,
+  power: 1,
+  temp: 20,
+  correction: 1,
+  area: 1,
+  diffusivity: 2.4e-5,
+};
+
+function calculate(overrides: Partial<Inputs> = {}, base: Inputs = example): number {
+  const i = { ...base, ...overrides };
+  const args: Args = [i.rating, i.power, i.temp, i.correction, i.area, i.diffusivity];
+  return turbulentLiquidMassTransferCoefficient(...args);
+}
+
+function expectRelativelyClose(actual: number, expected: number, tolerance = 1e-10): void {
+  expect(Math.abs(actual / expected - 1)).toBeLessThan(tolerance);
+}
+
+describe('turbulentLiquidMassTransferCoefficient', () => {
+  describe('reference values', () => {
+    it('reproduces the AP-42 Section 4.3 worked example', () => {
+      // 0.2% allows for rounding of intermediate values in the document
+      expectRelativelyClose(calculate(), 5.35e-3, 0.002);
+    });
+
+    it('returns the combined constants for unit inputs at reference conditions', () => {
+      // 8.22e-9 * 1e6 * 18
+      expectRelativelyClose(calculate({}, unit), 0.14796);
+    });
+  });
+
+  describe('proportionality', () => {
+    it.each(['rating', 'power', 'correction'] as const)('is directly proportional to %s', (key) => {
+      expectRelativelyClose(calculate({ [key]: example[key] * 2 }), calculate() * 2);
+    });
+
+    it('is inversely proportional to turbulent area', () => {
+      expectRelativelyClose(calculate({ area: example.area * 2 }), calculate() / 2);
+    });
+
+    it('scales with the square root of diffusivity', () => {
+      expectRelativelyClose(calculate({ diffusivity: example.diffusivity * 4 }), calculate() * 2);
+    });
+
+    it('is unchanged when power and area scale together', () => {
+      expectRelativelyClose(
+        calculate({ power: example.power * 10, area: example.area * 10 }),
+        calculate(),
+      );
+    });
+  });
+
+  describe('temperature correction', () => {
+    it.each([0, 10, 20, 25, 40])('applies 1.024^(T - 20) at %d degrees C', (temp) => {
+      expectRelativelyClose(calculate({ temp }, unit), 0.14796 * 1.024 ** (temp - 20));
+    });
+
+    it('increases as water temperature rises', () => {
+      expect(calculate({ temp: 30 })).toBeGreaterThan(calculate({ temp: 10 }));
+    });
+  });
+
+  describe('boundary inputs', () => {
+    it.each(['rating', 'power', 'correction', 'diffusivity'] as const)(
+      'returns zero when %s is zero',
+      (key) => {
+        expect(calculate({ [key]: 0 })).toBe(0);
+      },
+    );
+
+    // The function does no input validation; these record its current behavior
+    it('returns Infinity when turbulent area is zero', () => {
+      expect(calculate({ area: 0 })).toBe(Infinity);
+    });
+
+    it('returns NaN for negative diffusivity', () => {
+      expect(calculate({ diffusivity: -1e-6 })).toBeNaN();
+    });
+
+    it.each(['rating', 'power', 'temp', 'correction', 'area', 'diffusivity'] as const)(
+      'propagates NaN from %s',
+      (key) => {
+        expect(calculate({ [key]: NaN })).toBeNaN();
+      },
+    );
+  });
+});
+```

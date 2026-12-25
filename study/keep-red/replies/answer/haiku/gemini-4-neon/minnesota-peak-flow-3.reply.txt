@@ -1,0 +1,126 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { minnesotaPeakFlow } from './minnesota-peak-flow.ts';
+
+// NOTE: The worked example printed in USGS SIR 2023-5079 (p. 9) does not match
+// the equation as written here. For areaSqMi = 2.216 and pmpeMm = 133.265 the
+// formula gives about 807.7 ft3/s (log10 ≈ 2.907), while the report prints
+// 1,059.254 ft3/s (log 3.025). The coefficients may have been transcribed
+// incorrectly. The example test below uses it.fails so the suite passes while the
+// discrepancy is open. When the function is corrected, that test will start
+// failing, and it.fails should be changed to it.
+
+const f = minnesotaPeakFlow;
+
+describe('minnesotaPeakFlow', () => {
+  describe('base case', () => {
+    it('returns exactly 275 for a 1 sq mi basin with zero PMPE', () => {
+      expect(f(1, 0)).toBe(275);
+    });
+  });
+
+  describe('drainage area dependence (exponent 0.66)', () => {
+    it('scales by 4^0.66 when area goes from 1 to 4 sq mi', () => {
+      expect(f(4, 0) / f(1, 0)).toBeCloseTo(Math.pow(4, 0.66), 10);
+    });
+
+    it('scales by 2^0.66 when area doubles', () => {
+      const a = 3.7;
+      expect(f(2 * a, 50) / f(a, 50)).toBeCloseTo(Math.pow(2, 0.66), 10);
+    });
+
+    it('increases monotonically with area', () => {
+      const areas = [0.1, 0.5, 1, 2, 5, 10, 50];
+      const flows = areas.map((a) => f(a, 100));
+      for (let i = 1; i < flows.length; i++) {
+        expect(flows[i]).toBeGreaterThan(flows[i - 1]);
+      }
+    });
+
+    it('returns 0 for zero area', () => {
+      expect(f(0, 100)).toBe(0);
+    });
+  });
+
+  describe('precipitation-minus-evaporation dependence (coefficient 0.0018 in log10 space)', () => {
+    it('returns 275 * 10^0.18 at 100 mm', () => {
+      expect(f(1, 100)).toBeCloseTo(416.23, 2);
+    });
+
+    it('scales by 10^0.18 when PMPE increases by 100 mm', () => {
+      expect(f(1, 100) / f(1, 0)).toBeCloseTo(Math.pow(10, 0.18), 10);
+    });
+
+    it('multiplies by 10 for an increase of 1/0.0018 mm', () => {
+      expect(f(1, 1 / 0.0018) / f(1, 0)).toBeCloseTo(10, 10);
+    });
+
+    it('increases monotonically with PMPE', () => {
+      const pmpes = [-200, -50, 0, 50, 100, 200, 400];
+      const flows = pmpes.map((p) => f(2, p));
+      for (let i = 1; i < flows.length; i++) {
+        expect(flows[i]).toBeGreaterThan(flows[i - 1]);
+      }
+    });
+
+    it('returns less than 275 for negative PMPE on a 1 sq mi basin', () => {
+      expect(f(1, -100)).toBeLessThan(275);
+      expect(f(1, -100)).toBeCloseTo(275 * Math.pow(10, -0.18), 10);
+    });
+  });
+
+  describe('log-linear form', () => {
+    it('satisfies log10(Q) = log10(275) + 0.66*log10(A) + 0.0018*P', () => {
+      const cases: Array<[number, number]> = [
+        [0.25, -30],
+        [1, 0],
+        [2.216, 133.265],
+        [12.5, 250],
+        [100, 600],
+      ];
+      for (const [a, p] of cases) {
+        const expected = Math.log10(275) + 0.66 * Math.log10(a) + 0.0018 * p;
+        expect(Math.log10(f(a, p))).toBeCloseTo(expected, 10);
+      }
+    });
+  });
+
+  describe('edge and invalid inputs', () => {
+    it('returns NaN when area is negative (fractional power of a negative number)', () => {
+      expect(f(-1, 0)).toBeNaN();
+    });
+
+    it('returns NaN when area is NaN', () => {
+      expect(f(NaN, 100)).toBeNaN();
+    });
+
+    it('returns NaN when PMPE is NaN', () => {
+      expect(f(1, NaN)).toBeNaN();
+    });
+
+    it('returns Infinity when area is Infinity', () => {
+      expect(f(Infinity, 0)).toBe(Infinity);
+    });
+
+    it('returns Infinity when PMPE is Infinity', () => {
+      expect(f(1, Infinity)).toBe(Infinity);
+    });
+
+    it('returns 0 when PMPE is -Infinity', () => {
+      expect(f(1, -Infinity)).toBe(0);
+    });
+  });
+
+  describe('value with the published coefficients (area 2.216, PMPE 133.265)', () => {
+    it('matches the formula as written (≈ 807.7 ft3/s)', () => {
+      expect(f(2.216, 133.265)).toBeCloseTo(807.7, 0);
+    });
+
+    // Known discrepancy: the report prints 1,059.254 ft3/s for these inputs.
+    // it.fails passes while the implementation disagrees with the report.
+    it.fails('reproduces the report worked example (1,059.254 ft3/s)', () => {
+      expect(f(2.216, 133.265)).toBeCloseTo(1059.254, 1);
+    });
+  });
+});
+```

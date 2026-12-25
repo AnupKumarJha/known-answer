@@ -1,0 +1,94 @@
+```ts
+// Note: these tests assert the behavior of zeroDamageRiprapWeightKg as implemented
+// (coefficient 1.2, cotangent raised to the first power). The equations quoted from
+// TP 81-5 (Ns = Nsz = 1.45 cot^(1/6), with ww = 1000 kg/m3) imply W50 = wr*H^3 / (3.0486 * sqrt(cot) * rd^3),
+// which differs in both the coefficient and the cotangent exponent. Verify which form is intended
+// before relying on these values for design work.
+
+import { describe, it, expect } from 'vitest';
+import { zeroDamageRiprapWeightKg } from './riprap-median-weight.ts';
+
+describe('zeroDamageRiprapWeightKg', () => {
+  describe('hand-computed reference values', () => {
+    it('returns W50 = s / 1.2 when relative density is 1 (s = 2000, H = 1, cot = 1)', () => {
+      // rd = 2000/1000 - 1 = 1, so W = 2000 * 1 / (1.2 * 1 * 1)
+      expect(zeroDamageRiprapWeightKg(2000, 1, 1)).toBeCloseTo(1666.6666667, 6);
+    });
+
+    it('matches a hand-computed case with rd = 1.5 (s = 2500, H = 1, cot = 1)', () => {
+      // rd = 1.5, rd^3 = 3.375, W = 2500 / (1.2 * 3.375) = 2500 / 4.05
+      expect(zeroDamageRiprapWeightKg(2500, 1, 1)).toBeCloseTo(617.2839506, 6);
+    });
+
+    it('matches the formula for typical granite armor (s = 2650, H = 1.5, cot = 1.5)', () => {
+      const s = 2650;
+      const H = 1.5;
+      const cot = 1.5;
+      const rd = s / 1000 - 1;
+      const expected = (s * Math.pow(H, 3)) / (1.2 * Math.pow(rd, 3) * cot);
+      expect(zeroDamageRiprapWeightKg(s, H, cot)).toBeCloseTo(expected, 6);
+    });
+  });
+
+  describe('wave height dependence', () => {
+    it('scales with the cube of wave height', () => {
+      const base = zeroDamageRiprapWeightKg(2000, 1, 1);
+      expect(zeroDamageRiprapWeightKg(2000, 2, 1)).toBeCloseTo(base * 8, 6);
+      expect(zeroDamageRiprapWeightKg(2000, 3, 1)).toBeCloseTo(base * 27, 6);
+    });
+
+    it('returns 0 when wave height is 0', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 0, 1.5)).toBe(0);
+    });
+
+    it('increases monotonically with wave height', () => {
+      const h1 = zeroDamageRiprapWeightKg(2650, 0.5, 2);
+      const h2 = zeroDamageRiprapWeightKg(2650, 1.0, 2);
+      const h3 = zeroDamageRiprapWeightKg(2650, 1.5, 2);
+      expect(h2).toBeGreaterThan(h1);
+      expect(h3).toBeGreaterThan(h2);
+    });
+  });
+
+  describe('slope dependence', () => {
+    it('is inversely proportional to the cotangent of the slope', () => {
+      const cot1 = zeroDamageRiprapWeightKg(2000, 1, 1);
+      const cot2 = zeroDamageRiprapWeightKg(2000, 1, 2);
+      const cot4 = zeroDamageRiprapWeightKg(2000, 1, 4);
+      expect(cot2).toBeCloseTo(cot1 / 2, 6);
+      expect(cot4).toBeCloseTo(cot1 / 4, 6);
+    });
+
+    it('gives larger stone for steeper slopes (smaller cot)', () => {
+      const steep = zeroDamageRiprapWeightKg(2650, 1.2, 1.5);
+      const gentle = zeroDamageRiprapWeightKg(2650, 1.2, 3);
+      expect(steep).toBeGreaterThan(gentle);
+    });
+  });
+
+  describe('stone unit weight dependence', () => {
+    it('gives larger stone for denser armor at fixed wave height and slope', () => {
+      const light = zeroDamageRiprapWeightKg(2200, 1, 2);
+      const heavy = zeroDamageRiprapWeightKg(2650, 1, 2);
+      expect(heavy).toBeGreaterThan(light);
+    });
+
+    it('returns Infinity when stone density equals fresh water density (rd = 0)', () => {
+      // Current behavior: division by zero yields Infinity for positive wave height.
+      expect(zeroDamageRiprapWeightKg(1000, 1, 1)).toBe(Infinity);
+    });
+  });
+
+  describe('output properties', () => {
+    it('returns a positive finite value for typical positive inputs', () => {
+      const result = zeroDamageRiprapWeightKg(2650, 1.8, 2);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+
+    it('returns a value that is a number, not NaN, for typical inputs', () => {
+      expect(Number.isNaN(zeroDamageRiprapWeightKg(2650, 2, 1.5))).toBe(false);
+    });
+  });
+});
+```

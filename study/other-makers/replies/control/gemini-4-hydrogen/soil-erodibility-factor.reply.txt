@@ -1,0 +1,262 @@
+import { describe, expect, it } from 'vitest';
+import { soilErodibilityFactor } from './soil-erodibility-factor.ts';
+
+describe('soilErodibilityFactor', () => {
+  describe('reference and representative soil profiles', () => {
+    it('returns 0 when silt plus very fine sand is 0 with neutral structure and permeability', () => {
+      expect(soilErodibilityFactor(0, 0, 0, 2, 3)).toBe(0);
+      expect(soilErodibilityFactor(0, 60, 4, 2, 3)).toBe(0);
+    });
+
+    it('computes exact value when particle-size parameter m equals 1', () => {
+      // siltPlusVeryFineSandPct = 1, sandPct = 0 -> clayPct = 99, m = 1, 1 ** 1.14 = 1
+      expect(soilErodibilityFactor(1, 0, 2, 2, 3)).toBeCloseTo(0.000021, 12);
+    });
+
+    it('computes K for a medium-textured silt loam (m = 4000)', () => {
+      // clayPct = 20, m = 50 * 80 = 4000
+      expect(soilErodibilityFactor(50, 30, 2, 2, 3)).toBeCloseTo(0.2682673, 6);
+    });
+
+    it('computes K for a fine-textured clayey soil (m = 1000)', () => {
+      // clayPct = 50, m = 20 * 50 = 1000
+      expect(soilErodibilityFactor(20, 30, 2, 2, 3)).toBeCloseTo(0.0552356, 6);
+    });
+
+    it('computes K for a very high clay soil (m = 100)', () => {
+      // clayPct = 90, m = 10 * 10 = 100
+      expect(soilErodibilityFactor(10, 0, 2, 2, 3)).toBeCloseTo(0.0040015, 6);
+    });
+
+    it('computes K for a soil with blocky structure and slow permeability (m = 2500)', () => {
+      // clayPct = 50, m = 50 * 50 = 2500, structureCode = 4, permeabilityClass = 5
+      expect(soilErodibilityFactor(50, 0, 4, 4, 5)).toBeCloseTo(0.2405917, 6);
+    });
+
+    it('computes K at the upper texture bound of 100% silt plus very fine sand (m = 10000)', () => {
+      // clayPct = 0, m = 100 * 100 = 10000, organicMatterPct = 0
+      expect(soilErodibilityFactor(100, 0, 0, 2, 3)).toBeCloseTo(0.9149567, 6);
+    });
+  });
+
+  describe('particle-size parameter m = siltPlusVeryFineSandPct * (100 - clayPct)', () => {
+    it('produces identical results for distinct texture pairs that yield the same m', () => {
+      // m = 5 * (5 + 15) = 100 and m = 10 * (10 + 0) = 100
+      expect(soilErodibilityFactor(5, 15, 2, 2, 3)).toBeCloseTo(
+        soilErodibilityFactor(10, 0, 2, 2, 3),
+        12,
+      );
+
+      // m = 25 * (25 + 15) = 1000 and m = 20 * (20 + 30) = 1000
+      expect(soilErodibilityFactor(25, 15, 3, 3, 4)).toBeCloseTo(
+        soilErodibilityFactor(20, 30, 3, 3, 4),
+        12,
+      );
+    });
+
+    it('ignores sandPct when siltPlusVeryFineSandPct is 0', () => {
+      const expected = soilErodibilityFactor(0, 0, 3, 3, 4);
+      expect(soilErodibilityFactor(0, 25, 3, 3, 4)).toBe(expected);
+      expect(soilErodibilityFactor(0, 100, 3, 3, 4)).toBe(expected);
+    });
+
+    it('increases K as sandPct increases (reducing clayPct) when silt > 0 and OM < 12', () => {
+      const kHighClay = soilErodibilityFactor(30, 10, 2, 2, 3);
+      const kLowClay = soilErodibilityFactor(30, 50, 2, 2, 3);
+      expect(kLowClay).toBeGreaterThan(kHighClay);
+    });
+
+    it('handles fractional silt and sand percentages', () => {
+      // m = 12.5 * (12.5 + 7.5) = 250; compare with m = 250 from integer inputs (10, 15)
+      expect(soilErodibilityFactor(12.5, 7.5, 2.5, 2, 3)).toBeCloseTo(
+        soilErodibilityFactor(10, 15, 2.5, 2, 3),
+        12,
+      );
+    });
+  });
+
+  describe('organic matter effects', () => {
+    it('eliminates the texture and organic-matter term when organicMatterPct is 12', () => {
+      // Regardless of silt/sand, only structure and permeability terms remain
+      expect(soilErodibilityFactor(50, 20, 12, 2, 3)).toBe(0);
+      expect(soilErodibilityFactor(50, 20, 12, 3, 4)).toBeCloseTo(0.0575, 12);
+      expect(soilErodibilityFactor(80, 10, 12, 1, 2)).toBeCloseTo(-0.0575, 12);
+    });
+
+    it('decreases K linearly with increasing organic matter', () => {
+      const k0 = soilErodibilityFactor(45, 25, 0, 2, 3);
+      const k2 = soilErodibilityFactor(45, 25, 2, 2, 3);
+      const k4 = soilErodibilityFactor(45, 25, 4, 2, 3);
+      const k25 = soilErodibilityFactor(45, 25, 2.5, 2, 3);
+      const k3 = soilErodibilityFactor(45, 25, 3, 2, 3);
+
+      expect(k0).toBeGreaterThan(k2);
+      expect(k2).toBeGreaterThan(k4);
+      expect(k0 - k2).toBeCloseTo(k2 - k4, 12);
+      expect(k25).toBeCloseTo((k2 + k3) / 2, 12);
+    });
+
+    it('does not clamp organicMatterPct above 12', () => {
+      // At om = 15, (12 - 15) = -3 makes the texture term negative
+      const kAt12 = soilErodibilityFactor(50, 30, 12, 2, 3);
+      const kAt15 = soilErodibilityFactor(50, 30, 15, 2, 3);
+      expect(kAt15).toBeLessThan(kAt12);
+      expect(kAt15).toBeCloseTo(-0.2682673 * 0.3, 6);
+    });
+  });
+
+  describe('soil-structure code effects', () => {
+    it.each([
+      { structureCode: 1, expectedOffset: -0.0325 },
+      { structureCode: 2, expectedOffset: 0 },
+      { structureCode: 3, expectedOffset: 0.0325 },
+      { structureCode: 4, expectedOffset: 0.065 },
+    ])('applies exact offset $expectedOffset for structureCode $structureCode', ({ structureCode, expectedOffset }) => {
+      const baseline = soilErodibilityFactor(40, 20, 2, 2, 3);
+      const actual = soilErodibilityFactor(40, 20, 2, structureCode, 3);
+      expect(actual - baseline).toBeCloseTo(expectedOffset, 12);
+    });
+
+    it('interpolates linearly for fractional structure codes', () => {
+      const k2 = soilErodibilityFactor(40, 20, 2, 2, 3);
+      const k25 = soilErodibilityFactor(40, 20, 2, 2.5, 3);
+      expect(k25 - k2).toBeCloseTo(0.01625, 12);
+    });
+  });
+
+  describe('profile-permeability class effects', () => {
+    it.each([
+      { permeabilityClass: 1, expectedOffset: -0.05 },
+      { permeabilityClass: 2, expectedOffset: -0.025 },
+      { permeabilityClass: 3, expectedOffset: 0 },
+      { permeabilityClass: 4, expectedOffset: 0.025 },
+      { permeabilityClass: 5, expectedOffset: 0.05 },
+      { permeabilityClass: 6, expectedOffset: 0.075 },
+    ])(
+      'applies exact offset $expectedOffset for permeabilityClass $permeabilityClass',
+      ({ permeabilityClass, expectedOffset }) => {
+        const baseline = soilErodibilityFactor(40, 20, 2, 2, 3);
+        const actual = soilErodibilityFactor(40, 20, 2, 2, permeabilityClass);
+        expect(actual - baseline).toBeCloseTo(expectedOffset, 12);
+      },
+    );
+
+    it('interpolates linearly for fractional permeability classes', () => {
+      const k3 = soilErodibilityFactor(40, 20, 2, 2, 3);
+      const k35 = soilErodibilityFactor(40, 20, 2, 2, 3.5);
+      expect(k35 - k3).toBeCloseTo(0.0125, 12);
+    });
+  });
+
+  describe('additivity and separability of equation terms', () => {
+    it('separates into independent texture/OM, structure, and permeability contributions', () => {
+      const s = 55;
+      const sand = 15;
+      const om = 3.2;
+      const struct = 4;
+      const perm = 5;
+
+      const textureTerm = soilErodibilityFactor(s, sand, om, 2, 3);
+      const structureTerm = soilErodibilityFactor(0, 0, 12, struct, 3);
+      const permeabilityTerm = soilErodibilityFactor(0, 0, 12, 2, perm);
+
+      expect(soilErodibilityFactor(s, sand, om, struct, perm)).toBeCloseTo(
+        textureTerm + structureTerm + permeabilityTerm,
+        12,
+      );
+    });
+  });
+
+  describe('edge cases and non-standard inputs', () => {
+    it('returns negative K when texture term is small and structure/permeability offsets are negative', () => {
+      // (-3.25 - 5.0) / 100 = -0.0825
+      expect(soilErodibilityFactor(0, 50, 3, 1, 1)).toBeCloseTo(-0.0825, 12);
+    });
+
+    it('returns NaN when m is negative due to fractional exponentiation', () => {
+      // m = -10 * (-10 + 20) = -100; (-100) ** 1.14 is NaN
+      expect(Number.isNaN(soilErodibilityFactor(-10, 20, 2, 2, 3))).toBe(true);
+    });
+
+    it('propagates NaN from any parameter', () => {
+      expect(Number.isNaN(soilErodibilityFactor(Number.NaN, 20, 2, 2, 3))).toBe(true);
+      expect(Number.isNaN(soilErodibilityFactor(40, Number.NaN, 2, 2, 3))).toBe(true);
+      expect(Number.isNaN(soilErodibilityFactor(40, 20, Number.NaN, 2, 3))).toBe(true);
+      expect(Number.isNaN(soilErodibilityFactor(40, 20, 2, Number.NaN, 3))).toBe(true);
+      expect(Number.isNaN(soilErodibilityFactor(40, 20, 2, 2, Number.NaN))).toBe(true);
+    });
+
+    it('handles infinite inputs according to IEEE-754 arithmetic', () => {
+      expect(soilErodibilityFactor(Number.POSITIVE_INFINITY, 10, 2, 2, 3)).toBe(Number.POSITIVE_INFINITY);
+      expect(soilErodibilityFactor(40, 20, Number.POSITIVE_INFINITY, 2, 3)).toBe(Number.NEGATIVE_INFINITY);
+      // 0 * (12 - Infinity) produces NaN
+      expect(Number.isNaN(soilErodibilityFactor(0, 20, Number.POSITIVE_INFINITY, 2, 3))).toBe(true);
+    });
+  });
+
+  describe('monotonicity across realistic agricultural soil inputs', () => {
+    it('is strictly monotonic in each parameter within valid USLE nomograph bounds', () => {
+      const silts = [10, 30, 60];
+      const sands = [5, 20];
+      const oms = [0, 2, 4];
+      const structs = [1, 2, 3, 4];
+      const perms = [1, 2, 3, 4, 5, 6];
+
+      for (const sand of sands) {
+        for (const om of oms) {
+          for (const struct of structs) {
+            for (const perm of perms) {
+              for (let i = 1; i < silts.length; i++) {
+                expect(soilErodibilityFactor(silts[i], sand, om, struct, perm)).toBeGreaterThan(
+                  soilErodibilityFactor(silts[i - 1], sand, om, struct, perm),
+                );
+              }
+            }
+          }
+        }
+      }
+
+      for (const silt of silts) {
+        for (const sand of sands) {
+          for (const struct of structs) {
+            for (const perm of perms) {
+              for (let i = 1; i < oms.length; i++) {
+                expect(soilErodibilityFactor(silt, sand, oms[i], struct, perm)).toBeLessThan(
+                  soilErodibilityFactor(silt, sand, oms[i - 1], struct, perm),
+                );
+              }
+            }
+          }
+        }
+      }
+
+      for (const silt of silts) {
+        for (const sand of sands) {
+          for (const om of oms) {
+            for (const perm of perms) {
+              for (let i = 1; i < structs.length; i++) {
+                expect(soilErodibilityFactor(silt, sand, om, structs[i], perm)).toBeGreaterThan(
+                  soilErodibilityFactor(silt, sand, om, structs[i - 1], perm),
+                );
+              }
+            }
+          }
+        }
+      }
+
+      for (const silt of silts) {
+        for (const sand of sands) {
+          for (const om of oms) {
+            for (const struct of structs) {
+              for (let i = 1; i < perms.length; i++) {
+                expect(soilErodibilityFactor(silt, sand, om, struct, perms[i])).toBeGreaterThan(
+                  soilErodibilityFactor(silt, sand, om, struct, perms[i - 1]),
+                );
+              }
+            }
+          }
+        }
+      }
+    });
+  });
+});

@@ -1,0 +1,88 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+// NOTE: The reference values below use g = 9.81 m/s^2 in Lo = g T^2 / (2 pi), as
+// specified in equation (8) of Technical Paper No. 81-5. The current implementation
+// uses 30 in place of g, so the value-based tests will fail until that is corrected.
+
+describe('riprapWaveRunupM', () => {
+  describe('reference values (equation 8, best-fit a = 0.956, b = 0.398)', () => {
+    it('matches a hand-computed case: H = 1 m, T = 10 s, cot = 2', () => {
+      // Lo = 9.81 * 100 / (2 pi) = 156.13 m
+      // R = 0.956 / (0.398 + sqrt(1 / 156.13) * 2) = 1.713 m
+      expect(riprapWaveRunupM(1, 10, 2)).toBeCloseTo(1.713, 2);
+    });
+
+    it('matches a hand-computed case: H = 3 m, T = 8 s, cot = 1.5', () => {
+      // Lo = 9.81 * 64 / (2 pi) = 99.94 m
+      // R = 3 * 0.956 / (0.398 + sqrt(3 / 99.94) * 1.5) = 4.359 m
+      expect(riprapWaveRunupM(3, 8, 1.5)).toBeCloseTo(4.359, 2);
+    });
+  });
+
+  describe('limiting behavior', () => {
+    it('reduces to R = (a / b) * H when cot = 0 (horizontal face)', () => {
+      // 0.956 / 0.398 = 2.40201...
+      expect(riprapWaveRunupM(2, 10, 0)).toBeCloseTo((0.956 / 0.398) * 2, 6);
+      expect(riprapWaveRunupM(2, 10, 0)).toBeCloseTo(4.804, 3);
+    });
+
+    it('is independent of wave period when cot = 0', () => {
+      expect(riprapWaveRunupM(2, 5, 0)).toBeCloseTo(riprapWaveRunupM(2, 15, 0), 12);
+    });
+
+    it('returns 0 for zero wave height', () => {
+      expect(riprapWaveRunupM(0, 10, 2)).toBe(0);
+    });
+
+    it('returns 0 for zero wave height even with a steep slope', () => {
+      expect(riprapWaveRunupM(0, 6, 5)).toBe(0);
+    });
+  });
+
+  describe('monotonicity', () => {
+    it('increases with wave height for fixed period and slope', () => {
+      const heights = [0.5, 1, 1.5, 2, 3, 4];
+      const runups = heights.map((h) => riprapWaveRunupM(h, 9, 2));
+      for (let i = 1; i < runups.length; i++) {
+        expect(runups[i]).toBeGreaterThan(runups[i - 1]);
+      }
+    });
+
+    it('decreases as the slope gets steeper (larger cot is a steeper face)', () => {
+      // Larger cot means the face is flatter, so cot increasing (flatter) should
+      // increase the denominator's second term and decrease runup.
+      const cots = [0.5, 1, 1.5, 2, 3, 5];
+      const runups = cots.map((c) => riprapWaveRunupM(2, 9, c));
+      for (let i = 1; i < runups.length; i++) {
+        expect(runups[i]).toBeLessThan(runups[i - 1]);
+      }
+    });
+
+    it('decreases as wave period increases (longer period, longer deepwater length)', () => {
+      const periods = [4, 6, 8, 10, 12, 16];
+      const runups = periods.map((t) => riprapWaveRunupM(2, t, 2));
+      for (let i = 1; i < runups.length; i++) {
+        expect(runups[i]).toBeLessThan(runups[i - 1]);
+      }
+    });
+  });
+
+  describe('scaling', () => {
+    it('is positive for positive inputs', () => {
+      expect(riprapWaveRunupM(0.25, 4, 1)).toBeGreaterThan(0);
+      expect(riprapWaveRunupM(5, 20, 3)).toBeGreaterThan(0);
+    });
+
+    it('stays below a runup of a fully reflecting bound a * H / b for finite slopes', () => {
+      // The denominator is at least b = 0.398, so R <= (a / b) * H always holds.
+      const H = 2.5;
+      const maxRunup = (0.956 / 0.398) * H;
+      for (const cot of [0, 0.5, 1, 2, 4]) {
+        expect(riprapWaveRunupM(H, 10, cot)).toBeLessThanOrEqual(maxRunup + 1e-12);
+      }
+    });
+  });
+});
+```

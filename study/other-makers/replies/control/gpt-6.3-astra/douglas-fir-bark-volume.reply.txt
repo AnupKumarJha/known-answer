@@ -1,0 +1,274 @@
+import { describe, expect, it } from 'vitest';
+import { douglasFirBarkVolume } from './douglas-fir-bark-volume.ts';
+
+describe('douglasFirBarkVolume', () => {
+  const coefficient = 0.000031886237;
+  const dbhExponent = 1.21260513951;
+  const heightExponent = 1.978577263767;
+
+  // Evaluate the published model in logarithmic form for an independent
+  // numerical calculation of expected volumes.
+  function expectedVolume(dbhIn: number, heightFt: number): number {
+    return Math.exp(
+      Math.log(coefficient) +
+        dbhExponent * Math.log(dbhIn) +
+        heightExponent * Math.log(heightFt),
+    );
+  }
+
+  function expectApproximatelyEqual(actual: number, expected: number): void {
+    expect(Math.abs(actual - expected)).toBeLessThanOrEqual(
+      Math.abs(expected) * 1e-12,
+    );
+  }
+
+  describe('model accuracy', () => {
+    it('returns the model coefficient when both inputs are one', () => {
+      expect(douglasFirBarkVolume(1, 1)).toBe(0.000031886237);
+    });
+
+    it.each([
+      { dbhIn: 1, heightFt: 10 },
+      { dbhIn: 10, heightFt: 1 },
+      { dbhIn: 2, heightFt: 15 },
+      { dbhIn: 5, heightFt: 30 },
+      { dbhIn: 10, heightFt: 60 },
+      { dbhIn: 12, heightFt: 80 },
+      { dbhIn: 20, heightFt: 100 },
+      { dbhIn: 36, heightFt: 150 },
+      { dbhIn: 48, heightFt: 200 },
+      { dbhIn: 72, heightFt: 250 },
+      { dbhIn: 100, heightFt: 300 },
+      { dbhIn: 0.5, heightFt: 6.5 },
+      { dbhIn: 8.75, heightFt: 42.25 },
+      { dbhIn: 17.3, heightFt: 96.8 },
+      { dbhIn: 35.625, heightFt: 175.125 },
+    ])(
+      'returns the expected volume for a $dbhIn-inch DBH and a $heightFt-foot height',
+      ({ dbhIn, heightFt }) => {
+        const actual = douglasFirBarkVolume(dbhIn, heightFt);
+
+        expectApproximatelyEqual(actual, expectedVolume(dbhIn, heightFt));
+      },
+    );
+
+    it('applies the diameter exponent when height is one foot', () => {
+      expect(douglasFirBarkVolume(2, 1)).toBeCloseTo(
+        0.000031886237 * 2 ** 1.21260513951,
+        15,
+      );
+    });
+
+    it('applies the height exponent when diameter is one inch', () => {
+      expect(douglasFirBarkVolume(1, 2)).toBeCloseTo(
+        0.000031886237 * 2 ** 1.978577263767,
+        15,
+      );
+    });
+
+    it('distinguishes diameter from height when arguments are swapped', () => {
+      const original = douglasFirBarkVolume(20, 100);
+      const swapped = douglasFirBarkVolume(100, 20);
+
+      expect(original).toBeGreaterThan(swapped);
+      expectApproximatelyEqual(original, expectedVolume(20, 100));
+      expectApproximatelyEqual(swapped, expectedVolume(100, 20));
+    });
+  });
+
+  describe('zero inputs', () => {
+    it.each([
+      { dbhIn: 0, heightFt: 0 },
+      { dbhIn: 0, heightFt: 100 },
+      { dbhIn: 20, heightFt: 0 },
+      { dbhIn: 0, heightFt: 75.5 },
+      { dbhIn: 12.75, heightFt: 0 },
+    ])(
+      'returns zero for a $dbhIn-inch DBH and a $heightFt-foot height',
+      ({ dbhIn, heightFt }) => {
+        expect(douglasFirBarkVolume(dbhIn, heightFt)).toBe(0);
+      },
+    );
+  });
+
+  describe('positive inputs', () => {
+    it.each([
+      { dbhIn: 0.001, heightFt: 0.001 },
+      { dbhIn: 0.1, heightFt: 5 },
+      { dbhIn: 1, heightFt: 1 },
+      { dbhIn: 15.5, heightFt: 87.25 },
+      { dbhIn: 50, heightFt: 200 },
+      { dbhIn: 150, heightFt: 350 },
+      { dbhIn: 1000, heightFt: 1000 },
+    ])(
+      'returns a positive finite volume for a $dbhIn-inch DBH and a $heightFt-foot height',
+      ({ dbhIn, heightFt }) => {
+        const volume = douglasFirBarkVolume(dbhIn, heightFt);
+
+        expect(Number.isFinite(volume)).toBe(true);
+        expect(volume).toBeGreaterThan(0);
+      },
+    );
+
+    it('preserves precision for very small positive measurements', () => {
+      const dbhIn = 0.0001;
+      const heightFt = 0.0002;
+      const volume = douglasFirBarkVolume(dbhIn, heightFt);
+
+      expect(volume).toBeGreaterThan(0);
+      expectApproximatelyEqual(volume, expectedVolume(dbhIn, heightFt));
+    });
+
+    it('handles large finite measurements without premature overflow', () => {
+      const dbhIn = 1e50;
+      const heightFt = 1e50;
+      const volume = douglasFirBarkVolume(dbhIn, heightFt);
+
+      expect(Number.isFinite(volume)).toBe(true);
+      expectApproximatelyEqual(volume, expectedVolume(dbhIn, heightFt));
+    });
+  });
+
+  describe('monotonicity', () => {
+    it.each([10, 50, 100, 200, 300])(
+      'strictly increases with diameter at a fixed height of %i feet',
+      (heightFt) => {
+        const diameters = [0, 0.5, 1, 5, 10, 20, 40, 80, 120];
+        const volumes = diameters.map((dbhIn) =>
+          douglasFirBarkVolume(dbhIn, heightFt),
+        );
+
+        for (let i = 1; i < volumes.length; i++) {
+          expect(volumes[i]).toBeGreaterThan(volumes[i - 1]!);
+        }
+      },
+    );
+
+    it.each([1, 5, 10, 25, 50, 100])(
+      'strictly increases with height at a fixed diameter of %i inches',
+      (dbhIn) => {
+        const heights = [0, 1, 5, 10, 25, 50, 100, 150, 250, 350];
+        const volumes = heights.map((heightFt) =>
+          douglasFirBarkVolume(dbhIn, heightFt),
+        );
+
+        for (let i = 1; i < volumes.length; i++) {
+          expect(volumes[i]).toBeGreaterThan(volumes[i - 1]!);
+        }
+      },
+    );
+  });
+
+  describe('power-law scaling', () => {
+    const dbhIn = 18.5;
+    const heightFt = 110.25;
+    const baseline = douglasFirBarkVolume(dbhIn, heightFt);
+
+    it.each([0.25, 0.5, 1.5, 2, 3, 10])(
+      'scales volume by the diameter factor raised to 1.21260513951 when diameter is multiplied by %s',
+      (factor) => {
+        const scaled = douglasFirBarkVolume(dbhIn * factor, heightFt);
+
+        expectApproximatelyEqual(scaled / baseline, factor ** dbhExponent);
+      },
+    );
+
+    it.each([0.25, 0.5, 1.5, 2, 3, 10])(
+      'scales volume by the height factor raised to 1.978577263767 when height is multiplied by %s',
+      (factor) => {
+        const scaled = douglasFirBarkVolume(dbhIn, heightFt * factor);
+
+        expectApproximatelyEqual(scaled / baseline, factor ** heightExponent);
+      },
+    );
+
+    it.each([0.5, 1.5, 2, 4])(
+      'applies the combined exponent when both measurements are multiplied by %s',
+      (factor) => {
+        const scaled = douglasFirBarkVolume(
+          dbhIn * factor,
+          heightFt * factor,
+        );
+
+        expectApproximatelyEqual(
+          scaled / baseline,
+          factor ** (dbhExponent + heightExponent),
+        );
+      },
+    );
+
+    it('is more sensitive to proportional changes in height than diameter', () => {
+      const doubledDiameter = douglasFirBarkVolume(dbhIn * 2, heightFt);
+      const doubledHeight = douglasFirBarkVolume(dbhIn, heightFt * 2);
+
+      expect(doubledHeight).toBeGreaterThan(doubledDiameter);
+      expect(doubledDiameter).toBeGreaterThan(baseline);
+    });
+  });
+
+  describe('negative inputs', () => {
+    // Fractional powers of negative numbers produce NaN in JavaScript.
+    it.each([
+      { dbhIn: -1, heightFt: 100 },
+      { dbhIn: 20, heightFt: -1 },
+      { dbhIn: -20, heightFt: -100 },
+      { dbhIn: -0.5, heightFt: 75.25 },
+      { dbhIn: 12.5, heightFt: -0.25 },
+      { dbhIn: -10, heightFt: 0 },
+      { dbhIn: 0, heightFt: -10 },
+    ])(
+      'returns NaN for a $dbhIn-inch DBH and a $heightFt-foot height',
+      ({ dbhIn, heightFt }) => {
+        expect(douglasFirBarkVolume(dbhIn, heightFt)).toBeNaN();
+      },
+    );
+  });
+
+  describe('non-finite inputs', () => {
+    it.each([
+      { dbhIn: NaN, heightFt: 100 },
+      { dbhIn: 20, heightFt: NaN },
+      { dbhIn: NaN, heightFt: NaN },
+      { dbhIn: NaN, heightFt: 0 },
+      { dbhIn: 0, heightFt: NaN },
+    ])(
+      'propagates NaN for DBH $dbhIn and height $heightFt',
+      ({ dbhIn, heightFt }) => {
+        expect(douglasFirBarkVolume(dbhIn, heightFt)).toBeNaN();
+      },
+    );
+
+    it.each([
+      { dbhIn: Infinity, heightFt: 100 },
+      { dbhIn: 20, heightFt: Infinity },
+      { dbhIn: Infinity, heightFt: Infinity },
+    ])(
+      'returns Infinity for DBH $dbhIn and height $heightFt',
+      ({ dbhIn, heightFt }) => {
+        expect(douglasFirBarkVolume(dbhIn, heightFt)).toBe(Infinity);
+      },
+    );
+
+    it.each([
+      { dbhIn: Infinity, heightFt: 0 },
+      { dbhIn: 0, heightFt: Infinity },
+    ])(
+      'returns NaN when multiplying zero by Infinity for DBH $dbhIn and height $heightFt',
+      ({ dbhIn, heightFt }) => {
+        expect(douglasFirBarkVolume(dbhIn, heightFt)).toBeNaN();
+      },
+    );
+
+    it('returns Infinity when the calculated volume overflows', () => {
+      expect(
+        douglasFirBarkVolume(Number.MAX_VALUE, Number.MAX_VALUE),
+      ).toBe(Infinity);
+    });
+
+    it('returns zero when the calculated volume underflows', () => {
+      expect(
+        douglasFirBarkVolume(Number.MIN_VALUE, Number.MIN_VALUE),
+      ).toBe(0);
+    });
+  });
+});

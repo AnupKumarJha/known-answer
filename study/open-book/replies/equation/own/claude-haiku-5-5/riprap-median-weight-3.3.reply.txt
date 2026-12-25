@@ -1,0 +1,114 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { zeroDamageRiprapWeightKg } from './riprap-median-weight.ts';
+
+// Note: the implementation uses the Hudson form W50 = γ·H³ / (K_D·Δ³·cot θ) with K_D = 2.0.
+// The Eq. (4)–(5) relation quoted in the source document (Ns = Nsz = 1.45·cot^(1/6), with
+// W50 = γ·H³ / (Ns³·Δ³)) gives a cot dependence of cot^(-1/2), not cot^(-1). These tests
+// check the implementation as written. Reconcile the two before relying on the cot exponent.
+
+describe('zeroDamageRiprapWeightKg', () => {
+  describe('reference values where the density term is 1 (γ = 2000, Δ = 1)', () => {
+    it('returns 1000 kg for H = 1 m and cot θ = 1', () => {
+      // 2000 · 1³ / (2 · 1³ · 1) = 1000
+      expect(zeroDamageRiprapWeightKg(2000, 1, 1)).toBeCloseTo(1000, 10);
+    });
+
+    it('scales with the cube of wave height', () => {
+      // 2000 · 2³ / (2 · 1 · 1) = 8000
+      expect(zeroDamageRiprapWeightKg(2000, 2, 1)).toBeCloseTo(8000, 10);
+    });
+
+    it('is inversely proportional to cotangent of slope', () => {
+      // 2000 · 1 / (2 · 1 · 2) = 500
+      expect(zeroDamageRiprapWeightKg(2000, 1, 2)).toBeCloseTo(500, 10);
+    });
+
+    it('handles fractional wave heights', () => {
+      // 2000 · 0.5³ / (2 · 1 · 1) = 125
+      expect(zeroDamageRiprapWeightKg(2000, 0.5, 1)).toBeCloseTo(125, 10);
+    });
+  });
+
+  describe('other density ratios', () => {
+    it('uses Δ³ in the denominator (γ = 3000, Δ = 2)', () => {
+      // 3000 · 1³ / (2 · 2³ · 1) = 3000 / 16 = 187.5
+      expect(zeroDamageRiprapWeightKg(3000, 1, 1)).toBeCloseTo(187.5, 10);
+    });
+
+    it('matches a hand-computed value for typical granite (γ = 2650, Δ = 1.65)', () => {
+      // 2650 · 1³ / (2 · 1.65³ · 2) = 2650 / 17.9685 ≈ 147.4803
+      expect(zeroDamageRiprapWeightKg(2650, 1, 2)).toBeCloseTo(147.4803, 3);
+    });
+
+    it('decreases as stone unit weight increases across a typical range', () => {
+      const unitWeights = [1200, 1500, 2000, 2650, 3000];
+      const weights = unitWeights.map((g) => zeroDamageRiprapWeightKg(g, 1, 1));
+
+      for (let i = 1; i < weights.length; i++) {
+        expect(weights[i]).toBeLessThan(weights[i - 1]);
+      }
+    });
+  });
+
+  describe('scaling relationships', () => {
+    const gamma = 2650;
+    const baseH = 1.5;
+    const baseCot = 2;
+    const base = zeroDamageRiprapWeightKg(gamma, baseH, baseCot);
+
+    it('multiplies by 8 when wave height doubles', () => {
+      expect(zeroDamageRiprapWeightKg(gamma, baseH * 2, baseCot)).toBeCloseTo(base * 8, 8);
+    });
+
+    it('halves when cotangent of slope doubles', () => {
+      expect(zeroDamageRiprapWeightKg(gamma, baseH, baseCot * 2)).toBeCloseTo(base / 2, 8);
+    });
+
+    it('increases monotonically with wave height', () => {
+      const heights = [0.5, 1, 1.5, 2, 3];
+      const weights = heights.map((h) => zeroDamageRiprapWeightKg(gamma, h, baseCot));
+
+      for (let i = 1; i < weights.length; i++) {
+        expect(weights[i]).toBeGreaterThan(weights[i - 1]);
+      }
+    });
+
+    it('decreases monotonically as slope gets steeper (cot θ grows)', () => {
+      const cots = [1, 1.5, 2, 3, 4];
+      const weights = cots.map((c) => zeroDamageRiprapWeightKg(gamma, 1, c));
+
+      for (let i = 1; i < weights.length; i++) {
+        expect(weights[i]).toBeLessThan(weights[i - 1]);
+      }
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns 0 for zero wave height', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 0, 2)).toBe(0);
+    });
+
+    it('returns Infinity when stone density equals fresh water (Δ = 0)', () => {
+      // Denominator is zero; positive numerator gives Infinity.
+      expect(zeroDamageRiprapWeightKg(1000, 1, 2)).toBe(Infinity);
+    });
+
+    it('returns Infinity when cotangent of slope is zero', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 1, 0)).toBe(Infinity);
+    });
+
+    it('returns a finite, positive result for a very small but valid wave height', () => {
+      const result = zeroDamageRiprapWeightKg(2650, 1e-6, 2);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+
+    it('returns a finite, positive result for a large wave height', () => {
+      const result = zeroDamageRiprapWeightKg(2650, 10, 2);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+  });
+});
+```

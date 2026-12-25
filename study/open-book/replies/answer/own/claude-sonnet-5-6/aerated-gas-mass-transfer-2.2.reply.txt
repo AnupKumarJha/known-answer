@@ -1,0 +1,102 @@
+```ts
+// NOTE: the AP-42 worked example test below is expected to FAIL against the current function.
+// By hand calculation, the function returns about 0.003745 for the example inputs,
+// while the document prints 0.109. The ratio is about 29, the molecular weight of air
+// (MWa, g/gmol). Multiplying by 29 gives about 0.1086, which rounds to 0.109.
+// The likely cause is that the correlation's MWa factor is missing from the function:
+//   kG = 1.35e-7 * Re^1.42 * P^0.4 * ScG^0.5 * Fr^-0.21 * Da * MWa / d
+// Check this against the equation in AP-42 Section 4.3, including the units of kG,
+// since the MWa factor bears on whether the result is really in m/s.
+// These tests have not been run.
+
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+type Args = Parameters<typeof turbulentGasMassTransferCoefficient>;
+
+// AP-42 Section 4.3 worked example inputs:
+// Re, power number, gas Schmidt number, Froude number, Da (cm2/s), d (cm)
+const example: Args = [3_100_000, 0.00028, 1.71, 990, 0.088, 61];
+
+const withArg = (index: number, value: number): Args => {
+  const args: Args = [...example];
+  args[index] = value;
+  return args;
+};
+
+const evaluate = (args: Args): number => turbulentGasMassTransferCoefficient(...args);
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('AP-42 worked example', () => {
+    it('matches the printed answer of 0.109', () => {
+      expect(evaluate(example)).toBeCloseTo(0.109, 3);
+    });
+  });
+
+  describe('dependence on each argument', () => {
+    it.each([
+      { name: 'Reynolds number', index: 0, exponent: 1.42 },
+      { name: 'power number', index: 1, exponent: 0.4 },
+      { name: 'gas Schmidt number', index: 2, exponent: 0.5 },
+      { name: 'Froude number', index: 3, exponent: -0.21 },
+      { name: 'diffusivity in air', index: 4, exponent: 1 },
+      { name: 'impeller diameter', index: 5, exponent: -1 },
+    ])('scales with $name to the power $exponent', ({ index, exponent }) => {
+      const base = evaluate(example);
+
+      for (const factor of [0.1, 0.5, 2, 10]) {
+        const scaled = evaluate(withArg(index, example[index] * factor));
+
+        expect(scaled / base).toBeCloseTo(Math.pow(factor, exponent), 8);
+      }
+    });
+
+    it('is unchanged when diffusivity and diameter scale together', () => {
+      const [re, p, sc, fr, da, d] = example;
+
+      expect(turbulentGasMassTransferCoefficient(re, p, sc, fr, da * 3, d * 3)).toBeCloseTo(
+        evaluate(example),
+        12,
+      );
+    });
+  });
+
+  describe('boundary values', () => {
+    it.each([
+      { name: 'Reynolds number', index: 0 },
+      { name: 'power number', index: 1 },
+      { name: 'gas Schmidt number', index: 2 },
+      { name: 'diffusivity in air', index: 4 },
+    ])('returns zero when $name is zero', ({ index }) => {
+      expect(evaluate(withArg(index, 0))).toBe(0);
+    });
+
+    it.each([
+      { name: 'Froude number', index: 3 },
+      { name: 'impeller diameter', index: 5 },
+    ])('returns Infinity when $name is zero', ({ index }) => {
+      expect(evaluate(withArg(index, 0))).toBe(Infinity);
+    });
+
+    it.each([
+      { name: 'Reynolds number', index: 0 },
+      { name: 'power number', index: 1 },
+      { name: 'gas Schmidt number', index: 2 },
+      { name: 'Froude number', index: 3 },
+    ])('returns NaN when $name is negative', ({ index }) => {
+      expect(evaluate(withArg(index, -1))).toBeNaN();
+    });
+
+    it.each([0, 1, 2, 3, 4, 5])('propagates NaN from argument %i', (index) => {
+      expect(evaluate(withArg(index, NaN))).toBeNaN();
+    });
+
+    it('returns a positive finite value for the example inputs', () => {
+      const result = evaluate(example);
+
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+  });
+});
+```

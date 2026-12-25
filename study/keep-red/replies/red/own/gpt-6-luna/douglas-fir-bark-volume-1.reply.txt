@@ -1,0 +1,64 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { douglasFirBarkVolume } from './douglas-fir-bark-volume.ts';
+
+describe('douglasFirBarkVolume', () => {
+  it('matches the printed worked example within one percent', () => {
+    const result = douglasFirBarkVolume(20, 110);
+    const printedAnswer = 13.191436232306;
+
+    expect(Math.abs(result - printedAnswer) / printedAnswer).toBeLessThanOrEqual(0.01);
+  });
+
+  it('returns a positive finite volume for positive inputs', () => {
+    const result = douglasFirBarkVolume(12, 80);
+
+    expect(Number.isFinite(result)).toBe(true);
+    expect(result).toBeGreaterThan(0);
+  });
+
+  it('returns the same result for repeated inputs', () => {
+    const first = douglasFirBarkVolume(16, 95);
+    const second = douglasFirBarkVolume(16, 95);
+
+    expect(second).toBe(first);
+  });
+
+  it('increases with DBH when height is held constant', () => {
+    const smallerTree = douglasFirBarkVolume(10, 100);
+    const largerTree = douglasFirBarkVolume(20, 100);
+
+    expect(largerTree).toBeGreaterThan(smallerTree);
+  });
+
+  it('increases with height when DBH is held constant', () => {
+    const shorterTree = douglasFirBarkVolume(18, 60);
+    const tallerTree = douglasFirBarkVolume(18, 120);
+
+    expect(tallerTree).toBeGreaterThan(shorterTree);
+  });
+
+  it('returns a finite result for positive fractional inputs', () => {
+    const result = douglasFirBarkVolume(0.5, 0.75);
+
+    expect(Number.isFinite(result)).toBe(true);
+    expect(result).toBeGreaterThan(0);
+  });
+
+  it('returns NaN when DBH is zero', () => {
+    expect(douglasFirBarkVolume(0, 100)).toBeNaN();
+  });
+
+  it('returns NaN when height is zero', () => {
+    expect(douglasFirBarkVolume(20, 0)).toBeNaN();
+  });
+
+  it('returns NaN when DBH is negative', () => {
+    expect(douglasFirBarkVolume(-1, 100)).toBeNaN();
+  });
+
+  it('returns NaN when height is negative', () => {
+    expect(douglasFirBarkVolume(20, -1)).toBeNaN();
+  });
+});
+```

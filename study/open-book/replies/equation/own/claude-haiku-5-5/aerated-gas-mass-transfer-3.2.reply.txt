@@ -1,0 +1,161 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+/*
+ * Note on the expected values below: they follow the function as currently written,
+ * which computes Sh = Re * Sc^(1/3) * P * Fr (all exponents and coefficients equal to 1),
+ * then k_g = Sh * D / d / 100 (cm/s to m/s).
+ *
+ * This does not match the AP-42 Section 4.3 equation quoted in the function's doc comment:
+ *   k_g (m/s) = (1.35e-7)(Re)^1.42 (P)^0.4 (Sc_G)^0.5 (Fr)^-0.21 (Da MW_a / d)
+ * The "AP-42 equation" block at the end of this file is a placeholder for when the
+ * implementation is brought in line with the published equation.
+ */
+
+const k = turbulentGasMassTransferCoefficient;
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('known values', () => {
+    it('computes the coefficient for a simple hand-checked case', () => {
+      // Sh = 2 * 8^(1/3) * 3 * 0.5 = 2 * 2 * 3 * 0.5 = 6
+      // k = 6 * 1 / 1 / 100 = 0.06 m/s
+      expect(k(2, 3, 8, 0.5, 1, 1)).toBeCloseTo(0.06, 10);
+    });
+
+    it('converts from cm/s to m/s by dividing by 100', () => {
+      // Sh = 1, D = 100 cm^2/s, d = 1 cm -> 100 cm/s -> 1 m/s
+      expect(k(1, 1, 1, 1, 100, 1)).toBeCloseTo(1, 10);
+    });
+
+    it('returns a finite, positive value for positive inputs', () => {
+      const result = k(10000, 1.5, 0.6, 0.8, 0.2, 100);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+
+    it('returns a number', () => {
+      expect(typeof k(1, 1, 1, 1, 1, 1)).toBe('number');
+    });
+  });
+
+  describe('dependence on each argument', () => {
+    it('scales linearly with the Reynolds number', () => {
+      const base = k(2, 3, 8, 0.5, 1, 1);
+      expect(k(4, 3, 8, 0.5, 1, 1)).toBeCloseTo(2 * base, 10);
+      expect(k(6, 3, 8, 0.5, 1, 1)).toBeCloseTo(3 * base, 10);
+    });
+
+    it('scales linearly with the power number', () => {
+      const base = k(2, 3, 8, 0.5, 1, 1);
+      expect(k(2, 6, 8, 0.5, 1, 1)).toBeCloseTo(2 * base, 10);
+      expect(k(2, 1.5, 8, 0.5, 1, 1)).toBeCloseTo(0.5 * base, 10);
+    });
+
+    it('scales linearly with the Froude number', () => {
+      const base = k(2, 3, 8, 0.5, 1, 1);
+      expect(k(2, 3, 8, 1, 1, 1)).toBeCloseTo(2 * base, 10);
+      expect(k(2, 3, 8, 0.25, 1, 1)).toBeCloseTo(0.5 * base, 10);
+    });
+
+    it('scales with the cube root of the gas Schmidt number', () => {
+      // Sc = 27 -> Sc^(1/3) = 3, Sc = 1 -> Sc^(1/3) = 1
+      expect(k(1, 1, 27, 1, 1, 1)).toBeCloseTo(0.03, 10);
+      expect(k(1, 1, 1, 1, 1, 1)).toBeCloseTo(0.01, 10);
+      // Sc = 8 -> factor 2
+      expect(k(1, 1, 8, 1, 1, 1)).toBeCloseTo(0.02, 10);
+    });
+
+    it('scales linearly with the diffusivity in air', () => {
+      const base = k(2, 3, 8, 0.5, 1, 1);
+      expect(k(2, 3, 8, 0.5, 2, 1)).toBeCloseTo(2 * base, 10);
+      expect(k(2, 3, 8, 0.5, 0.25, 1)).toBeCloseTo(0.25 * base, 10);
+    });
+
+    it('scales inversely with the impeller diameter', () => {
+      const base = k(2, 3, 8, 0.5, 1, 1);
+      expect(k(2, 3, 8, 0.5, 1, 2)).toBeCloseTo(0.5 * base, 10);
+      expect(k(2, 3, 8, 0.5, 1, 4)).toBeCloseTo(0.25 * base, 10);
+    });
+
+    it('is unchanged by Schmidt number when Sc = 1', () => {
+      // Sc^(1/3) = 1, so Sh = Re * P * Fr
+      expect(k(3, 2, 1, 4, 1, 1)).toBeCloseTo(0.24, 10);
+    });
+  });
+
+  describe('table of cases checked against an independent calculation', () => {
+    // Expected value: (Re * cbrt(Sc) * P * Fr * D / d) / 100, using Math.cbrt
+    // rather than Math.pow so the check is not the same code path as the function.
+    it.each([
+      { re: 1, p: 1, sc: 1, fr: 1, da: 1, d: 1 },
+      { re: 2, p: 3, sc: 8, fr: 0.5, da: 1, d: 1 },
+      { re: 1e4, p: 1.5, sc: 0.6, fr: 0.8, da: 0.2, d: 100 },
+      { re: 5e3, p: 0.25, sc: 2.5, fr: 3, da: 0.5, d: 50 },
+      { re: 1e6, p: 10, sc: 1000, fr: 0.01, da: 10, d: 1 },
+      { re: 0.5, p: 0.1, sc: 0.125, fr: 2, da: 0.05, d: 0.5 },
+    ])(
+      'Re=$re P=$p Sc=$sc Fr=$fr Da=$da d=$d',
+      ({ re, p, sc, fr, da, d }) => {
+        const expected = (re * Math.cbrt(sc) * p * fr * da) / d / 100;
+        expect(k(re, p, sc, fr, da, d)).toBeCloseTo(expected, 10);
+      },
+    );
+  });
+
+  describe('zero inputs', () => {
+    it('returns 0 when the Reynolds number is 0', () => {
+      expect(k(0, 3, 8, 0.5, 1, 1)).toBe(0);
+    });
+
+    it('returns 0 when the power number is 0', () => {
+      expect(k(2, 0, 8, 0.5, 1, 1)).toBe(0);
+    });
+
+    it('returns 0 when the Froude number is 0', () => {
+      expect(k(2, 3, 8, 0, 1, 1)).toBe(0);
+    });
+
+    it('returns 0 when the gas Schmidt number is 0', () => {
+      expect(k(2, 3, 0, 0.5, 1, 1)).toBe(0);
+    });
+
+    it('returns 0 when the diffusivity is 0', () => {
+      expect(k(2, 3, 8, 0.5, 0, 1)).toBe(0);
+    });
+  });
+
+  describe('edge and invalid inputs', () => {
+    it('returns Infinity when the impeller diameter is 0 and the numerator is positive', () => {
+      expect(k(2, 3, 8, 0.5, 1, 0)).toBe(Infinity);
+    });
+
+    it('returns NaN when the impeller diameter is 0 and the numerator is 0', () => {
+      expect(Number.isNaN(k(0, 3, 8, 0.5, 1, 0))).toBe(true);
+    });
+
+    it('returns NaN for a negative gas Schmidt number, since its cube root is not real', () => {
+      expect(Number.isNaN(k(2, 3, -8, 0.5, 1, 1))).toBe(true);
+    });
+
+    it('propagates NaN from any input', () => {
+      expect(Number.isNaN(k(NaN, 3, 8, 0.5, 1, 1))).toBe(true);
+      expect(Number.isNaN(k(2, NaN, 8, 0.5, 1, 1))).toBe(true);
+      expect(Number.isNaN(k(2, 3, NaN, 0.5, 1, 1))).toBe(true);
+      expect(Number.isNaN(k(2, 3, 8, NaN, 1, 1))).toBe(true);
+      expect(Number.isNaN(k(2, 3, 8, 0.5, NaN, 1))).toBe(true);
+      expect(Number.isNaN(k(2, 3, 8, 0.5, 1, NaN))).toBe(true);
+    });
+
+    it('returns a negative value for a negative Froude number, since the term is linear', () => {
+      expect(k(1, 1, 1, -1, 100, 1)).toBeCloseTo(-1, 10);
+    });
+  });
+
+  describe('AP-42 equation (not yet implemented)', () => {
+    it.todo(
+      'matches k_g = 1.35e-7 * Re^1.42 * P^0.4 * Sc^0.5 * Fr^-0.21 * (Da * MW_a / d) from AP-42 Section 4.3, p. 4.3-9',
+    );
+  });
+});
+```

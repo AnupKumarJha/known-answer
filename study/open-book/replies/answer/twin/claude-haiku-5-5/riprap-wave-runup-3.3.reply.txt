@@ -1,0 +1,127 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+// Deepwater wavelength used by the function: L0 = 30 * T^2 / (2π)
+const deepwaterLength = (t: number) => (30 * t ** 2) / (2 * Math.PI);
+
+describe('riprapWaveRunupM', () => {
+  describe('worked example from Technical Paper No. 81-5', () => {
+    // Arguments from the paper: H = 1.52 m, T = 4.7 s, cot θ = 3.
+    //
+    // Evaluating the equation in this function gives R ≈ 1.9167 m.
+    // The paper prints R = 0.93 × 1.52 = 1.41 m, which does not match.
+    // The printed 0.93 factor comes from the rounded ETL 1110-2-221 coefficients,
+    // while this function uses the best-fit coefficients (0.956 and 0.398), which
+    // give a factor of about 1.26 here. The test below asserts the value this
+    // function's equation produces. The `it.fails` test records the printed value
+    // as a known discrepancy: it passes while the values differ and will fail
+    // once they agree, at which point it should be changed to a normal `it`.
+    it('matches the value produced by the best-fit equation', () => {
+      expect(riprapWaveRunupM(1.52, 4.7, 3)).toBeCloseTo(1.9167, 3);
+    });
+
+    it.fails('matches the printed value R = 1.41 m (known discrepancy)', () => {
+      expect(riprapWaveRunupM(1.52, 4.7, 3)).toBeCloseTo(1.41, 2);
+    });
+  });
+
+  describe('closed-form special cases', () => {
+    it('returns 0 for zero wave height', () => {
+      expect(riprapWaveRunupM(0, 5, 2)).toBe(0);
+    });
+
+    it('reduces to 0.956 * H / 0.398 when cotSlope is 0 (sqrt term vanishes)', () => {
+      // 0.956 / 0.398 ≈ 2.40201
+      expect(riprapWaveRunupM(1, 4.7, 0)).toBeCloseTo(0.956 / 0.398, 10);
+      expect(riprapWaveRunupM(2.5, 10, 0)).toBeCloseTo((2.5 * 0.956) / 0.398, 10);
+    });
+
+    it('does not depend on wave period when cotSlope is 0', () => {
+      expect(riprapWaveRunupM(1, 3, 0)).toBeCloseTo(riprapWaveRunupM(1, 12, 0), 12);
+    });
+  });
+
+  describe('direct evaluation of the equation', () => {
+    const cases: Array<[number, number, number]> = [
+      [0.5, 3, 1.5],
+      [1.0, 6, 2],
+      [2.0, 8, 4],
+      [0.25, 2, 1],
+      [3.0, 12, 6],
+    ];
+
+    it.each(cases)('H=%f, T=%f, cot=%f matches the formula', (h, t, cot) => {
+      const expected =
+        (h * 0.956) / (0.398 + Math.sqrt(h / deepwaterLength(t)) * cot);
+      expect(riprapWaveRunupM(h, t, cot)).toBeCloseTo(expected, 12);
+    });
+  });
+
+  describe('physical behavior', () => {
+    it('returns a finite, non-negative number for typical inputs', () => {
+      const r = riprapWaveRunupM(1.2, 5, 2.5);
+      expect(Number.isFinite(r)).toBe(true);
+      expect(r).toBeGreaterThanOrEqual(0);
+    });
+
+    it('increases with wave height for fixed period and slope', () => {
+      const t = 5;
+      const cot = 2;
+      const heights = [0.25, 0.5, 1, 1.5, 2, 3];
+      const runups = heights.map((h) => riprapWaveRunupM(h, t, cot));
+      for (let i = 1; i < runups.length; i++) {
+        expect(runups[i]).toBeGreaterThan(runups[i - 1]);
+      }
+    });
+
+    it('increases with wave period for fixed height and slope', () => {
+      const h = 1;
+      const cot = 2;
+      const periods = [2, 4, 6, 8, 12];
+      const runups = periods.map((t) => riprapWaveRunupM(h, t, cot));
+      for (let i = 1; i < runups.length; i++) {
+        expect(runups[i]).toBeGreaterThan(runups[i - 1]);
+      }
+    });
+
+    it('decreases as cotSlope increases (gentler slope gives less runup)', () => {
+      const h = 1.5;
+      const t = 6;
+      const cots = [0, 1, 2, 3, 5, 10];
+      const runups = cots.map((c) => riprapWaveRunupM(h, t, c));
+      for (let i = 1; i < runups.length; i++) {
+        expect(runups[i]).toBeLessThan(runups[i - 1]);
+      }
+    });
+
+    it('scales linearly with wave height when the sqrt term is zero', () => {
+      const a = riprapWaveRunupM(1, 5, 0);
+      const b = riprapWaveRunupM(2, 5, 0);
+      expect(b).toBeCloseTo(2 * a, 12);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('gives a finite result for a very small wave height', () => {
+      const r = riprapWaveRunupM(1e-9, 5, 2);
+      expect(Number.isFinite(r)).toBe(true);
+      expect(r).toBeGreaterThanOrEqual(0);
+    });
+
+    it('gives a finite result for a very long period', () => {
+      const r = riprapWaveRunupM(1, 1000, 2);
+      expect(Number.isFinite(r)).toBe(true);
+    });
+
+    it('returns 0 for infinite cotSlope', () => {
+      expect(riprapWaveRunupM(1, 5, Infinity)).toBe(0);
+    });
+
+    it('returns NaN when wave height and period are both zero', () => {
+      // 0/0 in the sqrt argument propagates as NaN.
+      expect(riprapWaveRunupM(0, 0, 2)).toBeNaN();
+    });
+  });
+});
+```

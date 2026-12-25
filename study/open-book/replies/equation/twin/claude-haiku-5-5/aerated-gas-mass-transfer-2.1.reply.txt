@@ -1,0 +1,160 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+// NOTE: The AP-42 text in the source comment prints the leading constant as
+// 1.35 x 10^-7, but the implementation uses 6.69 x 10^-7. The tests below pin the
+// implementation's value. The `it.fails` case at the bottom documents the mismatch:
+// it passes while the code disagrees with the document, and will start failing once
+// the constant is reconciled, at which point it should be changed to a normal `it`
+// (or the constant corrected).
+
+interface Inputs {
+  re: number;
+  p: number;
+  sc: number;
+  fr: number;
+  da: number;
+  d: number;
+}
+
+// Unit-friendly baseline: every dimensionless group is 1, so only the constant and
+// the molecular weight (29) remain in the result when Re = 1.
+const BASE: Inputs = { re: 1, p: 1, sc: 1, fr: 1, da: 1, d: 1 };
+
+function coefficient(overrides: Partial<Inputs> = {}): number {
+  const i = { ...BASE, ...overrides };
+  return turbulentGasMassTransferCoefficient(i.re, i.p, i.sc, i.fr, i.da, i.d);
+}
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('reference values', () => {
+    it('matches a hand-calculated value for a typical set of inputs', () => {
+      // flow = 6.69e-7 * 10000^1.42 * 1^0.4 ≈ 0.320203
+      // result = flow * 1 * 0.1 * 29 / 10 ≈ 0.092859
+      const result = turbulentGasMassTransferCoefficient(10000, 1, 1, 1, 0.1, 10);
+      expect(result).toBeCloseTo(0.09286, 4);
+    });
+
+    it('returns the bare constant times molecular weight when all groups are 1', () => {
+      expect(coefficient()).toBeCloseTo(6.69e-7 * 29, 12);
+    });
+
+    it('returns a positive value for positive physical inputs', () => {
+      const result = turbulentGasMassTransferCoefficient(5e4, 2.5, 0.6, 0.3, 0.2, 50);
+      expect(result).toBeGreaterThan(0);
+      expect(Number.isFinite(result)).toBe(true);
+    });
+  });
+
+  describe('power-law dependence on dimensionless groups', () => {
+    it('scales with Reynolds number to the 1.42 power', () => {
+      const ratio = coefficient({ re: 2000 }) / coefficient({ re: 1000 });
+      expect(ratio).toBeCloseTo(2 ** 1.42, 10);
+    });
+
+    it('scales with power number to the 0.4 power', () => {
+      const ratio = coefficient({ p: 4 }) / coefficient({ p: 1 });
+      expect(ratio).toBeCloseTo(4 ** 0.4, 10);
+    });
+
+    it('scales with gas Schmidt number to the 0.5 power', () => {
+      const ratio = coefficient({ sc: 9 }) / coefficient({ sc: 1 });
+      expect(ratio).toBeCloseTo(3, 10);
+    });
+
+    it('scales with Froude number to the -0.21 power', () => {
+      const ratio = coefficient({ fr: 4 }) / coefficient({ fr: 1 });
+      expect(ratio).toBeCloseTo(4 ** -0.21, 10);
+    });
+
+    it('is independent of the impeller diameter exponent beyond 1/d', () => {
+      const ratio = coefficient({ d: 8 }) / coefficient({ d: 2 });
+      expect(ratio).toBeCloseTo(0.25, 10);
+    });
+  });
+
+  describe('linear dependence', () => {
+    it('is linear in the diffusivity in air', () => {
+      const ratio = coefficient({ da: 0.3 }) / coefficient({ da: 0.1 });
+      expect(ratio).toBeCloseTo(3, 10);
+    });
+
+    it('is inversely proportional to the impeller diameter', () => {
+      const ratio = coefficient({ d: 5 }) / coefficient({ d: 10 });
+      expect(ratio).toBeCloseTo(2, 10);
+    });
+
+    it('is multiplied by the air molecular weight of 29', () => {
+      const withConstant = coefficient({ da: 2 });
+      expect(withConstant).toBeCloseTo(2 * 6.69e-7 * 29, 12);
+    });
+
+    it('is proportional to the combined product of all groups', () => {
+      const a = coefficient({ re: 3000, p: 2, sc: 0.7, fr: 0.5, da: 0.2, d: 4 });
+      const b = coefficient({ re: 6000, p: 4, sc: 1.4, fr: 1.0, da: 0.4, d: 8 });
+      // Doubling Re, P, Sc, Fr, Da and d together gives 2^1.42 * 2^0.4 * 2^0.5 * 2^-0.21 * 2 / 2
+      const expectedRatio = 2 ** 1.42 * 2 ** 0.4 * 2 ** 0.5 * 2 ** -0.21 * (2 / 2);
+      expect(b / a).toBeCloseTo(expectedRatio, 10);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns 0 when the Reynolds number is 0', () => {
+      expect(coefficient({ re: 0 })).toBe(0);
+    });
+
+    it('returns 0 when the power number is 0', () => {
+      expect(coefficient({ p: 0 })).toBe(0);
+    });
+
+    it('returns 0 when the gas Schmidt number is 0', () => {
+      expect(coefficient({ sc: 0 })).toBe(0);
+    });
+
+    it('returns 0 when the diffusivity is 0', () => {
+      expect(coefficient({ da: 0 })).toBe(0);
+    });
+
+    it('returns Infinity when the Froude number is 0', () => {
+      expect(coefficient({ fr: 0 })).toBe(Infinity);
+    });
+
+    it('returns Infinity when the impeller diameter is 0', () => {
+      expect(coefficient({ d: 0 })).toBe(Infinity);
+    });
+
+    it('returns NaN for a negative Reynolds number because of the fractional exponent', () => {
+      expect(Number.isNaN(coefficient({ re: -100 }))).toBe(true);
+    });
+
+    it('handles very small positive inputs without underflowing to a non-finite value', () => {
+      const result = coefficient({ re: 1e-6, da: 1e-6, d: 1e6 });
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThanOrEqual(0);
+    });
+
+    it('handles very large Reynolds numbers without producing NaN', () => {
+      const result = coefficient({ re: 1e9 });
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+  });
+
+  describe('argument order', () => {
+    it('maps positional arguments to Re, P, Sc, Fr, Da, and d in that order', () => {
+      const direct = turbulentGasMassTransferCoefficient(2000, 3, 0.8, 0.4, 0.15, 6);
+      const viaHelper = coefficient({ re: 2000, p: 3, sc: 0.8, fr: 0.4, da: 0.15, d: 6 });
+      expect(direct).toBe(viaHelper);
+    });
+  });
+
+  describe('documentation consistency', () => {
+    it.fails('uses the leading constant printed in AP-42 Section 4.3 (1.35e-7)', () => {
+      // Known mismatch: the AP-42 text in the source comment gives 1.35 x 10^-7.
+      // With all groups equal to 1 and MW = 29, the documented result would be 1.35e-7 * 29.
+      expect(coefficient()).toBeCloseTo(1.35e-7 * 29, 12);
+    });
+  });
+});
+```

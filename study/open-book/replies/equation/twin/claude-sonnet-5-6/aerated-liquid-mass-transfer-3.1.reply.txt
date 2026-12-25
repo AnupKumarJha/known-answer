@@ -1,0 +1,92 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentLiquidMassTransferCoefficient } from './aerated-liquid-mass-transfer.ts';
+
+// Expected values follow the equation in US EPA AP-42, Section 4.3, page 4.3-9.
+// NOTE: AP-42 prints the temperature factor as 1.024^(T-20), but the implementation
+// uses 1.02. Tests at temperatures other than 20 °C are expected to FAIL until the
+// implementation is changed to 1.024.
+
+type Args = Parameters<typeof turbulentLiquidMassTransferCoefficient>;
+
+interface Inputs {
+  rating: number; // lb O2/(hp-hr)
+  power: number; // hp
+  tempC: number;
+  correction: number;
+  areaFt2: number;
+  diffusivity: number; // cm2/s
+}
+
+// At 20 °C with the diffusivity of oxygen, both correction terms equal 1.
+const baseline: Inputs = {
+  rating: 3,
+  power: 75,
+  tempC: 20,
+  correction: 0.83,
+  areaFt2: 5000,
+  diffusivity: 2.4e-5,
+};
+
+// 8.22e-9 * 3 * 75 * 0.83 * 1e6 * 18 / (5000 * 1)
+const BASELINE_KL = 0.005526306;
+
+function kl(overrides: Partial<Inputs> = {}): number {
+  const i = { ...baseline, ...overrides };
+  const args: Args = [i.rating, i.power, i.tempC, i.correction, i.areaFt2, i.diffusivity];
+  return turbulentLiquidMassTransferCoefficient(...args);
+}
+
+// Relative comparison, so that small coefficients are still checked tightly.
+function expectRelative(actual: number, expected: number): void {
+  expect(actual / expected).toBeCloseTo(1, 10);
+}
+
+describe('turbulentLiquidMassTransferCoefficient', () => {
+  describe('reference values', () => {
+    it('matches the hand-calculated value at baseline conditions', () => {
+      expectRelative(kl(), BASELINE_KL);
+    });
+
+    it('matches the AP-42 equation for a less diffusive compound at 25 °C', () => {
+      const expected = BASELINE_KL * 1.024 ** 5 * Math.sqrt(9.8e-6 / 2.4e-5);
+      expectRelative(kl({ tempC: 25, diffusivity: 9.8e-6 }), expected);
+    });
+  });
+
+  describe('temperature correction', () => {
+    it.each([0, 10, 19, 21, 25, 40])('applies 1.024^(T-20) at %d °C', (tempC) => {
+      expectRelative(kl({ tempC }), BASELINE_KL * 1.024 ** (tempC - 20));
+    });
+
+    it('increases the coefficient as the water gets warmer', () => {
+      expect(kl({ tempC: 30 })).toBeGreaterThan(kl({ tempC: 20 }));
+      expect(kl({ tempC: 20 })).toBeGreaterThan(kl({ tempC: 10 }));
+    });
+  });
+
+  describe('proportionality', () => {
+    it.each(['rating', 'power', 'correction'] as const)('is directly proportional to %s', (key) => {
+      expectRelative(kl({ [key]: baseline[key] * 2 }), BASELINE_KL * 2);
+    });
+
+    it('is inversely proportional to turbulent area', () => {
+      expectRelative(kl({ areaFt2: baseline.areaFt2 * 2 }), BASELINE_KL / 2);
+    });
+
+    it('scales with the square root of diffusivity', () => {
+      expectRelative(kl({ diffusivity: baseline.diffusivity * 4 }), BASELINE_KL * 2);
+      expectRelative(kl({ diffusivity: baseline.diffusivity / 4 }), BASELINE_KL / 2);
+    });
+  });
+
+  describe('zero inputs', () => {
+    it.each(['rating', 'power', 'correction', 'diffusivity'] as const)(
+      'returns zero when %s is zero',
+      (key) => {
+        expect(kl({ [key]: 0 })).toBe(0);
+      },
+    );
+  });
+});
+```

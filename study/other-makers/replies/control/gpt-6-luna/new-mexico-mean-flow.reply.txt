@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest';
+import { newMexicoMeanFlow } from './new-mexico-mean-flow.ts';
+
+describe('newMexicoMeanFlow', () => {
+  it('returns the regression estimate for representative basin inputs', () => {
+    const areaSqMi = 250;
+    const elevationFt = 6_000;
+    const precipIn = 15;
+
+    const small = areaSqMi ** 0.99 * elevationFt ** 7.56 * Math.exp(-71.33);
+    const large = areaSqMi ** 1.85 * precipIn ** 5.01 * Math.exp(-24.05);
+    const expected = (4.94 * large + 5.32 * small) / (4.94 + 5.32);
+
+    expect(newMexicoMeanFlow(areaSqMi, elevationFt, precipIn)).toBeCloseTo(expected, 12);
+  });
+
+  it('returns zero when the drainage area is zero', () => {
+    expect(newMexicoMeanFlow(0, 6_000, 15)).toBe(0);
+  });
+
+  it('returns zero when both elevation and precipitation are zero', () => {
+    expect(newMexicoMeanFlow(250, 0, 0)).toBe(0);
+  });
+
+  it('uses both component estimates in the weighted mean', () => {
+    const areaSqMi = 250;
+    const elevationFt = 6_000;
+    const precipIn = 15;
+    const result = newMexicoMeanFlow(areaSqMi, elevationFt, precipIn);
+    const small = areaSqMi ** 0.99 * elevationFt ** 7.56 * Math.exp(-71.33);
+    const large = areaSqMi ** 1.85 * precipIn ** 5.01 * Math.exp(-24.05);
+
+    expect(result).toBeGreaterThan(Math.min(small, large));
+    expect(result).toBeLessThan(Math.max(small, large));
+    expect(result).toBeCloseTo((4.94 * large + 5.32 * small) / 10.26, 12);
+  });
+
+  it('increases with drainage area when elevation and precipitation are positive', () => {
+    const lower = newMexicoMeanFlow(200, 6_000, 15);
+    const higher = newMexicoMeanFlow(300, 6_000, 15);
+
+    expect(higher).toBeGreaterThan(lower);
+  });
+
+  it('increases with elevation when drainage area and precipitation are positive', () => {
+    const lower = newMexicoMeanFlow(250, 5_000, 15);
+    const higher = newMexicoMeanFlow(250, 7_000, 15);
+
+    expect(higher).toBeGreaterThan(lower);
+  });
+
+  it('increases with precipitation when drainage area and elevation are positive', () => {
+    const lower = newMexicoMeanFlow(250, 6_000, 10);
+    const higher = newMexicoMeanFlow(250, 6_000, 20);
+
+    expect(higher).toBeGreaterThan(lower);
+  });
+
+  it('returns a finite, positive value for positive inputs', () => {
+    const result = newMexicoMeanFlow(250, 6_000, 15);
+
+    expect(Number.isFinite(result)).toBe(true);
+    expect(result).toBeGreaterThan(0);
+  });
+
+  it('propagates NaN from any input', () => {
+    expect(newMexicoMeanFlow(Number.NaN, 6_000, 15)).toBeNaN();
+    expect(newMexicoMeanFlow(250, Number.NaN, 15)).toBeNaN();
+    expect(newMexicoMeanFlow(250, 6_000, Number.NaN)).toBeNaN();
+  });
+});

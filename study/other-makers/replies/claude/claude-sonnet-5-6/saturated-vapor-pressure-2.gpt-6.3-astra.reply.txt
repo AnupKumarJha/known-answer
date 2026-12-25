@@ -1,0 +1,106 @@
+import { describe, expect, it } from 'vitest';
+import { saturatedVaporPressure } from './saturated-vapor-pressure.ts';
+
+describe('saturatedVaporPressure', () => {
+  describe('reference values from USDA equation 2-11', () => {
+    it.each([
+      { airTempF: -10, expectedMbar: -4.2504 },
+      { airTempF: 0, expectedMbar: -0.6959 },
+      { airTempF: 10, expectedMbar: 1.8196 },
+      { airTempF: 20, expectedMbar: 3.8301 },
+      { airTempF: 32, expectedMbar: 6.327972 },
+      { airTempF: 40, expectedMbar: 8.4721 },
+      { airTempF: 50, expectedMbar: 12.1716 },
+      { airTempF: 60, expectedMbar: 17.5021 },
+      { airTempF: 70, expectedMbar: 24.9976 },
+      { airTempF: 80, expectedMbar: 35.1921 },
+      { airTempF: 90, expectedMbar: 48.6196 },
+      { airTempF: 100, expectedMbar: 65.8141 },
+    ])(
+      'returns $expectedMbar millibars at $airTempF°F',
+      ({ airTempF, expectedMbar }) => {
+        expect(saturatedVaporPressure(airTempF)).toBeCloseTo(expectedMbar, 10);
+      },
+    );
+  });
+
+  describe('fractional temperatures', () => {
+    it('preserves precision for fractional Fahrenheit temperatures', () => {
+      expect(saturatedVaporPressure(72.5)).toBeCloseTo(27.272334375, 10);
+    });
+
+    it('does not round the input to the nearest integer', () => {
+      const pressure = saturatedVaporPressure(72.5);
+
+      expect(pressure).toBeGreaterThan(saturatedVaporPressure(72));
+      expect(pressure).toBeLessThan(saturatedVaporPressure(73));
+    });
+
+    it('distinguishes temperatures separated by a small fraction', () => {
+      expect(saturatedVaporPressure(68.001)).toBeGreaterThan(
+        saturatedVaporPressure(68),
+      );
+    });
+  });
+
+  describe('temperature and pressure relationships', () => {
+    it('increases strictly with temperature across typical weather conditions', () => {
+      for (let airTempF = -40; airTempF < 130; airTempF++) {
+        expect(saturatedVaporPressure(airTempF + 1)).toBeGreaterThan(
+          saturatedVaporPressure(airTempF),
+        );
+      }
+    });
+
+    it('returns finite, positive pressures across typical growing temperatures', () => {
+      for (let airTempF = 32; airTempF <= 120; airTempF++) {
+        const pressure = saturatedVaporPressure(airTempF);
+
+        expect(Number.isFinite(pressure)).toBe(true);
+        expect(pressure).toBeGreaterThan(0);
+      }
+    });
+
+    it('produces larger pressure increases at warmer growing temperatures', () => {
+      const coolIncrease =
+        saturatedVaporPressure(50) - saturatedVaporPressure(40);
+      const moderateIncrease =
+        saturatedVaporPressure(70) - saturatedVaporPressure(60);
+      const warmIncrease =
+        saturatedVaporPressure(90) - saturatedVaporPressure(80);
+
+      expect(moderateIncrease).toBeGreaterThan(coolIncrease);
+      expect(warmIncrease).toBeGreaterThan(moderateIncrease);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns the polynomial intercept at zero Fahrenheit', () => {
+      expect(saturatedVaporPressure(0)).toBe(-0.6959);
+    });
+
+    it('treats negative zero the same as positive zero', () => {
+      expect(saturatedVaporPressure(-0)).toBe(saturatedVaporPressure(0));
+    });
+
+    it('does not clamp negative polynomial results to zero', () => {
+      // The empirical polynomial can yield physically unrealistic values
+      // when extrapolated to sufficiently low temperatures.
+      expect(saturatedVaporPressure(-40)).toBeCloseTo(-26.4879, 10);
+    });
+
+    it('propagates NaN', () => {
+      expect(saturatedVaporPressure(Number.NaN)).toBeNaN();
+    });
+
+    it('returns NaN for positive infinity due to opposing infinite terms', () => {
+      expect(saturatedVaporPressure(Number.POSITIVE_INFINITY)).toBeNaN();
+    });
+
+    it('returns negative infinity for negative infinity', () => {
+      expect(saturatedVaporPressure(Number.NEGATIVE_INFINITY)).toBe(
+        Number.NEGATIVE_INFINITY,
+      );
+    });
+  });
+});

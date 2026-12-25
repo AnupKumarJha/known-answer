@@ -1,0 +1,76 @@
+import { describe, expect, it } from 'vitest';
+import { soilErodibilityFactor } from './soil-erodibility-factor.ts';
+
+describe('soilErodibilityFactor', () => {
+  it('matches the published worked example within its two-decimal rounding', () => {
+    const result = soilErodibilityFactor(65, 5, 2.8, 2, 4);
+
+    expect(result).toBeCloseTo(0.31, 2);
+  });
+
+  it('returns the value from the formula for a representative input', () => {
+    const expected =
+      ((2.1e-4 * Math.pow(12 - 2.8, 1.14) * (65 * (100 - 5)) +
+        3.25 * (2 - 2) +
+        2.5 * (4 - 3)) /
+        100) *
+      (1 -
+        (0.25 * (2.8 - 3)) /
+          (2.8 - 3 + Math.exp(3.72 - 2.95 * 2.8))) *
+      (1 - (0.7 * (2 - 1)) / (2 - 1 + 100)) *
+      (1 -
+        (0.5 * (4 - 1)) /
+          (4 - 1 + Math.exp(-5.51 + 22.9 * 4)));
+
+    expect(soilErodibilityFactor(65, 5, 2.8, 2, 4)).toBeCloseTo(expected, 12);
+  });
+
+  it('returns zero when all numerator terms are zero', () => {
+    expect(soilErodibilityFactor(0, 0, 0, 2, 3)).toBe(0);
+  });
+
+  it('reflects changes in silt plus very fine sand through M', () => {
+    const low = soilErodibilityFactor(20, 10, 2, 2, 3);
+    const high = soilErodibilityFactor(40, 10, 2, 2, 3);
+
+    expect(high).toBeGreaterThan(low);
+  });
+
+  it('reflects the sand percentage through M', () => {
+    const lowSand = soilErodibilityFactor(40, 10, 2, 2, 3);
+    const highSand = soilErodibilityFactor(40, 30, 2, 2, 3);
+
+    expect(highSand).toBeLessThan(lowSand);
+  });
+
+  it('applies the structure contribution and structure adjustment', () => {
+    const code1 = soilErodibilityFactor(40, 10, 2, 1, 3);
+    const code2 = soilErodibilityFactor(40, 10, 2, 2, 3);
+    const code3 = soilErodibilityFactor(40, 10, 2, 3, 3);
+
+    expect(code2).toBeGreaterThan(code1);
+    expect(code3).toBeGreaterThan(code2);
+  });
+
+  it('applies the permeability contribution and permeability adjustment', () => {
+    const class2 = soilErodibilityFactor(40, 10, 2, 2, 2);
+    const class3 = soilErodibilityFactor(40, 10, 2, 2, 3);
+    const class4 = soilErodibilityFactor(40, 10, 2, 2, 4);
+
+    expect(class3).toBeGreaterThan(class2);
+    expect(class4).toBeGreaterThan(class3);
+  });
+
+  it('returns finite values for typical valid inputs', () => {
+    const inputs = [
+      [20, 60, 1, 1, 1],
+      [45, 25, 2, 2, 3],
+      [65, 5, 2.8, 2, 4],
+      [80, 0, 4, 4, 6],
+    ] as const;
+
+    for (const args of inputs) {
+      expect(Number.isFinite(soilErodibilityFactor(...args))).toBe(true);
+    }
+  });
+});

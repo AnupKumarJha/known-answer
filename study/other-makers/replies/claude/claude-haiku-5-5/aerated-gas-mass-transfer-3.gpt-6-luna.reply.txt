@@ -1,0 +1,85 @@
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  it('calculates the coefficient using the stated dimensionless correlation', () => {
+    const reynoldsNumber = 100;
+    const powerNumber = 2;
+    const gasSchmidtNumber = 27;
+    const froudeNumber = 0.5;
+    const diffusivityInAirCm2PerS = 0.2;
+    const impellerDiameterCm = 10;
+
+    const expected =
+      (reynoldsNumber *
+        Math.pow(gasSchmidtNumber, 1 / 3) *
+        powerNumber *
+        froudeNumber *
+        diffusivityInAirCm2PerS) /
+      impellerDiameterCm /
+      100;
+
+    expect(
+      turbulentGasMassTransferCoefficient(
+        reynoldsNumber,
+        powerNumber,
+        gasSchmidtNumber,
+        froudeNumber,
+        diffusivityInAirCm2PerS,
+        impellerDiameterCm,
+      ),
+    ).toBeCloseTo(expected, 12);
+  });
+
+  it('converts the result from cm/s to m/s', () => {
+    const result = turbulentGasMassTransferCoefficient(1, 1, 1, 1, 1, 1);
+
+    expect(result).toBe(0.01);
+  });
+
+  it('scales linearly with Reynolds number, power number, and Froude number', () => {
+    const baseline = turbulentGasMassTransferCoefficient(10, 2, 8, 0.5, 0.1, 4);
+
+    expect(turbulentGasMassTransferCoefficient(20, 2, 8, 0.5, 0.1, 4)).toBeCloseTo(
+      baseline * 2,
+    );
+    expect(turbulentGasMassTransferCoefficient(10, 6, 8, 0.5, 0.1, 4)).toBeCloseTo(
+      baseline * 3,
+    );
+    expect(turbulentGasMassTransferCoefficient(10, 2, 8, 1, 0.1, 4)).toBeCloseTo(
+      baseline * 2,
+    );
+  });
+
+  it('scales with the cube root of the gas Schmidt number', () => {
+    const baseline = turbulentGasMassTransferCoefficient(10, 2, 8, 0.5, 0.1, 4);
+    const result = turbulentGasMassTransferCoefficient(10, 2, 64, 0.5, 0.1, 4);
+
+    expect(result).toBeCloseTo(baseline * 2);
+  });
+
+  it('scales linearly with diffusivity and inversely with impeller diameter', () => {
+    const baseline = turbulentGasMassTransferCoefficient(10, 2, 8, 0.5, 0.1, 4);
+
+    expect(turbulentGasMassTransferCoefficient(10, 2, 8, 0.5, 0.3, 4)).toBeCloseTo(
+      baseline * 3,
+    );
+    expect(turbulentGasMassTransferCoefficient(10, 2, 8, 0.5, 0.1, 8)).toBeCloseTo(
+      baseline / 2,
+    );
+  });
+
+  it('returns zero when any numerator factor is zero', () => {
+    const cases = [
+      [0, 2, 8, 0.5, 0.1, 4],
+      [10, 0, 8, 0.5, 0.1, 4],
+      [10, 2, 0, 0.5, 0.1, 4],
+      [10, 2, 8, 0, 0.1, 4],
+      [10, 2, 8, 0.5, 0, 4],
+    ] as const;
+
+    for (const args of cases) {
+      expect(turbulentGasMassTransferCoefficient(...args)).toBe(0);
+    }
+  });
+});

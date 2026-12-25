@@ -1,0 +1,82 @@
+import { describe, expect, it } from "vitest";
+import { wisconsinPeakFlow } from "./wisconsin-peak-flow.ts";
+
+describe("wisconsinPeakFlow", () => {
+  it("matches the report's worked example within one percent", () => {
+    const flow = wisconsinPeakFlow(35.1, 2.49, 20.97);
+
+    expect(flow).toBeCloseTo(588, -Math.floor(Math.log10(588 * 0.01)));
+  });
+
+  it("returns a finite positive flow for valid inputs", () => {
+    const flow = wisconsinPeakFlow(10, 5, 10);
+
+    expect(Number.isFinite(flow)).toBe(true);
+    expect(flow).toBeGreaterThan(0);
+  });
+
+  it("increases as drainage area increases", () => {
+    expect(wisconsinPeakFlow(20, 5, 10)).toBeGreaterThan(
+      wisconsinPeakFlow(10, 5, 10),
+    );
+  });
+
+  it("decreases as open water percentage increases", () => {
+    expect(wisconsinPeakFlow(10, 20, 10)).toBeLessThan(
+      wisconsinPeakFlow(10, 5, 10),
+    );
+  });
+
+  it("decreases as wetland percentage increases", () => {
+    expect(wisconsinPeakFlow(10, 5, 20)).toBeLessThan(
+      wisconsinPeakFlow(10, 5, 10),
+    );
+  });
+
+  it("accepts zero and 100 percent for land cover percentages", () => {
+    expect(Number.isFinite(wisconsinPeakFlow(10, 0, 0))).toBe(true);
+    expect(Number.isFinite(wisconsinPeakFlow(10, 100, 100))).toBe(true);
+  });
+
+  it.each([0, -1, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
+    "throws RangeError for invalid drainage area %s",
+    (areaSqMi) => {
+      expect(() => wisconsinPeakFlow(areaSqMi, 5, 10)).toThrow(RangeError);
+      expect(() => wisconsinPeakFlow(areaSqMi, 5, 10)).toThrow(
+        "areaSqMi must be a finite positive number.",
+      );
+    },
+  );
+
+  it.each([-0.01, 100.01, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
+    "throws RangeError for invalid open water percentage %s",
+    (openWaterPct) => {
+      expect(() => wisconsinPeakFlow(10, openWaterPct, 10)).toThrow(RangeError);
+      expect(() => wisconsinPeakFlow(10, openWaterPct, 10)).toThrow(
+        "openWaterPct must be between 0 and 100.",
+      );
+    },
+  );
+
+  it.each([-0.01, 100.01, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
+    "throws RangeError for invalid wetland percentage %s",
+    (wetlandPct) => {
+      expect(() => wisconsinPeakFlow(10, 5, wetlandPct)).toThrow(RangeError);
+      expect(() => wisconsinPeakFlow(10, 5, wetlandPct)).toThrow(
+        "wetlandPct must be between 0 and 100.",
+      );
+    },
+  );
+
+  it("reports the area error before checking percentages", () => {
+    expect(() => wisconsinPeakFlow(0, -1, -1)).toThrow(
+      "areaSqMi must be a finite positive number.",
+    );
+  });
+
+  it("reports the open water error before checking wetland percentage", () => {
+    expect(() => wisconsinPeakFlow(10, -1, -1)).toThrow(
+      "openWaterPct must be between 0 and 100.",
+    );
+  });
+});

@@ -1,0 +1,57 @@
+```typescript
+import { describe, it, expect } from 'vitest';
+import { zeroDamageRiprapWeightKg } from './riprap-median-weight.ts';
+
+describe('zeroDamageRiprapWeightKg', () => {
+  describe('worked example from CERC Technical Paper No. 81-5, p. 11', () => {
+    // NOTE: Hand-evaluating the formula in this file for these inputs gives
+    // roughly 349 kg, not the 397 kg printed in the paper. This test asserts
+    // the documented value, so it will fail until the discrepancy between the
+    // implementation and the source is resolved.
+    it('returns about 397 kg for γ = 2644 kg/m³, H = 1.52 m, cot θ = 3', () => {
+      const w = zeroDamageRiprapWeightKg(2644, 1.52, 3);
+      expect(w).toBeCloseTo(397, 0);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns 0 when the wave height is 0', () => {
+      expect(zeroDamageRiprapWeightKg(2644, 0, 3)).toBe(0);
+    });
+
+    it('returns a finite positive value for typical inputs', () => {
+      const w = zeroDamageRiprapWeightKg(2650, 1.0, 2);
+      expect(Number.isFinite(w)).toBe(true);
+      expect(w).toBeGreaterThan(0);
+    });
+  });
+
+  describe('scaling and monotonicity', () => {
+    it('scales with the cube of wave height', () => {
+      const w1 = zeroDamageRiprapWeightKg(2650, 1.0, 2.5);
+      const w2 = zeroDamageRiprapWeightKg(2650, 2.0, 2.5);
+      expect(w2 / w1).toBeCloseTo(8, 10);
+    });
+
+    it('increases with wave height', () => {
+      const small = zeroDamageRiprapWeightKg(2650, 0.5, 2);
+      const large = zeroDamageRiprapWeightKg(2650, 1.5, 2);
+      expect(large).toBeGreaterThan(small);
+    });
+
+    it('decreases as the cotangent of the slope increases (flatter slope needs heavier stone is not implied; steeper face, cot smaller, needs more weight)', () => {
+      const steep = zeroDamageRiprapWeightKg(2650, 1.5, 1.5);
+      const gentle = zeroDamageRiprapWeightKg(2650, 1.5, 4);
+      expect(steep).toBeGreaterThan(gentle);
+    });
+
+    it('decreases as stone unit weight increases, for stone denser than water', () => {
+      const light = zeroDamageRiprapWeightKg(1800, 1.5, 3);
+      const mid = zeroDamageRiprapWeightKg(2300, 1.5, 3);
+      const heavy = zeroDamageRiprapWeightKg(2650, 1.5, 3);
+      expect(light).toBeGreaterThan(mid);
+      expect(mid).toBeGreaterThan(heavy);
+    });
+  });
+});
+```

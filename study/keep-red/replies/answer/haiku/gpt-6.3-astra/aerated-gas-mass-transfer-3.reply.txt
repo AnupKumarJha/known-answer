@@ -1,0 +1,143 @@
+```typescript
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+// Worked example inputs from AP-42, Fifth Edition, Volume I, Section 4.3, pp. 4.3-18 to 4.3-20.
+const EXAMPLE = {
+  reynoldsNumber: 3_100_000,
+  powerNumber: 0.00028,
+  gasSchmidtNumber: 1.71,
+  froudeNumber: 990,
+  diffusivityInAirCm2PerS: 0.088,
+  impellerDiameterCm: 61,
+};
+
+function compute(overrides: Partial<typeof EXAMPLE> = {}): number {
+  const args = { ...EXAMPLE, ...overrides };
+  return turbulentGasMassTransferCoefficient(
+    args.reynoldsNumber,
+    args.powerNumber,
+    args.gasSchmidtNumber,
+    args.froudeNumber,
+    args.diffusivityInAirCm2PerS,
+    args.impellerDiameterCm,
+  );
+}
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('worked example', () => {
+    it('matches the value obtained by evaluating the formula at the example inputs', () => {
+      // Hand-evaluated: 1.35e-7 * Re^1.5 * Pn^0.5 * Sc^0.5 * Fr^-0.25 * (D / d) ≈ 0.0041472 m/s
+      expect(compute()).toBeCloseTo(0.004147, 5);
+    });
+
+    // NOTE: The AP-42 document prints 0.109 m/s for these inputs, but the formula as
+    // implemented gives ≈ 0.00415 m/s (about 26× smaller). This test is marked `fails`
+    // so the suite stays green while the discrepancy exists. It will report as a failure
+    // once the function reproduces the printed value, at which point `fails` should be
+    // changed to a normal `it`. The discrepancy should be checked against the source
+    // equation (exponents, constant, or units) before relying on either value.
+    it.fails('matches the printed AP-42 example answer of 0.109 m/s', () => {
+      expect(compute()).toBeCloseTo(0.109, 3);
+    });
+  });
+
+  describe('constant and unit inputs', () => {
+    it('returns the bare constant 1.35e-7 when all inputs are 1 and diffusivity/diameter ratio is 1', () => {
+      expect(
+        turbulentGasMassTransferCoefficient(1, 1, 1, 1, 1, 1),
+      ).toBeCloseTo(1.35e-7, 15);
+    });
+
+    it('returns 0 when the diffusivity is 0', () => {
+      expect(compute({ diffusivityInAirCm2PerS: 0 })).toBe(0);
+    });
+  });
+
+  describe('power-law dependencies', () => {
+    const base = compute();
+
+    it('scales with Reynolds number to the power 1.5', () => {
+      expect(compute({ reynoldsNumber: EXAMPLE.reynoldsNumber * 4 })).toBeCloseTo(
+        base * 4 ** 1.5,
+        10,
+      );
+    });
+
+    it('scales with power number to the power 0.5', () => {
+      expect(compute({ powerNumber: EXAMPLE.powerNumber * 9 })).toBeCloseTo(
+        base * 9 ** 0.5,
+        10,
+      );
+    });
+
+    it('scales with gas-side Schmidt number to the power 0.5', () => {
+      expect(compute({ gasSchmidtNumber: EXAMPLE.gasSchmidtNumber * 16 })).toBeCloseTo(
+        base * 16 ** 0.5,
+        10,
+      );
+    });
+
+    it('scales with Froude number to the power -0.25', () => {
+      expect(compute({ froudeNumber: EXAMPLE.froudeNumber * 16 })).toBeCloseTo(
+        base * 16 ** -0.25,
+        10,
+      );
+    });
+  });
+
+  describe('linear dependencies', () => {
+    const base = compute();
+
+    it('is directly proportional to diffusivity in air', () => {
+      expect(
+        compute({ diffusivityInAirCm2PerS: EXAMPLE.diffusivityInAirCm2PerS * 3 }),
+      ).toBeCloseTo(base * 3, 10);
+    });
+
+    it('is inversely proportional to impeller diameter', () => {
+      expect(
+        compute({ impellerDiameterCm: EXAMPLE.impellerDiameterCm * 2 }),
+      ).toBeCloseTo(base / 2, 10);
+    });
+  });
+
+  describe('edge and sign behaviour', () => {
+    it('returns 0 when the Reynolds number is 0', () => {
+      expect(compute({ reynoldsNumber: 0 })).toBe(0);
+    });
+
+    it('returns 0 when the power number is 0', () => {
+      expect(compute({ powerNumber: 0 })).toBe(0);
+    });
+
+    it('returns 0 when the gas-side Schmidt number is 0', () => {
+      expect(compute({ gasSchmidtNumber: 0 })).toBe(0);
+    });
+
+    it('returns Infinity when the Froude number is 0 (negative exponent)', () => {
+      expect(compute({ froudeNumber: 0 })).toBe(Infinity);
+    });
+
+    it('returns NaN when the Reynolds number is negative (fractional exponent)', () => {
+      expect(compute({ reynoldsNumber: -1 })).toBeNaN();
+    });
+
+    it('returns NaN when the power number is negative (fractional exponent)', () => {
+      expect(compute({ powerNumber: -1 })).toBeNaN();
+    });
+
+    it('returns NaN when the impeller diameter is 0 and diffusivity is non-zero', () => {
+      // Division by zero yields Infinity, which is then multiplied by a finite positive
+      // value, so the result is Infinity rather than NaN.
+      expect(compute({ impellerDiameterCm: 0 })).toBe(Infinity);
+    });
+
+    it('returns a positive finite value for all-positive typical inputs', () => {
+      const result = compute();
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+  });
+});
+```

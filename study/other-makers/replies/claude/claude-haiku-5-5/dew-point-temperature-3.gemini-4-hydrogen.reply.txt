@@ -1,0 +1,108 @@
+import { describe, expect, it } from 'vitest';
+import { dewPointTemperature } from './dew-point-temperature.ts';
+
+describe('dewPointTemperature', () => {
+  describe('exact and algebraic reference points', () => {
+    it('computes the dew point at 10 mb (1 kPa, where ln(ea) = 0)', () => {
+      const expectedFahrenheit = (116.91 / 16.78) * (9 / 5) + 32;
+      expect(dewPointTemperature(10)).toBeCloseTo(expectedFahrenheit, 10);
+      expect(dewPointTemperature(10)).toBeCloseTo(44.541001, 6);
+    });
+
+    it('computes the dew point at 10 * e mb (e kPa, where ln(ea) = 1)', () => {
+      const expectedFahrenheit = ((116.91 + 237.3) / (16.78 - 1)) * (9 / 5) + 32;
+      expect(dewPointTemperature(10 * Math.E)).toBeCloseTo(expectedFahrenheit, 10);
+      expect(dewPointTemperature(10 * Math.E)).toBeCloseTo(72.404183, 6);
+    });
+
+    it('returns 32 °F (0 °C) at the exact freezing-point vapor pressure root', () => {
+      const freezingVaporPressureMb = 10 * Math.exp(-116.91 / 237.3);
+      expect(dewPointTemperature(freezingVaporPressureMb)).toBeCloseTo(32, 10);
+    });
+
+    it('returns -40 °F (-40 °C) where Fahrenheit and Celsius coincide', () => {
+      const minusFortyVaporPressureMb = 10 * Math.exp(-788.11 / 197.3);
+      expect(dewPointTemperature(minusFortyVaporPressureMb)).toBeCloseTo(-40, 10);
+    });
+
+    it('returns 212 °F (100 °C) at the exact 100 °C vapor pressure root', () => {
+      const boilingVaporPressureMb = 10 * Math.exp(1561.09 / 337.3);
+      expect(dewPointTemperature(boilingVaporPressureMb)).toBeCloseTo(212, 10);
+    });
+
+    it('computes sub-freezing Fahrenheit values for very dry air (1 mb)', () => {
+      expect(dewPointTemperature(1)).toBeCloseTo(-8.512761, 5);
+    });
+
+    it('computes moderate dew points accurately (20 mb)', () => {
+      expect(dewPointTemperature(20)).toBeCloseTo(63.485891, 5);
+    });
+  });
+
+  describe('meteorological consistency', () => {
+    it.each([
+      { vaporPressureMb: 6.11, expectedDewPointF: 32.0 },
+      { vaporPressureMb: 12.28, expectedDewPointF: 50.0 },
+      { vaporPressureMb: 23.38, expectedDewPointF: 68.0 },
+    ])(
+      'matches standard saturation vapor pressure table at $vaporPressureMb mb (~$expectedDewPointF °F)',
+      ({ vaporPressureMb, expectedDewPointF }) => {
+        expect(dewPointTemperature(vaporPressureMb)).toBeCloseTo(expectedDewPointF, 1);
+      },
+    );
+
+    it.each([-4, 14, 32, 50, 68, 86, 104])(
+      'inverts the Tetens saturation vapor pressure equation at %i °F',
+      (dewPointF) => {
+        const dewPointC = ((dewPointF - 32) * 5) / 9;
+        const vaporPressureKpa = 0.6108 * Math.exp((17.27 * dewPointC) / (dewPointC + 237.3));
+        const vaporPressureMb = vaporPressureKpa * 10;
+
+        expect(dewPointTemperature(vaporPressureMb)).toBeCloseTo(dewPointF, 1);
+      },
+    );
+  });
+
+  describe('mathematical properties', () => {
+    it('is strictly increasing across typical atmospheric vapor pressures', () => {
+      const pressuresMb = [0.5, 1, 2.5, 6.11, 10, 15, 25, 40, 60, 100];
+      const dewPoints = pressuresMb.map((p) => dewPointTemperature(p));
+
+      for (let i = 1; i < dewPoints.length; i++) {
+        expect(dewPoints[i]).toBeGreaterThan(dewPoints[i - 1]);
+      }
+    });
+
+    it('returns finite values for very small and very large valid positive pressures', () => {
+      expect(Number.isFinite(dewPointTemperature(1e-6))).toBe(true);
+      expect(Number.isFinite(dewPointTemperature(1e-50))).toBe(true);
+      expect(Number.isFinite(dewPointTemperature(1000))).toBe(true);
+    });
+  });
+
+  describe('edge cases and non-physical inputs', () => {
+    it('returns NaN when vapor pressure is 0 or -0', () => {
+      expect(dewPointTemperature(0)).toBeNaN();
+      expect(dewPointTemperature(-0)).toBeNaN();
+    });
+
+    it.each([-0.001, -1, -10, -Infinity])(
+      'returns NaN for negative vapor pressure (%s)',
+      (vaporPressureMb) => {
+        expect(dewPointTemperature(vaporPressureMb)).toBeNaN();
+      },
+    );
+
+    it('returns NaN for NaN and +Infinity', () => {
+      expect(dewPointTemperature(Number.NaN)).toBeNaN();
+      expect(dewPointTemperature(Number.POSITIVE_INFINITY)).toBeNaN();
+    });
+
+    it('exhibits a pole where ln(vaporPressureMb / 10) = 16.78', () => {
+      const poleMb = 10 * Math.exp(16.78);
+      expect(dewPointTemperature(poleMb * 0.99)).toBeGreaterThan(100_000);
+      expect(dewPointTemperature(poleMb * 1.01)).toBeLessThan(-100_000);
+    });
+  });
+});
+

@@ -1,0 +1,67 @@
+import { describe, expect, it } from "vitest";
+import { minnesotaPeakFlow } from "./minnesota-peak-flow.ts";
+
+describe("minnesotaPeakFlow", () => {
+  it("calculates peak flow using the Region F regression", () => {
+    const areaSqMi = 100;
+    const pmpeMm = 50;
+    const expected = 10 ** (3.658 + 0.753 * Math.log10(areaSqMi) + 0.586 * Math.log10(pmpeMm));
+
+    expect(minnesotaPeakFlow(areaSqMi, pmpeMm)).toBeCloseTo(expected, 12);
+  });
+
+  it("returns the regression intercept when both inputs are 1", () => {
+    expect(minnesotaPeakFlow(1, 1)).toBeCloseTo(10 ** 3.658, 12);
+  });
+
+  it("scales with area according to the area exponent", () => {
+    const area = 25;
+    const pmpe = 80;
+
+    expect(minnesotaPeakFlow(area * 10, pmpe) / minnesotaPeakFlow(area, pmpe))
+      .toBeCloseTo(10 ** 0.753, 12);
+  });
+
+  it("scales with PMPE according to the PMPE exponent", () => {
+    const area = 25;
+    const pmpe = 80;
+
+    expect(minnesotaPeakFlow(area, pmpe * 10) / minnesotaPeakFlow(area, pmpe))
+      .toBeCloseTo(10 ** 0.586, 12);
+  });
+
+  it("is monotonic in area and PMPE for positive inputs", () => {
+    expect(minnesotaPeakFlow(200, 50)).toBeGreaterThan(minnesotaPeakFlow(100, 50));
+    expect(minnesotaPeakFlow(100, 100)).toBeGreaterThan(minnesotaPeakFlow(100, 50));
+  });
+
+  it.each([0, -1, -100, Number.NEGATIVE_INFINITY, Number.POSITIVE_INFINITY, Number.NaN])(
+    "throws RangeError for invalid area %s",
+    (areaSqMi) => {
+      expect(() => minnesotaPeakFlow(areaSqMi, 50)).toThrow(RangeError);
+      expect(() => minnesotaPeakFlow(areaSqMi, 50)).toThrow(
+        "areaSqMi must be a positive finite number",
+      );
+    },
+  );
+
+  it.each([Number.NEGATIVE_INFINITY, Number.POSITIVE_INFINITY, Number.NaN])(
+    "throws RangeError for non-finite PMPE %s",
+    (pmpeMm) => {
+      expect(() => minnesotaPeakFlow(100, pmpeMm)).toThrow(RangeError);
+      expect(() => minnesotaPeakFlow(100, pmpeMm)).toThrow(
+        "pmpeMm must be a finite number",
+      );
+    },
+  );
+
+  it("rejects invalid area before checking PMPE", () => {
+    expect(() => minnesotaPeakFlow(0, Number.NaN)).toThrow(
+      "areaSqMi must be a positive finite number",
+    );
+  });
+
+  it("accepts the smallest positive finite area", () => {
+    expect(minnesotaPeakFlow(Number.MIN_VALUE, 1)).toBeGreaterThan(0);
+  });
+});

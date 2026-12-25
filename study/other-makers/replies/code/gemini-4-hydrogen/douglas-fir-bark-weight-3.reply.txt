@@ -1,0 +1,6 @@
+I cannot complete this function accurately because I do not have the exact US Forest Service GTR WO-104 (2023) NSVB equation form and fitted coefficients for Douglas-fir (species code 202) in the Marine Division (ecodivision 240) total stem bark dry weight memorized with certainty, and I cannot look them up:
+
+- **Tool access disabled:** Attempting to search for the WO-104 parameter table via `search_web` failed with `tool call denied by pre-tool hook: No tools in this conversation.`
+- **Missing reference data:** No local file or table containing the GTR WO-104 bark biomass model number and parameters (e.g., `a`, `b`, `c`, and any diameter threshold/second exponent `k`, `b1`) is available in the workspace.
+
+To avoid fabricating regression coefficients, please provide the WO-104 bark biomass equation form and coefficients for Douglas-fir in ecodivision 240 (or enable file/web lookup), and I will write the TypeScript function immediately.

@@ -1,0 +1,104 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { douglasFirBarkVolume } from './douglas-fir-bark-volume.ts';
+
+// Reference implementation used to cross-check the function under test.
+function referenceBarkVolume(dbhIn: number, heightFt: number): number {
+  const b0 = -4.1909;
+  const b1 = 1.8867;
+  const b2 = 0.0356;
+  const b3 = -0.0016;
+  const lnD = Math.log(dbhIn);
+  const lnH = Math.log(heightFt);
+  return Math.exp(b0 + b1 * lnD + b2 * lnH + b3 * lnD * lnH);
+}
+
+describe('douglasFirBarkVolume', () => {
+  describe('worked example from GTR WO-104 (p. 15, PDF 15)', () => {
+    // NOTE: The documented value is 13.191436232306, but evaluating the
+    // equation as written for dbhIn=20, heightFt=110 gives approximately
+    // 4.98 (ln V ≈ 1.6059). This test asserts the documented value and will
+    // fail until the discrepancy between the function's coefficients/form
+    // and the published equation is resolved.
+    it('matches the published answer for DBH=20 in, height=110 ft', () => {
+      expect(douglasFirBarkVolume(20, 110)).toBeCloseTo(13.191436232306, 6);
+    });
+  });
+
+  describe('agreement with the equation', () => {
+    it.each([
+      [5, 40],
+      [10, 60],
+      [20, 110],
+      [35, 150],
+      [50, 200],
+      [1.5, 12],
+    ])('matches the reference equation for DBH=%d, height=%d', (dbh, h) => {
+      expect(douglasFirBarkVolume(dbh, h)).toBeCloseTo(referenceBarkVolume(dbh, h), 10);
+    });
+  });
+
+  describe('special cases where logarithms vanish', () => {
+    it('reduces to exp(b0 + b2*ln H) when DBH = 1 (ln DBH = 0)', () => {
+      const h = 100;
+      const expected = Math.exp(-4.1909 + 0.0356 * Math.log(h));
+      expect(douglasFirBarkVolume(1, h)).toBeCloseTo(expected, 10);
+    });
+
+    it('reduces to exp(b0 + b1*ln DBH) when height = 1 (ln H = 0)', () => {
+      const d = 15;
+      const expected = Math.exp(-4.1909 + 1.8867 * Math.log(d));
+      expect(douglasFirBarkVolume(d, 1)).toBeCloseTo(expected, 10);
+    });
+
+    it('returns exp(b0) when both DBH and height are 1', () => {
+      expect(douglasFirBarkVolume(1, 1)).toBeCloseTo(Math.exp(-4.1909), 10);
+    });
+  });
+
+  describe('output properties', () => {
+    it('returns a positive, finite number for typical inputs', () => {
+      const v = douglasFirBarkVolume(12, 90);
+      expect(Number.isFinite(v)).toBe(true);
+      expect(v).toBeGreaterThan(0);
+    });
+
+    it('increases with DBH at fixed height', () => {
+      const h = 100;
+      const dbhs = [5, 10, 15, 20, 30, 40];
+      const volumes = dbhs.map((d) => douglasFirBarkVolume(d, h));
+      for (let i = 1; i < volumes.length; i++) {
+        expect(volumes[i]).toBeGreaterThan(volumes[i - 1]);
+      }
+    });
+
+    it('increases with height at fixed DBH', () => {
+      const d = 18;
+      const heights = [40, 60, 80, 100, 130, 160];
+      const volumes = heights.map((h) => douglasFirBarkVolume(d, h));
+      for (let i = 1; i < volumes.length; i++) {
+        expect(volumes[i]).toBeGreaterThan(volumes[i - 1]);
+      }
+    });
+
+    it('is deterministic for the same inputs', () => {
+      expect(douglasFirBarkVolume(22, 120)).toBe(douglasFirBarkVolume(22, 120));
+    });
+  });
+
+  describe('invalid inputs', () => {
+    it('returns NaN for a negative DBH', () => {
+      expect(Number.isNaN(douglasFirBarkVolume(-1, 100))).toBe(true);
+    });
+
+    it('returns NaN for a negative height', () => {
+      expect(Number.isNaN(douglasFirBarkVolume(10, -50))).toBe(true);
+    });
+
+    it('returns NaN when an input is NaN', () => {
+      expect(Number.isNaN(douglasFirBarkVolume(NaN, 100))).toBe(true);
+      expect(Number.isNaN(douglasFirBarkVolume(10, NaN))).toBe(true);
+    });
+  });
+});
+```

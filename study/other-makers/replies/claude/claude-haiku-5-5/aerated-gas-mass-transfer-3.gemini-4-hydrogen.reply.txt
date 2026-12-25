@@ -1,0 +1,199 @@
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('reference calculations and unit conversion', () => {
+    it('converts cm/s to m/s when all dimensionless numbers and physical properties equal 1', () => {
+      const result = turbulentGasMassTransferCoefficient(1, 1, 1, 1, 1, 1);
+
+      expect(result).toBe(0.01);
+    });
+
+    it('computes the exact coefficient for integer cube-root Schmidt numbers', () => {
+      // Sh = 2 * 8^(1/3) * 3 * 5 = 60; k_cm_s = (60 * 4) / 10 = 24; k_m_s = 0.24
+      expect(turbulentGasMassTransferCoefficient(2, 3, 8, 5, 4, 10)).toBeCloseTo(0.24, 12);
+
+      // Sh = 10 * 27^(1/3) * 2 * 0.5 = 30; k_cm_s = (30 * 0.2) / 50 = 0.12; k_m_s = 0.0012
+      expect(turbulentGasMassTransferCoefficient(10, 2, 27, 0.5, 0.2, 50)).toBeCloseTo(0.0012, 12);
+    });
+
+    it('computes realistic values for a mechanically aerated wastewater impoundment', () => {
+      // Re = 1e6, Po = 5, Sc_G = 0.8, Fr = 0.1, D_a = 0.08 cm2/s, d = 100 cm
+      // k_m_s = 4 * 0.8^(1/3) ~= 3.713271066892
+      const result = turbulentGasMassTransferCoefficient(1_000_000, 5, 0.8, 0.1, 0.08, 100);
+
+      expect(result).toBeCloseTo(3.7132710669, 9);
+    });
+  });
+
+  describe('parameter scaling and argument wiring', () => {
+    const baseArgs = [1200, 3.5, 2.2, 0.45, 0.09, 75] as const;
+
+    it('scales linearly with reynoldsNumber', () => {
+      const base = turbulentGasMassTransferCoefficient(...baseArgs);
+      const scaled = turbulentGasMassTransferCoefficient(
+        baseArgs[0] * 4,
+        baseArgs[1],
+        baseArgs[2],
+        baseArgs[3],
+        baseArgs[4],
+        baseArgs[5],
+      );
+
+      expect(scaled).toBeCloseTo(base * 4, 12);
+    });
+
+    it('scales linearly with powerNumber', () => {
+      const base = turbulentGasMassTransferCoefficient(...baseArgs);
+      const scaled = turbulentGasMassTransferCoefficient(
+        baseArgs[0],
+        baseArgs[1] * 2.5,
+        baseArgs[2],
+        baseArgs[3],
+        baseArgs[4],
+        baseArgs[5],
+      );
+
+      expect(scaled).toBeCloseTo(base * 2.5, 12);
+    });
+
+    it('scales with the cube root of gasSchmidtNumber', () => {
+      const base = turbulentGasMassTransferCoefficient(...baseArgs);
+      const eightFold = turbulentGasMassTransferCoefficient(
+        baseArgs[0],
+        baseArgs[1],
+        baseArgs[2] * 8,
+        baseArgs[3],
+        baseArgs[4],
+        baseArgs[5],
+      );
+      const twentySevenFold = turbulentGasMassTransferCoefficient(
+        baseArgs[0],
+        baseArgs[1],
+        baseArgs[2] * 27,
+        baseArgs[3],
+        baseArgs[4],
+        baseArgs[5],
+      );
+
+      expect(eightFold).toBeCloseTo(base * 2, 12);
+      expect(twentySevenFold).toBeCloseTo(base * 3, 12);
+    });
+
+    it('scales linearly with froudeNumber', () => {
+      const base = turbulentGasMassTransferCoefficient(...baseArgs);
+      const scaled = turbulentGasMassTransferCoefficient(
+        baseArgs[0],
+        baseArgs[1],
+        baseArgs[2],
+        baseArgs[3] * 3,
+        baseArgs[4],
+        baseArgs[5],
+      );
+
+      expect(scaled).toBeCloseTo(base * 3, 12);
+    });
+
+    it('scales linearly with diffusivityInAirCm2PerS', () => {
+      const base = turbulentGasMassTransferCoefficient(...baseArgs);
+      const scaled = turbulentGasMassTransferCoefficient(
+        baseArgs[0],
+        baseArgs[1],
+        baseArgs[2],
+        baseArgs[3],
+        baseArgs[4] * 5,
+        baseArgs[5],
+      );
+
+      expect(scaled).toBeCloseTo(base * 5, 12);
+    });
+
+    it('scales inversely with impellerDiameterCm', () => {
+      const base = turbulentGasMassTransferCoefficient(...baseArgs);
+      const doubledDiameter = turbulentGasMassTransferCoefficient(
+        baseArgs[0],
+        baseArgs[1],
+        baseArgs[2],
+        baseArgs[3],
+        baseArgs[4],
+        baseArgs[5] * 2,
+      );
+
+      expect(doubledDiameter).toBeCloseTo(base / 2, 12);
+    });
+
+    it('distinguishes non-symmetric parameter positions', () => {
+      const original = turbulentGasMassTransferCoefficient(2, 3, 64, 5, 7, 11);
+      const swappedSchmidtAndReynolds = turbulentGasMassTransferCoefficient(64, 3, 2, 5, 7, 11);
+      const swappedDiffusivityAndDiameter = turbulentGasMassTransferCoefficient(2, 3, 64, 5, 11, 7);
+
+      expect(original).not.toBeCloseTo(swappedSchmidtAndReynolds, 6);
+      expect(original).not.toBeCloseTo(swappedDiffusivityAndDiameter, 6);
+    });
+  });
+
+  describe('zero boundary inputs', () => {
+    it.each([
+      { name: 'reynoldsNumber', args: [0, 2, 8, 3, 4, 5] as const },
+      { name: 'powerNumber', args: [2, 0, 8, 3, 4, 5] as const },
+      { name: 'gasSchmidtNumber', args: [2, 3, 0, 4, 5, 6] as const },
+      { name: 'froudeNumber', args: [2, 3, 8, 0, 4, 5] as const },
+      { name: 'diffusivityInAirCm2PerS', args: [2, 3, 8, 4, 0, 5] as const },
+    ])('returns 0 when $name is 0 and impellerDiameterCm is positive', ({ args }) => {
+      expect(turbulentGasMassTransferCoefficient(...args)).toBe(0);
+    });
+  });
+
+  describe('negative inputs', () => {
+    it('returns NaN when gasSchmidtNumber is negative because Math.pow(negative, 1/3) is NaN', () => {
+      expect(turbulentGasMassTransferCoefficient(2, 3, -8, 4, 5, 10)).toBeNaN();
+    });
+
+    it('propagates sign for negative linear numerator or denominator inputs when gasSchmidtNumber is non-negative', () => {
+      expect(turbulentGasMassTransferCoefficient(-2, 3, 8, 5, 4, 10)).toBeCloseTo(-0.24, 12);
+      expect(turbulentGasMassTransferCoefficient(2, 3, 8, 5, 4, -10)).toBeCloseTo(-0.24, 12);
+      expect(turbulentGasMassTransferCoefficient(-2, -3, 8, 5, 4, 10)).toBeCloseTo(0.24, 12);
+    });
+  });
+
+  describe('non-finite, division-by-zero, and extreme values', () => {
+    it('returns Infinity or -Infinity when impellerDiameterCm is 0 with a non-zero numerator', () => {
+      expect(turbulentGasMassTransferCoefficient(2, 3, 8, 4, 5, 0)).toBe(Infinity);
+      expect(turbulentGasMassTransferCoefficient(-2, 3, 8, 4, 5, 0)).toBe(-Infinity);
+      expect(turbulentGasMassTransferCoefficient(2, 3, 8, 4, 5, -0)).toBe(-Infinity);
+    });
+
+    it('returns NaN when both numerator and impellerDiameterCm are 0', () => {
+      expect(turbulentGasMassTransferCoefficient(0, 3, 8, 4, 5, 0)).toBeNaN();
+    });
+
+    it('returns 0 when impellerDiameterCm is Infinity and numerator is finite', () => {
+      expect(turbulentGasMassTransferCoefficient(100, 5, 8, 2, 1, Infinity)).toBe(0);
+    });
+
+    it('returns NaN if any argument is NaN', () => {
+      expect(turbulentGasMassTransferCoefficient(NaN, 1, 1, 1, 1, 1)).toBeNaN();
+      expect(turbulentGasMassTransferCoefficient(1, NaN, 1, 1, 1, 1)).toBeNaN();
+      expect(turbulentGasMassTransferCoefficient(1, 1, NaN, 1, 1, 1)).toBeNaN();
+      expect(turbulentGasMassTransferCoefficient(1, 1, 1, NaN, 1, 1)).toBeNaN();
+      expect(turbulentGasMassTransferCoefficient(1, 1, 1, 1, NaN, 1)).toBeNaN();
+      expect(turbulentGasMassTransferCoefficient(1, 1, 1, 1, 1, NaN)).toBeNaN();
+    });
+
+    it('returns Infinity when numerator inputs include Infinity and no factor is 0 or Infinity denominator', () => {
+      expect(turbulentGasMassTransferCoefficient(Infinity, 1, 1, 1, 1, 1)).toBe(Infinity);
+      expect(turbulentGasMassTransferCoefficient(1, 1, Infinity, 1, 1, 1)).toBe(Infinity);
+    });
+
+    it('returns NaN for indeterminate Infinity * 0 or Infinity / Infinity combinations', () => {
+      expect(turbulentGasMassTransferCoefficient(Infinity, 0, 1, 1, 1, 1)).toBeNaN();
+      expect(turbulentGasMassTransferCoefficient(Infinity, 1, 1, 1, 1, Infinity)).toBeNaN();
+    });
+
+    it('handles floating-point overflow and underflow cleanly', () => {
+      expect(turbulentGasMassTransferCoefficient(1e200, 1e200, 1, 1, 1, 1)).toBe(Infinity);
+      expect(turbulentGasMassTransferCoefficient(1e-200, 1e-200, 1, 1, 1, 1)).toBe(0);
+    });
+  });
+});
+

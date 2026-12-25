@@ -1,0 +1,25 @@
+/** Wave runup R, in meters, on a riprap-protected embankment slope, by the general runup equation with its best-fit coefficients (not the rounded coefficients of ETL 1110-2-221) in US Army Corps of Engineers, Coastal Engineering Research Center, Technical Paper No. 81-5 (1981), "Design of Riprap Revetments for Protection Against Wave Attack"; waveHeightM is the wave height at the toe of the structure in meters, wavePeriodS the wave period in seconds, cotSlope the cotangent of the angle between the embankment face and the horizontal. */
+export function riprapWaveRunupM(waveHeightM: number, wavePeriodS: number, cotSlope: number): number {
+  if (!Number.isFinite(waveHeightM) || waveHeightM < 0) {
+    throw new RangeError("waveHeightM must be a finite non-negative number.");
+  }
+  if (!Number.isFinite(wavePeriodS) || wavePeriodS <= 0) {
+    throw new RangeError("wavePeriodS must be a finite positive number.");
+  }
+  if (!Number.isFinite(cotSlope) || cotSlope <= 0) {
+    throw new RangeError("cotSlope must be a finite positive number.");
+  }
+  if (waveHeightM === 0) {
+    return 0;
+  }
+
+  const GRAVITY_MPS2 = 9.80665;
+  const COEFF_A = 0.956;
+  const COEFF_B = 0.398;
+
+  const deepwaterWavelengthM = (GRAVITY_MPS2 * wavePeriodS * wavePeriodS) / (2 * Math.PI);
+  const surfParameter = (1 / cotSlope) / Math.sqrt(waveHeightM / deepwaterWavelengthM);
+  const relativeRunup = (COEFF_A * surfParameter) / (1 + COEFF_B * surfParameter);
+
+  return waveHeightM * relativeRunup;
+}

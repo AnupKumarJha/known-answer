@@ -1,0 +1,91 @@
+import { describe, expect, it } from 'vitest';
+import { douglasFirBarkVolume } from './douglas-fir-bark-volume.ts';
+
+describe('douglasFirBarkVolume', () => {
+  it('matches the published worked example', () => {
+    expect(douglasFirBarkVolume(20, 110)).toBeCloseTo(13.191436232306, 12);
+  });
+
+  it('returns the same result when inputs are passed as equivalent logarithmic values', () => {
+    const dbhIn = 20;
+    const heightFt = 110;
+    const lnVolume =
+      -2.5296 +
+      1.9189 * Math.log(dbhIn) +
+      0.9752 * Math.log(heightFt) -
+      0.0748 * Math.log(dbhIn) * Math.log(heightFt);
+
+    expect(douglasFirBarkVolume(dbhIn, heightFt)).toBeCloseTo(Math.exp(lnVolume), 12);
+  });
+
+  it('accounts for the interaction between log diameter and log height', () => {
+    const dbhIn = 10;
+    const heightFt = 50;
+    const expected = Math.exp(
+      -2.5296 +
+        1.9189 * Math.log(dbhIn) +
+        0.9752 * Math.log(heightFt) -
+        0.0748 * Math.log(dbhIn) * Math.log(heightFt),
+    );
+
+    expect(douglasFirBarkVolume(dbhIn, heightFt)).toBeCloseTo(expected, 12);
+  });
+
+  it('increases with diameter for positive finite inputs', () => {
+    expect(douglasFirBarkVolume(20, 110)).toBeGreaterThan(
+      douglasFirBarkVolume(10, 110),
+    );
+  });
+
+  it('increases with height for positive finite inputs', () => {
+    expect(douglasFirBarkVolume(20, 110)).toBeGreaterThan(
+      douglasFirBarkVolume(20, 55),
+    );
+  });
+
+  it('scales when both dimensions are multiplied by the same factor', () => {
+    const base = douglasFirBarkVolume(20, 110);
+    const scaled = douglasFirBarkVolume(40, 220);
+
+    expect(scaled).toBeGreaterThan(base);
+    expect(Number.isFinite(scaled)).toBe(true);
+  });
+
+  it('returns a finite positive volume for ordinary positive tree dimensions', () => {
+    for (const [dbhIn, heightFt] of [
+      [1, 10],
+      [6, 40],
+      [20, 110],
+      [60, 250],
+    ]) {
+      const volume = douglasFirBarkVolume(dbhIn, heightFt);
+      expect(Number.isFinite(volume)).toBe(true);
+      expect(volume).toBeGreaterThan(0);
+    }
+  });
+
+  it('returns zero when either dimension is zero', () => {
+    expect(douglasFirBarkVolume(0, 110)).toBe(0);
+    expect(douglasFirBarkVolume(20, 0)).toBe(0);
+    expect(douglasFirBarkVolume(0, 0)).toBe(0);
+  });
+
+  it('returns NaN when either dimension is negative', () => {
+    expect(douglasFirBarkVolume(-1, 110)).toBeNaN();
+    expect(douglasFirBarkVolume(20, -1)).toBeNaN();
+    expect(douglasFirBarkVolume(-1, -1)).toBeNaN();
+  });
+
+  it('returns NaN when either dimension is NaN', () => {
+    expect(douglasFirBarkVolume(Number.NaN, 110)).toBeNaN();
+    expect(douglasFirBarkVolume(20, Number.NaN)).toBeNaN();
+  });
+
+  it('handles infinite dimensions according to the logarithmic formula', () => {
+    expect(douglasFirBarkVolume(Number.POSITIVE_INFINITY, 110)).toBe(0);
+    expect(douglasFirBarkVolume(20, Number.POSITIVE_INFINITY)).toBe(0);
+    expect(douglasFirBarkVolume(Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY)).toBe(
+      0,
+    );
+  });
+});

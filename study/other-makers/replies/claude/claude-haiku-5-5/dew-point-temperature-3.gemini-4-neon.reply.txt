@@ -1,0 +1,151 @@
+import { describe, expect, it } from 'vitest';
+import { dewPointTemperature } from './dew-point-temperature.ts';
+
+/**
+ * Exact inverse of USDA SCS NEH Part 623, Chapter 2, Equation 2-13
+ * (Tetens saturation vapor pressure equation, Equation 2-12), returning millibars.
+ */
+function saturationVaporPressureMb(tempCelsius: number): number {
+  return 10 * Math.exp((16.78 * tempCelsius - 116.91) / (tempCelsius + 237.3));
+}
+
+const HORIZONTAL_ASYMPTOTE_F = -237.3 * (9 / 5) + 32; // -395.14 °F
+
+describe('dewPointTemperature', () => {
+  describe('exact analytical reference points', () => {
+    it('computes the exact dew point at 10 mb (1 kPa, where ln(ea) = 0)', () => {
+      // (116.91 / 16.78) * 9 / 5 + 32 = 44.541001191895114 °F
+      expect(dewPointTemperature(10)).toBeCloseTo(44.541001, 5);
+    });
+
+    it('computes the exact dew point at 10 * e mb (e kPa, where ln(ea) = 1)', () => {
+      // ((116.91 + 237.3) / 15.78) * 9 / 5 + 32 = 72.4041825095057 °F
+      expect(dewPointTemperature(10 * Math.E)).toBeCloseTo(72.404183, 5);
+    });
+
+    it('computes the exact dew point at 10 / e mb (1/e kPa, where ln(ea) = -1)', () => {
+      // ((116.91 - 237.3) / 17.78) * 9 / 5 + 32 = 19.81203599550056 °F
+      expect(dewPointTemperature(10 / Math.E)).toBeCloseTo(19.812036, 5);
+    });
+
+    it.each([
+      { vaporPressureMb: 1, expectedF: -8.5128, label: 'very dry cold air (1 mb)' },
+      { vaporPressureMb: 5, expectedF: 27.0992, label: 'sub-freezing air (5 mb)' },
+      { vaporPressureMb: 20, expectedF: 63.4859, label: 'warm summer air (20 mb)' },
+      { vaporPressureMb: 100, expectedF: 114.4708, label: 'high vapor pressure (100 mb)' },
+    ])('computes accurate dew point for $label', ({ vaporPressureMb, expectedF }) => {
+      expect(dewPointTemperature(vaporPressureMb)).toBeCloseTo(expectedF, 3);
+    });
+  });
+
+  describe('meteorological benchmark values', () => {
+    it('returns approximately 32 °F (0 °C) at standard freezing saturation vapor pressure (6.11 mb)', () => {
+      expect(dewPointTemperature(6.11)).toBeCloseTo(32.0, 2);
+    });
+
+    it.each([
+      { vaporPressureMb: 12.28, expectedF: 50.0, description: '10 °C / 50 °F' },
+      { vaporPressureMb: 23.38, expectedF: 68.0, description: '20 °C / 68 °F' },
+      { vaporPressureMb: 42.43, expectedF: 86.0, description: '30 °C / 86 °F' },
+    ])(
+      'matches standard psychrometric saturation vapor pressure for $description',
+      ({ vaporPressureMb, expectedF }) => {
+        expect(dewPointTemperature(vaporPressureMb)).toBeCloseTo(expectedF, 1);
+      },
+    );
+  });
+
+  describe('round-trip inverse of the Tetens equation (Eq. 2-12 / Eq. 2-13)', () => {
+    it.each([
+      { tempCelsius: -40, expectedFahrenheit: -40 },
+      { tempCelsius: -20, expectedFahrenheit: -4 },
+      { tempCelsius: -160 / 9, expectedFahrenheit: 0 },
+      { tempCelsius: -10, expectedFahrenheit: 14 },
+      { tempCelsius: 0, expectedFahrenheit: 32 },
+      { tempCelsius: 10, expectedFahrenheit: 50 },
+      { tempCelsius: 20, expectedFahrenheit: 68 },
+      { tempCelsius: 25, expectedFahrenheit: 77 },
+      { tempCelsius: 30, expectedFahrenheit: 86 },
+      { tempCelsius: 37, expectedFahrenheit: 98.6 },
+      { tempCelsius: 50, expectedFahrenheit: 122 },
+      { tempCelsius: 100, expectedFahrenheit: 212 },
+    ])(
+      'recovers $expectedFahrenheit °F from saturation vapor pressure at $tempCelsius °C',
+      ({ tempCelsius, expectedFahrenheit }) => {
+        const vaporPressureMb = saturationVaporPressureMb(tempCelsius);
+        expect(dewPointTemperature(vaporPressureMb)).toBeCloseTo(expectedFahrenheit, 10);
+      },
+    );
+  });
+
+  describe('mathematical and physical properties', () => {
+    it('is strictly monotonically increasing across the physical vapor pressure domain', () => {
+      const pressuresMb = [0.001, 0.01, 0.1, 1, 2.5, 6.11, 10, 15, 23.38, 42.43, 100, 500, 1013.25];
+      const temperatures = pressuresMb.map(dewPointTemperature);
+
+      for (let i = 1; i < temperatures.length; i++) {
+        expect(temperatures[i]).toBeGreaterThan(temperatures[i - 1]);
+      }
+    });
+
+    it('exhibits diminishing marginal temperature increases for equal millibar steps in atmospheric conditions', () => {
+      const delta10To20 = dewPointTemperature(20) - dewPointTemperature(10);
+      const delta20To30 = dewPointTemperature(30) - dewPointTemperature(20);
+      const delta30To40 = dewPointTemperature(40) - dewPointTemperature(30);
+
+      expect(delta10To20).toBeGreaterThan(delta20To30);
+      expect(delta20To30).toBeGreaterThan(delta30To40);
+    });
+
+    it('is deterministic across repeated calls with the same input', () => {
+      const first = dewPointTemperature(17.5);
+      const second = dewPointTemperature(17.5);
+
+      expect(Object.is(first, second)).toBe(true);
+    });
+  });
+
+  describe('edge cases and IEEE 754 boundary behavior', () => {
+    it.each([
+      { input: 0, label: 'positive zero' },
+      { input: -0, label: 'negative zero' },
+      { input: -0.001, label: 'small negative pressure' },
+      { input: -10, label: 'negative pressure' },
+      { input: Number.NEGATIVE_INFINITY, label: 'negative infinity' },
+      { input: Number.POSITIVE_INFINITY, label: 'positive infinity' },
+      { input: Number.NaN, label: 'NaN' },
+    ])('returns NaN for $label ($input)', ({ input }) => {
+      expect(dewPointTemperature(input)).toBeNaN();
+    });
+
+    it('returns NaN for Number.MIN_VALUE because dividing by 10 underflows to 0', () => {
+      expect(dewPointTemperature(Number.MIN_VALUE)).toBeNaN();
+    });
+
+    it('approaches the horizontal asymptote (-395.14 °F) from above for tiny positive normal pressures', () => {
+      const result = dewPointTemperature(1e-300);
+
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(HORIZONTAL_ASYMPTOTE_F);
+      expect(result).toBeLessThan(-380);
+    });
+
+    it('exhibits the rational function pole sign flip across 10 * exp(16.78) mb', () => {
+      const belowPole = dewPointTemperature(10 * Math.exp(16.77));
+      const abovePole = dewPointTemperature(10 * Math.exp(16.79));
+
+      expect(Number.isFinite(belowPole)).toBe(true);
+      expect(belowPole).toBeGreaterThan(700_000);
+
+      expect(Number.isFinite(abovePole)).toBe(true);
+      expect(abovePole).toBeLessThan(-700_000);
+    });
+
+    it('returns a finite value below the horizontal asymptote for Number.MAX_VALUE', () => {
+      const result = dewPointTemperature(Number.MAX_VALUE);
+
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeLessThan(HORIZONTAL_ASYMPTOTE_F);
+    });
+  });
+});

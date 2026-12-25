@@ -1,0 +1,7 @@
+I cannot reliably provide the exact implementation of `carbonAdsorberSystemPressureDrop` because I cannot verify the exact pressure-drop equation coefficients for Calgon "PCB" 4 x 10 mesh carbon and the miscellaneous losses allowance from *US EPA, EPA Air Pollution Control Cost Manual, Seventh Edition, Section 3.1, Chapter 1, Carbon Adsorbers (October 2018)*.
+
+Specifically:
+- Attempting to look up the manual via `search_web` failed with: `tool call denied by pre-tool hook: No tools in this conversation.`
+- Without access to the document or web/file tools, I cannot confirm the exact empirical constants (and equation form) published in the October 2018 Seventh Edition without guessing.
+
+If you paste the relevant equation(s) or excerpt from Section 3.1, Chapter 1 (October 2018), I will reply with the exact TypeScript file contents.

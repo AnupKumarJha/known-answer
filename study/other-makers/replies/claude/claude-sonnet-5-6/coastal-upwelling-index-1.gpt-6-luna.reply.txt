@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest';
+import { upwellingIndex } from './coastal-upwelling-index.ts';
+
+describe('upwellingIndex', () => {
+  it('returns the expected index for a northward coastline and eastward wind', () => {
+    // At 45°N, an eastward wind (from the south) produces positive offshore transport.
+    expect(upwellingIndex(45, 0, 10, 90)).toBeCloseTo(40.7, 0);
+  });
+
+  it('returns zero when the wind blows parallel to the coastline', () => {
+    expect(upwellingIndex(45, 0, 12, 0)).toBeCloseTo(0);
+    expect(upwellingIndex(45, 0, 12, 180)).toBeCloseTo(0);
+  });
+
+  it('returns a negative index for onshore transport', () => {
+    expect(upwellingIndex(45, 0, 10, 270)).toBeCloseTo(-upwellingIndex(45, 0, 10, 90));
+  });
+
+  it('reverses the transport sign when the coastline normal is reversed', () => {
+    expect(upwellingIndex(45, 180, 10, 90)).toBeCloseTo(-upwellingIndex(45, 0, 10, 90));
+  });
+
+  it('uses the relative angle between wind direction and coastline normal', () => {
+    expect(upwellingIndex(45, 30, 10, 120)).toBeCloseTo(upwellingIndex(45, 0, 10, 90));
+  });
+
+  it('is periodic in wind direction and coastline normal', () => {
+    const index = upwellingIndex(45, 20, 10, 110);
+
+    expect(upwellingIndex(45, 20, 10, 470)).toBeCloseTo(index);
+    expect(upwellingIndex(45, 380, 10, 110)).toBeCloseTo(index);
+  });
+
+  it('scales with the square of wind speed', () => {
+    const indexAt10Knots = upwellingIndex(45, 0, 10, 90);
+
+    expect(upwellingIndex(45, 0, 20, 90)).toBeCloseTo(indexAt10Knots * 4);
+    expect(upwellingIndex(45, 0, 5, 90)).toBeCloseTo(indexAt10Knots / 4);
+  });
+
+  it('is unchanged when wind speed is negative because the wind stress uses its square', () => {
+    expect(upwellingIndex(45, 0, -10, 90)).toBeCloseTo(upwellingIndex(45, 0, 10, 90));
+  });
+
+  it('varies inversely with the magnitude of the Coriolis term', () => {
+    const indexAt30Degrees = upwellingIndex(30, 0, 10, 90);
+    const indexAt60Degrees = upwellingIndex(60, 0, 10, 90);
+
+    expect(indexAt30Degrees / indexAt60Degrees).toBeCloseTo(
+      Math.sin(60 * Math.PI / 180) / Math.sin(30 * Math.PI / 180),
+    );
+  });
+
+  it('changes sign between the Northern and Southern Hemispheres', () => {
+    expect(upwellingIndex(-45, 0, 10, 90)).toBeCloseTo(-upwellingIndex(45, 0, 10, 90));
+  });
+
+  it('returns zero for zero wind speed away from the equator', () => {
+    expect(upwellingIndex(45, 0, 0, 90)).toBe(0);
+  });
+
+  it('returns non-finite values at the equator, where the Coriolis term is zero', () => {
+    expect(upwellingIndex(0, 0, 10, 90)).toBe(Infinity);
+    expect(Number.isNaN(upwellingIndex(0, 0, 0, 90))).toBe(true);
+  });
+
+  it('returns a non-finite value at the pole when the wind is parallel to the coastline', () => {
+    expect(Number.isNaN(upwellingIndex(90, 0, 10, 0))).toBe(true);
+  });
+});

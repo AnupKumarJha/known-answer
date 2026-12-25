@@ -1,0 +1,43 @@
+```typescript
+import { describe, it, expect } from 'vitest';
+import { douglasFirBarkVolume } from './douglas-fir-bark-volume.ts';
+
+describe('douglasFirBarkVolume', () => {
+  describe('printed worked example (WO-104, p. 15)', () => {
+    it('matches the printed answer for dbhIn=20, heightFt=110 within 1%', () => {
+      const printed = 13.191436232306;
+      const actual = douglasFirBarkVolume(20, 110);
+      const relativeError = Math.abs(actual - printed) / printed;
+      expect(relativeError).toBeLessThanOrEqual(0.01);
+    });
+  });
+
+  describe('hand-computed values', () => {
+    // Formula: pi * (dbh/24)^2 * height * 0.45 * 0.16
+    // dbh=24 gives basal area pi; 24 * 100 ft case: 7.2 * pi
+    it('computes 7.2 * pi for dbhIn=24, heightFt=100', () => {
+      expect(douglasFirBarkVolume(24, 100)).toBeCloseTo(7.2 * Math.PI, 6);
+    });
+
+    // dbh=12 gives basal area 0.25 * pi; 0.25 * 50 * 0.072 = 0.9 * pi
+    it('computes 0.9 * pi for dbhIn=12, heightFt=50', () => {
+      expect(douglasFirBarkVolume(12, 50)).toBeCloseTo(0.9 * Math.PI, 6);
+    });
+
+    // dbh=24 gives basal area pi; pi * 1 * 0.072 = 0.072 * pi
+    it('computes 0.072 * pi for dbhIn=24, heightFt=1', () => {
+      expect(douglasFirBarkVolume(24, 1)).toBeCloseTo(0.072 * Math.PI, 6);
+    });
+  });
+
+  describe('zero inputs', () => {
+    it('returns 0 when dbhIn is 0', () => {
+      expect(douglasFirBarkVolume(0, 110)).toBe(0);
+    });
+
+    it('returns 0 when heightFt is 0', () => {
+      expect(douglasFirBarkVolume(20, 0)).toBe(0);
+    });
+  });
+});
+```

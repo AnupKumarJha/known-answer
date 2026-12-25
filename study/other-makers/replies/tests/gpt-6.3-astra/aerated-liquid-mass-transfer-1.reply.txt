@@ -1,0 +1,361 @@
+import { describe, expect, it } from 'vitest';
+import { turbulentLiquidMassTransferCoefficient } from './aerated-liquid-mass-transfer.ts';
+
+describe('turbulentLiquidMassTransferCoefficient', () => {
+  const oxygenDiffusivity = 2.1e-5;
+  const precision = 12;
+
+  const baseline = {
+    oxygenTransferRatingLbPerHpHr: 2,
+    aeratorPowerHp: 10,
+    waterTempC: 20,
+    oxygenCorrectionFactor: 0.8,
+    turbulentAreaFt2: 1000,
+    diffusivityInWaterCm2PerS: oxygenDiffusivity,
+  };
+
+  const baselineCoefficient = 0.0024;
+
+  function calculate(overrides: Partial<typeof baseline> = {}): number {
+    const inputs = { ...baseline, ...overrides };
+
+    return turbulentLiquidMassTransferCoefficient(
+      inputs.oxygenTransferRatingLbPerHpHr,
+      inputs.aeratorPowerHp,
+      inputs.waterTempC,
+      inputs.oxygenCorrectionFactor,
+      inputs.turbulentAreaFt2,
+      inputs.diffusivityInWaterCm2PerS,
+    );
+  }
+
+  describe('reference calculations', () => {
+    it('returns the expected coefficient at the reference temperature and oxygen diffusivity', () => {
+      expect(calculate()).toBeCloseTo(baselineCoefficient, precision);
+    });
+
+    it('returns 0.15 when all multiplicative inputs and area are unity at reference conditions', () => {
+      const result = turbulentLiquidMassTransferCoefficient(
+        1,
+        1,
+        20,
+        1,
+        1,
+        oxygenDiffusivity,
+      );
+
+      expect(result).toBeCloseTo(0.15, precision);
+    });
+
+    it('correctly combines temperature, diffusivity, power, rating, correction factor, and area', () => {
+      const result = turbulentLiquidMassTransferCoefficient(
+        3,
+        40,
+        21,
+        0.75,
+        600,
+        5.25e-6,
+      );
+
+      expect(result).toBeCloseTo(0.01152, precision);
+    });
+
+    it('handles fractional rating, power, correction factor, and area', () => {
+      const result = turbulentLiquidMassTransferCoefficient(
+        1.5,
+        2.5,
+        20,
+        0.6,
+        112.5,
+        oxygenDiffusivity,
+      );
+
+      expect(result).toBeCloseTo(0.003, precision);
+    });
+  });
+
+  describe('temperature correction', () => {
+    it.each([
+      { waterTempC: 19, expected: 0.00234375 },
+      { waterTempC: 20, expected: 0.0024 },
+      { waterTempC: 21, expected: 0.0024576 },
+      { waterTempC: 22, expected: 0.0025165824 },
+    ])(
+      'returns $expected m/s at $waterTempC °C',
+      ({ waterTempC, expected }) => {
+        expect(calculate({ waterTempC })).toBeCloseTo(expected, precision);
+      },
+    );
+
+    it.each([-5, 0, 10, 15.5, 20, 25.5, 35, 50])(
+      'applies a factor of 1.024 for a one-degree increase from %s °C',
+      (waterTempC) => {
+        const current = calculate({ waterTempC });
+        const warmer = calculate({ waterTempC: waterTempC + 1 });
+
+        expect(warmer / current).toBeCloseTo(1.024, precision);
+      },
+    );
+
+    it('applies the exponential correction for fractional temperatures', () => {
+      const result = calculate({ waterTempC: 20.5 });
+
+      expect(result).toBeCloseTo(
+        baselineCoefficient * Math.sqrt(1.024),
+        precision,
+      );
+    });
+
+    it('applies reciprocal correction factors for equal temperature offsets around 20 °C', () => {
+      const colder = calculate({ waterTempC: 10 });
+      const warmer = calculate({ waterTempC: 30 });
+
+      expect(colder / baselineCoefficient).toBeCloseTo(
+        baselineCoefficient / warmer,
+        precision,
+      );
+    });
+
+    it('increases monotonically with water temperature', () => {
+      const temperatures = [0, 5, 10, 15, 20, 25, 30, 35, 40];
+
+      for (let i = 1; i < temperatures.length; i++) {
+        expect(calculate({ waterTempC: temperatures[i] })).toBeGreaterThan(
+          calculate({ waterTempC: temperatures[i - 1] }),
+        );
+      }
+    });
+  });
+
+  describe('linear dependence on aerator inputs', () => {
+    it.each([0.25, 0.5, 1, 2, 5, 10])(
+      'scales linearly when oxygen transfer rating is multiplied by %s',
+      (factor) => {
+        const result = calculate({
+          oxygenTransferRatingLbPerHpHr:
+            baseline.oxygenTransferRatingLbPerHpHr * factor,
+        });
+
+        expect(result).toBeCloseTo(baselineCoefficient * factor, precision);
+      },
+    );
+
+    it.each([0.25, 0.5, 1, 2, 5, 10])(
+      'scales linearly when aerator power is multiplied by %s',
+      (factor) => {
+        const result = calculate({
+          aeratorPowerHp: baseline.aeratorPowerHp * factor,
+        });
+
+        expect(result).toBeCloseTo(baselineCoefficient * factor, precision);
+      },
+    );
+
+    it.each([0.1, 0.25, 0.5, 0.8, 1, 1.2])(
+      'scales linearly with an oxygen correction factor of %s',
+      (oxygenCorrectionFactor) => {
+        const result = calculate({ oxygenCorrectionFactor });
+
+        expect(result).toBeCloseTo(0.003 * oxygenCorrectionFactor, precision);
+      },
+    );
+
+    it('preserves the coefficient when rating doubles and power halves', () => {
+      const result = calculate({
+        oxygenTransferRatingLbPerHpHr: 4,
+        aeratorPowerHp: 5,
+      });
+
+      expect(result).toBeCloseTo(baselineCoefficient, precision);
+    });
+  });
+
+  describe('inverse dependence on turbulent surface area', () => {
+    it.each([0.1, 0.5, 1, 2, 4, 10, 100])(
+      'divides the coefficient by %s when area is multiplied by that factor',
+      (factor) => {
+        const result = calculate({
+          turbulentAreaFt2: baseline.turbulentAreaFt2 * factor,
+        });
+
+        expect(result).toBeCloseTo(baselineCoefficient / factor, precision);
+      },
+    );
+
+    it('preserves the coefficient when power and area increase proportionally', () => {
+      const result = calculate({
+        aeratorPowerHp: 100,
+        turbulentAreaFt2: 10000,
+      });
+
+      expect(result).toBeCloseTo(baselineCoefficient, precision);
+    });
+  });
+
+  describe('square-root dependence on diffusivity', () => {
+    it.each([
+      { ratio: 0.01, expectedFactor: 0.1 },
+      { ratio: 0.0625, expectedFactor: 0.25 },
+      { ratio: 0.25, expectedFactor: 0.5 },
+      { ratio: 0.5, expectedFactor: Math.SQRT1_2 },
+      { ratio: 1, expectedFactor: 1 },
+      { ratio: 2, expectedFactor: Math.SQRT2 },
+      { ratio: 4, expectedFactor: 2 },
+      { ratio: 9, expectedFactor: 3 },
+      { ratio: 100, expectedFactor: 10 },
+    ])(
+      'scales by $expectedFactor when diffusivity is $ratio times oxygen diffusivity',
+      ({ ratio, expectedFactor }) => {
+        const result = calculate({
+          diffusivityInWaterCm2PerS: oxygenDiffusivity * ratio,
+        });
+
+        expect(result).toBeCloseTo(
+          baselineCoefficient * expectedFactor,
+          precision,
+        );
+      },
+    );
+
+    it('preserves the coefficient when diffusivity quadruples and area doubles', () => {
+      const result = calculate({
+        diffusivityInWaterCm2PerS: 4 * oxygenDiffusivity,
+        turbulentAreaFt2: 2 * baseline.turbulentAreaFt2,
+      });
+
+      expect(result).toBeCloseTo(baselineCoefficient, precision);
+    });
+  });
+
+  describe('zero-valued inputs', () => {
+    it.each([
+      { field: 'oxygenTransferRatingLbPerHpHr' },
+      { field: 'aeratorPowerHp' },
+      { field: 'oxygenCorrectionFactor' },
+      { field: 'diffusivityInWaterCm2PerS' },
+    ])('returns zero when $field is zero', ({ field }) => {
+      expect(calculate({ [field]: 0 })).toBe(0);
+    });
+
+    it('returns zero when multiple numerator inputs are zero', () => {
+      const result = calculate({
+        oxygenTransferRatingLbPerHpHr: 0,
+        aeratorPowerHp: 0,
+        oxygenCorrectionFactor: 0,
+        diffusivityInWaterCm2PerS: 0,
+      });
+
+      expect(result).toBe(0);
+    });
+
+    it('returns a positive finite coefficient at 0 °C', () => {
+      const result = calculate({ waterTempC: 0 });
+
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+      expect(result).toBeLessThan(baselineCoefficient);
+    });
+  });
+
+  describe('numerical range', () => {
+    it('retains precision for a very small positive diffusivity', () => {
+      const result = calculate({
+        diffusivityInWaterCm2PerS: oxygenDiffusivity * 1e-12,
+      });
+
+      expect(result).toBeGreaterThan(0);
+      expect(result / baselineCoefficient).toBeCloseTo(1e-6, precision);
+    });
+
+    it('retains a small positive coefficient for a very large surface area', () => {
+      const result = calculate({ turbulentAreaFt2: 1e15 });
+
+      expect(result).toBeGreaterThan(0);
+      expect(result / 2.4e-15).toBeCloseTo(1, precision);
+    });
+
+    it('handles a very small positive surface area', () => {
+      const result = calculate({ turbulentAreaFt2: 1e-9 });
+
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result / 2.4e9).toBeCloseTo(1, precision);
+    });
+
+    it('handles large finite aerator power', () => {
+      const result = calculate({ aeratorPowerHp: 1e9 });
+
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result / 240000).toBeCloseTo(1, precision);
+    });
+  });
+
+  // These cases document the current IEEE 754 behavior for inputs outside
+  // the physical domain. The function performs no explicit input validation.
+  describe('nonphysical inputs and floating-point behavior', () => {
+    it('returns positive infinity for zero area with positive remaining inputs', () => {
+      expect(calculate({ turbulentAreaFt2: 0 })).toBe(Infinity);
+    });
+
+    it('returns NaN when both aerator power and area are zero', () => {
+      expect(
+        calculate({ aeratorPowerHp: 0, turbulentAreaFt2: 0 }),
+      ).toBeNaN();
+    });
+
+    it('returns NaN when both diffusivity and area are zero', () => {
+      expect(
+        calculate({
+          diffusivityInWaterCm2PerS: 0,
+          turbulentAreaFt2: 0,
+        }),
+      ).toBeNaN();
+    });
+
+    it('returns NaN for negative diffusivity', () => {
+      expect(
+        calculate({ diffusivityInWaterCm2PerS: -oxygenDiffusivity }),
+      ).toBeNaN();
+    });
+
+    it.each([
+      { field: 'oxygenTransferRatingLbPerHpHr', value: -2 },
+      { field: 'aeratorPowerHp', value: -10 },
+      { field: 'oxygenCorrectionFactor', value: -0.8 },
+      { field: 'turbulentAreaFt2', value: -1000 },
+    ])('returns a negative coefficient for negative $field', ({ field, value }) => {
+      expect(calculate({ [field]: value })).toBeCloseTo(
+        -baselineCoefficient,
+        precision,
+      );
+    });
+
+    it.each(Object.keys(baseline))(
+      'propagates NaN when %s is NaN',
+      (field) => {
+        expect(calculate({ [field]: NaN })).toBeNaN();
+      },
+    );
+
+    it.each([
+      'oxygenTransferRatingLbPerHpHr',
+      'aeratorPowerHp',
+      'waterTempC',
+      'oxygenCorrectionFactor',
+      'diffusivityInWaterCm2PerS',
+    ])('returns positive infinity when %s is positive infinity', (field) => {
+      expect(calculate({ [field]: Infinity })).toBe(Infinity);
+    });
+
+    it('returns zero for an infinite turbulent surface area', () => {
+      expect(calculate({ turbulentAreaFt2: Infinity })).toBe(0);
+    });
+
+    it('returns zero for negative infinite water temperature', () => {
+      expect(calculate({ waterTempC: -Infinity })).toBe(0);
+    });
+
+    it('returns NaN for negative infinite diffusivity', () => {
+      expect(calculate({ diffusivityInWaterCm2PerS: -Infinity })).toBeNaN();
+    });
+  });
+});

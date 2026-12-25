@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vitest';
+import { douglasFirBarkVolume } from './douglas-fir-bark-volume.ts';
+
+describe('douglasFirBarkVolume', () => {
+  it('matches the published worked example within one percent', () => {
+    const volume = douglasFirBarkVolume(20, 110);
+    const printedAnswer = 13.191436232306;
+
+    expect(Math.abs(volume - printedAnswer) / printedAnswer).toBeLessThanOrEqual(0.01);
+  });
+
+  it('returns a positive finite volume for valid positive dimensions', () => {
+    const volume = douglasFirBarkVolume(12, 75);
+
+    expect(Number.isFinite(volume)).toBe(true);
+    expect(volume).toBeGreaterThan(0);
+  });
+
+  it('increases with diameter when height is held constant', () => {
+    expect(douglasFirBarkVolume(20, 100)).toBeGreaterThan(
+      douglasFirBarkVolume(10, 100),
+    );
+  });
+
+  it('increases with height when diameter is held constant', () => {
+    expect(douglasFirBarkVolume(15, 120)).toBeGreaterThan(
+      douglasFirBarkVolume(15, 60),
+    );
+  });
+
+  it('returns 1 cubic foot when both inputs are 1', () => {
+    expect(douglasFirBarkVolume(1, 1)).toBeCloseTo(1, 12);
+  });
+
+  it('returns NaN when diameter is zero or negative', () => {
+    expect(douglasFirBarkVolume(0, 100)).toBeNaN();
+    expect(douglasFirBarkVolume(-5, 100)).toBeNaN();
+  });
+
+  it('returns NaN when height is zero or negative', () => {
+    expect(douglasFirBarkVolume(10, 0)).toBeNaN();
+    expect(douglasFirBarkVolume(10, -20)).toBeNaN();
+  });
+
+  it('returns NaN when an input is NaN', () => {
+    expect(douglasFirBarkVolume(Number.NaN, 100)).toBeNaN();
+    expect(douglasFirBarkVolume(10, Number.NaN)).toBeNaN();
+  });
+
+  it('returns Infinity when an input is positive Infinity', () => {
+    expect(douglasFirBarkVolume(Number.POSITIVE_INFINITY, 100)).toBe(
+      Number.POSITIVE_INFINITY,
+    );
+    expect(douglasFirBarkVolume(10, Number.POSITIVE_INFINITY)).toBe(
+      Number.POSITIVE_INFINITY,
+    );
+  });
+});

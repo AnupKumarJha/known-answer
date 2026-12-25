@@ -1,0 +1,43 @@
+import { describe, expect, it } from 'vitest';
+import { dewPointTemperature } from './dew-point-temperature.ts';
+
+describe('dewPointTemperature', () => {
+  it('matches the handbook worked example within one percent', () => {
+    expect(dewPointTemperature(20.9)).toBeCloseTo(64.8, 0);
+  });
+
+  it('returns a finite Fahrenheit temperature for positive vapor pressure', () => {
+    expect(dewPointTemperature(10)).toBeTypeOf('number');
+    expect(Number.isFinite(dewPointTemperature(10))).toBe(true);
+  });
+
+  it('increases as vapor pressure increases', () => {
+    expect(dewPointTemperature(20)).toBeGreaterThan(dewPointTemperature(10));
+  });
+
+  it('returns the same result for repeated inputs', () => {
+    expect(dewPointTemperature(12.5)).toBe(dewPointTemperature(12.5));
+  });
+
+  it('returns negative infinity for zero vapor pressure', () => {
+    expect(dewPointTemperature(0)).toBe(Number.NEGATIVE_INFINITY);
+  });
+
+  it('returns NaN for negative vapor pressure', () => {
+    expect(dewPointTemperature(-1)).toBeNaN();
+  });
+
+  it('returns negative infinity when vapor pressure is one', () => {
+    expect(dewPointTemperature(1)).toBe(Number.NEGATIVE_INFINITY);
+  });
+
+  it('returns NaN for NaN vapor pressure', () => {
+    expect(dewPointTemperature(Number.NaN)).toBeNaN();
+  });
+
+  it('returns positive infinity for positive infinite vapor pressure', () => {
+    expect(dewPointTemperature(Number.POSITIVE_INFINITY)).toBe(
+      Number.POSITIVE_INFINITY,
+    );
+  });
+});

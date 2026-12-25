@@ -1,0 +1,137 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+/*
+ * Source: US EPA AP-42, Fifth Edition, Volume I, Section 4.3, page 4.3-9:
+ *
+ *   k_g (m/s) = (1.35 x 10^-7)(Re)^1.42 (P)^0.4 (Sc_G)^0.5 (Fr)^-0.21 (Da MW_a/d)
+ *
+ * NOTE: the printed equation includes MW_a, the molecular weight of air
+ * (29 g/g-mol). The implementation omits it, both as an argument and as a
+ * constant, so its results are too low by a factor of 29. The expected values
+ * under "published equation" include MW_a and will FAIL until the function is
+ * corrected, e.g. with (diffusivityInAirCm2PerS * 29) / impellerDiameterCm.
+ * The scaling tests are ratios, so they pass with or without that factor.
+ */
+
+type Inputs = {
+  re: number;
+  p: number;
+  sc: number;
+  fr: number;
+  da: number;
+  d: number;
+};
+
+// Representative conditions for a mechanically aerated impoundment.
+const base: Inputs = { re: 1e6, p: 1e-4, sc: 4, fr: 10, da: 0.1, d: 50 };
+
+const unit: Inputs = { re: 1, p: 1, sc: 1, fr: 1, da: 1, d: 1 };
+
+const kg = ({ re, p, sc, fr, da, d }: Inputs): number =>
+  turbulentGasMassTransferCoefficient(re, p, sc, fr, da, d);
+
+/** Compares by relative error, since the coefficients span many magnitudes. */
+const expectRelativelyClose = (
+  actual: number,
+  expected: number,
+  tolerance = 1e-8,
+): void => {
+  expect(
+    Math.abs(actual / expected - 1),
+    `expected ${actual} to be within a relative ${tolerance} of ${expected}`,
+  ).toBeLessThan(tolerance);
+};
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('published equation (AP-42 Section 4.3), with MW_a = 29 g/g-mol', () => {
+    it('equals 1.35e-7 * MW_a when every argument is 1', () => {
+      // 1.35e-7 * 29
+      expectRelativelyClose(kg(unit), 3.915e-6);
+    });
+
+    it('matches a hand calculation at a high Reynolds number', () => {
+      // 3.915e-6 * (1e6)^1.42 = 3.915e-6 * 10^8.52
+      expectRelativelyClose(kg({ ...unit, re: 1e6 }), 1296.378341);
+    });
+
+    it('matches a hand calculation for representative conditions', () => {
+      // Re^1.42 = 10^8.52, P^0.4 = 10^-1.6, Sc^0.5 = 2, Fr^-0.21 = 10^-0.21
+      // Da * MW_a / d = 0.1 * 29 / 50 = 0.058
+      // 1.35e-7 * 2 * 10^6.71 * 0.058 = 0.0803140927 m/s
+      expectRelativelyClose(kg(base), 0.0803140927);
+    });
+  });
+
+  describe('scaling with each argument', () => {
+    const cases: Array<{
+      name: string;
+      key: keyof Inputs;
+      factor: number;
+      ratio: number;
+    }> = [
+      { name: 'Reynolds number to the 1.42', key: 're', factor: 10, ratio: 26.30267992 },
+      { name: 'power number to the 0.4', key: 'p', factor: 32, ratio: 4 },
+      { name: 'gas Schmidt number to the 0.5', key: 'sc', factor: 4, ratio: 2 },
+      { name: 'Froude number to the -0.21', key: 'fr', factor: 10, ratio: 0.6165950019 },
+      { name: 'diffusivity in air linearly', key: 'da', factor: 3, ratio: 3 },
+      { name: 'impeller diameter inversely', key: 'd', factor: 4, ratio: 0.25 },
+    ];
+
+    it.each(cases)('scales with $name', ({ key, factor, ratio }) => {
+      const scaled = { ...base, [key]: base[key] * factor };
+      expectRelativelyClose(kg(scaled) / kg(base), ratio);
+    });
+
+    it.each(cases)(
+      'keeps the same power law away from the base point: $name',
+      ({ key, factor, ratio }) => {
+        const start: Inputs = { re: 2.5e5, p: 0.03, sc: 1.7, fr: 0.4, da: 0.25, d: 120 };
+        const scaled = { ...start, [key]: start[key] * factor };
+        expectRelativelyClose(kg(scaled) / kg(start), ratio);
+      },
+    );
+  });
+
+  describe('combined behaviour', () => {
+    it('depends on diffusivity and diameter only through their ratio', () => {
+      expectRelativelyClose(
+        kg({ ...base, da: base.da * 7, d: base.d * 7 }),
+        kg(base),
+      );
+    });
+
+    it('multiplies the effects of simultaneous changes', () => {
+      const changed = {
+        ...base,
+        p: base.p * 32, // x4
+        sc: base.sc * 4, // x2
+        da: base.da * 3, // x3
+        d: base.d * 4, // x0.25
+      };
+      expectRelativelyClose(kg(changed) / kg(base), 6);
+    });
+
+    it('returns a positive finite value for representative inputs', () => {
+      const result = kg(base);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+  });
+
+  describe('zero-valued factors', () => {
+    it.each([
+      { name: 'Reynolds number', key: 're' },
+      { name: 'power number', key: 'p' },
+      { name: 'gas Schmidt number', key: 'sc' },
+      { name: 'diffusivity in air', key: 'da' },
+    ] as Array<{ name: string; key: keyof Inputs }>)(
+      'returns 0 when the $name is 0',
+      ({ key }) => {
+        expect(kg({ ...base, [key]: 0 })).toBe(0);
+      },
+    );
+  });
+});
+```

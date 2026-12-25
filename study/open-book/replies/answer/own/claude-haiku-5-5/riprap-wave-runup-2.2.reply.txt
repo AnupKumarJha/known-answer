@@ -1,0 +1,135 @@
+```ts
+import { describe, expect, it } from "vitest";
+import { riprapWaveRunupM } from "./riprap-wave-runup.ts";
+
+const G = 9.80665;
+
+// Independent reference: R = 1.2 * tan(theta) * sqrt(H * L0),
+// where L0 = g * T^2 / (2 * pi) is the deep-water wavelength.
+function referenceRunup(H: number, T: number, cot: number): number {
+  const L0 = (G * T * T) / (2 * Math.PI);
+  return 1.2 * (1 / cot) * Math.sqrt(H * L0);
+}
+
+describe("riprapWaveRunupM", () => {
+  describe("input validation", () => {
+    it("throws RangeError when waveHeightM is zero", () => {
+      expect(() => riprapWaveRunupM(0, 4.7, 3)).toThrow(RangeError);
+    });
+
+    it("throws RangeError when waveHeightM is negative", () => {
+      expect(() => riprapWaveRunupM(-1.52, 4.7, 3)).toThrow(RangeError);
+    });
+
+    it("throws RangeError when wavePeriodS is zero", () => {
+      expect(() => riprapWaveRunupM(1.52, 0, 3)).toThrow(RangeError);
+    });
+
+    it("throws RangeError when wavePeriodS is negative", () => {
+      expect(() => riprapWaveRunupM(1.52, -4.7, 3)).toThrow(RangeError);
+    });
+
+    it("throws RangeError when cotSlope is zero", () => {
+      expect(() => riprapWaveRunupM(1.52, 4.7, 0)).toThrow(RangeError);
+    });
+
+    it("throws RangeError when cotSlope is negative", () => {
+      expect(() => riprapWaveRunupM(1.52, 4.7, -3)).toThrow(RangeError);
+    });
+
+    it("throws a RangeError with a descriptive message", () => {
+      expect(() => riprapWaveRunupM(0, 4.7, 3)).toThrow(
+        "waveHeightM, wavePeriodS and cotSlope must be positive",
+      );
+    });
+  });
+
+  describe("worked example from Technical Paper No. 81-5 (pp. 16-18)", () => {
+    // NOTE: With the implementation as written, these inputs give
+    // R = 1.2 * tan * sqrt(H * L0) ~= 2.89 m, not the paper's 1.41 m
+    // (R/H = 0.93). Either the coefficient, the Iribarren number definition,
+    // or the paper's printed example needs to be reconciled. This test encodes
+    // the paper's printed value, so it is expected to FAIL until that is resolved.
+    it("matches the printed result R = 1.41 m for H = 1.52 m, T = 4.7 s, cot = 3", () => {
+      const result = riprapWaveRunupM(1.52, 4.7, 3);
+      expect(result).toBeCloseTo(1.41, 2);
+    });
+  });
+
+  describe("physical behaviour", () => {
+    it("returns a positive, finite runup for typical inputs", () => {
+      const result = riprapWaveRunupM(1.0, 6.0, 2);
+      expect(result).toBeGreaterThan(0);
+      expect(Number.isFinite(result)).toBe(true);
+    });
+
+    it("agrees with the closed form 1.2 * tan * sqrt(H * L0)", () => {
+      const cases: Array<[number, number, number]> = [
+        [1.52, 4.7, 3],
+        [0.5, 3.0, 2],
+        [2.0, 8.0, 4],
+        [0.1, 1.5, 1.5],
+      ];
+      for (const [H, T, cot] of cases) {
+        expect(riprapWaveRunupM(H, T, cot)).toBeCloseTo(referenceRunup(H, T, cot), 10);
+      }
+    });
+
+    it("scales with the square root of wave height", () => {
+      const base = riprapWaveRunupM(1.0, 5.0, 3);
+      const quadrupled = riprapWaveRunupM(4.0, 5.0, 3);
+      expect(quadrupled / base).toBeCloseTo(2, 10);
+    });
+
+    it("scales linearly with wave period", () => {
+      const base = riprapWaveRunupM(1.2, 4.0, 3);
+      const doubled = riprapWaveRunupM(1.2, 8.0, 3);
+      expect(doubled / base).toBeCloseTo(2, 10);
+    });
+
+    it("scales inversely with cotSlope (runup increases as the slope gets steeper)", () => {
+      const gentle = riprapWaveRunupM(1.2, 5.0, 4); // tan = 0.25
+      const steep = riprapWaveRunupM(1.2, 5.0, 2); // tan = 0.5
+      expect(steep / gentle).toBeCloseTo(2, 10);
+    });
+
+    it("increases monotonically with wave height", () => {
+      const heights = [0.25, 0.5, 1.0, 1.5, 2.0];
+      const results = heights.map((h) => riprapWaveRunupM(h, 5.0, 3));
+      for (let i = 1; i < results.length; i++) {
+        expect(results[i]).toBeGreaterThan(results[i - 1]);
+      }
+    });
+
+    it("increases monotonically with wave period", () => {
+      const periods = [2, 4, 6, 8, 10];
+      const results = periods.map((t) => riprapWaveRunupM(1.0, t, 3));
+      for (let i = 1; i < results.length; i++) {
+        expect(results[i]).toBeGreaterThan(results[i - 1]);
+      }
+    });
+
+    it("decreases monotonically as cotSlope increases", () => {
+      const cots = [1, 2, 3, 4, 6];
+      const results = cots.map((c) => riprapWaveRunupM(1.0, 5.0, c));
+      for (let i = 1; i < results.length; i++) {
+        expect(results[i]).toBeLessThan(results[i - 1]);
+      }
+    });
+  });
+
+  describe("numerical robustness", () => {
+    it("handles very small positive inputs without returning NaN or Infinity", () => {
+      const result = riprapWaveRunupM(1e-6, 1e-3, 1e3);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+
+    it("handles very large positive inputs without returning NaN or Infinity", () => {
+      const result = riprapWaveRunupM(1e3, 1e3, 1e-3);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+  });
+});
+```

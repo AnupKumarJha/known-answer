@@ -1,0 +1,87 @@
+```ts
+// NOTE: These tests follow the reference equation in the USDA NEH Part 623, Chapter 2, eq. 2-11:
+//   e° = ((164.8 + T) / 157)^8
+// The implementation in saturated-vapor-pressure.ts divides by 113, not 157. With 113, the
+// function returns about 6.9 mb at 32°F (vs. ~6.1 mb) and about 347 mb at 70°F (vs. ~25 mb),
+// so the value-based tests below are expected to fail until the constant is corrected.
+
+import { describe, it, expect } from 'vitest';
+import { saturatedVaporPressure } from './saturated-vapor-pressure.ts';
+
+describe('saturatedVaporPressure', () => {
+  describe('reference values (NEH Part 623, eq. 2-11, denominator 157)', () => {
+    it('returns approximately 6.1 mb at 32°F (freezing point of water)', () => {
+      expect(saturatedVaporPressure(32)).toBeCloseTo(6.1, 1);
+    });
+
+    it('returns approximately 25.0 mb at 70°F', () => {
+      expect(saturatedVaporPressure(70)).toBeCloseTo(25.03, 1);
+    });
+
+    it('returns approximately 65.5 mb at 100°F', () => {
+      expect(saturatedVaporPressure(100)).toBeCloseTo(65.5, 0);
+    });
+  });
+
+  describe('boundary behavior', () => {
+    it('returns 0 at T = -164.8 (base of the equation)', () => {
+      expect(saturatedVaporPressure(-164.8)).toBe(0);
+    });
+
+    it('returns a small positive value just above the base', () => {
+      const value = saturatedVaporPressure(-164.7);
+      expect(value).toBeGreaterThan(0);
+      expect(value).toBeLessThan(1e-9);
+    });
+
+    it('returns a small positive value for temperatures well below freezing', () => {
+      const value = saturatedVaporPressure(-100);
+      expect(value).toBeGreaterThan(0);
+      expect(value).toBeLessThan(0.01);
+    });
+  });
+
+  describe('shape of the curve', () => {
+    it('is strictly increasing over the normal range of air temperatures', () => {
+      const temps = [-100, -50, 0, 20, 32, 50, 70, 90, 100, 120];
+      const values = temps.map((t) => saturatedVaporPressure(t));
+      for (let i = 1; i < values.length; i++) {
+        expect(values[i]).toBeGreaterThan(values[i - 1]);
+      }
+    });
+
+    it('roughly doubles for every ~10°F increase near room temperature', () => {
+      // Saturation vapor pressure rises ~7% per °F, so 10°F gives ~2x.
+      const ratio = saturatedVaporPressure(80) / saturatedVaporPressure(70);
+      expect(ratio).toBeGreaterThan(1.8);
+      expect(ratio).toBeLessThan(2.2);
+    });
+
+    it('is never negative for finite inputs (even exponent)', () => {
+      for (let t = -500; t <= 500; t += 25) {
+        expect(saturatedVaporPressure(t)).toBeGreaterThanOrEqual(0);
+      }
+    });
+  });
+
+  describe('determinism and purity', () => {
+    it('returns the same value for repeated calls with the same input', () => {
+      expect(saturatedVaporPressure(75)).toBe(saturatedVaporPressure(75));
+    });
+
+    it('returns a finite number for typical inputs', () => {
+      expect(Number.isFinite(saturatedVaporPressure(68))).toBe(true);
+    });
+  });
+
+  describe('non-finite inputs', () => {
+    it('returns NaN for NaN input', () => {
+      expect(saturatedVaporPressure(NaN)).toBeNaN();
+    });
+
+    it('returns Infinity for +Infinity input', () => {
+      expect(saturatedVaporPressure(Infinity)).toBe(Infinity);
+    });
+  });
+});
+```

@@ -1,0 +1,97 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+// Reference: US EPA AP-42, Section 4.3, page 4.3-9
+//   k_g = 1.35e-7 Re^1.42 P^0.4 Sc_G^0.5 Fr^-0.21 (Da MW_a / d)
+//
+// NOTE: the printed equation includes MW_a, the molecular weight of air, but the
+// implementation omits it. The absolute-value tests below follow the printed
+// equation, so they are expected to FAIL (low by a factor of about 29) against
+// the current code. Confirm against the source, then fix the function or
+// document why MW_a is deliberately left out.
+const MW_AIR = 29; // g/mol, standard value (not given in the quoted equation)
+
+type Args = Parameters<typeof turbulentGasMassTransferCoefficient>;
+
+// [Re, P, Sc_G, Fr, Da (cm2/s), d (cm)]
+// Chosen so the powers are simple: 32^0.4 = 4, 4^0.5 = 2, 1^-0.21 = 1
+const BASE: Args = [1e5, 32, 4, 1, 0.5, 50];
+
+const run = (args: Args) => turbulentGasMassTransferCoefficient(...args);
+
+const withArg = (index: number, value: number): Args => {
+  const args: Args = [...BASE];
+  args[index] = value;
+  return args;
+};
+
+const expectRelative = (actual: number, expected: number) => {
+  expect(Math.abs(actual / expected - 1)).toBeLessThan(1e-12);
+};
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('absolute value from the AP-42 equation', () => {
+    it('reduces to the leading constant times MW_a when all inputs are 1', () => {
+      expectRelative(run([1, 1, 1, 1, 1, 1]), 1.35e-7 * MW_AIR);
+    });
+
+    it('matches a worked reference point', () => {
+      // 1.35e-7 * (1e5)^1.42 * 4 * 2 * 1 * (0.5 / 50) = 0.1359639444737701
+      expectRelative(run(BASE), 0.1359639444737701 * MW_AIR);
+    });
+  });
+
+  describe('dependence on each argument', () => {
+    it.each([
+      { name: 'Reynolds number', index: 0, exponent: 1.42 },
+      { name: 'power number', index: 1, exponent: 0.4 },
+      { name: 'gas Schmidt number', index: 2, exponent: 0.5 },
+      { name: 'Froude number', index: 3, exponent: -0.21 },
+      { name: 'diffusivity in air', index: 4, exponent: 1 },
+      { name: 'impeller diameter', index: 5, exponent: -1 },
+    ])('scales with $name to the power $exponent', ({ index, exponent }) => {
+      for (const factor of [0.1, 0.5, 2, 10]) {
+        const scaled = run(withArg(index, BASE[index] * factor));
+        expectRelative(scaled / run(BASE), Math.pow(factor, exponent));
+      }
+    });
+
+    it('depends on diffusivity and diameter only through their ratio', () => {
+      const scaled: Args = [1e5, 32, 4, 1, 1.5, 150];
+      expectRelative(run(scaled), run(BASE));
+    });
+  });
+
+  describe('boundary and invalid inputs', () => {
+    it.each([
+      { name: 'Reynolds number', index: 0 },
+      { name: 'power number', index: 1 },
+      { name: 'gas Schmidt number', index: 2 },
+      { name: 'diffusivity in air', index: 4 },
+    ])('returns 0 when $name is 0', ({ index }) => {
+      expect(run(withArg(index, 0))).toBe(0);
+    });
+
+    it.each([
+      { name: 'Froude number', index: 3 },
+      { name: 'impeller diameter', index: 5 },
+    ])('returns Infinity when $name is 0', ({ index }) => {
+      expect(run(withArg(index, 0))).toBe(Infinity);
+    });
+
+    it.each([
+      { name: 'Reynolds number', index: 0 },
+      { name: 'power number', index: 1 },
+      { name: 'gas Schmidt number', index: 2 },
+      { name: 'Froude number', index: 3 },
+    ])('returns NaN when $name is negative', ({ index }) => {
+      expect(run(withArg(index, -2))).toBeNaN();
+    });
+
+    it.each([0, 1, 2, 3, 4, 5])('propagates NaN from argument %i', (index) => {
+      expect(run(withArg(index, NaN))).toBeNaN();
+    });
+  });
+});
+```

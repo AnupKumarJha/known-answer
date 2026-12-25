@@ -1,0 +1,111 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { douglasFirBarkVolume } from './douglas-fir-bark-volume.ts';
+
+// Reference constant used only to hand-check expected values in this file.
+// It is pi * 0.42 * 0.18, written out here rather than read from the function.
+const K = Math.PI * 0.42 * 0.18;
+
+describe('douglasFirBarkVolume', () => {
+  describe('printed worked example (GTR WO-104, page 15)', () => {
+    it('matches the printed answer for dbhIn = 20, heightFt = 110 within 1%', () => {
+      const expected = 13.191436232306;
+      const actual = douglasFirBarkVolume(20, 110);
+      const relativeError = Math.abs(actual - expected) / Math.abs(expected);
+      expect(relativeError).toBeLessThanOrEqual(0.01);
+    });
+  });
+
+  describe('hand-computed values', () => {
+    it('gives K * 100 for dbhIn = 24 (basal radius term = 1) and heightFt = 100', () => {
+      // (24/24)^2 = 1, so volume = K * 1 * 100
+      expect(douglasFirBarkVolume(24, 100)).toBeCloseTo(K * 100, 5);
+      expect(douglasFirBarkVolume(24, 100)).toBeCloseTo(23.75044, 5);
+    });
+
+    it('gives K * 0.25 * 100 for dbhIn = 12 and heightFt = 100', () => {
+      // (12/24)^2 = 0.25
+      expect(douglasFirBarkVolume(12, 100)).toBeCloseTo(K * 0.25 * 100, 5);
+      expect(douglasFirBarkVolume(12, 100)).toBeCloseTo(5.93761, 5);
+    });
+
+    it('gives K * (20/24)^2 * 110 for dbhIn = 20 and heightFt = 110', () => {
+      const expected = K * (20 / 24) ** 2 * 110;
+      expect(douglasFirBarkVolume(20, 110)).toBeCloseTo(expected, 10);
+    });
+
+    it('handles fractional inputs', () => {
+      const expected = K * (10.5 / 24) ** 2 * 72.25;
+      expect(douglasFirBarkVolume(10.5, 72.25)).toBeCloseTo(expected, 10);
+    });
+  });
+
+  describe('zero and boundary inputs', () => {
+    it('returns 0 when heightFt is 0', () => {
+      expect(douglasFirBarkVolume(20, 0)).toBe(0);
+    });
+
+    it('returns 0 when dbhIn is 0', () => {
+      expect(douglasFirBarkVolume(0, 110)).toBe(0);
+    });
+
+    it('returns 0 when both inputs are 0', () => {
+      expect(douglasFirBarkVolume(0, 0)).toBe(0);
+    });
+
+    it('returns a non-negative value for small positive inputs', () => {
+      const v = douglasFirBarkVolume(0.1, 0.1);
+      expect(v).toBeGreaterThan(0);
+      expect(Number.isFinite(v)).toBe(true);
+    });
+  });
+
+  describe('scaling properties', () => {
+    it('is linear in heightFt', () => {
+      const base = douglasFirBarkVolume(18, 60);
+      expect(douglasFirBarkVolume(18, 120)).toBeCloseTo(2 * base, 10);
+      expect(douglasFirBarkVolume(18, 180)).toBeCloseTo(3 * base, 10);
+    });
+
+    it('scales with the square of dbhIn', () => {
+      const base = douglasFirBarkVolume(10, 90);
+      expect(douglasFirBarkVolume(20, 90)).toBeCloseTo(4 * base, 10);
+      expect(douglasFirBarkVolume(30, 90)).toBeCloseTo(9 * base, 10);
+    });
+
+    it('is zero-height-consistent: doubling height at zero stays zero', () => {
+      expect(douglasFirBarkVolume(20, 0) * 2).toBe(0);
+    });
+  });
+
+  describe('monotonicity', () => {
+    it('increases with dbhIn at fixed height', () => {
+      const h = 100;
+      let prev = douglasFirBarkVolume(5, h);
+      for (let d = 6; d <= 60; d++) {
+        const next = douglasFirBarkVolume(d, h);
+        expect(next).toBeGreaterThan(prev);
+        prev = next;
+      }
+    });
+
+    it('increases with heightFt at fixed dbhIn', () => {
+      const d = 20;
+      let prev = douglasFirBarkVolume(d, 10);
+      for (let h = 20; h <= 300; h += 10) {
+        const next = douglasFirBarkVolume(d, h);
+        expect(next).toBeGreaterThan(prev);
+        prev = next;
+      }
+    });
+  });
+
+  describe('large inputs', () => {
+    it('returns a finite value for very large trees', () => {
+      const v = douglasFirBarkVolume(200, 400);
+      expect(Number.isFinite(v)).toBe(true);
+      expect(v).toBeGreaterThan(0);
+    });
+  });
+});
+```

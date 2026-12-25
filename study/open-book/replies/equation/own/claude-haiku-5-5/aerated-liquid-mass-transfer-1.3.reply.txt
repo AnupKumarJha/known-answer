@@ -1,0 +1,167 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentLiquidMassTransferCoefficient as kL } from './aerated-liquid-mass-transfer.ts';
+
+const O2_DIFFUSIVITY_CM2_PER_S = 2.1e-5;
+
+/**
+ * Independent reference of the documented conversion chain, used to cross-check
+ * the implementation over a range of inputs.
+ */
+function referenceKl(
+  otr: number,
+  power: number,
+  tempC: number,
+  factor: number,
+  areaFt2: number,
+  diffusivity: number,
+): number {
+  const satMgPerL =
+    14.652 - 0.41022 * tempC + 0.007991 * tempC ** 2 - 0.000077774 * tempC ** 3;
+  const satKgPerM3 = satMgPerL * 1e-3;
+  const o2KgPerS = (otr * power * factor * 0.45359237) / 3600;
+  const fluxKgPerM2S = o2KgPerS / (areaFt2 * 0.09290304);
+  return (fluxKgPerM2S / satKgPerM3) * Math.sqrt(diffusivity / O2_DIFFUSIVITY_CM2_PER_S);
+}
+
+const base = {
+  otr: 2,
+  power: 10,
+  temp: 20,
+  factor: 1,
+  area: 1000,
+  diffusivity: O2_DIFFUSIVITY_CM2_PER_S,
+};
+
+function call(overrides: Partial<typeof base> = {}): number {
+  const p = { ...base, ...overrides };
+  return kL(p.otr, p.power, p.temp, p.factor, p.area, p.diffusivity);
+}
+
+describe('turbulentLiquidMassTransferCoefficient', () => {
+  describe('known value', () => {
+    it('matches a hand-calculated value at standard inputs', () => {
+      // Csat(20 C) = 9.021808 mg/L; O2 flux = 2.71246e-5 kg/(m^2 s); kL,O2 = 3.00656e-3 m/s.
+      // With D = D_O2, the sqrt term is 1, so kL equals kL,O2.
+      expect(call()).toBeCloseTo(3.00656e-3, 5);
+    });
+
+    it('returns kL,O2 when the diffusivity equals the O2 diffusivity', () => {
+      expect(call({ diffusivity: O2_DIFFUSIVITY_CM2_PER_S })).toBeCloseTo(
+        referenceKl(2, 10, 20, 1, 1000, O2_DIFFUSIVITY_CM2_PER_S),
+        12,
+      );
+    });
+  });
+
+  describe('diffusivity dependence', () => {
+    it('scales with the square root of the diffusivity ratio', () => {
+      const a = call({ diffusivity: 2.1e-5 });
+      const b = call({ diffusivity: 8.4e-5 }); // 4x diffusivity
+      expect(b / a).toBeCloseTo(2, 12);
+    });
+
+    it('scales by sqrt(2) when diffusivity doubles', () => {
+      const a = call({ diffusivity: 1e-5 });
+      const b = call({ diffusivity: 2e-5 });
+      expect(b / a).toBeCloseTo(Math.SQRT2, 12);
+    });
+
+    it('returns 0 when diffusivity is 0', () => {
+      expect(call({ diffusivity: 0 })).toBe(0);
+    });
+  });
+
+  describe('linear and inverse scaling', () => {
+    it('is proportional to the oxygen transfer rating', () => {
+      expect(call({ otr: 4 }) / call({ otr: 2 })).toBeCloseTo(2, 12);
+    });
+
+    it('is proportional to aerator power', () => {
+      expect(call({ power: 30 }) / call({ power: 10 })).toBeCloseTo(3, 12);
+    });
+
+    it('is proportional to the oxygen correction factor', () => {
+      expect(call({ factor: 0.5 }) / call({ factor: 1 })).toBeCloseTo(0.5, 12);
+    });
+
+    it('is inversely proportional to turbulent area', () => {
+      expect(call({ area: 2000 }) / call({ area: 1000 })).toBeCloseTo(0.5, 12);
+    });
+
+    it('returns 0 when the oxygen transfer rating is 0', () => {
+      expect(call({ otr: 0 })).toBe(0);
+    });
+
+    it('returns 0 when aerator power is 0', () => {
+      expect(call({ power: 0 })).toBe(0);
+    });
+
+    it('returns 0 when the correction factor is 0', () => {
+      expect(call({ factor: 0 })).toBe(0);
+    });
+
+    it('returns Infinity when turbulent area is 0', () => {
+      expect(call({ area: 0 })).toBe(Infinity);
+    });
+  });
+
+  describe('temperature dependence', () => {
+    it('scales inversely with saturation concentration', () => {
+      // Csat(20) = 9.021808 mg/L, Csat(0) = 14.652 mg/L, and kL is proportional to 1/Csat.
+      const ratio = call({ temp: 0 }) / call({ temp: 20 });
+      expect(ratio).toBeCloseTo(9.021808 / 14.652, 10);
+    });
+
+    it('increases monotonically with temperature over 0 to 30 C', () => {
+      // Csat decreases monotonically in this range, so kL increases.
+      const temps = [0, 5, 10, 15, 20, 25, 30];
+      const values = temps.map((t) => call({ temp: t }));
+      for (let i = 1; i < values.length; i++) {
+        expect(values[i]).toBeGreaterThan(values[i - 1]);
+      }
+    });
+
+    it('matches the reference implementation across temperatures', () => {
+      for (const t of [0, 10, 20, 25, 35]) {
+        expect(call({ temp: t })).toBeCloseTo(
+          referenceKl(2, 10, t, 1, 1000, O2_DIFFUSIVITY_CM2_PER_S),
+          12,
+        );
+      }
+    });
+  });
+
+  describe('reference agreement sweep', () => {
+    it.each([
+      [0.5, 1, 5, 0.1, 50, 1.5e-5],
+      [1.8, 25, 15, 0.85, 12000, 2.1e-5],
+      [3.2, 100, 30, 0.6, 500000, 3.0e-5],
+      [2.4, 7.5, 22, 1.0, 2500, 1.0e-5],
+    ])(
+      'otr=%p power=%p T=%p factor=%p area=%p D=%p',
+      (otr, power, temp, factor, area, diffusivity) => {
+        expect(kL(otr, power, temp, factor, area, diffusivity)).toBeCloseTo(
+          referenceKl(otr, power, temp, factor, area, diffusivity),
+          12,
+        );
+      },
+    );
+  });
+
+  describe('output sanity', () => {
+    it('returns a finite, positive value for typical positive inputs', () => {
+      const result = call();
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+
+    it('returns a value in a physically plausible range for typical lagoon inputs', () => {
+      // Typical kL values for surface aerated lagoons are on the order of 1e-3 to 1e-2 m/s.
+      const result = call();
+      expect(result).toBeGreaterThan(1e-4);
+      expect(result).toBeLessThan(1e-1);
+    });
+  });
+});
+```

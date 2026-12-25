@@ -1,0 +1,35 @@
+import { describe, expect, it } from 'vitest';
+import { carbonAdsorberSystemPressureDrop } from './carbon-bed-system-pressure-drop.ts';
+
+describe('carbonAdsorberSystemPressureDrop', () => {
+  it('includes the 2-inch miscellaneous-loss allowance when bed thickness is zero', () => {
+    expect(carbonAdsorberSystemPressureDrop(0, 100)).toBe(2);
+  });
+
+  it('includes the 2-inch miscellaneous-loss allowance when velocity is zero', () => {
+    expect(carbonAdsorberSystemPressureDrop(5, 0)).toBe(2);
+  });
+
+  it('calculates bed pressure drop and adds miscellaneous losses', () => {
+    // Bed drop: 4 * 0.00013 * 100² = 5.2; total: 5.2 + 2 = 7.2.
+    expect(carbonAdsorberSystemPressureDrop(4, 100)).toBeCloseTo(7.2);
+  });
+
+  it('uses the square of the superficial bed velocity', () => {
+    const atVelocity100 = carbonAdsorberSystemPressureDrop(3, 100);
+    const atVelocity200 = carbonAdsorberSystemPressureDrop(3, 200);
+
+    expect(atVelocity200 - 2).toBeCloseTo(4 * (atVelocity100 - 2));
+  });
+
+  it('scales the bed pressure drop linearly with bed thickness', () => {
+    const atThickness2 = carbonAdsorberSystemPressureDrop(2, 150);
+    const atThickness6 = carbonAdsorberSystemPressureDrop(6, 150);
+
+    expect(atThickness6 - 2).toBeCloseTo(3 * (atThickness2 - 2));
+  });
+
+  it('returns the allowance for zero thickness and zero velocity', () => {
+    expect(carbonAdsorberSystemPressureDrop(0, 0)).toBe(2);
+  });
+});

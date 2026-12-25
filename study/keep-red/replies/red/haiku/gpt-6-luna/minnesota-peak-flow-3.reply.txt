@@ -1,0 +1,126 @@
+```ts
+import { describe, it, expect } from "vitest";
+import { minnesotaPeakFlow } from "./minnesota-peak-flow.ts";
+
+/** Asserts that `actual` is within `tol` (relative) of `expected`. */
+function expectWithinRelative(actual: number, expected: number, tol: number): void {
+  const relativeError = Math.abs(actual - expected) / Math.abs(expected);
+  expect(relativeError).toBeLessThanOrEqual(tol);
+}
+
+describe("minnesotaPeakFlow", () => {
+  describe("printed worked example", () => {
+    // The report prints, for areaSqMi = 2.216 and pmpeMm = 133.265:
+    //   log 3.025; 1,059.254 ft3/s
+    // Hand-evaluating the documented equation gives log10(Q) ≈ 4.649,
+    // i.e. Q ≈ 44,600 ft3/s, which does not match the printed value.
+    // This test is intentionally left as-is and is expected to fail until
+    // the equation or the implementation is reconciled with the report.
+    it("matches the printed answer within 1% for the printed arguments", () => {
+      const actual = minnesotaPeakFlow(2.216, 133.265);
+      expectWithinRelative(actual, 1059.254, 0.01);
+    });
+  });
+
+  describe("closed-form values (independent of the implementation)", () => {
+    // With areaSqMi = 1, log10(A) = 0, so Q = 10^(2.962 + 0.674·log10(P)).
+    it("returns 10^2.962 when area = 1 and pmpe = 1", () => {
+      expectWithinRelative(minnesotaPeakFlow(1, 1), 10 ** 2.962, 1e-9);
+    });
+
+    it("returns 10^(2.962 + 0.674) when area = 1 and pmpe = 10", () => {
+      expectWithinRelative(minnesotaPeakFlow(1, 10), 10 ** (2.962 + 0.674), 1e-9);
+    });
+
+    it("returns 10^(2.962 + 1.348) when area = 1 and pmpe = 100", () => {
+      expectWithinRelative(minnesotaPeakFlow(1, 100), 10 ** (2.962 + 1.348), 1e-9);
+    });
+
+    // With pmpeMm = 1, log10(P) = 0, so Q = 10^(2.962 + 0.739·log10(A)).
+    it("returns 10^(2.962 + 0.739) when area = 10 and pmpe = 1", () => {
+      expectWithinRelative(minnesotaPeakFlow(10, 1), 10 ** (2.962 + 0.739), 1e-9);
+    });
+
+    it("returns 10^(2.962 - 0.739) when area = 0.1 and pmpe = 1", () => {
+      expectWithinRelative(minnesotaPeakFlow(0.1, 1), 10 ** (2.962 - 0.739), 1e-9);
+    });
+  });
+
+  describe("power-law scaling", () => {
+    // Doubling area multiplies Q by 2^0.739; this follows from the exponent alone.
+    it("scales as area^0.739", () => {
+      const a = 2.216;
+      const ratio = minnesotaPeakFlow(2 * a, 133.265) / minnesotaPeakFlow(a, 133.265);
+      expectWithinRelative(ratio, 2 ** 0.739, 1e-9);
+    });
+
+    // Multiplying pmpe by 10 multiplies Q by 10^0.674.
+    it("scales as pmpe^0.674", () => {
+      const p = 13.3265;
+      const ratio = minnesotaPeakFlow(2.216, 10 * p) / minnesotaPeakFlow(2.216, p);
+      expectWithinRelative(ratio, 10 ** 0.674, 1e-9);
+    });
+  });
+
+  describe("monotonicity", () => {
+    it("increases with drainage area", () => {
+      const areas = [0.01, 0.1, 1, 2.216, 10, 100];
+      const flows = areas.map((a) => minnesotaPeakFlow(a, 133.265));
+      for (let i = 1; i < flows.length; i++) {
+        expect(flows[i]).toBeGreaterThan(flows[i - 1]);
+      }
+    });
+
+    it("increases with pmpe", () => {
+      const pmpes = [0.1, 1, 10, 50, 133.265, 500];
+      const flows = pmpes.map((p) => minnesotaPeakFlow(2.216, p));
+      for (let i = 1; i < flows.length; i++) {
+        expect(flows[i]).toBeGreaterThan(flows[i - 1]);
+      }
+    });
+  });
+
+  describe("output validity", () => {
+    it("returns a positive, finite number for typical inputs", () => {
+      const q = minnesotaPeakFlow(2.216, 133.265);
+      expect(Number.isFinite(q)).toBe(true);
+      expect(q).toBeGreaterThan(0);
+    });
+
+    it("returns a positive, finite number for very small positive inputs", () => {
+      const q = minnesotaPeakFlow(1e-6, 1e-6);
+      expect(Number.isFinite(q)).toBe(true);
+      expect(q).toBeGreaterThan(0);
+    });
+
+    it("returns a positive, finite number for very large positive inputs", () => {
+      const q = minnesotaPeakFlow(1e6, 1e4);
+      expect(Number.isFinite(q)).toBe(true);
+      expect(q).toBeGreaterThan(0);
+    });
+  });
+
+  describe("input validation", () => {
+    const invalidValues = [0, -1, -0.5, NaN, Infinity, -Infinity];
+
+    it.each(invalidValues)("throws RangeError when areaSqMi is %s", (value) => {
+      expect(() => minnesotaPeakFlow(value, 133.265)).toThrow(RangeError);
+      expect(() => minnesotaPeakFlow(value, 133.265)).toThrow(/areaSqMi/);
+    });
+
+    it.each(invalidValues)("throws RangeError when pmpeMm is %s", (value) => {
+      expect(() => minnesotaPeakFlow(2.216, value)).toThrow(RangeError);
+      expect(() => minnesotaPeakFlow(2.216, value)).toThrow(/pmpeMm/);
+    });
+
+    it("throws when both arguments are invalid", () => {
+      expect(() => minnesotaPeakFlow(0, 0)).toThrow(RangeError);
+    });
+
+    it("accepts values just above zero", () => {
+      expect(() => minnesotaPeakFlow(Number.MIN_VALUE, 1)).not.toThrow();
+      expect(() => minnesotaPeakFlow(1, Number.MIN_VALUE)).not.toThrow();
+    });
+  });
+});
+```

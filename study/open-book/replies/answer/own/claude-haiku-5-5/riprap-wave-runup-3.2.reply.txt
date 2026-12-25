@@ -1,0 +1,142 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+const GRAVITY_M_PER_S2 = 9.81;
+
+/** Deep-water wavelength L0 = g T^2 / (2 pi), used as an independent reference. */
+function deepWaterWavelengthM(wavePeriodS: number): number {
+  return (GRAVITY_M_PER_S2 * wavePeriodS * wavePeriodS) / (2 * Math.PI);
+}
+
+/**
+ * Closed form of the runup equation with A = 1.0 and B = 0.5:
+ *   R = H * (tan / sqrt(H / L0))^0.5 = H^0.75 * L0^0.25 * tan^0.5
+ */
+function expectedRunupM(waveHeightM: number, wavePeriodS: number, cotSlope: number): number {
+  const L0 = deepWaterWavelengthM(wavePeriodS);
+  return Math.pow(waveHeightM, 0.75) * Math.pow(L0, 0.25) * Math.pow(1 / cotSlope, 0.5);
+}
+
+describe('riprapWaveRunupM', () => {
+  describe('worked example', () => {
+    // The document prints R = 0.93 x 1.52 = 1.41 m for these inputs. That figure
+    // comes from the rounded ETL 1110-2-221 coefficients, which this function
+    // does not use (it uses the best-fit A = 1.0, B = 0.5). With those
+    // coefficients the result is R/H = 1.2600, so R = 1.915 m. The test below
+    // checks the value this formula produces. It does not check the paper's 1.41 m.
+    it('matches the best-fit formula for H = 1.52 m, T = 4.7 s, cot = 3', () => {
+      const result = riprapWaveRunupM(1.52, 4.7, 3);
+      expect(result).toBeCloseTo(1.915, 2);
+    });
+
+    it('is about 1.26 times the wave height for these inputs', () => {
+      const result = riprapWaveRunupM(1.52, 4.7, 3);
+      expect(result / 1.52).toBeCloseTo(1.26, 2);
+    });
+  });
+
+  describe('closed-form agreement', () => {
+    const cases: Array<[number, number, number]> = [
+      [0.5, 2.0, 2],
+      [1.0, 3.0, 1.5],
+      [1.52, 4.7, 3],
+      [2.5, 8.0, 4],
+      [0.1, 1.0, 10],
+      [3.0, 12.0, 2.5],
+    ];
+
+    it.each(cases)(
+      'H=%f, T=%f, cot=%f matches H^0.75 * L0^0.25 * tan^0.5',
+      (h, t, cot) => {
+        expect(riprapWaveRunupM(h, t, cot)).toBeCloseTo(expectedRunupM(h, t, cot), 10);
+      },
+    );
+
+    it('matches the direct general-runup-equation computation', () => {
+      const h = 1.8;
+      const t = 6.5;
+      const cot = 2.5;
+      const L0 = deepWaterWavelengthM(t);
+      const tan = 1 / cot;
+      const direct = h * Math.pow(tan / Math.sqrt(h / L0), 0.5);
+      expect(riprapWaveRunupM(h, t, cot)).toBeCloseTo(direct, 12);
+    });
+  });
+
+  describe('scaling and dependence', () => {
+    it('scales with cot slope as tan^0.5, so quadrupling cot halves the runup', () => {
+      const r1 = riprapWaveRunupM(1.2, 5.0, 1);
+      const r4 = riprapWaveRunupM(1.2, 5.0, 4);
+      expect(r4 / r1).toBeCloseTo(0.5, 10);
+    });
+
+    it('increases with wave height', () => {
+      const small = riprapWaveRunupM(0.5, 5.0, 3);
+      const large = riprapWaveRunupM(1.5, 5.0, 3);
+      expect(large).toBeGreaterThan(small);
+    });
+
+    it('increases with wave period', () => {
+      const shortPeriod = riprapWaveRunupM(1.0, 3.0, 3);
+      const longPeriod = riprapWaveRunupM(1.0, 9.0, 3);
+      expect(longPeriod).toBeGreaterThan(shortPeriod);
+    });
+
+    it('decreases as the embankment gets steeper (larger cot means flatter slope in tan terms)', () => {
+      // A larger cot means a smaller tan, so runup is smaller on a steeper face.
+      const shallow = riprapWaveRunupM(1.0, 5.0, 2);
+      const steep = riprapWaveRunupM(1.0, 5.0, 5);
+      expect(steep).toBeLessThan(shallow);
+    });
+
+    it('scales with wave height as H^0.75 when period and slope are fixed', () => {
+      const r1 = riprapWaveRunupM(1.0, 5.0, 3);
+      const r2 = riprapWaveRunupM(2.0, 5.0, 3);
+      expect(r2 / r1).toBeCloseTo(Math.pow(2, 0.75), 10);
+    });
+
+    it('scales with the 1/4 power of deep-water wavelength when H and cot are fixed', () => {
+      // L0 is proportional to T^2, so doubling T multiplies L0 by 4 and R by 4^0.25 = sqrt(2).
+      const r1 = riprapWaveRunupM(1.0, 4.0, 3);
+      const r2 = riprapWaveRunupM(1.0, 8.0, 3);
+      expect(r2 / r1).toBeCloseTo(Math.SQRT2, 10);
+    });
+  });
+
+  describe('output properties', () => {
+    it('returns a positive, finite value for positive inputs', () => {
+      const result = riprapWaveRunupM(1.0, 5.0, 2);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+
+    it('returns a value that is a plain number', () => {
+      expect(typeof riprapWaveRunupM(1.0, 5.0, 2)).toBe('number');
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns NaN for zero wave height (H/L0 = 0 gives an infinite surf similarity term)', () => {
+      // Current behavior: 0 * Infinity = NaN. Documented here so a change is noticed.
+      expect(Number.isNaN(riprapWaveRunupM(0, 5.0, 3))).toBe(true);
+    });
+
+    it('returns Infinity for a zero cot slope (vertical-limit tan is infinite)', () => {
+      expect(riprapWaveRunupM(1.0, 5.0, 0)).toBe(Infinity);
+    });
+
+    it('handles very small wave heights without throwing', () => {
+      const result = riprapWaveRunupM(1e-6, 5.0, 3);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+
+    it('handles very long wave periods without throwing', () => {
+      const result = riprapWaveRunupM(1.0, 1000, 3);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+  });
+});
+```

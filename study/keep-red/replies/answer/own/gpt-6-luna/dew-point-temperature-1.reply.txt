@@ -1,0 +1,28 @@
+import { describe, expect, it } from 'vitest';
+import { dewPointTemperature } from './dew-point-temperature.ts';
+
+describe('dewPointTemperature', () => {
+  it('matches the handbook worked example', () => {
+    expect(dewPointTemperature(20.9)).toBeCloseTo(64.8, 1);
+  });
+
+  it('returns a finite temperature for a typical vapor pressure', () => {
+    expect(dewPointTemperature(10)).toBeCloseTo(50.1, 1);
+  });
+
+  it('increases as vapor pressure increases', () => {
+    expect(dewPointTemperature(15)).toBeGreaterThan(dewPointTemperature(10));
+  });
+
+  it('returns a finite temperature for very small positive vapor pressure', () => {
+    expect(Number.isFinite(dewPointTemperature(0.1))).toBe(true);
+  });
+
+  it('returns NaN when vapor pressure is zero', () => {
+    expect(dewPointTemperature(0)).toBeNaN();
+  });
+
+  it('returns NaN when vapor pressure is negative', () => {
+    expect(dewPointTemperature(-1)).toBeNaN();
+  });
+});

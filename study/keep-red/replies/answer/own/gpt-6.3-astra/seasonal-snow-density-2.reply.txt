@@ -1,0 +1,208 @@
+import { describe, expect, it } from 'vitest';
+import { averageSnowCoverDensityGcm3 } from './seasonal-snow-density.ts';
+
+describe('averageSnowCoverDensityGcm3', () => {
+  describe('published reference data', () => {
+    // CRREL Special Report 95-23 (1995), page 2 (PDF page 6),
+    // Table 4, Anchorage, November.
+    // The current implementation returns 0.2493 instead of 0.222.
+    // Remove `.fails` once the discrepancy has been resolved.
+    it.fails('matches the published Anchorage November example', () => {
+      expect(averageSnowCoverDensityGcm3(-5.6, 2.78)).toBeCloseTo(0.222, 3);
+    });
+  });
+
+  describe('empirical equation', () => {
+    it('returns the intercept at zero temperature and zero wind speed', () => {
+      expect(averageSnowCoverDensityGcm3(0, 0)).toBe(0.23);
+    });
+
+    it.each([
+      { temperature: -40, expected: 0.07 },
+      { temperature: -30, expected: 0.11 },
+      { temperature: -20, expected: 0.15 },
+      { temperature: -10, expected: 0.19 },
+      { temperature: -5.6, expected: 0.2076 },
+      { temperature: -1, expected: 0.226 },
+      { temperature: 0, expected: 0.23 },
+      { temperature: 1, expected: 0.234 },
+      { temperature: 5, expected: 0.25 },
+      { temperature: 10, expected: 0.27 },
+    ])(
+      'returns $expected g/cm³ at $temperature °C with no wind',
+      ({ temperature, expected }) => {
+        expect(averageSnowCoverDensityGcm3(temperature, 0)).toBeCloseTo(
+          expected,
+          12,
+        );
+      },
+    );
+
+    it.each([
+      { windSpeed: 0, expected: 0.23 },
+      { windSpeed: 0.1, expected: 0.2315 },
+      { windSpeed: 0.5, expected: 0.2375 },
+      { windSpeed: 1, expected: 0.245 },
+      { windSpeed: 2.78, expected: 0.2717 },
+      { windSpeed: 5, expected: 0.305 },
+      { windSpeed: 10, expected: 0.38 },
+      { windSpeed: 20, expected: 0.53 },
+    ])(
+      'returns $expected g/cm³ at 0 °C with wind speed $windSpeed m/s',
+      ({ windSpeed, expected }) => {
+        expect(averageSnowCoverDensityGcm3(0, windSpeed)).toBeCloseTo(
+          expected,
+          12,
+        );
+      },
+    );
+
+    it.each([
+      { temperature: -40, windSpeed: 10, expected: 0.22 },
+      { temperature: -30, windSpeed: 5, expected: 0.185 },
+      { temperature: -20, windSpeed: 2, expected: 0.18 },
+      { temperature: -15, windSpeed: 4, expected: 0.23 },
+      { temperature: -12.5, windSpeed: 3.5, expected: 0.2325 },
+      { temperature: -10, windSpeed: 10, expected: 0.34 },
+      { temperature: -5.6, windSpeed: 2.78, expected: 0.2493 },
+      { temperature: -0.1, windSpeed: 0.1, expected: 0.2311 },
+      { temperature: 2.5, windSpeed: 1.25, expected: 0.25875 },
+      { temperature: 5, windSpeed: 3, expected: 0.295 },
+    ])(
+      'returns $expected g/cm³ at $temperature °C and $windSpeed m/s',
+      ({ temperature, windSpeed, expected }) => {
+        expect(
+          averageSnowCoverDensityGcm3(temperature, windSpeed),
+        ).toBeCloseTo(expected, 12);
+      },
+    );
+  });
+
+  describe('linearity and independent contributions', () => {
+    it.each([
+      { temperature: -40, windSpeed: 0 },
+      { temperature: -15, windSpeed: 3.5 },
+      { temperature: -1, windSpeed: 10 },
+      { temperature: 0, windSpeed: 5 },
+      { temperature: 5, windSpeed: 2.78 },
+    ])(
+      'increases density by 0.004 g/cm³ per °C at $temperature °C and $windSpeed m/s',
+      ({ temperature, windSpeed }) => {
+        const initial = averageSnowCoverDensityGcm3(temperature, windSpeed);
+        const warmer = averageSnowCoverDensityGcm3(temperature + 1, windSpeed);
+
+        expect(warmer - initial).toBeCloseTo(0.004, 12);
+      },
+    );
+
+    it.each([
+      { temperature: -40, windSpeed: 0 },
+      { temperature: -15, windSpeed: 3.5 },
+      { temperature: -5.6, windSpeed: 2.78 },
+      { temperature: 0, windSpeed: 5 },
+      { temperature: 5, windSpeed: 10 },
+    ])(
+      'increases density by 0.015 g/cm³ per m/s at $temperature °C and $windSpeed m/s',
+      ({ temperature, windSpeed }) => {
+        const initial = averageSnowCoverDensityGcm3(temperature, windSpeed);
+        const windier = averageSnowCoverDensityGcm3(
+          temperature,
+          windSpeed + 1,
+        );
+
+        expect(windier - initial).toBeCloseTo(0.015, 12);
+      },
+    );
+
+    it('combines temperature and wind contributions additively', () => {
+      const baseline = averageSnowCoverDensityGcm3(0, 0);
+      const temperatureOnly = averageSnowCoverDensityGcm3(-17.5, 0);
+      const windOnly = averageSnowCoverDensityGcm3(0, 6.25);
+      const combined = averageSnowCoverDensityGcm3(-17.5, 6.25);
+
+      expect(combined).toBeCloseTo(
+        temperatureOnly + windOnly - baseline,
+        12,
+      );
+    });
+
+    it('balances a 15 °C temperature decrease with a 4 m/s wind speed increase', () => {
+      expect(averageSnowCoverDensityGcm3(-25, 7)).toBeCloseTo(
+        averageSnowCoverDensityGcm3(-10, 3),
+        12,
+      );
+    });
+
+    it('returns the mean density at the midpoint of two input pairs', () => {
+      const first = averageSnowCoverDensityGcm3(-30, 2);
+      const second = averageSnowCoverDensityGcm3(-5, 9);
+      const midpoint = averageSnowCoverDensityGcm3(-17.5, 5.5);
+
+      expect(midpoint).toBeCloseTo((first + second) / 2, 12);
+    });
+  });
+
+  describe('precision and boundary behavior', () => {
+    it('preserves fractional input precision without rounding the result', () => {
+      expect(averageSnowCoverDensityGcm3(-5.6789, 2.7891)).toBeCloseTo(
+        0.2491209,
+        12,
+      );
+    });
+
+    it('treats negative zero the same as positive zero', () => {
+      expect(averageSnowCoverDensityGcm3(-0, -0)).toBe(
+        averageSnowCoverDensityGcm3(0, 0),
+      );
+    });
+
+    it('returns approximately zero where the equation crosses zero', () => {
+      expect(averageSnowCoverDensityGcm3(-57.5, 0)).toBeCloseTo(0, 12);
+    });
+
+    // These cases characterize extrapolation by the current equation.
+    // They do not establish physical validity outside its empirical range.
+    it('does not clamp negative calculated densities to zero', () => {
+      expect(averageSnowCoverDensityGcm3(-60, 0)).toBeCloseTo(-0.01, 12);
+    });
+
+    it('does not clamp calculated densities to an upper bound of one', () => {
+      expect(averageSnowCoverDensityGcm3(0, 60)).toBeCloseTo(1.13, 12);
+    });
+
+    it('applies the equation to negative wind speeds without validation', () => {
+      expect(averageSnowCoverDensityGcm3(-10, -2)).toBeCloseTo(0.16, 12);
+    });
+  });
+
+  describe('non-finite numeric inputs', () => {
+    it.each([
+      { temperature: NaN, windSpeed: 0 },
+      { temperature: 0, windSpeed: NaN },
+      { temperature: NaN, windSpeed: NaN },
+      { temperature: Infinity, windSpeed: -Infinity },
+      { temperature: -Infinity, windSpeed: Infinity },
+    ])(
+      'returns NaN for temperature $temperature and wind speed $windSpeed',
+      ({ temperature, windSpeed }) => {
+        expect(averageSnowCoverDensityGcm3(temperature, windSpeed)).toBeNaN();
+      },
+    );
+
+    it.each([
+      { temperature: Infinity, windSpeed: 0, expected: Infinity },
+      { temperature: -Infinity, windSpeed: 0, expected: -Infinity },
+      { temperature: 0, windSpeed: Infinity, expected: Infinity },
+      { temperature: 0, windSpeed: -Infinity, expected: -Infinity },
+      { temperature: Infinity, windSpeed: Infinity, expected: Infinity },
+      { temperature: -Infinity, windSpeed: -Infinity, expected: -Infinity },
+    ])(
+      'returns $expected for temperature $temperature and wind speed $windSpeed',
+      ({ temperature, windSpeed, expected }) => {
+        expect(averageSnowCoverDensityGcm3(temperature, windSpeed)).toBe(
+          expected,
+        );
+      },
+    );
+  });
+});

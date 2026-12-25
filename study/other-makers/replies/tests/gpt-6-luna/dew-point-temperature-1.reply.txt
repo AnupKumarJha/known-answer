@@ -1,0 +1,65 @@
+import { describe, expect, it } from 'vitest';
+import { dewPointTemperature } from './dew-point-temperature.ts';
+
+describe('dewPointTemperature', () => {
+  it('converts vapor pressure in millibars to dew point in Fahrenheit', () => {
+    expect(dewPointTemperature(10)).toBeCloseTo(45.8, 1);
+  });
+
+  it('returns the expected value for a typical weather station measurement', () => {
+    expect(dewPointTemperature(20)).toBeCloseTo(67.5, 1);
+  });
+
+  it('increases as vapor pressure increases', () => {
+    const lower = dewPointTemperature(10);
+    const middle = dewPointTemperature(20);
+    const higher = dewPointTemperature(30);
+
+    expect(middle).toBeGreaterThan(lower);
+    expect(higher).toBeGreaterThan(middle);
+  });
+
+  it('accepts fractional vapor pressure values', () => {
+    expect(dewPointTemperature(12.5)).toBeCloseTo(50.5, 1);
+  });
+
+  it('matches the formula across a range of positive inputs', () => {
+    const vaporPressures = [0.5, 1, 5, 10, 20, 40];
+
+    for (const vaporPressureMb of vaporPressures) {
+      const vaporPressureInHg = vaporPressureMb * 0.0295299830714;
+      const dewPointC =
+        (116.9 + 243.04 * Math.log(vaporPressureInHg)) /
+        (16.78 - Math.log(vaporPressureInHg));
+      const expected = (dewPointC * 9) / 5 + 32;
+
+      expect(dewPointTemperature(vaporPressureMb)).toBeCloseTo(expected, 10);
+    }
+  });
+
+  it('returns negative Fahrenheit values for sufficiently low vapor pressure', () => {
+    expect(dewPointTemperature(1)).toBeLessThan(32);
+  });
+
+  it('returns a finite value for positive finite vapor pressure', () => {
+    for (const vaporPressureMb of [0.1, 1, 10, 100]) {
+      expect(Number.isFinite(dewPointTemperature(vaporPressureMb))).toBe(true);
+    }
+  });
+
+  it('propagates NaN input', () => {
+    expect(dewPointTemperature(Number.NaN)).toBeNaN();
+  });
+
+  it('returns negative infinity for zero vapor pressure', () => {
+    expect(dewPointTemperature(0)).toBe(Number.NEGATIVE_INFINITY);
+  });
+
+  it('returns NaN for negative vapor pressure', () => {
+    expect(dewPointTemperature(-1)).toBeNaN();
+  });
+
+  it('returns NaN for positive infinity input', () => {
+    expect(dewPointTemperature(Number.POSITIVE_INFINITY)).toBeNaN();
+  });
+});

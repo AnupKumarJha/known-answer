@@ -1,0 +1,112 @@
+```ts
+import { describe, it, expect } from "vitest";
+import { riprapWaveRunupM } from "./riprap-wave-runup.ts";
+
+// Best-fit coefficients from Eq. (8), Technical Paper No. 81-5, p. 16:
+//   R/H = a / [b + (H/Lo)^(1/2) cot(theta)],  Lo = g T^2 / (2 pi)
+const A = 0.956;
+const B = 0.398;
+const G = 9.80665;
+
+// Independent reference implementation of Eq. (8), used to check results.
+function referenceRunupM(H: number, T: number, cot: number): number {
+  const Lo = (G * T * T) / (2 * Math.PI);
+  return (H * A) / (B + Math.sqrt(H / Lo) * cot);
+}
+
+describe("riprapWaveRunupM", () => {
+  describe("value against the published equation", () => {
+    it("matches a hand-computed case (H=2 m, T=8 s, cot=2)", () => {
+      // Lo ~= 99.89 m, H/Lo ~= 0.02002, sqrt ~= 0.1415,
+      // R/H = 0.956 / (0.398 + 0.283) ~= 1.4038, so R ~= 2.808 m
+      expect(riprapWaveRunupM(2, 8, 2)).toBeCloseTo(2.808, 2);
+    });
+
+    it("matches the reference equation across a range of inputs", () => {
+      const cases: Array<[number, number, number]> = [
+        [0.5, 4, 1.5],
+        [1, 6, 2],
+        [1.5, 10, 3],
+        [3, 12, 2.5],
+        [0.25, 3, 4],
+        [4, 14, 1],
+      ];
+      for (const [H, T, cot] of cases) {
+        expect(riprapWaveRunupM(H, T, cot)).toBeCloseTo(referenceRunupM(H, T, cot), 10);
+      }
+    });
+
+    it("tends to H * a / b as the slope becomes very flat (cot -> 0)", () => {
+      const H = 1;
+      const T = 6;
+      expect(riprapWaveRunupM(H, T, 1e-9)).toBeCloseTo((H * A) / B, 6);
+    });
+
+    it("scales linearly with wave height when H/Lo is negligible", () => {
+      // With cot -> 0 the equation reduces to R = H * a / b, which is linear in H.
+      const T = 6;
+      const r1 = riprapWaveRunupM(1, T, 1e-9);
+      const r2 = riprapWaveRunupM(2, T, 1e-9);
+      expect(r2).toBeCloseTo(2 * r1, 6);
+    });
+  });
+
+  describe("monotonic behavior", () => {
+    it("increases as the slope gets steeper (smaller cot)", () => {
+      const H = 1.5;
+      const T = 8;
+      const flat = riprapWaveRunupM(H, T, 4);
+      const medium = riprapWaveRunupM(H, T, 2);
+      const steep = riprapWaveRunupM(H, T, 1);
+      expect(medium).toBeGreaterThan(flat);
+      expect(steep).toBeGreaterThan(medium);
+    });
+
+    it("increases with wave period for fixed height and slope", () => {
+      const H = 1.5;
+      const cot = 2;
+      const short = riprapWaveRunupM(H, 5, cot);
+      const long = riprapWaveRunupM(H, 10, cot);
+      expect(long).toBeGreaterThan(short);
+    });
+
+    it("returns a positive, finite runup for valid inputs", () => {
+      const r = riprapWaveRunupM(0.8, 7, 2.5);
+      expect(Number.isFinite(r)).toBe(true);
+      expect(r).toBeGreaterThan(0);
+    });
+  });
+
+  describe("input validation", () => {
+    it("throws RangeError when waveHeightM is zero", () => {
+      expect(() => riprapWaveRunupM(0, 8, 2)).toThrow(RangeError);
+    });
+
+    it("throws RangeError when waveHeightM is negative", () => {
+      expect(() => riprapWaveRunupM(-1, 8, 2)).toThrow(RangeError);
+    });
+
+    it("throws RangeError when wavePeriodS is zero", () => {
+      expect(() => riprapWaveRunupM(1, 0, 2)).toThrow(RangeError);
+    });
+
+    it("throws RangeError when wavePeriodS is negative", () => {
+      expect(() => riprapWaveRunupM(1, -5, 2)).toThrow(RangeError);
+    });
+
+    it("throws RangeError when cotSlope is zero", () => {
+      expect(() => riprapWaveRunupM(1, 8, 0)).toThrow(RangeError);
+    });
+
+    it("throws RangeError when cotSlope is negative", () => {
+      expect(() => riprapWaveRunupM(1, 8, -2)).toThrow(RangeError);
+    });
+
+    it("uses the expected error message", () => {
+      expect(() => riprapWaveRunupM(0, 8, 2)).toThrow(
+        "waveHeightM, wavePeriodS and cotSlope must be positive",
+      );
+    });
+  });
+});
+```

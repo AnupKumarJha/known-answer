@@ -1,0 +1,99 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentLiquidMassTransferCoefficient } from './aerated-liquid-mass-transfer.ts';
+
+type Args = Parameters<typeof turbulentLiquidMassTransferCoefficient>;
+
+// Inputs of the worked example in AP-42 Section 4.3, pages 4.3-18 to 4.3-20
+const example = {
+  rating: 3,
+  power: 921,
+  temp: 25,
+  correction: 0.83,
+  area: 45576,
+  diffusivity: 0.0000098,
+};
+
+function coefficient(overrides: Partial<typeof example> = {}): number {
+  const p = { ...example, ...overrides };
+  const args: Args = [p.rating, p.power, p.temp, p.correction, p.area, p.diffusivity];
+  return turbulentLiquidMassTransferCoefficient(...args);
+}
+
+describe('turbulentLiquidMassTransferCoefficient', () => {
+  describe('AP-42 worked example', () => {
+    // NOTE: this is expected to FAIL against the implementation as supplied.
+    // By hand calculation, the code's temperature base of 1.02 gives about
+    // 5.25e-3 m/s, while the document prints 5.35e-3 m/s. A base of 1.024
+    // gives about 5.356e-3 m/s, so the code's 1.02 looks like an error.
+    // The tolerance of one unit in the last printed digit allows for rounding
+    // in the document. Do not widen it to make 1.02 pass.
+    it('matches the printed answer of 5.35e-3 m/s', () => {
+      expect(Math.abs(coefficient() - 5.35e-3)).toBeLessThanOrEqual(1e-5);
+    });
+  });
+
+  describe('reference conditions', () => {
+    it('reduces to the unit conversion constants for unit inputs at 20 °C', () => {
+      // 8.22e-9 * 1e6 * 18 = 0.14796
+      const result = turbulentLiquidMassTransferCoefficient(1, 1, 20, 1, 1, 2.4e-5);
+
+      expect(result).toBeCloseTo(0.14796, 10);
+    });
+
+    it('matches a hand calculation at 20 °C with the diffusivity of oxygen', () => {
+      expect(coefficient({ temp: 20, diffusivity: 2.4e-5 })).toBeCloseTo(0.007445038, 8);
+    });
+  });
+
+  describe('temperature correction', () => {
+    // Base 1.024, as inferred from the worked example above.
+    // These are also expected to fail while the code uses 1.02.
+    it.each([0, 10, 21, 25, 35])('scales by 1.024^(T - 20) at %d °C', (temp) => {
+      const ratio = coefficient({ temp }) / coefficient({ temp: 20 });
+
+      expect(ratio).toBeCloseTo(1.024 ** (temp - 20), 10);
+    });
+
+    it('increases with water temperature', () => {
+      expect(coefficient({ temp: 30 })).toBeGreaterThan(coefficient({ temp: 20 }));
+      expect(coefficient({ temp: 20 })).toBeGreaterThan(coefficient({ temp: 10 }));
+    });
+  });
+
+  describe('proportionality', () => {
+    it.each(['rating', 'power', 'correction'] as const)('is directly proportional to %s', (key) => {
+      const ratio = coefficient({ [key]: example[key] * 2 }) / coefficient();
+
+      expect(ratio).toBeCloseTo(2, 10);
+    });
+
+    it('is inversely proportional to the turbulent area', () => {
+      const ratio = coefficient({ area: example.area * 2 }) / coefficient();
+
+      expect(ratio).toBeCloseTo(0.5, 10);
+    });
+
+    it('scales with the square root of the diffusivity', () => {
+      const ratio = coefficient({ diffusivity: example.diffusivity * 4 }) / coefficient();
+
+      expect(ratio).toBeCloseTo(2, 10);
+    });
+
+    it('is unchanged when aerator power and area scale together', () => {
+      const scaled = coefficient({ power: example.power * 3, area: example.area * 3 });
+
+      expect(scaled / coefficient()).toBeCloseTo(1, 10);
+    });
+  });
+
+  describe('zero inputs', () => {
+    it.each(['rating', 'power', 'correction', 'diffusivity'] as const)(
+      'returns zero when %s is zero',
+      (key) => {
+        expect(coefficient({ [key]: 0 })).toBe(0);
+      },
+    );
+  });
+});
+```

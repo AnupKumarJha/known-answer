@@ -1,0 +1,85 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { saturatedVaporPressure } from './saturated-vapor-pressure.ts';
+
+// NOTE: The NEH documented worked example is airTempF = 80 -> 34.9 mb, and the
+// test below asserts that value. The implementation, as written, appears to
+// evaluate the NEH polynomial with the Fahrenheit input directly. That polynomial
+// expects degrees Celsius, so saturatedVaporPressure(80) returns about 492.8
+// instead of 34.9. The worked-example test is expected to fail until the input
+// is converted (for example, T_C = (airTempF - 32) * 5 / 9) or the parameter
+// is made Celsius.
+
+describe('saturatedVaporPressure', () => {
+  describe('documented worked example', () => {
+    it('matches the NEH Part 623, Chapter 2 example (80 F -> 34.9 mb)', () => {
+      expect(saturatedVaporPressure(80)).toBeCloseTo(34.9, 1);
+    });
+  });
+
+  describe('output properties', () => {
+    it('returns a finite number for typical temperatures', () => {
+      for (const t of [32, 50, 70, 80, 90, 100, 110]) {
+        expect(Number.isFinite(saturatedVaporPressure(t))).toBe(true);
+      }
+    });
+
+    it('returns a positive value across the range 32 F to 110 F', () => {
+      for (let t = 32; t <= 110; t += 1) {
+        expect(saturatedVaporPressure(t)).toBeGreaterThan(0);
+      }
+    });
+
+    it('is non-decreasing as temperature increases across 32 F to 110 F', () => {
+      let previous = saturatedVaporPressure(32);
+      for (let t = 33; t <= 110; t += 1) {
+        const current = saturatedVaporPressure(t);
+        expect(current).toBeGreaterThanOrEqual(previous);
+        previous = current;
+      }
+    });
+
+    it('is strictly increasing between adjacent whole-degree samples', () => {
+      for (let t = 32; t < 110; t += 1) {
+        expect(saturatedVaporPressure(t + 1)).toBeGreaterThan(
+          saturatedVaporPressure(t),
+        );
+      }
+    });
+  });
+
+  describe('edge and special inputs', () => {
+    it('returns a finite number at 0', () => {
+      expect(Number.isFinite(saturatedVaporPressure(0))).toBe(true);
+    });
+
+    it('returns a finite number for negative temperatures', () => {
+      expect(Number.isFinite(saturatedVaporPressure(-40))).toBe(true);
+      expect(Number.isFinite(saturatedVaporPressure(-10))).toBe(true);
+    });
+
+    it('returns a finite number for very large temperatures', () => {
+      expect(Number.isFinite(saturatedVaporPressure(212))).toBe(true);
+    });
+
+    it('returns NaN for NaN input', () => {
+      expect(saturatedVaporPressure(NaN)).toBeNaN();
+    });
+
+    it('propagates positive infinity', () => {
+      expect(saturatedVaporPressure(Infinity)).toBe(Infinity);
+    });
+
+    it('returns -Infinity or NaN for negative infinity', () => {
+      const result = saturatedVaporPressure(-Infinity);
+      expect(result === -Infinity || Number.isNaN(result)).toBe(true);
+    });
+  });
+
+  describe('determinism', () => {
+    it('returns the same value on repeated calls', () => {
+      expect(saturatedVaporPressure(75)).toBe(saturatedVaporPressure(75));
+    });
+  });
+});
+```

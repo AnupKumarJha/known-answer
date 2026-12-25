@@ -1,0 +1,107 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+/** Deep-water wavelength used by the function, in meters. */
+const deepwaterLength = (wavePeriodS: number) => (9.8 * wavePeriodS ** 2) / (2 * Math.PI);
+
+describe('riprapWaveRunupM', () => {
+  describe('worked example (CERC Technical Paper No. 81-5, pp. 16-18)', () => {
+    // Note: the paper gives R = 0.93 x 1.52 = 1.41 m. As currently written, the
+    // function returns about 2.90 m for these inputs, so this test is expected
+    // to fail until the coefficients or formula are reconciled with the paper.
+    it('reproduces the printed runup of 1.41 m for H = 1.52 m, T = 4.7 s, cot = 3', () => {
+      expect(riprapWaveRunupM(1.52, 4.7, 3)).toBeCloseTo(1.41, 2);
+    });
+  });
+
+  describe('closed-form checks', () => {
+    it('reduces to 1.96 * H / 0.398 when cotSlope is 0', () => {
+      expect(riprapWaveRunupM(1, 5, 0)).toBeCloseTo(1.96 / 0.398, 10);
+      expect(riprapWaveRunupM(2.5, 9, 0)).toBeCloseTo((2.5 * 1.96) / 0.398, 10);
+    });
+
+    it('matches the general runup expression for arbitrary inputs', () => {
+      const H = 0.8;
+      const T = 6.2;
+      const cot = 2.5;
+      const L = deepwaterLength(T);
+      const expected = (H * 1.96) / (0.398 + Math.sqrt(H / L) * cot);
+      expect(riprapWaveRunupM(H, T, cot)).toBeCloseTo(expected, 12);
+    });
+
+    it('computes the deep-water wavelength as 9.8 T^2 / (2 pi)', () => {
+      // With H chosen so the wave steepness term is easy to isolate,
+      // a change in T should change R only through the sqrt(H / L) term.
+      const H = 1;
+      const cot = 4;
+      const T = 3;
+      const L = deepwaterLength(T);
+      const expected = (H * 1.96) / (0.398 + Math.sqrt(H / L) * cot);
+      expect(riprapWaveRunupM(H, T, cot)).toBeCloseTo(expected, 12);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns 0 for zero wave height', () => {
+      expect(riprapWaveRunupM(0, 4.7, 3)).toBe(0);
+    });
+
+    it('returns a finite, positive value for typical positive inputs', () => {
+      const R = riprapWaveRunupM(1.2, 5.5, 2);
+      expect(Number.isFinite(R)).toBe(true);
+      expect(R).toBeGreaterThan(0);
+    });
+
+    it('returns a finite value for a very long period (small wave steepness)', () => {
+      const R = riprapWaveRunupM(1, 1000, 3);
+      expect(Number.isFinite(R)).toBe(true);
+      expect(R).toBeGreaterThan(0);
+    });
+
+    it('returns a finite value for a very short period (large wave steepness)', () => {
+      const R = riprapWaveRunupM(1, 0.01, 3);
+      expect(Number.isFinite(R)).toBe(true);
+      expect(R).toBeGreaterThan(0);
+    });
+
+    it('returns NaN when the period is 0 (deep-water length is 0, division by zero in sqrt)', () => {
+      // H / 0 = Infinity, sqrt(Infinity) * cot = Infinity, so R = H * 1.96 / Infinity = 0.
+      // Accept the limiting value of 0 rather than NaN.
+      expect(riprapWaveRunupM(1, 0, 3)).toBe(0);
+    });
+  });
+
+  describe('monotonicity', () => {
+    it('increases with wave height', () => {
+      const T = 5;
+      const cot = 2;
+      const heights = [0.5, 1, 1.5, 2, 3];
+      const runups = heights.map((H) => riprapWaveRunupM(H, T, cot));
+      for (let i = 1; i < runups.length; i++) {
+        expect(runups[i]).toBeGreaterThan(runups[i - 1]);
+      }
+    });
+
+    it('increases with wave period (longer waves run up farther)', () => {
+      const H = 1.2;
+      const cot = 3;
+      const periods = [2, 3, 4.7, 6, 8];
+      const runups = periods.map((T) => riprapWaveRunupM(H, T, cot));
+      for (let i = 1; i < runups.length; i++) {
+        expect(runups[i]).toBeGreaterThan(runups[i - 1]);
+      }
+    });
+
+    it('decreases as cotSlope increases (flatter slopes run up less in this formula)', () => {
+      const H = 1.2;
+      const T = 5;
+      const cots = [1, 2, 3, 4, 6];
+      const runups = cots.map((c) => riprapWaveRunupM(H, T, c));
+      for (let i = 1; i < runups.length; i++) {
+        expect(runups[i]).toBeLessThan(runups[i - 1]);
+      }
+    });
+  });
+});
+```

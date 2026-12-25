@@ -1,0 +1,80 @@
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  it('computes the coefficient using the stated correlation', () => {
+    const result = turbulentGasMassTransferCoefficient(12_000, 5.2, 0.72, 0.08, 0.21, 90);
+
+    const expected =
+      1.35e-7 *
+      Math.pow(12_000, 1.42) *
+      Math.pow(5.2, 0.4) *
+      Math.pow(0.72, 0.5) *
+      Math.pow(0.08, -0.21) *
+      (0.21 / 90);
+
+    expect(result).toBeCloseTo(expected, 14);
+  });
+
+  it('scales linearly with diffusivity', () => {
+    const baseline = turbulentGasMassTransferCoefficient(8_000, 4, 0.9, 0.1, 0.2, 75);
+    const doubled = turbulentGasMassTransferCoefficient(8_000, 4, 0.9, 0.1, 0.4, 75);
+
+    expect(doubled).toBeCloseTo(2 * baseline, 14);
+  });
+
+  it('scales inversely with impeller diameter', () => {
+    const baseline = turbulentGasMassTransferCoefficient(8_000, 4, 0.9, 0.1, 0.2, 75);
+    const doubledDiameter = turbulentGasMassTransferCoefficient(8_000, 4, 0.9, 0.1, 0.2, 150);
+
+    expect(doubledDiameter).toBeCloseTo(baseline / 2, 14);
+  });
+
+  it('follows the Reynolds number exponent', () => {
+    const baseline = turbulentGasMassTransferCoefficient(10_000, 3, 0.8, 0.12, 0.19, 80);
+    const doubled = turbulentGasMassTransferCoefficient(20_000, 3, 0.8, 0.12, 0.19, 80);
+
+    expect(doubled / baseline).toBeCloseTo(Math.pow(2, 1.42), 14);
+  });
+
+  it('follows the power number exponent', () => {
+    const baseline = turbulentGasMassTransferCoefficient(10_000, 3, 0.8, 0.12, 0.19, 80);
+    const doubled = turbulentGasMassTransferCoefficient(10_000, 6, 0.8, 0.12, 0.19, 80);
+
+    expect(doubled / baseline).toBeCloseTo(Math.pow(2, 0.4), 14);
+  });
+
+  it('follows the gas Schmidt number exponent', () => {
+    const baseline = turbulentGasMassTransferCoefficient(10_000, 3, 0.8, 0.12, 0.19, 80);
+    const doubled = turbulentGasMassTransferCoefficient(10_000, 3, 1.6, 0.12, 0.19, 80);
+
+    expect(doubled / baseline).toBeCloseTo(Math.pow(2, 0.5), 14);
+  });
+
+  it('follows the inverse Froude number exponent', () => {
+    const baseline = turbulentGasMassTransferCoefficient(10_000, 3, 0.8, 0.12, 0.19, 80);
+    const doubledFroude = turbulentGasMassTransferCoefficient(10_000, 3, 0.8, 0.24, 0.19, 80);
+
+    expect(doubledFroude / baseline).toBeCloseTo(Math.pow(2, -0.21), 14);
+  });
+
+  it('returns zero when diffusivity is zero', () => {
+    expect(turbulentGasMassTransferCoefficient(10_000, 3, 0.8, 0.12, 0, 80)).toBe(0);
+  });
+
+  it('returns zero when Reynolds number is zero', () => {
+    expect(turbulentGasMassTransferCoefficient(0, 3, 0.8, 0.12, 0.19, 80)).toBe(0);
+  });
+
+  it('returns Infinity when impeller diameter is zero and the numerator is positive', () => {
+    expect(turbulentGasMassTransferCoefficient(10_000, 3, 0.8, 0.12, 0.19, 0)).toBe(Infinity);
+  });
+
+  it('propagates NaN from a NaN input', () => {
+    expect(turbulentGasMassTransferCoefficient(Number.NaN, 3, 0.8, 0.12, 0.19, 80)).toBeNaN();
+  });
+
+  it('returns NaN when a negative gas Schmidt number is raised to a fractional power', () => {
+    expect(turbulentGasMassTransferCoefficient(10_000, 3, -0.8, 0.12, 0.19, 80)).toBeNaN();
+  });
+});

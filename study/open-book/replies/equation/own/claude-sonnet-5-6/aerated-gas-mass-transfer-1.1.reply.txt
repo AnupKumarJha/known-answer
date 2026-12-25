@@ -1,0 +1,110 @@
+```ts
+// NOTE: The tests under "agreement with AP-42" are expected to FAIL against the current code.
+// AP-42 Section 4.3 (p. 4.3-9) ends the equation with (Da * MW_a / d), but the function
+// computes (Da / d). The molecular weight of air, MW_a (about 29 g/gmol), is missing,
+// so its results are about 29 times too low. Fix the function, not these expected values.
+
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient as kg } from './aerated-gas-mass-transfer.ts';
+
+const MW_AIR = 29; // g/gmol
+// Loose enough to accept either 29 or 28.97 for MW_a.
+const MW_TOLERANCE = 2e-3;
+
+type Args = Parameters<typeof kg>;
+
+// [Re, P, Sc_G, Fr, Da (cm2/s), d (cm)]
+const typical: Args = [1.7e6, 2.8e-4, 1.7, 0.6, 0.088, 61];
+
+function expectRelative(actual: number, expected: number, tolerance = 1e-10): void {
+  expect(Number.isFinite(actual)).toBe(true);
+  expect(Math.abs(actual / expected - 1)).toBeLessThan(tolerance);
+}
+
+function withArg(index: number, value: number): Args {
+  const args: Args = [...typical];
+  args[index] = value;
+  return args;
+}
+
+/** The AP-42 equation, written in log space, independently of the implementation. */
+function ap42([re, p, sc, fr, da, d]: Args): number {
+  return Math.exp(
+    Math.log(1.35e-7) +
+      1.42 * Math.log(re) +
+      0.4 * Math.log(p) +
+      0.5 * Math.log(sc) -
+      0.21 * Math.log(fr) +
+      Math.log((da * MW_AIR) / d),
+  );
+}
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('agreement with AP-42', () => {
+    it('reduces to 1.35e-7 * MW_a when all arguments are 1', () => {
+      expectRelative(kg(1, 1, 1, 1, 1, 1), 1.35e-7 * MW_AIR, MW_TOLERANCE);
+    });
+
+    it.each<[string, Args]>([
+      ['typical aerator', typical],
+      ['small impeller', [2e5, 5e-4, 1.5, 1.2, 0.1, 30]],
+      ['large impeller', [8e6, 1e-4, 2.4, 0.3, 0.06, 120]],
+      ['unit diffusivity and diameter', [1e6, 1, 1, 1, 1, 1]],
+    ])('matches the published equation: %s', (_name, args) => {
+      expectRelative(kg(...args), ap42(args), MW_TOLERANCE);
+    });
+  });
+
+  describe('dependence on each argument', () => {
+    it.each<[string, number, number]>([
+      ['Reynolds number', 0, 1.42],
+      ['power number', 1, 0.4],
+      ['gas Schmidt number', 2, 0.5],
+      ['Froude number', 3, -0.21],
+      ['diffusivity in air', 4, 1],
+      ['impeller diameter', 5, -1],
+    ])('scales with the %s raised to the correct power', (_name, index, exponent) => {
+      for (const factor of [0.1, 2, 10]) {
+        const scaled = kg(...withArg(index, typical[index] * factor));
+        expectRelative(scaled / kg(...typical), factor ** exponent);
+      }
+    });
+
+    it('depends on diffusivity and diameter only through their ratio', () => {
+      const [re, p, sc, fr, da, d] = typical;
+      expectRelative(kg(re, p, sc, fr, da * 3, d * 3), kg(...typical));
+    });
+  });
+
+  describe('boundary and invalid inputs', () => {
+    it.each<[string, number]>([
+      ['Reynolds number', 0],
+      ['power number', 1],
+      ['gas Schmidt number', 2],
+      ['diffusivity in air', 4],
+    ])('returns 0 when the %s is 0', (_name, index) => {
+      expect(kg(...withArg(index, 0))).toBe(0);
+    });
+
+    it.each<[string, number]>([
+      ['Froude number', 3],
+      ['impeller diameter', 5],
+    ])('returns Infinity when the %s is 0', (_name, index) => {
+      expect(kg(...withArg(index, 0))).toBe(Infinity);
+    });
+
+    it.each<[string, number]>([
+      ['Reynolds number', 0],
+      ['power number', 1],
+      ['gas Schmidt number', 2],
+      ['Froude number', 3],
+    ])('returns NaN for a negative %s', (_name, index) => {
+      expect(kg(...withArg(index, -1))).toBeNaN();
+    });
+
+    it.each([0, 1, 2, 3, 4, 5])('propagates NaN from argument %i', (index) => {
+      expect(kg(...withArg(index, NaN))).toBeNaN();
+    });
+  });
+});
+```

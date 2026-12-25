@@ -1,0 +1,173 @@
+import { describe, expect, it } from 'vitest';
+import { dewPointTemperature } from './dew-point-temperature.ts';
+
+describe('dewPointTemperature', () => {
+  describe('reference dew point temperatures', () => {
+    // Approximate saturation vapor pressures in millibars at known
+    // temperatures. Allow for rounding in published reference values.
+    it.each([
+      { vaporPressureMb: 0.50, expectedF: -22 },
+      { vaporPressureMb: 1.25, expectedF: -4 },
+      { vaporPressureMb: 2.86, expectedF: 14 },
+      { vaporPressureMb: 4.21, expectedF: 23 },
+      { vaporPressureMb: 6.11, expectedF: 32 },
+      { vaporPressureMb: 8.72, expectedF: 41 },
+      { vaporPressureMb: 12.28, expectedF: 50 },
+      { vaporPressureMb: 17.05, expectedF: 59 },
+      { vaporPressureMb: 23.38, expectedF: 68 },
+      { vaporPressureMb: 31.67, expectedF: 77 },
+      { vaporPressureMb: 42.43, expectedF: 86 },
+      { vaporPressureMb: 56.22, expectedF: 95 },
+      { vaporPressureMb: 73.78, expectedF: 104 },
+    ])(
+      'returns approximately $expectedF°F for $vaporPressureMb mb',
+      ({ vaporPressureMb, expectedF }) => {
+        expect(dewPointTemperature(vaporPressureMb)).toBeCloseTo(expectedF, 0);
+      },
+    );
+  });
+
+  describe('equation and unit conversions', () => {
+    it('converts 10 mb to 1 kPa, whose natural logarithm is zero', () => {
+      expect(dewPointTemperature(10)).toBeCloseTo(44.54100119, 7);
+    });
+
+    it.each([
+      { lnEa: -4, numerator: -832.29, denominator: 20.78 },
+      { lnEa: -2, numerator: -357.69, denominator: 18.78 },
+      { lnEa: -1, numerator: -120.39, denominator: 17.78 },
+      { lnEa: 0, numerator: 116.91, denominator: 16.78 },
+      { lnEa: 1, numerator: 354.21, denominator: 15.78 },
+      { lnEa: 2, numerator: 591.51, denominator: 14.78 },
+      { lnEa: 3, numerator: 828.81, denominator: 13.78 },
+    ])(
+      'evaluates the equation accurately when ln(Ea) is $lnEa',
+      ({ lnEa, numerator, denominator }) => {
+        const vaporPressureMb = 10 * Math.exp(lnEa);
+        const expectedF = (numerator / denominator) * 1.8 + 32;
+
+        expect(dewPointTemperature(vaporPressureMb)).toBeCloseTo(expectedF, 10);
+      },
+    );
+
+    // Invert the published equation to obtain the vapor pressure
+    // corresponding to each target Celsius temperature.
+    it.each([
+      { celsius: -40, fahrenheit: -40 },
+      { celsius: -20, fahrenheit: -4 },
+      { celsius: -10, fahrenheit: 14 },
+      { celsius: 0, fahrenheit: 32 },
+      { celsius: 10, fahrenheit: 50 },
+      { celsius: 20, fahrenheit: 68 },
+      { celsius: 25, fahrenheit: 77 },
+      { celsius: 30, fahrenheit: 86 },
+      { celsius: 37.5, fahrenheit: 99.5 },
+      { celsius: 50, fahrenheit: 122 },
+    ])(
+      'correctly converts a dew point of $celsius°C to $fahrenheit°F',
+      ({ celsius, fahrenheit }) => {
+        const vaporPressureMb =
+          10 * Math.exp((16.78 * celsius - 116.91) / (237.3 + celsius));
+
+        expect(dewPointTemperature(vaporPressureMb)).toBeCloseTo(
+          fahrenheit,
+          10,
+        );
+      },
+    );
+  });
+
+  describe('physical behavior', () => {
+    it('increases strictly with vapor pressure across the meteorological range', () => {
+      const pressuresMb = [
+        0.01, 0.1, 0.5, 1, 2, 5, 6.11, 10, 15, 20, 25, 30, 40, 50, 75, 100,
+      ];
+      const temperatures = pressuresMb.map(dewPointTemperature);
+
+      for (let i = 1; i < temperatures.length; i++) {
+        expect(temperatures[i]).toBeGreaterThan(temperatures[i - 1]!);
+      }
+    });
+
+    it('returns a dew point below freezing for sufficiently dry air', () => {
+      expect(dewPointTemperature(5)).toBeLessThan(32);
+    });
+
+    it('returns a dew point above freezing for sufficiently moist air', () => {
+      expect(dewPointTemperature(7)).toBeGreaterThan(32);
+    });
+
+    it('preserves fractional vapor pressure differences', () => {
+      const lower = dewPointTemperature(12.345);
+      const higher = dewPointTemperature(12.346);
+
+      expect(higher).toBeGreaterThan(lower);
+      expect(higher - lower).toBeLessThan(0.01);
+    });
+
+    it('returns fractional temperatures without rounding to whole degrees', () => {
+      const result = dewPointTemperature(10);
+
+      expect(Number.isInteger(result)).toBe(false);
+    });
+
+    it.each([0.000001, 0.001, 0.1, 1, 6.11, 10, 23.38, 50, 100])(
+      'returns a finite temperature for a positive pressure of %s mb',
+      (vaporPressureMb) => {
+        expect(Number.isFinite(dewPointTemperature(vaporPressureMb))).toBe(
+          true,
+        );
+      },
+    );
+  });
+
+  describe('invalid inputs and numerical edge cases', () => {
+    it.each([-0.001, -1, -10, -100, -Infinity])(
+      'returns NaN for a negative vapor pressure of %s mb',
+      (vaporPressureMb) => {
+        expect(dewPointTemperature(vaporPressureMb)).toBeNaN();
+      },
+    );
+
+    it.each([0, -0])(
+      'returns NaN for a zero vapor pressure of %s mb',
+      (vaporPressureMb) => {
+        // Math.log(0) is -Infinity, producing -Infinity / Infinity.
+        expect(dewPointTemperature(vaporPressureMb)).toBeNaN();
+      },
+    );
+
+    it('returns NaN for NaN input', () => {
+      expect(dewPointTemperature(NaN)).toBeNaN();
+    });
+
+    it('returns NaN for positive infinity', () => {
+      expect(dewPointTemperature(Infinity)).toBeNaN();
+    });
+
+    it('returns NaN when conversion to kPa underflows to zero', () => {
+      expect(dewPointTemperature(Number.MIN_VALUE)).toBeNaN();
+    });
+
+    it('returns a finite result for extremely small pressures that do not underflow', () => {
+      const result = dewPointTemperature(1e-300);
+
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeLessThan(-40);
+    });
+
+    it('returns positive infinity when the equation denominator is zero', () => {
+      const singularPressureMb = 10 * Math.exp(16.78);
+
+      expect(dewPointTemperature(singularPressureMb)).toBe(Infinity);
+    });
+
+    it('exhibits the expected discontinuity around the equation singularity', () => {
+      const belowSingularityMb = 10 * Math.exp(16.78 - 1e-6);
+      const aboveSingularityMb = 10 * Math.exp(16.78 + 1e-6);
+
+      expect(dewPointTemperature(belowSingularityMb)).toBeGreaterThan(1e9);
+      expect(dewPointTemperature(aboveSingularityMb)).toBeLessThan(-1e9);
+    });
+  });
+});

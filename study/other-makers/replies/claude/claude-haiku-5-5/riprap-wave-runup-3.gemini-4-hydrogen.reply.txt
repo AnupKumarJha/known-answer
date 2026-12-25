@@ -1,0 +1,189 @@
+import { describe, expect, it } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+describe('riprapWaveRunupM', () => {
+  describe('reference calculations', () => {
+    it.each([
+      {
+        label: 'unit inputs (H=1m, T=1s, cot=1)',
+        waveHeightM: 1,
+        wavePeriodS: 1,
+        cotSlope: 1,
+        expectedM: 1.1178210528,
+      },
+      {
+        label: 'cancelling period and slope factors (H=1m, T=4s, cot=4)',
+        waveHeightM: 1,
+        wavePeriodS: 4,
+        cotSlope: 4,
+        expectedM: 1.1178210528,
+      },
+      {
+        label: 'typical embankment revetment (H=2m, T=6s, cot=3)',
+        waveHeightM: 2,
+        wavePeriodS: 6,
+        cotSlope: 3,
+        expectedM: 2.6586414985,
+      },
+      {
+        label: 'small wave on moderate slope (H=0.0625m, T=9s, cot=2.25)',
+        waveHeightM: 0.0625,
+        wavePeriodS: 9,
+        cotSlope: 2.25,
+        expectedM: 0.2794552632,
+      },
+      {
+        label: 'large wave on steep slope (H=16m, T=4s, cot=1)',
+        waveHeightM: 16,
+        wavePeriodS: 4,
+        cotSlope: 1,
+        expectedM: 17.8851368443,
+      },
+    ])(
+      'computes expected runup for $label',
+      ({ waveHeightM, wavePeriodS, cotSlope, expectedM }) => {
+        expect(riprapWaveRunupM(waveHeightM, wavePeriodS, cotSlope)).toBeCloseTo(
+          expectedM,
+          8,
+        );
+      },
+    );
+
+    it.each([
+      [0.8, 4.5, 2.0],
+      [1.5, 7.0, 2.5],
+      [3.2, 10.5, 3.5],
+      [0.3, 3.0, 1.5],
+    ])(
+      'matches the CERC TP 81-5 surf-similarity formulation for H=%f, T=%f, cot=%f',
+      (waveHeightM, wavePeriodS, cotSlope) => {
+        const g = 9.81;
+        const deepWaterWavelength = (g * wavePeriodS ** 2) / (2 * Math.PI);
+        const surfSimilarity =
+          1 / cotSlope / Math.sqrt(waveHeightM / deepWaterWavelength);
+        const expected = waveHeightM * 1.0 * surfSimilarity ** 0.5;
+
+        expect(riprapWaveRunupM(waveHeightM, wavePeriodS, cotSlope)).toBeCloseTo(
+          expected,
+          12,
+        );
+      },
+    );
+  });
+
+  describe('scaling laws and physical invariants', () => {
+    it('scales with waveHeightM to the 3/4 power', () => {
+      const base = riprapWaveRunupM(1.0, 6.0, 2.5);
+      const scaled = riprapWaveRunupM(16.0, 6.0, 2.5);
+
+      expect(scaled / base).toBeCloseTo(16 ** 0.75, 12);
+    });
+
+    it('scales with wavePeriodS to the 1/2 power', () => {
+      const base = riprapWaveRunupM(1.5, 3.0, 2.5);
+      const scaled = riprapWaveRunupM(1.5, 12.0, 2.5);
+
+      expect(scaled / base).toBeCloseTo(2, 12);
+    });
+
+    it('scales inversely with the square root of cotSlope', () => {
+      const steeper = riprapWaveRunupM(1.5, 6.0, 1.5);
+      const flatter = riprapWaveRunupM(1.5, 6.0, 6.0);
+
+      expect(flatter / steeper).toBeCloseTo(0.5, 12);
+    });
+
+    it('remains invariant when wavePeriodS and cotSlope are scaled equally', () => {
+      const a = riprapWaveRunupM(2.0, 5.0, 2.0);
+      const b = riprapWaveRunupM(2.0, 10.0, 4.0);
+
+      expect(b).toBeCloseTo(a, 12);
+    });
+
+    it('preserves Froude similarity (R scales linearly with length scale lambda)', () => {
+      const lambda = 4;
+      const model = riprapWaveRunupM(0.5, 3.0, 2.5);
+      const prototype = riprapWaveRunupM(
+        0.5 * lambda,
+        3.0 * Math.sqrt(lambda),
+        2.5,
+      );
+
+      expect(prototype / model).toBeCloseTo(lambda, 12);
+    });
+  });
+
+  describe('monotonicity', () => {
+    it('increases strictly with waveHeightM', () => {
+      const r1 = riprapWaveRunupM(0.5, 6.0, 2.5);
+      const r2 = riprapWaveRunupM(1.5, 6.0, 2.5);
+      const r3 = riprapWaveRunupM(3.0, 6.0, 2.5);
+
+      expect(r1).toBeLessThan(r2);
+      expect(r2).toBeLessThan(r3);
+    });
+
+    it('increases strictly with wavePeriodS', () => {
+      const r1 = riprapWaveRunupM(1.5, 3.0, 2.5);
+      const r2 = riprapWaveRunupM(1.5, 6.0, 2.5);
+      const r3 = riprapWaveRunupM(1.5, 9.0, 2.5);
+
+      expect(r1).toBeLessThan(r2);
+      expect(r2).toBeLessThan(r3);
+    });
+
+    it('decreases strictly as the slope becomes flatter (larger cotSlope)', () => {
+      const rSteep = riprapWaveRunupM(1.5, 6.0, 1.5);
+      const rMedium = riprapWaveRunupM(1.5, 6.0, 2.5);
+      const rFlat = riprapWaveRunupM(1.5, 6.0, 4.0);
+
+      expect(rFlat).toBeLessThan(rMedium);
+      expect(rMedium).toBeLessThan(rSteep);
+    });
+  });
+
+  describe('edge and boundary cases', () => {
+    it('returns a finite positive number for very small and very large positive inputs', () => {
+      const small = riprapWaveRunupM(1e-6, 1e-3, 1e3);
+      const large = riprapWaveRunupM(1e4, 1e3, 1e-2);
+
+      expect(Number.isFinite(small)).toBe(true);
+      expect(small).toBeGreaterThan(0);
+      expect(Number.isFinite(large)).toBe(true);
+      expect(large).toBeGreaterThan(0);
+    });
+
+    it('returns 0 when wavePeriodS is 0 (zero wavelength limit)', () => {
+      expect(riprapWaveRunupM(1.5, 0, 2.5)).toBe(0);
+    });
+
+    it('returns 0 when cotSlope is Infinity (horizontal bed)', () => {
+      expect(riprapWaveRunupM(1.5, 6.0, Infinity)).toBe(0);
+    });
+
+    it('returns Infinity when cotSlope is 0 (vertical wall) and other inputs are positive', () => {
+      expect(riprapWaveRunupM(1.5, 6.0, 0)).toBe(Infinity);
+    });
+
+    it('is even in wavePeriodS because deep-water wavelength depends on T^2', () => {
+      expect(riprapWaveRunupM(1.5, -6.0, 2.5)).toBe(
+        riprapWaveRunupM(1.5, 6.0, 2.5),
+      );
+    });
+
+    it('returns NaN when waveHeightM is 0 due to 0 * Infinity in the surf-similarity expression', () => {
+      expect(riprapWaveRunupM(0, 6.0, 2.5)).toBeNaN();
+    });
+
+    it('returns NaN for negative waveHeightM or negative cotSlope', () => {
+      expect(riprapWaveRunupM(-1.0, 6.0, 2.5)).toBeNaN();
+      expect(riprapWaveRunupM(1.5, 6.0, -2.5)).toBeNaN();
+    });
+
+    it('propagates NaN from any parameter', () => {
+      expect(riprapWaveRunupM(NaN, 6.0, 2.5)).toBeNaN();
+      expect(riprapWaveRunupM(1.5, NaN, 2.5)).toBeNaN();
+      expect(riprapWaveRunupM(1.5, 6.0, NaN)).toBeNaN();
+    });
+  });
+});

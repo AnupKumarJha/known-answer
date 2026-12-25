@@ -1,0 +1,167 @@
+import { describe, expect, it } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+const G = 9.80665;
+const RUNUP_COEFFICIENT_A = 1.2;
+const EXPECTED_RANGE_ERROR_MESSAGE = 'waveHeightM, wavePeriodS and cotSlope must be positive';
+
+describe('riprapWaveRunupM', () => {
+  describe('reference and closed-form calculations', () => {
+    // Period where deep-water wavelength L0 = (G * T^2) / (2 * Math.PI) equals 1 m
+    const unitWavelengthPeriodS = Math.sqrt((2 * Math.PI) / G);
+
+    it('computes exact runup when deep-water wavelength is 1 m and Iribarren number is 1', () => {
+      const runup = riprapWaveRunupM(1, unitWavelengthPeriodS, 1);
+      expect(runup).toBeCloseTo(1.2, 12);
+    });
+
+    it.each([
+      { waveHeightM: 4, wavePeriodS: unitWavelengthPeriodS, cotSlope: 2, expected: 1.2 },
+      { waveHeightM: 1, wavePeriodS: unitWavelengthPeriodS, cotSlope: 3, expected: 0.4 },
+      { waveHeightM: 0.25, wavePeriodS: unitWavelengthPeriodS, cotSlope: 0.5, expected: 1.2 },
+      {
+        waveHeightM: 1.5,
+        wavePeriodS: 2 * unitWavelengthPeriodS,
+        cotSlope: 2,
+        expected: 1.2 * Math.sqrt(1.5),
+      },
+    ])(
+      'matches analytical value for H=$waveHeightM, T=$wavePeriodS, cot=$cotSlope',
+      ({ waveHeightM, wavePeriodS, cotSlope, expected }) => {
+        expect(riprapWaveRunupM(waveHeightM, wavePeriodS, cotSlope)).toBeCloseTo(expected, 12);
+      },
+    );
+
+    it.each([
+      { waveHeightM: 0.1, wavePeriodS: 2.5, cotSlope: 1.0 },
+      { waveHeightM: 0.5, wavePeriodS: 4.0, cotSlope: 1.5 },
+      { waveHeightM: 1.2, wavePeriodS: 6.0, cotSlope: 2.0 },
+      { waveHeightM: 2.5, wavePeriodS: 8.0, cotSlope: 3.0 },
+      { waveHeightM: 4.0, wavePeriodS: 10.0, cotSlope: 4.0 },
+    ])(
+      'matches simplified closed-form expression for H=$waveHeightM, T=$wavePeriodS, cot=$cotSlope',
+      ({ waveHeightM, wavePeriodS, cotSlope }) => {
+        const expected =
+          ((RUNUP_COEFFICIENT_A * wavePeriodS) / cotSlope) *
+          Math.sqrt((G * waveHeightM) / (2 * Math.PI));
+
+        const result = riprapWaveRunupM(waveHeightM, wavePeriodS, cotSlope);
+        expect(result).toBeCloseTo(expected, 12);
+      },
+    );
+  });
+
+  describe('scaling and monotonicity invariants', () => {
+    it('scales linearly with wavePeriodS', () => {
+      const base = riprapWaveRunupM(2, 5, 2.5);
+      const tripledPeriod = riprapWaveRunupM(2, 15, 2.5);
+
+      expect(tripledPeriod).toBeCloseTo(base * 3, 12);
+    });
+
+    it('scales inversely with cotSlope', () => {
+      const base = riprapWaveRunupM(2, 5, 1.5);
+      const quadrupledCotSlope = riprapWaveRunupM(2, 5, 6);
+
+      expect(quadrupledCotSlope).toBeCloseTo(base / 4, 12);
+    });
+
+    it('scales with the square root of waveHeightM', () => {
+      const base = riprapWaveRunupM(1.5, 6, 2);
+      const nineFoldHeight = riprapWaveRunupM(13.5, 6, 2);
+
+      expect(nineFoldHeight).toBeCloseTo(base * 3, 12);
+    });
+
+    it('increases strictly with waveHeightM and wavePeriodS and decreases with cotSlope', () => {
+      expect(riprapWaveRunupM(1, 6, 2)).toBeLessThan(riprapWaveRunupM(2, 6, 2));
+      expect(riprapWaveRunupM(2, 6, 2)).toBeLessThan(riprapWaveRunupM(3, 6, 2));
+
+      expect(riprapWaveRunupM(1.5, 4, 2)).toBeLessThan(riprapWaveRunupM(1.5, 6, 2));
+      expect(riprapWaveRunupM(1.5, 6, 2)).toBeLessThan(riprapWaveRunupM(1.5, 8, 2));
+
+      expect(riprapWaveRunupM(1.5, 6, 1.5)).toBeGreaterThan(riprapWaveRunupM(1.5, 6, 2));
+      expect(riprapWaveRunupM(1.5, 6, 2)).toBeGreaterThan(riprapWaveRunupM(1.5, 6, 3));
+    });
+  });
+
+  describe('input validation', () => {
+    it.each([
+      { label: 'waveHeightM is 0', args: [0, 5, 2] as const },
+      { label: 'waveHeightM is -0', args: [-0, 5, 2] as const },
+      { label: 'waveHeightM is negative', args: [-1, 5, 2] as const },
+      { label: 'waveHeightM is -Number.MIN_VALUE', args: [-Number.MIN_VALUE, 5, 2] as const },
+      { label: 'waveHeightM is -Infinity', args: [-Infinity, 5, 2] as const },
+      { label: 'wavePeriodS is 0', args: [1, 0, 2] as const },
+      { label: 'wavePeriodS is -0', args: [1, -0, 2] as const },
+      { label: 'wavePeriodS is negative', args: [1, -5, 2] as const },
+      { label: 'wavePeriodS is -Number.MIN_VALUE', args: [1, -Number.MIN_VALUE, 2] as const },
+      { label: 'wavePeriodS is -Infinity', args: [1, -Infinity, 2] as const },
+      { label: 'cotSlope is 0', args: [1, 5, 0] as const },
+      { label: 'cotSlope is -0', args: [1, 5, -0] as const },
+      { label: 'cotSlope is negative', args: [1, 5, -2] as const },
+      { label: 'cotSlope is -Number.MIN_VALUE', args: [1, 5, -Number.MIN_VALUE] as const },
+      { label: 'cotSlope is -Infinity', args: [1, 5, -Infinity] as const },
+      { label: 'all arguments are 0', args: [0, 0, 0] as const },
+      { label: 'all arguments are negative', args: [-1, -2, -3] as const },
+    ])('throws RangeError when $label', ({ args }) => {
+      expect(() => riprapWaveRunupM(...args)).toThrow(RangeError);
+      expect(() => riprapWaveRunupM(...args)).toThrow(EXPECTED_RANGE_ERROR_MESSAGE);
+    });
+  });
+
+  describe('floating-point boundaries and non-finite inputs', () => {
+    it('handles very small positive inputs without underflow', () => {
+      const waveHeightM = 1e-12;
+      const wavePeriodS = 1e-6;
+      const cotSlope = 1e-6;
+
+      const result = riprapWaveRunupM(waveHeightM, wavePeriodS, cotSlope);
+      const expected =
+        ((RUNUP_COEFFICIENT_A * wavePeriodS) / cotSlope) *
+        Math.sqrt((G * waveHeightM) / (2 * Math.PI));
+
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+      expect(result).toBeCloseTo(expected, 18);
+    });
+
+    it('handles large finite inputs without overflow', () => {
+      const waveHeightM = 1e6;
+      const wavePeriodS = 1e4;
+      const cotSlope = 1e3;
+
+      const result = riprapWaveRunupM(waveHeightM, wavePeriodS, cotSlope);
+      const expected =
+        ((RUNUP_COEFFICIENT_A * wavePeriodS) / cotSlope) *
+        Math.sqrt((G * waveHeightM) / (2 * Math.PI));
+
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeCloseTo(expected, 6);
+    });
+
+    it('returns 0 when wavePeriodS is Number.MIN_VALUE due to squaring underflow', () => {
+      expect(riprapWaveRunupM(1, Number.MIN_VALUE, 2)).toBe(0);
+    });
+
+    it.each([
+      { label: 'waveHeightM is NaN', args: [Number.NaN, 5, 2] as const },
+      { label: 'wavePeriodS is NaN', args: [1, Number.NaN, 2] as const },
+      { label: 'cotSlope is NaN', args: [1, 5, Number.NaN] as const },
+    ])('propagates NaN when $label', ({ args }) => {
+      expect(riprapWaveRunupM(...args)).toBeNaN();
+    });
+
+    it('returns 0 when cotSlope is Infinity', () => {
+      expect(riprapWaveRunupM(2, 6, Infinity)).toBe(0);
+    });
+
+    it('returns Infinity when wavePeriodS is Infinity', () => {
+      expect(riprapWaveRunupM(2, Infinity, 2)).toBe(Infinity);
+    });
+
+    it('returns NaN when waveHeightM is Infinity', () => {
+      expect(riprapWaveRunupM(Infinity, 6, 2)).toBeNaN();
+    });
+  });
+});

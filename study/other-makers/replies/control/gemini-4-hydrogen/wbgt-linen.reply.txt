@@ -1,0 +1,89 @@
+import { describe, expect, it } from 'vitest';
+import { linenSupplyWbgtC } from './wbgt-linen.ts';
+
+describe('linenSupplyWbgtC', () => {
+  it.each([
+    { airportDryBulbC: 20, skyCoverTenths: 4, expected: 18.2607 },
+    { airportDryBulbC: 25, skyCoverTenths: 5, expected: 19.9187 },
+    { airportDryBulbC: 30, skyCoverTenths: 6, expected: 21.5767 },
+    { airportDryBulbC: 35, skyCoverTenths: 7, expected: 23.2347 },
+    { airportDryBulbC: 40, skyCoverTenths: 4, expected: 26.1057 },
+    { airportDryBulbC: 28, skyCoverTenths: 7, expected: 20.6709 },
+  ])(
+    'computes WBGT for dry-bulb $airportDryBulbC °C and $skyCoverTenths tenths sky cover',
+    ({ airportDryBulbC, skyCoverTenths, expected }) => {
+      expect(linenSupplyWbgtC(airportDryBulbC, skyCoverTenths)).toBeCloseTo(expected, 10);
+    },
+  );
+
+  it.each([4, 5, 6, 7, 1, 10, -5])(
+    'returns the regression intercept when airportDryBulbC is 0°C (sky cover = %s)',
+    (skyCoverTenths) => {
+      expect(linenSupplyWbgtC(0, skyCoverTenths)).toBeCloseTo(10.4157, 12);
+    },
+  );
+
+  it('handles negative and fractional inputs accurately', () => {
+    expect(linenSupplyWbgtC(-10, 5)).toBeCloseTo(6.6145, 10);
+    expect(linenSupplyWbgtC(22.5, 4.5)).toBeCloseTo(19.0897, 10);
+    expect(linenSupplyWbgtC(10, 1)).toBeCloseTo(16.1577, 10);
+  });
+
+  describe('model properties', () => {
+    it.each([4, 5, 6, 7])(
+      'scales linearly with airportDryBulbC for fixed skyCoverTenths = %i',
+      (skyCoverTenths) => {
+        const expectedSlope = 0.3316 + 0.2426 / skyCoverTenths;
+        const deltaT = 12;
+        const base = linenSupplyWbgtC(18, skyCoverTenths);
+        const shifted = linenSupplyWbgtC(18 + deltaT, skyCoverTenths);
+
+        expect(shifted - base).toBeCloseTo(expectedSlope * deltaT, 10);
+      },
+    );
+
+    it('decreases as sky cover increases across 4..7 tenths for positive dry-bulb temperatures', () => {
+      const dryBulbC = 32;
+      const results = [4, 5, 6, 7].map((tenths) => linenSupplyWbgtC(dryBulbC, tenths));
+
+      for (let i = 1; i < results.length; i += 1) {
+        expect(results[i]).toBeLessThan(results[i - 1]);
+      }
+
+      expect(results[0] - results[3]).toBeCloseTo(0.2426 * dryBulbC * (1 / 4 - 1 / 7), 10);
+    });
+
+    it('increases as sky cover increases across 4..7 tenths for negative dry-bulb temperatures', () => {
+      const dryBulbC = -12;
+      const results = [4, 5, 6, 7].map((tenths) => linenSupplyWbgtC(dryBulbC, tenths));
+
+      for (let i = 1; i < results.length; i += 1) {
+        expect(results[i]).toBeGreaterThan(results[i - 1]);
+      }
+    });
+  });
+
+  describe('IEEE-754 edge cases', () => {
+    it('handles zero sky cover without guarding division by zero', () => {
+      expect(linenSupplyWbgtC(25, 0)).toBe(Infinity);
+      expect(linenSupplyWbgtC(-25, 0)).toBe(-Infinity);
+      expect(linenSupplyWbgtC(25, -0)).toBe(-Infinity);
+      expect(linenSupplyWbgtC(-25, -0)).toBe(Infinity);
+      expect(linenSupplyWbgtC(0, 0)).toBeNaN();
+    });
+
+    it('propagates NaN from either argument', () => {
+      expect(linenSupplyWbgtC(NaN, 5)).toBeNaN();
+      expect(linenSupplyWbgtC(25, NaN)).toBeNaN();
+      expect(linenSupplyWbgtC(NaN, NaN)).toBeNaN();
+    });
+
+    it('handles infinite inputs according to floating-point arithmetic', () => {
+      expect(linenSupplyWbgtC(Infinity, 5)).toBe(Infinity);
+      expect(linenSupplyWbgtC(-Infinity, 5)).toBe(-Infinity);
+      expect(linenSupplyWbgtC(20, Infinity)).toBeCloseTo(10.4157 + 0.3316 * 20, 10);
+      expect(linenSupplyWbgtC(20, -Infinity)).toBeCloseTo(10.4157 + 0.3316 * 20, 10);
+      expect(linenSupplyWbgtC(Infinity, Infinity)).toBeNaN();
+    });
+  });
+});

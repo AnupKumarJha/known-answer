@@ -1,0 +1,85 @@
+import { describe, expect, it } from 'vitest';
+import { upwellingIndex } from './coastal-upwelling-index.ts';
+
+describe('upwellingIndex', () => {
+  it('returns NaN at the equator, where the Coriolis parameter is zero', () => {
+    expect(upwellingIndex(0, 180, 10, 270)).toBeNaN();
+  });
+
+  it('returns zero for zero wind speed away from the equator', () => {
+    expect(upwellingIndex(45, 180, 0, 270)).toBe(0);
+  });
+
+  it('returns zero when the wind-driven transport has no offshore component', () => {
+    expect(upwellingIndex(45, 0, 10, 0)).toBeCloseTo(0, 12);
+  });
+
+  it('is positive when the wind drives transport offshore in the Northern Hemisphere', () => {
+    const result = upwellingIndex(45, 180, 10, 270);
+
+    expect(result).toBeGreaterThan(0);
+    expect(result).toBeCloseTo(0.408, 3);
+  });
+
+  it('is negative when the wind drives transport onshore in the Northern Hemisphere', () => {
+    const result = upwellingIndex(45, 0, 10, 270);
+
+    expect(result).toBeLessThan(0);
+    expect(result).toBeCloseTo(-0.408, 3);
+  });
+
+  it('reverses the sign when the coastline normal is rotated by 180 degrees', () => {
+    const offshore = upwellingIndex(45, 180, 10, 270);
+    const onshore = upwellingIndex(45, 0, 10, 270);
+
+    expect(onshore).toBeCloseTo(-offshore, 12);
+  });
+
+  it('is unchanged when the wind direction is rotated by 360 degrees', () => {
+    const result = upwellingIndex(45, 180, 10, 270);
+
+    expect(upwellingIndex(45, 180, 10, 630)).toBeCloseTo(result, 12);
+    expect(upwellingIndex(45, 180, 10, -90)).toBeCloseTo(result, 12);
+  });
+
+  it('varies with the sine of latitude through the Coriolis parameter', () => {
+    const at30 = upwellingIndex(30, 180, 10, 270);
+    const at60 = upwellingIndex(60, 180, 10, 270);
+
+    expect(at30 / at60).toBeCloseTo(Math.sin((60 * Math.PI) / 180) / Math.sin((30 * Math.PI) / 180), 12);
+  });
+
+  it('changes sign between equal-magnitude northern and southern latitudes', () => {
+    const north = upwellingIndex(45, 180, 10, 270);
+    const south = upwellingIndex(-45, 180, 10, 270);
+
+    expect(south).toBeCloseTo(-north, 12);
+  });
+
+  it('scales with the square of wind speed', () => {
+    const at10Knots = upwellingIndex(45, 180, 10, 270);
+    const at20Knots = upwellingIndex(45, 180, 20, 270);
+
+    expect(at20Knots).toBeCloseTo(4 * at10Knots, 12);
+  });
+
+  it('is unchanged by reversing the sign of wind speed', () => {
+    const positiveSpeed = upwellingIndex(45, 180, 10, 270);
+    const negativeSpeed = upwellingIndex(45, 180, -10, 270);
+
+    expect(negativeSpeed).toBeCloseTo(positiveSpeed, 12);
+  });
+
+  it('reverses sign when wind direction is rotated by 180 degrees', () => {
+    const result = upwellingIndex(45, 180, 10, 270);
+    const reversedWind = upwellingIndex(45, 180, 10, 90);
+
+    expect(reversedWind).toBeCloseTo(-result, 12);
+  });
+
+  it('returns finite values for nonzero latitudes in either hemisphere', () => {
+    for (const latitude of [-80, -45, -1, 1, 45, 80]) {
+      expect(Number.isFinite(upwellingIndex(latitude, 180, 10, 270))).toBe(true);
+    }
+  });
+});

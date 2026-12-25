@@ -1,0 +1,122 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentLiquidMassTransferCoefficient } from './aerated-liquid-mass-transfer';
+
+/*
+ * NOTE: the AP-42 worked example below is expected to FAIL against the current
+ * implementation. The function returns about 8.41e-5 m/s, but the document
+ * prints 5.35e-3 m/s, about 64 times larger.
+ *
+ * The likely cause is the leading constant. The code uses 1.29e-10, while
+ * 8.22e-9 in its place gives 5.356e-3 m/s, which agrees with the printed value
+ * to about 0.12%. Check the constant against the equation in AP-42 Section 4.3
+ * before changing it. The expected value here comes from the document, not
+ * from the code.
+ */
+
+type Args = Parameters<typeof turbulentLiquidMassTransferCoefficient>;
+
+// [J, POWR, T, Ot, area, Dw]
+const example: Args = [3, 921, 25, 0.83, 45576, 0.0000098];
+
+const withArg = (index: number, value: number): Args => {
+  const args: Args = [...example];
+  args[index] = value;
+  return args;
+};
+
+const k = (args: Args): number => turbulentLiquidMassTransferCoefficient(...args);
+
+const expectRatio = (actual: Args, reference: Args, ratio: number): void => {
+  expect(k(actual) / k(reference)).toBeCloseTo(ratio, 10);
+};
+
+describe('turbulentLiquidMassTransferCoefficient', () => {
+  describe('AP-42 Section 4.3 worked example', () => {
+    it('matches the printed result of 5.35e-3 m/s', () => {
+      const printed = 5.35e-3;
+
+      // 0.5% tolerance allows for rounding in the document's arithmetic
+      expect(Math.abs(k(example) - printed) / printed).toBeLessThan(0.005);
+    });
+  });
+
+  describe('proportionality', () => {
+    it.each([
+      ['oxygen transfer rating', 0],
+      ['aerator power', 1],
+      ['oxygen correction factor', 3],
+    ])('is directly proportional to %s', (_name, index) => {
+      expectRatio(withArg(index, example[index] * 2), example, 2);
+      expectRatio(withArg(index, example[index] * 0.5), example, 0.5);
+    });
+
+    it('is inversely proportional to turbulent area', () => {
+      expectRatio(withArg(4, example[4] * 2), example, 0.5);
+      expectRatio(withArg(4, example[4] / 4), example, 4);
+    });
+
+    it('depends only on the product of transfer rating and power', () => {
+      const swapped: Args = [921, 3, 25, 0.83, 45576, 0.0000098];
+
+      expectRatio(swapped, example, 1);
+    });
+
+    it('is unchanged when power and area scale together', () => {
+      const scaled: Args = [3, 921 * 10, 25, 0.83, 45576 * 10, 0.0000098];
+
+      expectRatio(scaled, example, 1);
+    });
+  });
+
+  describe('temperature correction', () => {
+    it.each([
+      [0, 1.024 ** -20],
+      [19, 1 / 1.024],
+      [21, 1.024],
+      [25, 1.024 ** 5],
+      [40, 1.024 ** 20],
+    ])('at %d degrees C applies a factor of %f relative to 20 degrees C', (temp, factor) => {
+      expectRatio(withArg(2, temp), withArg(2, 20), factor);
+    });
+
+    it('increases with temperature', () => {
+      expect(k(withArg(2, 30))).toBeGreaterThan(k(withArg(2, 10)));
+    });
+  });
+
+  describe('diffusivity correction', () => {
+    const oxygenDiffusivity = 2.4e-5;
+
+    it.each([
+      [0.25, 0.5],
+      [1, 1],
+      [4, 2],
+    ])('at %f times the oxygen diffusivity applies a factor of %f', (multiple, factor) => {
+      expectRatio(
+        withArg(5, oxygenDiffusivity * multiple),
+        withArg(5, oxygenDiffusivity),
+        factor,
+      );
+    });
+  });
+
+  describe('zero inputs', () => {
+    it.each([
+      ['oxygen transfer rating', 0],
+      ['aerator power', 1],
+      ['oxygen correction factor', 3],
+      ['diffusivity', 5],
+    ])('returns zero when %s is zero', (_name, index) => {
+      expect(k(withArg(index, 0))).toBe(0);
+    });
+  });
+
+  it('returns a finite positive number for typical inputs', () => {
+    const result = k(example);
+
+    expect(Number.isFinite(result)).toBe(true);
+    expect(result).toBeGreaterThan(0);
+  });
+});
+```

@@ -1,0 +1,107 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+// WARNING: the function does not match the equation as printed in AP-42
+// Section 4.3, page 4.3-9. The printed last factor is (Da * MW_a / d), but the
+// code uses (Da / d) and takes no MW_a (molecular weight of air) argument.
+// If the printed form is right, results are low by a factor of MW_a
+// (about 29 for air in g/mol).
+// These tests describe the code as written. Passing them does NOT validate it
+// against AP-42. Resolve the MW_a term and check the units before relying on it.
+
+type Args = Parameters<typeof turbulentGasMassTransferCoefficient>;
+
+// Order: Re, power number, Sc_G, Fr, Da (cm2/s), d (cm)
+const unit: Args = [1, 1, 1, 1, 1, 1];
+const typical: Args = [8.2e5, 2.8e-3, 1.6, 0.99, 0.088, 61];
+
+const withArg = (args: Args, index: number, value: number): Args => {
+  const copy: Args = [...args];
+  copy[index] = value;
+  return copy;
+};
+
+const expectRelative = (actual: number, expected: number) => {
+  expect(Math.abs(actual / expected - 1)).toBeLessThan(1e-12);
+};
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('reference values', () => {
+    it('returns the leading constant when every argument is 1', () => {
+      expectRelative(turbulentGasMassTransferCoefficient(...unit), 1.35e-7);
+    });
+
+    it('matches a worked example', () => {
+      // 1.35e-7 * 10^7.1 * 32^0.4 (= 4) * 4^0.5 (= 2) * 1 * (0.1 / 50)
+      expectRelative(
+        turbulentGasMassTransferCoefficient(1e5, 32, 4, 1, 0.1, 50),
+        0.027192788894754,
+      );
+    });
+
+    it('returns a finite positive number for typical inputs', () => {
+      const result = turbulentGasMassTransferCoefficient(...typical);
+
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+  });
+
+  describe('scaling with each argument', () => {
+    it.each([
+      { name: 'Reynolds number', index: 0, exponent: 1.42 },
+      { name: 'power number', index: 1, exponent: 0.4 },
+      { name: 'gas Schmidt number', index: 2, exponent: 0.5 },
+      { name: 'Froude number', index: 3, exponent: -0.21 },
+      { name: 'diffusivity in air', index: 4, exponent: 1 },
+      { name: 'impeller diameter', index: 5, exponent: -1 },
+    ])('scales as $name to the power $exponent', ({ index, exponent }) => {
+      const base = turbulentGasMassTransferCoefficient(...typical);
+
+      for (const factor of [0.1, 2, 10]) {
+        const scaled = turbulentGasMassTransferCoefficient(
+          ...withArg(typical, index, typical[index] * factor),
+        );
+
+        expectRelative(scaled / base, factor ** exponent);
+      }
+    });
+  });
+
+  describe('boundary and invalid inputs', () => {
+    it.each([
+      { name: 'Reynolds number', index: 0 },
+      { name: 'power number', index: 1 },
+      { name: 'gas Schmidt number', index: 2 },
+      { name: 'diffusivity in air', index: 4 },
+    ])('returns 0 when $name is 0', ({ index }) => {
+      expect(turbulentGasMassTransferCoefficient(...withArg(typical, index, 0))).toBe(0);
+    });
+
+    it.each([
+      { name: 'Froude number', index: 3 },
+      { name: 'impeller diameter', index: 5 },
+    ])('returns Infinity when $name is 0', ({ index }) => {
+      expect(turbulentGasMassTransferCoefficient(...withArg(typical, index, 0))).toBe(Infinity);
+    });
+
+    it.each([
+      { name: 'Reynolds number', index: 0 },
+      { name: 'power number', index: 1 },
+      { name: 'gas Schmidt number', index: 2 },
+      { name: 'Froude number', index: 3 },
+    ])('returns NaN when $name is negative', ({ index }) => {
+      expect(turbulentGasMassTransferCoefficient(...withArg(typical, index, -1))).toBeNaN();
+    });
+
+    it.each([0, 1, 2, 3, 4, 5])('propagates NaN from argument %i', (index) => {
+      expect(turbulentGasMassTransferCoefficient(...withArg(typical, index, NaN))).toBeNaN();
+    });
+  });
+
+  describe('agreement with AP-42', () => {
+    it.todo('resolve the printed MW_a factor, which the function omits');
+  });
+});
+```

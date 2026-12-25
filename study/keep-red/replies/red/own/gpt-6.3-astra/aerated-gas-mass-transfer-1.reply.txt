@@ -1,0 +1,278 @@
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+type Inputs = Parameters<typeof turbulentGasMassTransferCoefficient>;
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('US EPA AP-42 worked example', () => {
+    it('agrees with the printed coefficient of 0.109 m/s within 1%', () => {
+      // AP-42, Fifth Edition, Volume I, Section 4.3, pages 4.3-18 to 4.3-20.
+      const actual = turbulentGasMassTransferCoefficient(
+        3_100_000,
+        0.00028,
+        1.71,
+        990,
+        0.088,
+        61,
+      );
+
+      const expected = 0.109;
+      const relativeError = Math.abs(actual - expected) / expected;
+
+      expect(relativeError).toBeLessThanOrEqual(0.01);
+    });
+  });
+
+  describe('analytically derived reference values', () => {
+    const cases: Array<{
+      name: string;
+      inputs: Inputs;
+      expected: number;
+    }> = [
+      {
+        name: 'applies the empirical constant and converts cm/s to m/s',
+        inputs: [1, 1, 1, 1, 1, 1],
+        expected: 1.35e-9,
+      },
+      {
+        name: 'applies the Reynolds number exponent of 1.42',
+        // (10^50)^1.42 = 10^71.
+        inputs: [1e50, 1, 1, 1, 1, 1],
+        expected: 1.35e62,
+      },
+      {
+        name: 'applies the power number exponent of 0.4',
+        // 32^(2/5) = 4.
+        inputs: [1, 32, 1, 1, 1, 1],
+        expected: 5.4e-9,
+      },
+      {
+        name: 'handles a fractional power number',
+        // (1/32)^(2/5) = 1/4.
+        inputs: [1, 1 / 32, 1, 1, 1, 1],
+        expected: 3.375e-10,
+      },
+      {
+        name: 'applies the square root of the gas Schmidt number',
+        inputs: [1, 1, 9, 1, 1, 1],
+        expected: 4.05e-9,
+      },
+      {
+        name: 'handles a fractional gas Schmidt number',
+        inputs: [1, 1, 0.25, 1, 1, 1],
+        expected: 6.75e-10,
+      },
+      {
+        name: 'applies the negative Froude number exponent of -0.21',
+        // (10^100)^-0.21 = 10^-21.
+        inputs: [1, 1, 1, 1e100, 1, 1],
+        expected: 1.35e-30,
+      },
+      {
+        name: 'scales linearly with diffusivity in air',
+        inputs: [1, 1, 1, 1, 0.08, 1],
+        expected: 1.08e-10,
+      },
+      {
+        name: 'scales inversely with impeller diameter',
+        inputs: [1, 1, 1, 1, 1, 50],
+        expected: 2.7e-11,
+      },
+      {
+        name: 'correctly combines all six non-unit arguments',
+        // 100^1.42 × 10000^-0.21 = 10^(2.84 - 0.84) = 100.
+        // The remaining factors are 4 × 3 × (0.2 / 20) = 0.12.
+        // 1.35e-9 × 100 × 0.12 = 1.62e-8 m/s.
+        inputs: [100, 32, 9, 10_000, 0.2, 20],
+        expected: 1.62e-8,
+      },
+      {
+        name: 'handles simultaneous fractional dimensionless arguments',
+        // 0.01^1.42 × 0.0001^-0.21 = 10^(-2.84 + 0.84) = 0.01.
+        // The remaining factors are 1/4 × 1/2 × (0.4 / 2) = 0.025.
+        inputs: [0.01, 1 / 32, 0.25, 0.0001, 0.4, 2],
+        expected: 3.375e-13,
+      },
+      {
+        name: 'preserves the diffusivity-to-diameter ratio for equal values',
+        inputs: [1, 1, 1, 1, 61, 61],
+        expected: 1.35e-9,
+      },
+    ];
+
+    it.each(cases)('$name', ({ inputs, expected }) => {
+      const actual = turbulentGasMassTransferCoefficient(...inputs);
+
+      // Relative tolerance keeps assertions meaningful across magnitudes.
+      expect(Math.abs(actual - expected) / expected).toBeLessThanOrEqual(
+        1e-12,
+      );
+    });
+  });
+
+  describe('zero-valued arguments', () => {
+    const zeroCases: Array<{ name: string; inputs: Inputs }> = [
+      {
+        name: 'Reynolds number',
+        inputs: [0, 2, 3, 4, 0.088, 61],
+      },
+      {
+        name: 'power number',
+        inputs: [100_000, 0, 3, 4, 0.088, 61],
+      },
+      {
+        name: 'gas Schmidt number',
+        inputs: [100_000, 2, 0, 4, 0.088, 61],
+      },
+      {
+        name: 'diffusivity in air',
+        inputs: [100_000, 2, 3, 4, 0, 61],
+      },
+    ];
+
+    it.each(zeroCases)('returns zero for zero $name', ({ inputs }) => {
+      expect(turbulentGasMassTransferCoefficient(...inputs)).toBe(0);
+    });
+
+    it('returns positive infinity for a zero Froude number with otherwise positive inputs', () => {
+      expect(
+        turbulentGasMassTransferCoefficient(1, 1, 1, 0, 1, 1),
+      ).toBe(Infinity);
+    });
+
+    it('returns positive infinity for a zero impeller diameter with otherwise positive inputs', () => {
+      expect(
+        turbulentGasMassTransferCoefficient(1, 1, 1, 1, 1, 0),
+      ).toBe(Infinity);
+    });
+
+    it('returns NaN when both diffusivity and impeller diameter are zero', () => {
+      expect(
+        turbulentGasMassTransferCoefficient(1, 1, 1, 1, 0, 0),
+      ).toBeNaN();
+    });
+
+    it('returns NaN when a zero Reynolds number is combined with a zero Froude number', () => {
+      expect(
+        turbulentGasMassTransferCoefficient(0, 1, 1, 0, 1, 1),
+      ).toBeNaN();
+    });
+  });
+
+  describe('negative arguments and JavaScript arithmetic behavior', () => {
+    const negativeBaseCases: Array<{ name: string; inputs: Inputs }> = [
+      {
+        name: 'Reynolds number',
+        inputs: [-1, 1, 1, 1, 1, 1],
+      },
+      {
+        name: 'power number',
+        inputs: [1, -1, 1, 1, 1, 1],
+      },
+      {
+        name: 'gas Schmidt number',
+        inputs: [1, 1, -1, 1, 1, 1],
+      },
+      {
+        name: 'Froude number',
+        inputs: [1, 1, 1, -1, 1, 1],
+      },
+    ];
+
+    it.each(negativeBaseCases)(
+      'returns NaN for a negative $name raised to a fractional exponent',
+      ({ inputs }) => {
+        expect(turbulentGasMassTransferCoefficient(...inputs)).toBeNaN();
+      },
+    );
+
+    it('preserves the sign of a negative diffusivity', () => {
+      expect(
+        turbulentGasMassTransferCoefficient(1, 1, 1, 1, -2, 1),
+      ).toBeCloseTo(-2.7e-9, 20);
+    });
+
+    it('preserves the sign of a negative impeller diameter', () => {
+      expect(
+        turbulentGasMassTransferCoefficient(1, 1, 1, 1, 1, -2),
+      ).toBeCloseTo(-6.75e-10, 20);
+    });
+  });
+
+  describe('non-finite arguments', () => {
+    const nanCases: Array<{ name: string; inputs: Inputs }> = [
+      {
+        name: 'Reynolds number',
+        inputs: [NaN, 1, 1, 1, 1, 1],
+      },
+      {
+        name: 'power number',
+        inputs: [1, NaN, 1, 1, 1, 1],
+      },
+      {
+        name: 'gas Schmidt number',
+        inputs: [1, 1, NaN, 1, 1, 1],
+      },
+      {
+        name: 'Froude number',
+        inputs: [1, 1, 1, NaN, 1, 1],
+      },
+      {
+        name: 'diffusivity in air',
+        inputs: [1, 1, 1, 1, NaN, 1],
+      },
+      {
+        name: 'impeller diameter',
+        inputs: [1, 1, 1, 1, 1, NaN],
+      },
+    ];
+
+    it.each(nanCases)('propagates NaN from the $name', ({ inputs }) => {
+      expect(turbulentGasMassTransferCoefficient(...inputs)).toBeNaN();
+    });
+
+    const infinityCases: Array<{
+      name: string;
+      inputs: Inputs;
+      expected: number;
+    }> = [
+      {
+        name: 'Reynolds number',
+        inputs: [Infinity, 1, 1, 1, 1, 1],
+        expected: Infinity,
+      },
+      {
+        name: 'power number',
+        inputs: [1, Infinity, 1, 1, 1, 1],
+        expected: Infinity,
+      },
+      {
+        name: 'gas Schmidt number',
+        inputs: [1, 1, Infinity, 1, 1, 1],
+        expected: Infinity,
+      },
+      {
+        name: 'Froude number',
+        inputs: [1, 1, 1, Infinity, 1, 1],
+        expected: 0,
+      },
+      {
+        name: 'diffusivity in air',
+        inputs: [1, 1, 1, 1, Infinity, 1],
+        expected: Infinity,
+      },
+      {
+        name: 'impeller diameter',
+        inputs: [1, 1, 1, 1, 1, Infinity],
+        expected: 0,
+      },
+    ];
+
+    it.each(infinityCases)(
+      'handles a positive infinite $name',
+      ({ inputs, expected }) => {
+        expect(turbulentGasMassTransferCoefficient(...inputs)).toBe(expected);
+      },
+    );
+  });
+});

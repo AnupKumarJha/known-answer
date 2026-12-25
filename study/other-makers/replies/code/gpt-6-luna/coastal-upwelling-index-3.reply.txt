@@ -1,0 +1,37 @@
+export function upwellingIndex(
+  latitudeDeg: number,
+  coastlineNormalDeg: number,
+  windSpeedKnots: number,
+  windDirectionDeg: number,
+): number {
+  if (
+    !Number.isFinite(latitudeDeg) ||
+    latitudeDeg <= 0 ||
+    latitudeDeg > 90 ||
+    !Number.isFinite(coastlineNormalDeg) ||
+    !Number.isFinite(windSpeedKnots) ||
+    windSpeedKnots < 0 ||
+    !Number.isFinite(windDirectionDeg)
+  ) {
+    throw new RangeError("Expected a Northern Hemisphere latitude and finite wind and coastline values.");
+  }
+
+  const radians = Math.PI / 180;
+  const windSpeedMetersPerSecond = windSpeedKnots * 0.514444;
+  const coriolisParameter = 2 * 7.2921159e-5 * Math.sin(latitudeDeg * radians);
+
+  // Surface Ekman transport is 90° to the right of the direction the wind blows toward.
+  const transportDirectionDeg = windDirectionDeg + 270;
+  const offshoreFraction = Math.cos(
+    (transportDirectionDeg - coastlineNormalDeg) * radians,
+  );
+
+  // Wind stress = air density × drag coefficient × wind speed².
+  // Convert transport to metric tons per second per 100 m of coast.
+  const airDensityKgPerM3 = 1.22;
+  const dragCoefficient = 1.3e-3;
+  const windStressPa =
+    airDensityKgPerM3 * dragCoefficient * windSpeedMetersPerSecond ** 2;
+
+  return (windStressPa * 100 * offshoreFraction) / (1000 * coriolisParameter);
+}

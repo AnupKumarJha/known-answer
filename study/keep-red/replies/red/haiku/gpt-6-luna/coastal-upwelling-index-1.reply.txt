@@ -1,0 +1,156 @@
+```typescript
+import { describe, it, expect } from 'vitest';
+import { upwellingIndex } from './coastal-upwelling-index.ts';
+
+const DEG = Math.PI / 180;
+const KNOTS_TO_MPS = 0.514444;
+const AIR_DENSITY = 1.22;
+const DRAG_COEFFICIENT = 1.3e-3;
+const EARTH_ROTATION = 7.2921159e-5;
+const SEAWATER_DENSITY = 1025;
+
+/**
+ * Independent reference for the Ekman upwelling index.
+ * Ekman transport per metre of coast is tau / (rho * f) m^2/s. Over 100 m that
+ * is m^3/s, which is multiplied by seawater density to get kg/s and divided by
+ * 1000 to get metric tons/s. The caller supplies the offshore cosine factor.
+ */
+function referenceIndex(latDeg: number, offshoreCos: number, windKnots: number): number {
+  const windMps = windKnots * KNOTS_TO_MPS;
+  const tau = AIR_DENSITY * DRAG_COEFFICIENT * windMps ** 2;
+  const f = 2 * EARTH_ROTATION * Math.sin(latDeg * DEG);
+  const transportM3PerSPer100m = (tau / (SEAWATER_DENSITY * f)) * 100 * offshoreCos;
+  return (transportM3PerSPer100m * SEAWATER_DENSITY) / 1000;
+}
+
+/** Relative-tolerance comparison that works for any magnitude. */
+function expectClose(actual: number, expected: number, relTol = 1e-9): void {
+  const scale = Math.max(Math.abs(expected), Number.EPSILON);
+  expect(Math.abs(actual - expected)).toBeLessThanOrEqual(relTol * scale);
+}
+
+describe('upwellingIndex', () => {
+  describe('documented worked example', () => {
+    it('matches the printed upwelling index of 223.21 within 1% for lat 47, coast 265, 25 kn, dir 330', () => {
+      const result = upwellingIndex(47, 265, 25, 330);
+      expect(Math.abs(result - 223.21)).toBeLessThanOrEqual(0.01 * 223.21);
+    });
+  });
+
+  describe('agreement with the reference formula', () => {
+    // Wind direction = coastline normal + 90 makes the Ekman direction equal the
+    // coastline normal, so the offshore cosine is 1.
+    it.each([
+      [47, 265, 25],
+      [30, 90, 10],
+      [60, 180, 40],
+      [-35, 10, 15],
+      [12, 300, 5],
+    ])(
+      'matches the reference for aligned wind (lat %s, coast %s, %s kn)',
+      (lat, coast, knots) => {
+        const windDir = coast + 90;
+        const result = upwellingIndex(lat, coast, knots, windDir);
+        expectClose(result, referenceIndex(lat, 1, knots), 1e-9);
+      },
+    );
+
+    it.each([
+      [47, 265, 25, 330],
+      [40, 120, 18, 45],
+      [-20, 200, 30, 10],
+    ])(
+      'matches the reference for oblique wind (lat %s, coast %s, %s kn, dir %s)',
+      (lat, coast, knots, windDir) => {
+        const ekman = windDir + 270;
+        const cos = Math.cos((ekman - coast) * DEG);
+        const result = upwellingIndex(lat, coast, knots, windDir);
+        expectClose(result, referenceIndex(lat, cos, knots), 1e-9);
+      },
+    );
+  });
+
+  describe('sign and symmetry', () => {
+    it('flips sign in the Southern Hemisphere (Coriolis parameter changes sign)', () => {
+      const north = upwellingIndex(47, 265, 25, 330);
+      const south = upwellingIndex(-47, 265, 25, 330);
+      expectClose(south, -north);
+    });
+
+    it('flips sign when the wind direction is reversed by 180 degrees', () => {
+      const base = upwellingIndex(47, 265, 25, 330);
+      const reversed = upwellingIndex(47, 265, 25, (330 + 180) % 360);
+      expectClose(reversed, -base);
+    });
+
+    it('is invariant to wind direction shifted by a full turn', () => {
+      const base = upwellingIndex(47, 265, 25, 330);
+      expectClose(upwellingIndex(47, 265, 25, 330 + 360), base);
+      expectClose(upwellingIndex(47, 265, 25, 330 - 360), base);
+    });
+
+    it('is invariant to coastline normal shifted by a full turn', () => {
+      const base = upwellingIndex(47, 265, 25, 330);
+      expectClose(upwellingIndex(47, 265 + 360, 25, 330), base);
+      expectClose(upwellingIndex(47, 265 - 360, 25, 330), base);
+    });
+  });
+
+  describe('scaling', () => {
+    it('scales with the square of wind speed', () => {
+      const slow = upwellingIndex(47, 265, 25, 330);
+      const fast = upwellingIndex(47, 265, 50, 330);
+      expectClose(fast / slow, 4);
+    });
+
+    it('scales inversely with the Coriolis parameter (sin of latitude)', () => {
+      const at30 = upwellingIndex(30, 265, 25, 330);
+      const at60 = upwellingIndex(60, 265, 25, 330);
+      expectClose(at30 / at60, Math.sin(60 * DEG) / Math.sin(30 * DEG));
+    });
+
+    it('is linear in the offshore cosine factor', () => {
+      // Same latitude and wind, two wind directions whose offshore cosines
+      // differ by a known ratio: cos(0) = 1 and cos(60 deg).
+      const coast = 265;
+      const knots = 25;
+      const lat = 47;
+      const aligned = upwellingIndex(lat, coast, knots, coast + 90);
+      const sixtyDeg = upwellingIndex(lat, coast, knots, coast + 90 + 60);
+      expectClose(sixtyDeg / aligned, Math.cos(60 * DEG), 1e-9);
+    });
+
+    it('returns zero for calm wind', () => {
+      expect(Math.abs(upwellingIndex(47, 265, 0, 330))).toBe(0);
+    });
+  });
+
+  describe('wind perpendicular to the coast', () => {
+    it('gives approximately zero when the offshore component vanishes', () => {
+      // Ekman direction = wind + 270 = coast + 90, so cos(90 deg) = 0.
+      const windDir = coast_minus(265, 180);
+      const result = upwellingIndex(47, 265, 25, windDir);
+      expect(Math.abs(result)).toBeLessThan(1e-9);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns NaN at the equator, where the Coriolis parameter is zero', () => {
+      expect(upwellingIndex(0, 265, 25, 330)).toBeNaN();
+    });
+
+    it('propagates NaN from a NaN coastline normal', () => {
+      expect(upwellingIndex(47, NaN, 25, 330)).toBeNaN();
+    });
+
+    it('propagates NaN from a NaN wind speed', () => {
+      expect(upwellingIndex(47, 265, NaN, 330)).toBeNaN();
+    });
+  });
+});
+
+/** Normalises an angle to [0, 360) degrees. */
+function coast_minus(a: number, b: number): number {
+  return (((a - b) % 360) + 360) % 360;
+}
+```

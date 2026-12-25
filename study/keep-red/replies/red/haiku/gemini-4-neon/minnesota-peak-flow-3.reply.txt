@@ -1,0 +1,121 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { minnesotaPeakFlow } from './minnesota-peak-flow.ts';
+
+// Worked example printed in USGS Scientific Investigations Report 2023-5079,
+// page 9 (PDF 17): areaSqMi = 2.216, pmpeMm = 133.265 -> "log 3.025; 1,059.254 ft3/s".
+const PRINTED_AREA = 2.216;
+const PRINTED_PMPE = 133.265;
+const PRINTED_FLOW_CFS = 1059.254;
+
+function relativeError(actual: number, expected: number): number {
+  return Math.abs(actual - expected) / Math.abs(expected);
+}
+
+describe('minnesotaPeakFlow', () => {
+  describe('printed worked example', () => {
+    it('matches the printed answer (1,059.254 ft3/s) to within 1 percent', () => {
+      const actual = minnesotaPeakFlow(PRINTED_AREA, PRINTED_PMPE);
+      expect(relativeError(actual, PRINTED_FLOW_CFS)).toBeLessThan(0.01);
+    });
+  });
+
+  describe('exact anchor values', () => {
+    it('returns 275 when area is 1 and pmpe is 0', () => {
+      // 1^0.66 = 1 and 10^0 = 1, so the constant is the result.
+      expect(minnesotaPeakFlow(1, 0)).toBeCloseTo(275, 10);
+    });
+
+    it('returns 2750 when area is 1 and 0.0018 * pmpe = 1', () => {
+      // 10^1 = 10, so the result is 275 * 10.
+      const pmpe = 1 / 0.0018;
+      expect(minnesotaPeakFlow(1, pmpe)).toBeCloseTo(2750, 6);
+    });
+
+    it('returns 0 when area is 0', () => {
+      expect(minnesotaPeakFlow(0, 100)).toBe(0);
+    });
+  });
+
+  describe('scaling relationships', () => {
+    it('scales with area to the power 0.66', () => {
+      const pmpe = 120;
+      const base = minnesotaPeakFlow(2, pmpe);
+      const quadrupled = minnesotaPeakFlow(8, pmpe);
+      // Doubling area multiplies flow by 2^0.66 for any pmpe.
+      expect(quadrupled / base).toBeCloseTo(Math.pow(2, 0.66), 10);
+    });
+
+    it('multiplies by 10^0.18 for each 100 mm increase in pmpe', () => {
+      const area = 3.5;
+      const base = minnesotaPeakFlow(area, 50);
+      const higher = minnesotaPeakFlow(area, 150);
+      // 0.0018 * 100 = 0.18 in the exponent of 10.
+      expect(higher / base).toBeCloseTo(Math.pow(10, 0.18), 10);
+    });
+
+    it('is multiplicative in area and pmpe jointly', () => {
+      // f(a1, p1) * f(a2, p2) === f(a1 * a2, p1 + p2) * f(1, 0) / f(1, 0)
+      // Check: f(a1*a2, p1+p2) = f(a1,p1) * f(a2,p2) / 275
+      const a1 = 1.5;
+      const p1 = 40;
+      const a2 = 4;
+      const p2 = 90;
+      const left = minnesotaPeakFlow(a1 * a2, p1 + p2);
+      const right = (minnesotaPeakFlow(a1, p1) * minnesotaPeakFlow(a2, p2)) / 275;
+      expect(relativeError(left, right)).toBeLessThan(1e-12);
+    });
+  });
+
+  describe('monotonicity', () => {
+    it('increases with drainage area for fixed pmpe', () => {
+      const areas = [0.1, 0.5, 1, 2, 5, 10, 50];
+      const flows = areas.map((a) => minnesotaPeakFlow(a, 100));
+      for (let i = 1; i < flows.length; i++) {
+        expect(flows[i]).toBeGreaterThan(flows[i - 1]);
+      }
+    });
+
+    it('increases with pmpe for fixed area', () => {
+      const pmpes = [-200, -50, 0, 50, 100, 200, 400];
+      const flows = pmpes.map((p) => minnesotaPeakFlow(2, p));
+      for (let i = 1; i < flows.length; i++) {
+        expect(flows[i]).toBeGreaterThan(flows[i - 1]);
+      }
+    });
+  });
+
+  describe('sign and range behaviour', () => {
+    it('returns a positive value for positive area and typical pmpe', () => {
+      expect(minnesotaPeakFlow(1, 100)).toBeGreaterThan(0);
+      expect(minnesotaPeakFlow(0.5, 300)).toBeGreaterThan(0);
+    });
+
+    it('returns a positive value for negative pmpe', () => {
+      expect(minnesotaPeakFlow(1, -100)).toBeGreaterThan(0);
+    });
+
+    it('returns a finite number for large but plausible inputs', () => {
+      expect(Number.isFinite(minnesotaPeakFlow(100, 1000))).toBe(true);
+    });
+
+    it('returns NaN for negative area because the exponent 0.66 is fractional', () => {
+      expect(Number.isNaN(minnesotaPeakFlow(-1, 100))).toBe(true);
+    });
+  });
+
+  describe('special numeric inputs', () => {
+    it('returns NaN when area is NaN', () => {
+      expect(Number.isNaN(minnesotaPeakFlow(NaN, 100))).toBe(true);
+    });
+
+    it('returns NaN when pmpe is NaN', () => {
+      expect(Number.isNaN(minnesotaPeakFlow(1, NaN))).toBe(true);
+    });
+
+    it('returns Infinity when area is Infinity and pmpe is 0', () => {
+      expect(minnesotaPeakFlow(Infinity, 0)).toBe(Infinity);
+    });
+  });
+});
+```

@@ -1,0 +1,37 @@
+import { describe, expect, it } from 'vitest';
+import { dewPointTemperature } from './dew-point-temperature.ts';
+
+describe('dewPointTemperature', () => {
+  it('matches the handbook worked example for 20.9 millibars', () => {
+    expect(dewPointTemperature(20.9)).toBeCloseTo(64.8, 1);
+  });
+
+  it('returns the expected value for a vapor pressure of 1 millibar', () => {
+    expect(dewPointTemperature(1)).toBeCloseTo(53.078, 2);
+  });
+
+  it('returns the expected value for a vapor pressure of 10 millibars', () => {
+    expect(dewPointTemperature(10)).toBeCloseTo(59.51, 2);
+  });
+
+  it('increases as vapor pressure increases', () => {
+    expect(dewPointTemperature(20)).toBeGreaterThan(dewPointTemperature(10));
+    expect(dewPointTemperature(10)).toBeGreaterThan(dewPointTemperature(1));
+  });
+
+  it('returns negative infinity for zero vapor pressure', () => {
+    expect(dewPointTemperature(0)).toBe(-Infinity);
+  });
+
+  it('returns NaN for negative vapor pressure', () => {
+    expect(dewPointTemperature(-1)).toBeNaN();
+  });
+
+  it('returns positive infinity for positive infinity vapor pressure', () => {
+    expect(dewPointTemperature(Infinity)).toBe(Infinity);
+  });
+
+  it('returns NaN for NaN vapor pressure', () => {
+    expect(dewPointTemperature(NaN)).toBeNaN();
+  });
+});

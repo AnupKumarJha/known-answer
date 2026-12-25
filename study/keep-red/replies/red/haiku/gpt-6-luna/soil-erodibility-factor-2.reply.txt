@@ -1,0 +1,86 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { soilErodibilityFactor } from './soil-erodibility-factor.ts';
+
+describe('soilErodibilityFactor', () => {
+  describe('worked example (Agriculture Handbook No. 537, p. 11)', () => {
+    it('matches the printed answer K = 0.31 to within 1%', () => {
+      const k = soilErodibilityFactor(65, 5, 2.8, 2, 4);
+      const printed = 0.31;
+      expect(Math.abs(k - printed) / printed).toBeLessThan(0.01);
+    });
+  });
+
+  describe('structure and permeability adjustments', () => {
+    it('structure codes 2 and 3 share the same structure factor, so results are equal', () => {
+      const a = soilErodibilityFactor(50, 20, 2, 2, 3);
+      const b = soilErodibilityFactor(50, 20, 2, 3, 3);
+      expect(a).toBeCloseTo(b, 12);
+    });
+
+    it('structure code 4 adds exactly +0.01 relative to structure code 2', () => {
+      const base = soilErodibilityFactor(50, 20, 2, 2, 3);
+      const shifted = soilErodibilityFactor(50, 20, 2, 4, 3);
+      expect(shifted - base).toBeCloseTo(0.01, 12);
+    });
+
+    it('structure code 1 subtracts exactly 0.01 relative to structure code 2', () => {
+      const base = soilErodibilityFactor(50, 20, 2, 2, 3);
+      const shifted = soilErodibilityFactor(50, 20, 2, 1, 3);
+      expect(shifted - base).toBeCloseTo(-0.01, 12);
+    });
+
+    it('permeability class 1 adds exactly +0.02 relative to class 3', () => {
+      const base = soilErodibilityFactor(50, 20, 2, 2, 3);
+      const shifted = soilErodibilityFactor(50, 20, 2, 2, 1);
+      expect(shifted - base).toBeCloseTo(0.02, 12);
+    });
+
+    it('permeability class 6 subtracts exactly 0.01 relative to class 5', () => {
+      const p5 = soilErodibilityFactor(50, 20, 2, 2, 5);
+      const p6 = soilErodibilityFactor(50, 20, 2, 2, 6);
+      expect(p6 - p5).toBeCloseTo(-0.01, 12);
+    });
+
+    it('the two adjustments are additive', () => {
+      const base = soilErodibilityFactor(50, 20, 2, 2, 3);
+      const both = soilErodibilityFactor(50, 20, 2, 4, 1);
+      expect(both - base).toBeCloseTo(0.01 + 0.02, 12);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns only the adjustment terms when silt plus very fine sand is 0', () => {
+      // With silt = 0, the b and M-dependent terms vanish, leaving the offsets.
+      const k = soilErodibilityFactor(0, 50, 2, 2, 3);
+      expect(k).toBeCloseTo(0, 10);
+    });
+
+    it('returns the sum of both offsets for a zero-silt soil', () => {
+      // structure 1 -> -0.01, permeability 6 -> -0.01 offset is (1-2)/100 + (1-3)/100 = -0.03
+      const k = soilErodibilityFactor(0, 50, 2, 1, 6);
+      expect(k).toBeCloseTo(-0.03, 10);
+    });
+
+    it('returns a finite number for a typical loam input', () => {
+      const k = soilErodibilityFactor(40, 40, 3, 3, 3);
+      expect(Number.isFinite(k)).toBe(true);
+    });
+
+    it('is finite across all valid structure and permeability codes', () => {
+      for (let structure = 1; structure <= 4; structure++) {
+        for (let perm = 1; perm <= 6; perm++) {
+          const k = soilErodibilityFactor(60, 10, 2.5, structure, perm);
+          expect(Number.isFinite(k)).toBe(true);
+        }
+      }
+    });
+
+    it('is deterministic for identical inputs', () => {
+      const first = soilErodibilityFactor(65, 5, 2.8, 2, 4);
+      const second = soilErodibilityFactor(65, 5, 2.8, 2, 4);
+      expect(second).toBe(first);
+    });
+  });
+});
+```

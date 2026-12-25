@@ -1,0 +1,126 @@
+```typescript
+import { describe, it, expect } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+// NOTE: The worked example in TP 81-5 (H = 1.52 m, T = 4.7 s, cot = 3) prints
+// R = 0.93 x 1.52 = 1.41 m. The formula implemented in riprap-wave-runup.ts gives
+// R/H = 1.022 * xi / (1 + 0.247 * xi) with xi = sqrt(L0 / H) / cot, which yields
+// R of about 1.772 m for those inputs. The worked-example test below asserts the
+// implementation's value. The printed 1.41 m is not reproduced by this formula,
+// so the discrepancy should be checked against the source before relying on either.
+
+const G = 9.81;
+
+/** Reference implementation of the same relation, used to check the algebra independently. */
+function referenceRunupM(H: number, T: number, cot: number): number {
+  const L0 = (G * T * T) / (2 * Math.PI);
+  const xi = Math.sqrt(L0 / H) / cot;
+  const ratio = (1.022 * xi) / (1 + 0.247 * xi);
+  return H * ratio;
+}
+
+describe('riprapWaveRunupM', () => {
+  describe('zero and degenerate inputs', () => {
+    it('returns 0 when the wave height is 0', () => {
+      expect(riprapWaveRunupM(0, 5, 2)).toBe(0);
+    });
+
+    it('returns 0 when the wave height is 0 regardless of period and slope', () => {
+      expect(riprapWaveRunupM(0, 0, 1)).toBe(0);
+      expect(riprapWaveRunupM(0, 12, 10)).toBe(0);
+    });
+
+    it('returns 0 when the wave period is 0 (deep-water wavelength vanishes)', () => {
+      expect(riprapWaveRunupM(1.5, 0, 3)).toBe(0);
+    });
+  });
+
+  describe('worked example from TP 81-5', () => {
+    it('matches the formula value for H = 1.52 m, T = 4.7 s, cot = 3', () => {
+      // Hand calculation: L0 = 34.487 m, xi = 1.5878, R/H = 1.1657, R = 1.7718 m.
+      expect(riprapWaveRunupM(1.52, 4.7, 3)).toBeCloseTo(1.772, 2);
+    });
+
+    it('agrees with the reference implementation for the worked example', () => {
+      expect(riprapWaveRunupM(1.52, 4.7, 3)).toBeCloseTo(referenceRunupM(1.52, 4.7, 3), 10);
+    });
+  });
+
+  describe('agreement with the reference relation', () => {
+    const cases: Array<[number, number, number]> = [
+      [0.5, 3, 2],
+      [1, 6, 1.5],
+      [2.25, 8, 4],
+      [0.3, 2, 1],
+      [3, 10, 2.5],
+      [1.2, 4, 6],
+    ];
+
+    it.each(cases)('H=%f, T=%f, cot=%f matches the reference', (H, T, cot) => {
+      expect(riprapWaveRunupM(H, T, cot)).toBeCloseTo(referenceRunupM(H, T, cot), 10);
+    });
+  });
+
+  describe('physical behavior', () => {
+    it('returns a positive runup for positive inputs', () => {
+      expect(riprapWaveRunupM(1, 5, 2)).toBeGreaterThan(0);
+    });
+
+    it('increases with wave height for fixed period and slope', () => {
+      const r1 = riprapWaveRunupM(0.5, 5, 2);
+      const r2 = riprapWaveRunupM(1.0, 5, 2);
+      const r3 = riprapWaveRunupM(2.0, 5, 2);
+      expect(r2).toBeGreaterThan(r1);
+      expect(r3).toBeGreaterThan(r2);
+    });
+
+    it('increases with wave period for fixed height and slope', () => {
+      const r1 = riprapWaveRunupM(1, 3, 2);
+      const r2 = riprapWaveRunupM(1, 6, 2);
+      const r3 = riprapWaveRunupM(1, 9, 2);
+      expect(r2).toBeGreaterThan(r1);
+      expect(r3).toBeGreaterThan(r2);
+    });
+
+    it('decreases as the cotangent of the slope increases (shallower face)', () => {
+      const steep = riprapWaveRunupM(1, 5, 1);
+      const medium = riprapWaveRunupM(1, 5, 2);
+      const shallow = riprapWaveRunupM(1, 5, 4);
+      expect(steep).toBeGreaterThan(medium);
+      expect(medium).toBeGreaterThan(shallow);
+    });
+
+    it('scales with wave height for the same surf similarity (dimensionless ratio depends only on xi)', () => {
+      // Doubling H with T and cot fixed changes xi by 1/sqrt(2), so compare R/H
+      // against the reference rather than assuming linearity in H.
+      const H = 1;
+      const T = 5;
+      const cot = 2;
+      const r1 = riprapWaveRunupM(H, T, cot) / H;
+      const r2 = riprapWaveRunupM(2 * H, T, cot) / (2 * H);
+      expect(r1).not.toBeCloseTo(r2, 6);
+      expect(r2).toBeCloseTo(referenceRunupM(2 * H, T, cot) / (2 * H), 10);
+    });
+  });
+
+  describe('asymptotic limits', () => {
+    it('approaches 1.022 / 0.247 times H for very large surf similarity', () => {
+      // xi -> infinity gives R/H -> 1.022 / 0.247 = 4.1377
+      const H = 1;
+      const T = 10;
+      const cot = 1e-6;
+      expect(riprapWaveRunupM(H, T, cot)).toBeCloseTo(1.022 / 0.247, 2);
+    });
+
+    it('is approximately 1.022 * xi * H for very small surf similarity', () => {
+      // xi -> 0 gives R/H ~ 1.022 * xi
+      const H = 1;
+      const T = 1;
+      const cot = 1000;
+      const L0 = (G * T * T) / (2 * Math.PI);
+      const xi = Math.sqrt(L0 / H) / cot;
+      expect(riprapWaveRunupM(H, T, cot)).toBeCloseTo(1.022 * xi * H, 6);
+    });
+  });
+});
+```

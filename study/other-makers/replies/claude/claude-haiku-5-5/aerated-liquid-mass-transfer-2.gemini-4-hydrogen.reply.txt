@@ -1,0 +1,307 @@
+import { describe, expect, it } from 'vitest';
+import { turbulentLiquidMassTransferCoefficient } from './aerated-liquid-mass-transfer.ts';
+
+const LIQUID_FILM_CONSTANT = 2.78e-6;
+const DIFFUSIVITY_O2_CM2_PER_S = 2.0e-5;
+
+describe('turbulentLiquidMassTransferCoefficient', () => {
+  describe('reference and analytical calculations', () => {
+    it('returns the liquid film constant for unit oxygen flux at 20 °C and O2 diffusivity', () => {
+      const kL = turbulentLiquidMassTransferCoefficient(
+        3,
+        10,
+        20,
+        1,
+        30,
+        DIFFUSIVITY_O2_CM2_PER_S
+      );
+
+      expect(kL).toBeCloseTo(LIQUID_FILM_CONSTANT, 15);
+    });
+
+    it('computes exact values for clean square-root inputs at 20 °C', () => {
+      // flux = (4 * 25 * 1 * 1) / 25 = 4 -> sqrt(flux) = 2
+      // diffusivity ratio = 8.0e-5 / 2.0e-5 = 4 -> sqrt(ratio) = 2
+      // kL = 2.78e-6 * 2 * 2 = 1.112e-5
+      const kL = turbulentLiquidMassTransferCoefficient(4, 25, 20, 1, 25, 8.0e-5);
+
+      expect(kL).toBeCloseTo(1.112e-5, 15);
+    });
+
+    it('incorporates oxygen correction factor and diffusivity below O2 reference', () => {
+      // flux = (2.5 * 40 * 0.9 * 1) / 10 = 9 -> sqrt(flux) = 3
+      // diffusivity ratio = 5.0e-6 / 2.0e-5 = 0.25 -> sqrt(ratio) = 0.5
+      // kL = 2.78e-6 * 3 * 0.5 = 4.17e-6
+      const kL = turbulentLiquidMassTransferCoefficient(2.5, 40, 20, 0.9, 10, 5.0e-6);
+
+      expect(kL).toBeCloseTo(4.17e-6, 15);
+    });
+
+    it('computes exact value when waterTempC is 22 °C', () => {
+      // (3 * 50 * 0.8) / 120 = 1, temp correction = 1.024^2 -> sqrt(flux) = 1.024
+      // diffusivity ratio = 1.28e-5 / 2.0e-5 = 0.64 -> sqrt(ratio) = 0.8
+      // kL = 2.78e-6 * 1.024 * 0.8 = 2.277376e-6
+      const kL = turbulentLiquidMassTransferCoefficient(3, 50, 22, 0.8, 120, 1.28e-5);
+
+      expect(kL).toBeCloseTo(2.277376e-6, 15);
+    });
+
+    it('matches the AP-42 Section 4.3 equation for a typical aerated wastewater impoundment', () => {
+      const rating = 3.0;
+      const power = 50;
+      const tempC = 25;
+      const correctionFactor = 0.85;
+      const areaFt2 = 2000;
+      const diffusivity = 8.5e-6;
+
+      const expected =
+        LIQUID_FILM_CONSTANT *
+        Math.sqrt(
+          (rating * power * correctionFactor * Math.pow(1.024, tempC - 20)) / areaFt2
+        ) *
+        Math.sqrt(diffusivity / DIFFUSIVITY_O2_CM2_PER_S);
+
+      const kL = turbulentLiquidMassTransferCoefficient(
+        rating,
+        power,
+        tempC,
+        correctionFactor,
+        areaFt2,
+        diffusivity
+      );
+
+      expect(kL).toBeCloseTo(expected, 15);
+      expect(kL).toBeGreaterThan(4.85e-7);
+      expect(kL).toBeLessThan(4.86e-7);
+    });
+  });
+
+  describe('temperature dependence', () => {
+    const baseArgs = {
+      rating: 3.2,
+      power: 40,
+      correctionFactor: 0.85,
+      areaFt2: 1500,
+      diffusivity: 9.0e-6,
+    };
+
+    it('scales by 1.024^((T - 20) / 2) above 20 °C', () => {
+      const kLAt20 = turbulentLiquidMassTransferCoefficient(
+        baseArgs.rating,
+        baseArgs.power,
+        20,
+        baseArgs.correctionFactor,
+        baseArgs.areaFt2,
+        baseArgs.diffusivity
+      );
+      const kLAt30 = turbulentLiquidMassTransferCoefficient(
+        baseArgs.rating,
+        baseArgs.power,
+        30,
+        baseArgs.correctionFactor,
+        baseArgs.areaFt2,
+        baseArgs.diffusivity
+      );
+
+      expect(kLAt30 / kLAt20).toBeCloseTo(Math.pow(1.024, 5), 14);
+    });
+
+    it('scales by 1.024^((T - 20) / 2) below 20 °C', () => {
+      const kLAt20 = turbulentLiquidMassTransferCoefficient(
+        baseArgs.rating,
+        baseArgs.power,
+        20,
+        baseArgs.correctionFactor,
+        baseArgs.areaFt2,
+        baseArgs.diffusivity
+      );
+      const kLAt10 = turbulentLiquidMassTransferCoefficient(
+        baseArgs.rating,
+        baseArgs.power,
+        10,
+        baseArgs.correctionFactor,
+        baseArgs.areaFt2,
+        baseArgs.diffusivity
+      );
+
+      expect(kLAt10 / kLAt20).toBeCloseTo(Math.pow(1.024, -5), 14);
+    });
+
+    it('increases monotonically with water temperature including at and below 0 °C', () => {
+      const temperatures = [-5, 0, 10, 20, 30, 40];
+      const results = temperatures.map((temp) =>
+        turbulentLiquidMassTransferCoefficient(
+          baseArgs.rating,
+          baseArgs.power,
+          temp,
+          baseArgs.correctionFactor,
+          baseArgs.areaFt2,
+          baseArgs.diffusivity
+        )
+      );
+
+      for (let i = 1; i < results.length; i += 1) {
+        expect(results[i]).toBeGreaterThan(results[i - 1]);
+      }
+    });
+  });
+
+  describe('scaling and proportionality laws', () => {
+    const baseline = turbulentLiquidMassTransferCoefficient(3.0, 25, 20, 0.85, 1000, 1.0e-5);
+
+    it('doubles kL when oxygenTransferRatingLbPerHpHr is quadrupled', () => {
+      const scaled = turbulentLiquidMassTransferCoefficient(12.0, 25, 20, 0.85, 1000, 1.0e-5);
+
+      expect(scaled).toBeCloseTo(baseline * 2, 15);
+    });
+
+    it('doubles kL when aeratorPowerHp is quadrupled', () => {
+      const scaled = turbulentLiquidMassTransferCoefficient(3.0, 100, 20, 0.85, 1000, 1.0e-5);
+
+      expect(scaled).toBeCloseTo(baseline * 2, 15);
+    });
+
+    it('doubles kL when oxygenCorrectionFactor is quadrupled', () => {
+      const scaled = turbulentLiquidMassTransferCoefficient(3.0, 25, 20, 3.4, 1000, 1.0e-5);
+
+      expect(scaled).toBeCloseTo(baseline * 2, 15);
+    });
+
+    it('halves kL when turbulentAreaFt2 is quadrupled', () => {
+      const scaled = turbulentLiquidMassTransferCoefficient(3.0, 25, 20, 0.85, 4000, 1.0e-5);
+
+      expect(scaled).toBeCloseTo(baseline * 0.5, 15);
+    });
+
+    it('doubles kL when diffusivityInWaterCm2PerS is quadrupled', () => {
+      const scaled = turbulentLiquidMassTransferCoefficient(3.0, 25, 20, 0.85, 1000, 4.0e-5);
+
+      expect(scaled).toBeCloseTo(baseline * 2, 15);
+    });
+
+    it('remains invariant when aeratorPowerHp and turbulentAreaFt2 scale by the same factor', () => {
+      const scaled = turbulentLiquidMassTransferCoefficient(3.0, 75, 20, 0.85, 3000, 1.0e-5);
+
+      expect(scaled).toBeCloseTo(baseline, 15);
+    });
+  });
+
+  describe('zero and boundary inputs', () => {
+    it.each([
+      {
+        name: 'oxygenTransferRatingLbPerHpHr is 0',
+        args: [0, 50, 20, 0.85, 1000, 1.0e-5] as const,
+      },
+      {
+        name: 'aeratorPowerHp is 0',
+        args: [3.0, 0, 20, 0.85, 1000, 1.0e-5] as const,
+      },
+      {
+        name: 'oxygenCorrectionFactor is 0',
+        args: [3.0, 50, 20, 0, 1000, 1.0e-5] as const,
+      },
+      {
+        name: 'diffusivityInWaterCm2PerS is 0',
+        args: [3.0, 50, 20, 0.85, 1000, 0] as const,
+      },
+    ])('returns 0 when $name', ({ args }) => {
+      expect(turbulentLiquidMassTransferCoefficient(...args)).toBe(0);
+    });
+
+    it('returns Infinity when turbulentAreaFt2 is 0 and numerator is positive', () => {
+      expect(turbulentLiquidMassTransferCoefficient(3.0, 50, 20, 0.85, 0, 1.0e-5)).toBe(
+        Infinity
+      );
+    });
+
+    it('returns NaN when turbulentAreaFt2 is 0 and numerator is 0', () => {
+      expect(turbulentLiquidMassTransferCoefficient(0, 50, 20, 0.85, 0, 1.0e-5)).toBeNaN();
+    });
+
+    it('returns 0 when turbulentAreaFt2 is Infinity and other inputs are finite', () => {
+      expect(turbulentLiquidMassTransferCoefficient(3.0, 50, 20, 0.85, Infinity, 1.0e-5)).toBe(
+        0
+      );
+    });
+
+    it('handles very small and very large finite positive inputs without overflow or underflow', () => {
+      const tiny = turbulentLiquidMassTransferCoefficient(1e-4, 1e-3, 20, 0.1, 1e6, 1e-12);
+      const huge = turbulentLiquidMassTransferCoefficient(100, 1e6, 40, 2.0, 1e-2, 1e-2);
+
+      expect(Number.isFinite(tiny)).toBe(true);
+      expect(tiny).toBeGreaterThan(0);
+      expect(Number.isFinite(huge)).toBe(true);
+      expect(huge).toBeGreaterThan(tiny);
+    });
+  });
+
+  describe('negative and NaN inputs', () => {
+    it.each([
+      {
+        name: 'oxygenTransferRatingLbPerHpHr is negative',
+        args: [-3.0, 50, 20, 0.85, 1000, 1.0e-5] as const,
+      },
+      {
+        name: 'aeratorPowerHp is negative',
+        args: [3.0, -50, 20, 0.85, 1000, 1.0e-5] as const,
+      },
+      {
+        name: 'oxygenCorrectionFactor is negative',
+        args: [3.0, 50, 20, -0.85, 1000, 1.0e-5] as const,
+      },
+      {
+        name: 'turbulentAreaFt2 is negative',
+        args: [3.0, 50, 20, 0.85, -1000, 1.0e-5] as const,
+      },
+      {
+        name: 'diffusivityInWaterCm2PerS is negative',
+        args: [3.0, 50, 20, 0.85, 1000, -1.0e-5] as const,
+      },
+    ])('returns NaN when $name', ({ args }) => {
+      expect(turbulentLiquidMassTransferCoefficient(...args)).toBeNaN();
+    });
+
+    it('cancels paired negative factors in the flux numerator', () => {
+      const positive = turbulentLiquidMassTransferCoefficient(3.0, 50, 20, 0.85, 1000, 1.0e-5);
+      const pairedNegative = turbulentLiquidMassTransferCoefficient(
+        -3.0,
+        -50,
+        20,
+        0.85,
+        1000,
+        1.0e-5
+      );
+
+      expect(pairedNegative).toBe(positive);
+    });
+
+    it.each([
+      {
+        name: 'oxygenTransferRatingLbPerHpHr is NaN',
+        args: [NaN, 50, 20, 0.85, 1000, 1.0e-5] as const,
+      },
+      {
+        name: 'aeratorPowerHp is NaN',
+        args: [3.0, NaN, 20, 0.85, 1000, 1.0e-5] as const,
+      },
+      {
+        name: 'waterTempC is NaN',
+        args: [3.0, 50, NaN, 0.85, 1000, 1.0e-5] as const,
+      },
+      {
+        name: 'oxygenCorrectionFactor is NaN',
+        args: [3.0, 50, 20, NaN, 1000, 1.0e-5] as const,
+      },
+      {
+        name: 'turbulentAreaFt2 is NaN',
+        args: [3.0, 50, 20, 0.85, NaN, 1.0e-5] as const,
+      },
+      {
+        name: 'diffusivityInWaterCm2PerS is NaN',
+        args: [3.0, 50, 20, 0.85, 1000, NaN] as const,
+      },
+    ])('propagates NaN when $name', ({ args }) => {
+      expect(turbulentLiquidMassTransferCoefficient(...args)).toBeNaN();
+    });
+  });
+});

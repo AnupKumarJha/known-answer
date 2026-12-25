@@ -2,6 +2,10 @@
 
 ## Since 0.1.0
 
+- Three more parts of the study have results: models of two other makers, the printed page beside the code, and an instruction to leave a failing test alone. The Study page, the README and
+  `docs/VALIDATION.md` lead with them. "The tests notice only what the model already knows" was too strong and is withdrawn; see `study/CORRECTIONS.md`.
+- `skill/known-answer/SKILL.md` tells an assistant to compare with the printed answer before it writes other tests, and never to switch that check off. In the study such an instruction took the test
+  files that notice from 48 to 117 of 120. The wording tested is in `study/keep-red/handouts.json`; the file as a whole has not been measured.
 - The fourth part of the study has results: each of the models' own mistakes beside a planted one in the same formula. The difference is 9 points where we had expected 20 or more, so
   the first sentence of the Study page, the README and `docs/VALIDATION.md` now say that most of the earlier gap has other causes.
 - The third part of the study has results: three models wrote 17 published formulas from memory, and then the tests for their own code. The Study

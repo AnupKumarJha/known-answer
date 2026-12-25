@@ -1,0 +1,77 @@
+import { describe, expect, it } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+describe('riprapWaveRunupM', () => {
+  it('computes runup from wave height, period, and slope cotangent', () => {
+    const waveHeightM = 2;
+    const wavePeriodS = 8;
+    const cotSlope = 2;
+    const g = 9.80665;
+    const deepWaterLengthM = (g * wavePeriodS ** 2) / (2 * Math.PI);
+    const expected =
+      waveHeightM *
+      1.2 *
+      (1 / cotSlope) /
+      Math.sqrt(waveHeightM / deepWaterLengthM);
+
+    expect(riprapWaveRunupM(waveHeightM, wavePeriodS, cotSlope)).toBeCloseTo(
+      expected,
+      12,
+    );
+  });
+
+  it('returns a positive finite runup for positive finite inputs', () => {
+    const runup = riprapWaveRunupM(1.5, 6, 3);
+
+    expect(runup).toBeGreaterThan(0);
+    expect(Number.isFinite(runup)).toBe(true);
+  });
+
+  it('scales linearly with wave height when period and slope are fixed', () => {
+    const first = riprapWaveRunupM(1, 7, 2);
+    const doubled = riprapWaveRunupM(2, 7, 2);
+
+    // Runup is proportional to the square root of wave height in this equation.
+    expect(doubled / first).toBeCloseTo(Math.sqrt(2), 12);
+  });
+
+  it('scales linearly with wave period when height and slope are fixed', () => {
+    const first = riprapWaveRunupM(2, 4, 2);
+    const doubledPeriod = riprapWaveRunupM(2, 8, 2);
+
+    expect(doubledPeriod / first).toBeCloseTo(2, 12);
+  });
+
+  it('is inversely proportional to cotSlope', () => {
+    const first = riprapWaveRunupM(2, 8, 2);
+    const doubledCotSlope = riprapWaveRunupM(2, 8, 4);
+
+    expect(doubledCotSlope).toBeCloseTo(first / 2, 12);
+  });
+
+  it.each([
+    [0, 8, 2],
+    [-1, 8, 2],
+    [2, 0, 2],
+    [2, -1, 2],
+    [2, 8, 0],
+    [2, 8, -1],
+  ])('throws RangeError for nonpositive inputs: (%s, %s, %s)', (height, period, cotSlope) => {
+    expect(() => riprapWaveRunupM(height, period, cotSlope)).toThrow(RangeError);
+    expect(() => riprapWaveRunupM(height, period, cotSlope)).toThrow(
+      'waveHeightM, wavePeriodS and cotSlope must be positive',
+    );
+  });
+
+  it.each([
+    [Number.NaN, 8, 2],
+    [2, Number.NaN, 2],
+    [2, 8, Number.NaN],
+  ])('documents NaN propagation for inputs: (%s, %s, %s)', (height, period, cotSlope) => {
+    expect(riprapWaveRunupM(height, period, cotSlope)).toBeNaN();
+  });
+
+  it('allows positive infinity according to the current input checks', () => {
+    expect(riprapWaveRunupM(Number.POSITIVE_INFINITY, 8, 2)).toBeNaN();
+  });
+});

@@ -1,0 +1,177 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+/**
+ * Relative-tolerance comparison. Absolute tolerances are awkward here because
+ * the outputs span many orders of magnitude depending on the inputs.
+ */
+function expectRelativelyClose(actual: number, expected: number, relTol = 1e-9): void {
+  const scale = Math.max(Math.abs(expected), Number.MIN_VALUE);
+  expect(Math.abs(actual - expected) / scale).toBeLessThanOrEqual(relTol);
+}
+
+/** Baseline inputs used by the scaling tests. */
+const base = {
+  reynoldsNumber: 1e5,
+  powerNumber: 0.5,
+  gasSchmidtNumber: 1.2,
+  froudeNumber: 100,
+  diffusivityInAirCm2PerS: 0.1,
+  impellerDiameterCm: 50,
+};
+
+function coefficient(overrides: Partial<typeof base> = {}): number {
+  const args = { ...base, ...overrides };
+  return turbulentGasMassTransferCoefficient(
+    args.reynoldsNumber,
+    args.powerNumber,
+    args.gasSchmidtNumber,
+    args.froudeNumber,
+    args.diffusivityInAirCm2PerS,
+    args.impellerDiameterCm,
+  );
+}
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('AP-42 worked example', () => {
+    // NOTE: This assertion is expected to FAIL against the current implementation.
+    // Hand-evaluating the formula with the documented inputs gives roughly
+    // 0.538 (the function's units are cm/s, since cm^2/s divided by cm), not
+    // 0.109 m/s as printed in AP-42 Section 4.3. Either the implementation's
+    // constants/units differ from the source document, or the printed example
+    // does not match its own equation. Resolve this against the source before
+    // relying on the function.
+    it('reproduces the printed AP-42 example (0.109 m/s)', () => {
+      const result = turbulentGasMassTransferCoefficient(
+        3_100_000,
+        0.00028,
+        1.71,
+        990,
+        0.088,
+        61,
+      );
+      expect(result).toBeCloseTo(0.109, 3);
+    });
+  });
+
+  describe('closed-form value', () => {
+    it('matches the equation with its documented constants', () => {
+      const { reynoldsNumber, powerNumber, gasSchmidtNumber, froudeNumber,
+        diffusivityInAirCm2PerS, impellerDiameterCm } = base;
+      const expected =
+        (6.69e-7 *
+          reynoldsNumber ** 1.42 *
+          powerNumber ** 0.4 *
+          gasSchmidtNumber ** 0.5 *
+          froudeNumber ** -0.21 *
+          diffusivityInAirCm2PerS *
+          29) /
+        impellerDiameterCm;
+      expectRelativelyClose(coefficient(), expected);
+    });
+
+    it('uses an air molecular weight of 29 as a multiplicative factor', () => {
+      const withoutMw = (6.69e-7 *
+        base.reynoldsNumber ** 1.42 *
+        base.powerNumber ** 0.4 *
+        base.gasSchmidtNumber ** 0.5 *
+        base.froudeNumber ** -0.21 *
+        base.diffusivityInAirCm2PerS) /
+        base.impellerDiameterCm;
+      expectRelativelyClose(coefficient() / withoutMw, 29);
+    });
+  });
+
+  describe('power-law dependencies', () => {
+    it('scales with Reynolds number to the power 1.42', () => {
+      const ratio = coefficient({ reynoldsNumber: base.reynoldsNumber * 2 }) / coefficient();
+      expectRelativelyClose(ratio, 2 ** 1.42);
+    });
+
+    it('scales with power number to the power 0.4', () => {
+      const ratio = coefficient({ powerNumber: base.powerNumber * 3 }) / coefficient();
+      expectRelativelyClose(ratio, 3 ** 0.4);
+    });
+
+    it('scales with gas Schmidt number to the power 0.5', () => {
+      const ratio = coefficient({ gasSchmidtNumber: base.gasSchmidtNumber * 4 }) / coefficient();
+      expectRelativelyClose(ratio, 2);
+    });
+
+    it('scales with Froude number to the power -0.21', () => {
+      const ratio = coefficient({ froudeNumber: base.froudeNumber * 5 }) / coefficient();
+      expectRelativelyClose(ratio, 5 ** -0.21);
+    });
+
+    it('is linear in diffusivity', () => {
+      const ratio =
+        coefficient({ diffusivityInAirCm2PerS: base.diffusivityInAirCm2PerS * 7 }) / coefficient();
+      expectRelativelyClose(ratio, 7);
+    });
+
+    it('is inversely proportional to impeller diameter', () => {
+      const ratio = coefficient({ impellerDiameterCm: base.impellerDiameterCm * 4 }) / coefficient();
+      expectRelativelyClose(ratio, 0.25);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns 0 when Reynolds number is 0', () => {
+      expect(coefficient({ reynoldsNumber: 0 })).toBe(0);
+    });
+
+    it('returns 0 when power number is 0', () => {
+      expect(coefficient({ powerNumber: 0 })).toBe(0);
+    });
+
+    it('returns 0 when Schmidt number is 0', () => {
+      expect(coefficient({ gasSchmidtNumber: 0 })).toBe(0);
+    });
+
+    it('returns 0 when diffusivity is 0', () => {
+      expect(coefficient({ diffusivityInAirCm2PerS: 0 })).toBe(0);
+    });
+
+    it('returns Infinity when Froude number is 0 (negative exponent)', () => {
+      expect(coefficient({ froudeNumber: 0 })).toBe(Infinity);
+    });
+
+    it('returns Infinity when impeller diameter is 0', () => {
+      expect(coefficient({ impellerDiameterCm: 0 })).toBe(Infinity);
+    });
+
+    it('returns NaN for a negative Reynolds number (non-integer power of a negative)', () => {
+      expect(Number.isNaN(coefficient({ reynoldsNumber: -1e5 }))).toBe(true);
+    });
+
+    it('returns NaN for a negative gas Schmidt number', () => {
+      expect(Number.isNaN(coefficient({ gasSchmidtNumber: -1 }))).toBe(true);
+    });
+
+    it('returns a negative value for a negative diffusivity (no input validation)', () => {
+      expect(coefficient({ diffusivityInAirCm2PerS: -0.1 })).toBeLessThan(0);
+    });
+  });
+
+  describe('general behavior', () => {
+    it('returns a finite, positive value for typical positive inputs', () => {
+      const result = coefficient();
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+
+    it('is deterministic for identical inputs', () => {
+      expect(coefficient()).toBe(coefficient());
+    });
+
+    it('increases with Reynolds number, all else equal', () => {
+      expect(coefficient({ reynoldsNumber: 2e5 })).toBeGreaterThan(coefficient());
+    });
+
+    it('decreases with Froude number, all else equal', () => {
+      expect(coefficient({ froudeNumber: 200 })).toBeLessThan(coefficient());
+    });
+  });
+});
+```

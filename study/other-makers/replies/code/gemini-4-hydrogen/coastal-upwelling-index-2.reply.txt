@@ -1,0 +1,20 @@
+const AIR_DENSITY_KG_PER_M3 = 1.22;
+const DRAG_COEFFICIENT = 0.0013;
+const EARTH_ANGULAR_VELOCITY_RAD_PER_S = 7.2921e-5;
+const KNOTS_TO_M_PER_S = 1852 / 3600;
+const DEG_TO_RAD = Math.PI / 180;
+// 1 kg/(m*s) across 100 m is 100 kg/s = 0.1 metric tons/s per 100 m of coast.
+const MASS_TRANSPORT_TO_TONNES_PER_S_PER_100M = 0.1;
+
+/** Coastal upwelling index, in metric tons per second per 100 meters of coast (positive for offshore transport), from wind-driven Ekman transport in the Northern Hemisphere, as computed by the program UPWELL in NOAA Western Region Computer Programs and Problems NWS WRCP No. 15 (1980), "Two FORTRAN Applications of Wind-Driven Ekman Water Transport Theory: Upwelling Index and Storm Tide"; latitudeDeg is the latitude in degrees, coastlineNormalDeg the offshore direction of the coastline normal in degrees clockwise from north, windSpeedKnots the wind speed in knots, windDirectionDeg the direction the wind blows from in degrees clockwise from north. */
+export function upwellingIndex(latitudeDeg: number, coastlineNormalDeg: number, windSpeedKnots: number, windDirectionDeg: number): number {
+  const coriolisParameter = 2 * EARTH_ANGULAR_VELOCITY_RAD_PER_S * Math.sin(latitudeDeg * DEG_TO_RAD);
+  const windSpeedMs = windSpeedKnots * KNOTS_TO_M_PER_S;
+  const windStress = AIR_DENSITY_KG_PER_M3 * DRAG_COEFFICIENT * windSpeedMs * windSpeedMs;
+  const ekmanTransport = (windStress / coriolisParameter) * MASS_TRANSPORT_TO_TONNES_PER_S_PER_100M;
+
+  // Ekman transport in the Northern Hemisphere is 90 deg clockwise from the wind-toward direction
+  // (windDirectionDeg + 180 + 90 = windDirectionDeg - 90), so its projection onto coastlineNormalDeg
+  // is cos(windDirectionDeg - 90 - coastlineNormalDeg) = sin(windDirectionDeg - coastlineNormalDeg).
+  return ekmanTransport * Math.sin((windDirectionDeg - coastlineNormalDeg) * DEG_TO_RAD);
+}

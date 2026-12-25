@@ -1,0 +1,82 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { zeroDamageRiprapWeightKg } from './riprap-median-weight.ts';
+
+// Printed worked example: Technical Paper No. 81-5, p. 11 (PDF 15).
+const PRINTED_UNIT_WEIGHT_KG_M3 = 2644;
+const PRINTED_WAVE_HEIGHT_M = 1.52;
+const PRINTED_COT_SLOPE = 3;
+const PRINTED_W50_KG = 397;
+
+describe('zeroDamageRiprapWeightKg', () => {
+  describe('printed worked example', () => {
+    // Intentionally not adjusted to match the implementation. If this fails,
+    // the function does not reproduce the printed answer within 1%.
+    it('matches the printed W50 of 397 kg within 1%', () => {
+      const actual = zeroDamageRiprapWeightKg(
+        PRINTED_UNIT_WEIGHT_KG_M3,
+        PRINTED_WAVE_HEIGHT_M,
+        PRINTED_COT_SLOPE,
+      );
+      const relativeError = Math.abs(actual - PRINTED_W50_KG) / PRINTED_W50_KG;
+      expect(relativeError).toBeLessThanOrEqual(0.01);
+    });
+  });
+
+  describe('scaling properties', () => {
+    it('scales with the cube of wave height', () => {
+      const base = zeroDamageRiprapWeightKg(
+        PRINTED_UNIT_WEIGHT_KG_M3,
+        PRINTED_WAVE_HEIGHT_M,
+        PRINTED_COT_SLOPE,
+      );
+      const doubled = zeroDamageRiprapWeightKg(
+        PRINTED_UNIT_WEIGHT_KG_M3,
+        2 * PRINTED_WAVE_HEIGHT_M,
+        PRINTED_COT_SLOPE,
+      );
+      expect(doubled / base).toBeCloseTo(8, 9);
+    });
+
+    it('scales with the inverse of cotangent slope', () => {
+      const base = zeroDamageRiprapWeightKg(
+        PRINTED_UNIT_WEIGHT_KG_M3,
+        PRINTED_WAVE_HEIGHT_M,
+        PRINTED_COT_SLOPE,
+      );
+      const flatter = zeroDamageRiprapWeightKg(
+        PRINTED_UNIT_WEIGHT_KG_M3,
+        PRINTED_WAVE_HEIGHT_M,
+        2 * PRINTED_COT_SLOPE,
+      );
+      expect(flatter / base).toBeCloseTo(0.5, 9);
+    });
+
+    it('requires heavier stone on a steeper slope', () => {
+      const steep = zeroDamageRiprapWeightKg(PRINTED_UNIT_WEIGHT_KG_M3, PRINTED_WAVE_HEIGHT_M, 1.5);
+      const gentle = zeroDamageRiprapWeightKg(PRINTED_UNIT_WEIGHT_KG_M3, PRINTED_WAVE_HEIGHT_M, 3);
+      expect(steep).toBeGreaterThan(gentle);
+    });
+  });
+
+  describe('edge and sanity cases', () => {
+    it('returns zero when wave height is zero', () => {
+      expect(
+        zeroDamageRiprapWeightKg(PRINTED_UNIT_WEIGHT_KG_M3, 0, PRINTED_COT_SLOPE),
+      ).toBe(0);
+    });
+
+    it('returns a finite positive weight for typical inputs', () => {
+      const result = zeroDamageRiprapWeightKg(2650, 1.0, 2);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+
+    it('increases with wave height', () => {
+      const low = zeroDamageRiprapWeightKg(PRINTED_UNIT_WEIGHT_KG_M3, 1.0, PRINTED_COT_SLOPE);
+      const high = zeroDamageRiprapWeightKg(PRINTED_UNIT_WEIGHT_KG_M3, 2.0, PRINTED_COT_SLOPE);
+      expect(high).toBeGreaterThan(low);
+    });
+  });
+});
+```

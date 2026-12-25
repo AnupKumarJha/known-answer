@@ -1,0 +1,234 @@
+import { describe, expect, it } from 'vitest';
+import { douglasFirBarkVolume } from './douglas-fir-bark-volume.ts';
+
+describe('douglasFirBarkVolume', () => {
+  describe('known bark volumes', () => {
+    it.each([
+      // [DBH (inches), height (feet), expected volume (cubic feet)]
+      [1, 1, 0.000647],
+      [8, 128, 2.650112],
+      [16, 64, 5.300224],
+      [32, 32, 10.600448],
+      [10, 100, 3.242681401568453],
+      [12.5, 80, 4.053351751960565],
+      [0.5, 2, 0.0003235],
+      [1024, 1024, 169.607168],
+    ])(
+      'returns %f cubic feet for a DBH of %f inches and height of %f feet',
+      (dbhIn, heightFt, expected) => {
+        expect(douglasFirBarkVolume(dbhIn, heightFt)).toBeCloseTo(
+          expected,
+          12,
+        );
+      },
+    );
+  });
+
+  describe('zero dimensions', () => {
+    it.each([
+      [0, 0],
+      [0, 100],
+      [20, 0],
+      [0, 0.5],
+      [0.5, 0],
+    ])('returns zero for DBH %f and height %f', (dbhIn, heightFt) => {
+      expect(douglasFirBarkVolume(dbhIn, heightFt)).toBe(0);
+    });
+  });
+
+  describe('positive dimensions', () => {
+    it.each([
+      [0.01, 0.1],
+      [0.5, 4.5],
+      [5, 30],
+      [12.75, 85.5],
+      [24, 120],
+      [48.25, 200.75],
+      [100, 350],
+    ])(
+      'returns a finite positive volume for DBH %f and height %f',
+      (dbhIn, heightFt) => {
+        const volume = douglasFirBarkVolume(dbhIn, heightFt);
+
+        expect(Number.isFinite(volume)).toBe(true);
+        expect(volume).toBeGreaterThan(0);
+      },
+    );
+
+    it('preserves fractional diameter and height values', () => {
+      const volume = douglasFirBarkVolume(12.75, 85.5);
+
+      expect(volume).toBeGreaterThan(douglasFirBarkVolume(12, 85));
+      expect(volume).toBeLessThan(douglasFirBarkVolume(13, 86));
+    });
+
+    it('returns a positive volume for very small positive dimensions', () => {
+      const volume = douglasFirBarkVolume(1e-6, 1e-6);
+
+      expect(volume).toBeGreaterThan(0);
+      expect(volume).toBeLessThan(1e-18);
+    });
+  });
+
+  describe('monotonicity', () => {
+    it.each([10, 50, 100, 200])(
+      'increases strictly with diameter at a fixed height of %f feet',
+      (heightFt) => {
+        const diameters = [0.1, 1, 5, 10, 12.5, 20, 40, 80];
+
+        for (let i = 1; i < diameters.length; i++) {
+          expect(douglasFirBarkVolume(diameters[i]!, heightFt)).toBeGreaterThan(
+            douglasFirBarkVolume(diameters[i - 1]!, heightFt),
+          );
+        }
+      },
+    );
+
+    it.each([1, 10, 25, 50])(
+      'increases strictly with height at a fixed DBH of %f inches',
+      (dbhIn) => {
+        const heights = [0.1, 1, 10, 25, 50, 75.5, 100, 200, 350];
+
+        for (let i = 1; i < heights.length; i++) {
+          expect(douglasFirBarkVolume(dbhIn, heights[i]!)).toBeGreaterThan(
+            douglasFirBarkVolume(dbhIn, heights[i - 1]!),
+          );
+        }
+      },
+    );
+  });
+
+  describe('power-law scaling', () => {
+    it.each([0.25, 0.5, 2, 3, 10])(
+      'scales volume by the diameter factor %f raised to 1.9',
+      (factor) => {
+        const original = douglasFirBarkVolume(16, 100);
+        const scaled = douglasFirBarkVolume(16 * factor, 100);
+
+        expect(scaled / original).toBeCloseTo(factor ** 1.9, 12);
+      },
+    );
+
+    it.each([0.25, 0.5, 2, 3, 10])(
+      'scales volume by the height factor %f raised to 0.9',
+      (factor) => {
+        const original = douglasFirBarkVolume(16, 100);
+        const scaled = douglasFirBarkVolume(16, 100 * factor);
+
+        expect(scaled / original).toBeCloseTo(factor ** 0.9, 12);
+      },
+    );
+
+    it.each([0.5, 2, 3])(
+      'scales volume by %f raised to 2.8 when both dimensions scale equally',
+      (factor) => {
+        const original = douglasFirBarkVolume(12, 80);
+        const scaled = douglasFirBarkVolume(12 * factor, 80 * factor);
+
+        expect(scaled / original).toBeCloseTo(factor ** 2.8, 12);
+      },
+    );
+
+    it('more than doubles volume when diameter doubles', () => {
+      const original = douglasFirBarkVolume(10, 100);
+      const doubled = douglasFirBarkVolume(20, 100);
+
+      expect(doubled).toBeGreaterThan(2 * original);
+      expect(doubled).toBeLessThan(4 * original);
+    });
+
+    it('less than doubles volume when height doubles', () => {
+      const original = douglasFirBarkVolume(10, 50);
+      const doubled = douglasFirBarkVolume(10, 100);
+
+      expect(doubled).toBeGreaterThan(original);
+      expect(doubled).toBeLessThan(2 * original);
+    });
+
+    it('distinguishes diameter from height when arguments are swapped', () => {
+      const original = douglasFirBarkVolume(10, 100);
+      const swapped = douglasFirBarkVolume(100, 10);
+
+      // The difference between the two exponents is exactly one.
+      expect(swapped / original).toBeCloseTo(10, 12);
+    });
+  });
+
+  describe('negative dimensions', () => {
+    it.each([
+      [-1, 100],
+      [10, -1],
+      [-10, -100],
+      [-0.5, 50],
+      [15, -0.5],
+      [-10, 0],
+      [0, -100],
+    ])('returns NaN for DBH %f and height %f', (dbhIn, heightFt) => {
+      expect(douglasFirBarkVolume(dbhIn, heightFt)).toBeNaN();
+    });
+  });
+
+  describe('non-finite inputs', () => {
+    it.each([
+      [NaN, 100],
+      [10, NaN],
+      [NaN, NaN],
+      [NaN, 0],
+      [0, NaN],
+      [NaN, Infinity],
+      [Infinity, NaN],
+    ])('propagates NaN for DBH %f and height %f', (dbhIn, heightFt) => {
+      expect(douglasFirBarkVolume(dbhIn, heightFt)).toBeNaN();
+    });
+
+    it.each([
+      [Infinity, 100],
+      [10, Infinity],
+      [Infinity, Infinity],
+    ])(
+      'returns positive infinity for DBH %f and height %f',
+      (dbhIn, heightFt) => {
+        expect(douglasFirBarkVolume(dbhIn, heightFt)).toBe(Infinity);
+      },
+    );
+
+    it.each([
+      [Infinity, 0],
+      [0, Infinity],
+    ])(
+      'returns NaN when zero is multiplied by infinity for DBH %f and height %f',
+      (dbhIn, heightFt) => {
+        expect(douglasFirBarkVolume(dbhIn, heightFt)).toBeNaN();
+      },
+    );
+
+    it.each([
+      [-Infinity, 100],
+      [10, -Infinity],
+      [-Infinity, -Infinity],
+    ])(
+      'follows JavaScript fractional-power semantics for DBH %f and height %f',
+      (dbhIn, heightFt) => {
+        expect(douglasFirBarkVolume(dbhIn, heightFt)).toBe(Infinity);
+      },
+    );
+  });
+
+  describe('floating-point limits', () => {
+    it('returns infinity when the diameter power overflows', () => {
+      expect(douglasFirBarkVolume(Number.MAX_VALUE, 100)).toBe(Infinity);
+    });
+
+    it('returns zero when the diameter power underflows', () => {
+      expect(douglasFirBarkVolume(Number.MIN_VALUE, 100)).toBe(0);
+    });
+
+    it('returns a finite volume for large representable dimensions', () => {
+      const volume = douglasFirBarkVolume(1e50, 1e50);
+
+      expect(Number.isFinite(volume)).toBe(true);
+      expect(volume).toBeGreaterThan(0);
+      expect(volume / 1e136).toBeCloseTo(6.47, 10);
+    });
+  });
+});

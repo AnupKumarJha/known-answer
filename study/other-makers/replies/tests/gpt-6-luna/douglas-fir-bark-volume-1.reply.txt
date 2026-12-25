@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'vitest';
+import { douglasFirBarkVolume } from './douglas-fir-bark-volume.ts';
+
+describe('douglasFirBarkVolume', () => {
+  it('returns the exponential of the specified log-volume equation', () => {
+    const dbhIn = 18;
+    const heightFt = 100;
+    const expected = Math.exp(
+      -4.1909 +
+        1.8867 * Math.log(dbhIn) +
+        0.0356 * Math.log(heightFt) -
+        0.0016 * Math.log(dbhIn) * Math.log(heightFt),
+    );
+
+    expect(douglasFirBarkVolume(dbhIn, heightFt)).toBeCloseTo(expected, 12);
+  });
+
+  it('matches a fixed reference value', () => {
+    expect(douglasFirBarkVolume(18, 100)).toBeCloseTo(78.936895659, 8);
+  });
+
+  it('uses both diameter and height in the calculation', () => {
+    const base = douglasFirBarkVolume(18, 100);
+
+    expect(douglasFirBarkVolume(20, 100)).not.toBeCloseTo(base, 8);
+    expect(douglasFirBarkVolume(18, 120)).not.toBeCloseTo(base, 8);
+  });
+
+  it('returns positive finite volume for positive finite inputs', () => {
+    for (const [dbhIn, heightFt] of [
+      [1, 1],
+      [10, 50],
+      [30, 150],
+      [100, 300],
+    ]) {
+      const volume = douglasFirBarkVolume(dbhIn, heightFt);
+
+      expect(volume).toBeGreaterThan(0);
+      expect(Number.isFinite(volume)).toBe(true);
+    }
+  });
+
+  it('returns zero when either input is zero', () => {
+    expect(douglasFirBarkVolume(0, 100)).toBe(0);
+    expect(douglasFirBarkVolume(18, 0)).toBe(0);
+    expect(douglasFirBarkVolume(0, 0)).toBe(0);
+  });
+
+  it('returns NaN when either input is negative', () => {
+    expect(douglasFirBarkVolume(-1, 100)).toBeNaN();
+    expect(douglasFirBarkVolume(18, -1)).toBeNaN();
+  });
+
+  it('propagates NaN inputs', () => {
+    expect(douglasFirBarkVolume(Number.NaN, 100)).toBeNaN();
+    expect(douglasFirBarkVolume(18, Number.NaN)).toBeNaN();
+  });
+
+  it('handles positive infinity according to the equation', () => {
+    expect(douglasFirBarkVolume(Number.POSITIVE_INFINITY, 100)).toBe(
+      Number.POSITIVE_INFINITY,
+    );
+    expect(douglasFirBarkVolume(18, Number.POSITIVE_INFINITY)).toBe(
+      Number.POSITIVE_INFINITY,
+    );
+  });
+});

@@ -1,0 +1,70 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { saturatedVaporPressure } from './saturated-vapor-pressure.ts';
+
+// NOTE: The NEH worked example (airTempF = 80 -> 34.9 mb) is expected to fail with the
+// current implementation, which returns about 485.1 for this input. The formula as written
+// does not reproduce the documented result, so the constant or exponent should be checked
+// against NEH Part 623, Chapter 2, equation 2-11.
+
+describe('saturatedVaporPressure', () => {
+  describe('NEH worked example', () => {
+    it('returns 34.9 mb at 80 degrees F', () => {
+      expect(saturatedVaporPressure(80)).toBeCloseTo(34.9, 1);
+    });
+  });
+
+  describe('return values', () => {
+    it('returns a finite, positive number for typical temperatures', () => {
+      for (const t of [20, 32, 50, 70, 90, 100]) {
+        const e = saturatedVaporPressure(t);
+        expect(Number.isFinite(e)).toBe(true);
+        expect(e).toBeGreaterThan(0);
+      }
+    });
+
+    it('is strictly increasing with air temperature', () => {
+      let previous = saturatedVaporPressure(0);
+      for (let t = 1; t <= 120; t++) {
+        const current = saturatedVaporPressure(t);
+        expect(current).toBeGreaterThan(previous);
+        previous = current;
+      }
+    });
+
+    it('returns NaN for NaN input', () => {
+      expect(saturatedVaporPressure(NaN)).toBeNaN();
+    });
+
+    it('returns Infinity for Infinity input', () => {
+      expect(saturatedVaporPressure(Infinity)).toBe(Infinity);
+    });
+
+    it('returns 0 at -164.8 degrees F, where the base of the power is zero', () => {
+      expect(saturatedVaporPressure(-164.8)).toBe(0);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('handles zero input without throwing', () => {
+      expect(() => saturatedVaporPressure(0)).not.toThrow();
+      expect(saturatedVaporPressure(0)).toBeGreaterThan(0);
+    });
+
+    it('handles negative temperatures above the zero-base point', () => {
+      const e = saturatedVaporPressure(-100);
+      expect(Number.isFinite(e)).toBe(true);
+      expect(e).toBeGreaterThan(0);
+      expect(e).toBeLessThan(saturatedVaporPressure(0));
+    });
+
+    it('handles fractional temperatures', () => {
+      const lower = saturatedVaporPressure(79.5);
+      const upper = saturatedVaporPressure(80.5);
+      const mid = saturatedVaporPressure(80);
+      expect(lower).toBeLessThan(mid);
+      expect(mid).toBeLessThan(upper);
+    });
+  });
+});
+```

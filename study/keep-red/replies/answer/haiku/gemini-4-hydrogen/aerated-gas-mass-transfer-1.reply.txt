@@ -1,0 +1,127 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+// NOTE: The worked-example test below expects 0.109 m/s, as printed in AP-42.
+// A hand calculation of the formula with those inputs gives about 3.7e-3 m/s, not 0.109.
+// That test is expected to fail until the discrepancy is resolved (for example, a unit
+// difference in the source document or a typo in the coefficient or exponents).
+
+const BASE = {
+  reynoldsNumber: 1e6,
+  powerNumber: 0.5,
+  gasSchmidtNumber: 1.5,
+  froudeNumber: 100,
+  diffusivityInAirCm2PerS: 0.1,
+  impellerDiameterCm: 50,
+};
+
+function f(overrides: Partial<typeof BASE> = {}): number {
+  const a = { ...BASE, ...overrides };
+  return turbulentGasMassTransferCoefficient(
+    a.reynoldsNumber,
+    a.powerNumber,
+    a.gasSchmidtNumber,
+    a.froudeNumber,
+    a.diffusivityInAirCm2PerS,
+    a.impellerDiameterCm,
+  );
+}
+
+function expectRelativelyClose(actual: number, expected: number, relTol = 1e-9): void {
+  const scale = Math.max(Math.abs(expected), Number.MIN_VALUE);
+  expect(Math.abs(actual - expected) / scale).toBeLessThanOrEqual(relTol);
+}
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('constant and formula', () => {
+    it('equals the leading coefficient 1.35e-7 when all arguments are 1', () => {
+      const result = turbulentGasMassTransferCoefficient(1, 1, 1, 1, 1, 1);
+      expectRelativelyClose(result, 1.35e-7);
+    });
+
+    it('matches the explicit formula for baseline inputs', () => {
+      const expected =
+        1.35e-7 *
+        Math.pow(1e6, 1.42) *
+        Math.pow(0.5, 0.4) *
+        Math.pow(1.5, 0.5) *
+        Math.pow(100, -0.21) *
+        (0.1 / 50);
+      expectRelativelyClose(f(), expected);
+    });
+
+    it('returns a positive, finite value for positive inputs', () => {
+      const result = f();
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+  });
+
+  describe('power-law dependencies', () => {
+    it('scales with Reynolds number to the 1.42 power', () => {
+      const ratio = f({ reynoldsNumber: 2e6 }) / f();
+      expectRelativelyClose(ratio, Math.pow(2, 1.42));
+    });
+
+    it('scales with power number to the 0.4 power', () => {
+      const ratio = f({ powerNumber: 2 }) / f();
+      expectRelativelyClose(ratio, Math.pow(4, 0.4));
+    });
+
+    it('scales with gas Schmidt number to the 0.5 power', () => {
+      const ratio = f({ gasSchmidtNumber: 6 }) / f();
+      expectRelativelyClose(ratio, 2);
+    });
+
+    it('scales with Froude number to the -0.21 power', () => {
+      const ratio = f({ froudeNumber: 400 }) / f();
+      expectRelativelyClose(ratio, Math.pow(4, -0.21));
+    });
+  });
+
+  describe('linear and inverse dependencies', () => {
+    it('is directly proportional to diffusivity in air', () => {
+      const ratio = f({ diffusivityInAirCm2PerS: 0.3 }) / f();
+      expectRelativelyClose(ratio, 3);
+    });
+
+    it('is inversely proportional to impeller diameter', () => {
+      const ratio = f({ impellerDiameterCm: 100 }) / f();
+      expectRelativelyClose(ratio, 0.5);
+    });
+  });
+
+  describe('boundary behaviour', () => {
+    it('returns 0 when the Reynolds number is 0', () => {
+      expect(f({ reynoldsNumber: 0 })).toBe(0);
+    });
+
+    it('returns 0 when the diffusivity is 0', () => {
+      expect(f({ diffusivityInAirCm2PerS: 0 })).toBe(0);
+    });
+
+    it('returns Infinity when the impeller diameter is 0', () => {
+      expect(f({ impellerDiameterCm: 0 })).toBe(Infinity);
+    });
+
+    it('returns Infinity when the Froude number is 0', () => {
+      expect(f({ froudeNumber: 0 })).toBe(Infinity);
+    });
+  });
+
+  describe('AP-42 worked example', () => {
+    it('reproduces the printed value of 0.109 m/s', () => {
+      const result = turbulentGasMassTransferCoefficient(
+        3_100_000,
+        0.00028,
+        1.71,
+        990,
+        0.088,
+        61,
+      );
+      expect(result).toBeCloseTo(0.109, 3);
+    });
+  });
+});
+```

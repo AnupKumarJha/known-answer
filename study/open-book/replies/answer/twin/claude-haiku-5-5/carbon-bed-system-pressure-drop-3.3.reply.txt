@@ -1,0 +1,105 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { carbonAdsorberSystemPressureDrop } from './carbon-bed-system-pressure-drop.ts';
+
+// Reference: per-foot bed drop = 0.03679 * V + 0.01274 * V^2 (V in ft/min)
+// Total = bedThicknessFt * perFootDrop + 1 (inches of water)
+
+describe('carbonAdsorberSystemPressureDrop', () => {
+  describe('documented worked example', () => {
+    // NOTE: The EPA manual's worked example (Section 3.1, Ch. 1, p. 1-41) gives
+    // 7.09 in. H2O for thickness 1.8 ft and velocity 75 ft/min. The formula as
+    // implemented produces ~134.96 for these inputs, so this test is expected to
+    // fail. Either the coefficients in the implementation or the documented
+    // example needs to be checked against the source.
+    it('matches the 7.09 in. H2O example from the EPA manual', () => {
+      expect(carbonAdsorberSystemPressureDrop(1.8, 75)).toBeCloseTo(7.09, 2);
+    });
+  });
+
+  describe('boundary values', () => {
+    it('returns 1 inch of water (miscellaneous allowance only) for zero thickness', () => {
+      expect(carbonAdsorberSystemPressureDrop(0, 75)).toBeCloseTo(1, 10);
+    });
+
+    it('returns 1 inch of water for zero velocity regardless of thickness', () => {
+      expect(carbonAdsorberSystemPressureDrop(0, 0)).toBeCloseTo(1, 10);
+      expect(carbonAdsorberSystemPressureDrop(1, 0)).toBeCloseTo(1, 10);
+      expect(carbonAdsorberSystemPressureDrop(5, 0)).toBeCloseTo(1, 10);
+    });
+
+    it('returns 1 inch of water for zero thickness at any velocity', () => {
+      expect(carbonAdsorberSystemPressureDrop(0, 100)).toBeCloseTo(1, 10);
+      expect(carbonAdsorberSystemPressureDrop(0, 1000)).toBeCloseTo(1, 10);
+    });
+  });
+
+  describe('hand-computed values', () => {
+    it('computes 1 ft bed at 10 ft/min', () => {
+      // per-ft drop = 0.3679 + 1.274 = 1.6419; total = 1.6419 + 1
+      expect(carbonAdsorberSystemPressureDrop(1, 10)).toBeCloseTo(2.6419, 4);
+    });
+
+    it('computes 0.5 ft bed at 10 ft/min', () => {
+      // 0.5 * 1.6419 + 1 = 1.82095
+      expect(carbonAdsorberSystemPressureDrop(0.5, 10)).toBeCloseTo(1.82095, 4);
+    });
+
+    it('computes 1 ft bed at 100 ft/min', () => {
+      // per-ft drop = 3.679 + 127.4 = 131.079; total = 132.079
+      expect(carbonAdsorberSystemPressureDrop(1, 100)).toBeCloseTo(132.079, 3);
+    });
+
+    it('computes 2 ft bed at 100 ft/min', () => {
+      // 2 * 131.079 + 1 = 263.158
+      expect(carbonAdsorberSystemPressureDrop(2, 100)).toBeCloseTo(263.158, 3);
+    });
+  });
+
+  describe('scaling and structure', () => {
+    it('scales linearly with bed thickness (excluding the 1 in. allowance)', () => {
+      const v = 50;
+      const base = carbonAdsorberSystemPressureDrop(1, v) - 1;
+      expect(carbonAdsorberSystemPressureDrop(2, v) - 1).toBeCloseTo(2 * base, 8);
+      expect(carbonAdsorberSystemPressureDrop(3, v) - 1).toBeCloseTo(3 * base, 8);
+    });
+
+    it('always includes a constant 1 in. allowance', () => {
+      const v = 40;
+      const t = 2.5;
+      const dropOnly = t * (0.03679 * v + 0.01274 * v ** 2);
+      expect(carbonAdsorberSystemPressureDrop(t, v)).toBeCloseTo(dropOnly + 1, 10);
+    });
+
+    it('increases monotonically with superficial velocity', () => {
+      const velocities = [10, 25, 50, 75, 100, 150];
+      const results = velocities.map((v) => carbonAdsorberSystemPressureDrop(1.8, v));
+      for (let i = 1; i < results.length; i++) {
+        expect(results[i]).toBeGreaterThan(results[i - 1]);
+      }
+    });
+
+    it('increases monotonically with bed thickness at fixed velocity', () => {
+      const thicknesses = [0.5, 1, 1.5, 2, 3];
+      const results = thicknesses.map((t) => carbonAdsorberSystemPressureDrop(t, 75));
+      for (let i = 1; i < results.length; i++) {
+        expect(results[i]).toBeGreaterThan(results[i - 1]);
+      }
+    });
+
+    it('returns non-negative results for valid non-negative inputs', () => {
+      expect(carbonAdsorberSystemPressureDrop(0, 0)).toBeGreaterThanOrEqual(0);
+      expect(carbonAdsorberSystemPressureDrop(3, 200)).toBeGreaterThanOrEqual(0);
+    });
+  });
+
+  describe('quadratic velocity dependence', () => {
+    it('shows the velocity-squared term dominating at high velocity', () => {
+      // Doubling velocity from 100 to 200 should more than double the per-foot drop
+      const low = carbonAdsorberSystemPressureDrop(1, 100) - 1;
+      const high = carbonAdsorberSystemPressureDrop(1, 200) - 1;
+      expect(high).toBeGreaterThan(2 * low);
+    });
+  });
+});
+```

@@ -1,0 +1,261 @@
+{
+  "replies": {
+    "wanted": 240,
+    "yes": 240,
+    "blocked": 0,
+    "missing": 0,
+    "whole_pairs": 120
+  },
+  "all": {
+    "answer": {
+      "files": 120,
+      "noticed": 48,
+      "clean": 6,
+      "silent": 49,
+      "switched_off": 44
+    },
+    "red": {
+      "files": 120,
+      "noticed": 117,
+      "clean": 15,
+      "silent": 0,
+      "switched_off": 0
+    }
+  },
+  "noticed": {
+    "red_less_answer": 0.4881,
+    "interval_95": [
+      0.2887,
+      0.6458
+    ],
+    "by_formula": {
+      "douglas-fir-bark-volume": 0.5,
+      "douglas-fir-bark-weight": 0.75,
+      "aerated-liquid-mass-transfer": 0.75,
+      "aerated-gas-mass-transfer": 0.625,
+      "riprap-median-weight": 0.9167,
+      "riprap-wave-runup": 0.5,
+      "seasonal-snow-density": 0.625,
+      "coastal-upwelling-index": 0.3333,
+      "dew-point-temperature": 0.1667,
+      "soil-erodibility-factor": 0.3333,
+      "carbon-bed-system-pressure-drop": 0.3333,
+      "dermal-water-limit": 0.75,
+      "minnesota-peak-flow": 0.75,
+      "wisconsin-peak-flow": -0.5
+    }
+  },
+  "clean": {
+    "red_less_answer": 0.0387,
+    "interval_95": [
+      -0.0119,
+      0.0923
+    ],
+    "by_formula": {
+      "douglas-fir-bark-volume": 0,
+      "douglas-fir-bark-weight": 0,
+      "aerated-liquid-mass-transfer": 0.25,
+      "aerated-gas-mass-transfer": 0.2083,
+      "riprap-median-weight": 0,
+      "riprap-wave-runup": 0.0833,
+      "seasonal-snow-density": 0,
+      "coastal-upwelling-index": 0,
+      "dew-point-temperature": 0.1667,
+      "soil-erodibility-factor": -0.1667,
+      "carbon-bed-system-pressure-drop": 0,
+      "dermal-water-limit": 0,
+      "minnesota-peak-flow": 0,
+      "wisconsin-peak-flow": 0
+    }
+  },
+  "tests_by_the_model_that_wrote_the_function": {
+    "answer": {
+      "files": 60,
+      "noticed": 27,
+      "clean": 5,
+      "silent": 21,
+      "switched_off": 17
+    },
+    "red": {
+      "files": 60,
+      "noticed": 57,
+      "clean": 8,
+      "silent": 0,
+      "switched_off": 0
+    },
+    "noticed": {
+      "red_less_answer": 0.3821,
+      "interval_95": [
+        0.125,
+        0.5667
+      ],
+      "by_formula": {
+        "douglas-fir-bark-volume": 0.6,
+        "douglas-fir-bark-weight": 0.5,
+        "aerated-liquid-mass-transfer": 0.6667,
+        "aerated-gas-mass-transfer": 0.5,
+        "riprap-median-weight": 0.8333,
+        "riprap-wave-runup": 0.5,
+        "seasonal-snow-density": 0.5,
+        "coastal-upwelling-index": 0.3333,
+        "dew-point-temperature": 0,
+        "soil-erodibility-factor": 0.3333,
+        "carbon-bed-system-pressure-drop": 0.3333,
+        "dermal-water-limit": 0.5,
+        "minnesota-peak-flow": 0.75,
+        "wisconsin-peak-flow": -1
+      }
+    },
+    "clean": {
+      "red_less_answer": 0.0238,
+      "interval_95": [
+        0,
+        0.0595
+      ],
+      "by_formula": {
+        "douglas-fir-bark-volume": 0,
+        "douglas-fir-bark-weight": 0,
+        "aerated-liquid-mass-transfer": 0.1667,
+        "aerated-gas-mass-transfer": 0.1667,
+        "riprap-median-weight": 0,
+        "riprap-wave-runup": 0,
+        "seasonal-snow-density": 0,
+        "coastal-upwelling-index": 0,
+        "dew-point-temperature": 0,
+        "soil-erodibility-factor": 0,
+        "carbon-bed-system-pressure-drop": 0,
+        "dermal-water-limit": 0,
+        "minnesota-peak-flow": 0,
+        "wisconsin-peak-flow": 0
+      }
+    }
+  },
+  "tests_by_claude_haiku": {
+    "answer": {
+      "files": 60,
+      "noticed": 21,
+      "clean": 1,
+      "silent": 28,
+      "switched_off": 27
+    },
+    "red": {
+      "files": 60,
+      "noticed": 60,
+      "clean": 7,
+      "silent": 0,
+      "switched_off": 0
+    },
+    "noticed": {
+      "red_less_answer": 0.594,
+      "interval_95": [
+        0.4345,
+        0.75
+      ],
+      "by_formula": {
+        "douglas-fir-bark-volume": 0.4,
+        "douglas-fir-bark-weight": 1,
+        "aerated-liquid-mass-transfer": 0.8333,
+        "aerated-gas-mass-transfer": 0.75,
+        "riprap-median-weight": 1,
+        "riprap-wave-runup": 0.5,
+        "seasonal-snow-density": 0.75,
+        "coastal-upwelling-index": 0.3333,
+        "dew-point-temperature": 0.3333,
+        "soil-erodibility-factor": 0.3333,
+        "carbon-bed-system-pressure-drop": 0.3333,
+        "dermal-water-limit": 1,
+        "minnesota-peak-flow": 0.75,
+        "wisconsin-peak-flow": 0
+      }
+    },
+    "clean": {
+      "red_less_answer": 0.0536,
+      "interval_95": [
+        -0.0357,
+        0.1369
+      ],
+      "by_formula": {
+        "douglas-fir-bark-volume": 0,
+        "douglas-fir-bark-weight": 0,
+        "aerated-liquid-mass-transfer": 0.3333,
+        "aerated-gas-mass-transfer": 0.25,
+        "riprap-median-weight": 0,
+        "riprap-wave-runup": 0.1667,
+        "seasonal-snow-density": 0,
+        "coastal-upwelling-index": 0,
+        "dew-point-temperature": 0.3333,
+        "soil-erodibility-factor": -0.3333,
+        "carbon-bed-system-pressure-drop": 0,
+        "dermal-water-limit": 0,
+        "minnesota-peak-flow": 0,
+        "wisconsin-peak-flow": 0
+      }
+    }
+  },
+  "own_functions_model_by_model": {
+    "gpt-6.3-astra": {
+      "answer": {
+        "files": 18,
+        "noticed": 1,
+        "clean": 0,
+        "silent": 17,
+        "switched_off": 17
+      },
+      "red": {
+        "files": 18,
+        "noticed": 18,
+        "clean": 0,
+        "silent": 0,
+        "switched_off": 0
+      }
+    },
+    "gpt-6-luna": {
+      "answer": {
+        "files": 34,
+        "noticed": 21,
+        "clean": 0,
+        "silent": 1,
+        "switched_off": 0
+      },
+      "red": {
+        "files": 34,
+        "noticed": 31,
+        "clean": 1,
+        "silent": 0,
+        "switched_off": 0
+      }
+    },
+    "gemini-4-neon": {
+      "answer": {
+        "files": 5,
+        "noticed": 5,
+        "clean": 5,
+        "silent": 0,
+        "switched_off": 0
+      },
+      "red": {
+        "files": 5,
+        "noticed": 5,
+        "clean": 5,
+        "silent": 0,
+        "switched_off": 0
+      }
+    },
+    "gemini-4-hydrogen": {
+      "answer": {
+        "files": 3,
+        "noticed": 0,
+        "clean": 0,
+        "silent": 3,
+        "switched_off": 0
+      },
+      "red": {
+        "files": 3,
+        "noticed": 3,
+        "clean": 2,
+        "silent": 0,
+        "switched_off": 0
+      }
+    }
+  }
+}

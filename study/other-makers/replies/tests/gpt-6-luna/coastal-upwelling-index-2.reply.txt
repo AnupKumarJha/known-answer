@@ -1,0 +1,129 @@
+import { describe, expect, it } from 'vitest';
+import { upwellingIndex } from './coastal-upwelling-index.ts';
+
+describe('upwellingIndex', () => {
+  const radians = Math.PI / 180;
+  const knotsToMetersPerSecond = 0.514444;
+  const airDensity = 1.22;
+  const seawaterDensity = 1025;
+  const dragCoefficient = 1.3e-3;
+  const earthRotationRate = 7.2921159e-5;
+
+  function expectedIndex(
+    latitudeDeg: number,
+    coastlineNormalDeg: number,
+    windSpeedKnots: number,
+    windDirectionDeg: number,
+  ): number {
+    const coriolis =
+      2 * earthRotationRate * Math.sin(latitudeDeg * radians);
+    const windSpeed = windSpeedKnots * knotsToMetersPerSecond;
+    const windStress =
+      airDensity * dragCoefficient * windSpeed * windSpeed;
+    const offshoreProjection = Math.cos(
+      (windDirectionDeg - 90 - coastlineNormalDeg) * radians,
+    );
+
+    return (
+      (windStress / (seawaterDensity * coriolis)) *
+      100 *
+      seawaterDensity *
+      offshoreProjection
+    );
+  }
+
+  it('returns NaN at the equator where the Coriolis parameter is zero', () => {
+    expect(upwellingIndex(0, 0, 10, 0)).toBeNaN();
+  });
+
+  it('returns NaN when latitude is a nonzero multiple of 180 degrees', () => {
+    expect(upwellingIndex(180, 0, 10, 0)).toBeNaN();
+    expect(upwellingIndex(-180, 0, 10, 0)).toBeNaN();
+  });
+
+  it('matches the formula for a Northern Hemisphere case', () => {
+    const args = [45, 180, 10, 90] as const;
+    expect(upwellingIndex(...args)).toBeCloseTo(expectedIndex(...args), 12);
+  });
+
+  it('matches the formula for a Southern Hemisphere case', () => {
+    const args = [-35, 270, 18, 215] as const;
+    expect(upwellingIndex(...args)).toBeCloseTo(expectedIndex(...args), 12);
+  });
+
+  it('produces positive offshore transport when the projection is positive in the Northern Hemisphere', () => {
+    const result = upwellingIndex(40, 0, 12, 90);
+    expect(result).toBeGreaterThan(0);
+  });
+
+  it('produces negative transport when the wind geometry projects onshore in the Northern Hemisphere', () => {
+    const result = upwellingIndex(40, 0, 12, 270);
+    expect(result).toBeLessThan(0);
+  });
+
+  it('returns approximately zero when transport is perpendicular to the coastline normal', () => {
+    const result = upwellingIndex(40, 0, 12, 0);
+    expect(result).toBeCloseTo(0, 10);
+  });
+
+  it('scales quadratically with wind speed', () => {
+    const atTenKnots = upwellingIndex(45, 0, 10, 90);
+    const atTwentyKnots = upwellingIndex(45, 0, 20, 90);
+
+    expect(atTwentyKnots).toBeCloseTo(atTenKnots * 4, 12);
+  });
+
+  it('returns zero with zero wind speed', () => {
+    expect(upwellingIndex(45, 0, 0, 90)).toBe(0);
+  });
+
+  it('is unchanged when wind speed changes sign because wind stress uses speed squared', () => {
+    const positiveSpeed = upwellingIndex(45, 0, 10, 90);
+    const negativeSpeed = upwellingIndex(45, 0, -10, 90);
+
+    expect(negativeSpeed).toBeCloseTo(positiveSpeed, 12);
+  });
+
+  it('reverses sign between hemispheres for the same wind and coastline geometry', () => {
+    const northern = upwellingIndex(40, 0, 12, 90);
+    const southern = upwellingIndex(-40, 0, 12, 90);
+
+    expect(southern).toBeCloseTo(-northern, 12);
+  });
+
+  it('scales inversely with the Coriolis parameter at different latitudes', () => {
+    const atThirtyDegrees = upwellingIndex(30, 0, 12, 90);
+    const atSixtyDegrees = upwellingIndex(60, 0, 12, 90);
+    const expectedRatio =
+      Math.sin(30 * radians) / Math.sin(60 * radians);
+
+    expect(atSixtyDegrees / atThirtyDegrees).toBeCloseTo(expectedRatio, 12);
+  });
+
+  it('is periodic in the wind and coastline directions', () => {
+    const base = upwellingIndex(42, 25, 15, 130);
+    const rotatedWind = upwellingIndex(42, 25, 15, 490);
+    const rotatedCoast = upwellingIndex(42, 385, 15, 130);
+
+    expect(rotatedWind).toBeCloseTo(base, 12);
+    expect(rotatedCoast).toBeCloseTo(base, 12);
+  });
+
+  it('does not cancel seawater density from the specified calculation', () => {
+    const actual = upwellingIndex(40, 0, 12, 90);
+    const simplifiedWithoutDensity = (() => {
+      const windSpeed = 12 * knotsToMetersPerSecond;
+      const windStress = airDensity * dragCoefficient * windSpeed ** 2;
+      const coriolis =
+        2 * earthRotationRate * Math.sin(40 * radians);
+
+      return (windStress / coriolis) * 100;
+    })();
+
+    expect(actual).toBeCloseTo(simplifiedWithoutDensity, 12);
+  });
+
+  it('returns a finite result for ordinary non-equatorial inputs', () => {
+    expect(Number.isFinite(upwellingIndex(45, 180, 10, 90))).toBe(true);
+  });
+});

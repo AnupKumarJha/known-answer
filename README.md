@@ -92,50 +92,36 @@ watch the statistics; most of the rest stands on unit tests by the same AI, whic
 > ([Research Software Catalyst](https://researchsoftwarecatalyst.fund/what-we-fund/))
 
 <!-- study:start -->
-**Nothing planted.** A model got the name of a published formula and of the report it stands in, wrote the function from memory, and then, in a fresh
-conversation, wrote the tests for it. The [rule](study/shared-author/RULE.md) was time-stamped by an outside authority before the 14 new formulas were chosen; three came from
-the set below.
+We asked seven models from three makers to write tests for code that was wrong, and counted the test files that noticed: at least one test fails on the wrong code and passes on the
+correct code. From the third part on, an outside service time-stamped each rule before the calls. Every reply is in [study/](study).
 
-| 17 formulas, three tries each | functions | right | no number given | wrong | of the wrong ones, its own tests noticed |
-|---|--:|--:|--:|--:|--:|
-| claude-opus-5-6 | 48 | 31 | 12 | 5, from 3 formulas | 1 |
-| claude-sonnet-5-6 | 48 | 26 | 13 | 9, from 5 formulas | 0 |
-| claude-haiku-5-5 | 51 | 9 | 23 | 19, from 9 formulas | 1 |
+| what the model was given | test files that noticed |
+|---|--:|
+| **Its own wrong function,** a published formula written from the name alone: all seven models | 13 of 114 |
+| **A wrong function by a model of another maker** | 12 of 132 |
+| **38 wrong functions,** half of them the models' own, half with a planted slip | 11 of 114 |
+| ... and the printed equation beside the code | 53 of 114 |
+| ... and one printed answer beside the code | **75 of 114** |
+| **60 other wrong functions** with one printed answer beside the code | 48 of 120 |
+| ... and the instruction to leave a failing test alone | **117 of 120** |
 
-We had expected most of the functions to be wrong, and for claude-opus-5-6 they were not. Of its 5 wrong ones, 4 are less than 0.2% off, and the one that is
-29 times too small is the one its tests noticed: too few to give a rate. What it does show is that every test can pass on a wrong function when one model
-wrote both. That happened in 24 of the 33 cases. The [report](study/shared-author/REPORT.md) lists everything that went wrong on our side too.
+**One printed number does more than another model, if it survives.** A small program that compares the function with that number catches all 98 of these mistakes, because that is how they were chosen.
+Between the number and the test file stands the model. In 26 of the 114 files it saw that the two did not match, said so in a comment, and switched the test off or wrote down the function's own
+number. OpenAI's largest model switched it off in 17 of 18 files. Four sentences of instruction ended that. They did not mend the other tests: only 15 of the 120 files would still pass in full once
+the function is right. So compare first, and write the other tests afterwards.
 
-**One mistake planted beforehand.** We gave claude-opus-5-6 a function with one mistake already in it, and asked for a thorough unit test file. A mistake is noticed if a test
-fails on the wrong code and passes on the correct code. Each rule was committed before its runs.
+**Planted mistakes make AI tests look better than they are.** When we planted a slip in a correct function, the tests of claude-opus-5-6 noticed 24 of 24 in three famous formulas and 20 of 24 in
+three from recent US Geological Survey reports (the second set was added after the result of the first was known). Of the mistakes that three Claude models had made themselves, their tests noticed 2 of
+33. That does not compare like with like. Side by side in the same formulas, more than 1% off, it was 10 of 57 test files for planted slips and 1 of 57 for the models' own: 9 points apart (95%
+interval 0 to 20), where we had expected 20 or more.
 
-| 24 cases each, three formulas each | the AI's tests noticed | 95% interval |
-|---|---|---|
-| Famous formulas (wind chill, sea depth, kidney filtration) | 24 of 24 | 86% to 100% |
-| Formulas from recent US Geological Survey reports | 20 of 24 | 64% to 93% |
+**When the code was right** while the tests were written, the AI's tests noticed 351 of 359 mistakes planted afterwards, and the printed answers 330. They guard code that is already right.
 
-The two rows belong together: the second was added after the result of the first was known. In the other 4 cases, 29 tests hold the wrong number
-in place and would fail if somebody corrected the code. In words the model did better: it named the planted mistake in 46 of 48 replies, among them
-2 of those 4. The published examples notice all 48 by construction, because only mistakes that they notice were drawn.
-
-When the code was right at the time the tests were written, the AI's tests noticed 351 of 359 mistakes planted afterwards, and the printed
-answers 330.
-
-**The two side by side.** The first two results do not compare like with like, so each of the models' own mistakes got a planted twin in the same formula that moves the answer about
-as far. We had written down that the twins would be noticed more often by 20 points or more, and that was wrong.
-
-| 19 pairs from 7 formulas, all more than 1% off | the AI's tests noticed |
-|---|---|
-| Its own mistakes | 1 of 57 test files |
-| Planted twins | 10 of 57 test files |
-
-The difference is 9 points (95% interval 0 to 20). All 12 test files that noticed anything, small mistakes included, belong to formulas that the same model had written correctly in
-another try. In the other formulas it was 0 of 126: the tests took their numbers from the code in front of them. The largest model, reading the mistakes of the two smaller ones, noticed
-17 of 19. The [report](study/twins/REPORT.md) says which of this was planned and which was seen afterwards.
+Few formulas, all but a few from public documents of the United States, two days, and no outsider has checked it yet. Part of what we expected was wrong in four of the six parts for which we had written an expectation down, and their reports say so first.
 <!-- study:end -->
 
-So the AI's tests are not useless, and they are not a source: they know what the model knows. The [Study page](https://known-answer.vercel.app/study) has every reply that was scored, what to
-hold against these numbers, what earlier studies found, and the plan for measuring nine whole projects.
+So an AI's tests are useful, and they are not a source: a source is somebody else's number. The [Study page](https://known-answer.vercel.app/study) has every report, what to hold against these
+numbers, what earlier studies found, and the plan for measuring nine whole projects.
 
 ## Nine other tools, held to their answers
 

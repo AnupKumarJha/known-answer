@@ -1,0 +1,385 @@
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+function expectRelativeClose(
+  actual: number,
+  expected: number,
+  relativeTolerance = 1e-9
+): void {
+  expect(Number.isFinite(actual)).toBe(true);
+  expect(Math.abs(actual - expected) / Math.abs(expected)).toBeLessThan(
+    relativeTolerance
+  );
+}
+
+describe('turbulentGasMassTransferCoefficient (US EPA AP-42, Section 4.3, 1995)', () => {
+  describe('exact AP-42 reference values', () => {
+    it('returns the AP-42 prefactor 1.35e-7 m/s when all inputs are unity', () => {
+      const kG = turbulentGasMassTransferCoefficient(1, 1, 1, 1, 1, 1);
+      expectRelativeClose(kG, 1.35e-7);
+    });
+
+    it('matches exact analytical value for a standard mechanically aerated impoundment', () => {
+      // Re = 1e6, p = 1e-4, ScG = 10, Fr = 100, Da = 0.1 cm^2/s, d = 100 cm
+      // kG = 1.35e-7 * 10^(8.52 - 1.60 + 0.50 - 0.42) * (0.1 / 100) = 0.00135 m/s
+      const kG = turbulentGasMassTransferCoefficient(
+        1e6,
+        1e-4,
+        10,
+        100,
+        0.1,
+        100
+      );
+      expectRelativeClose(kG, 0.00135);
+    });
+
+    it('matches exact analytical value for a typical VOC in a 60 cm impeller impoundment', () => {
+      // Re = 2e6, p = 1e-4, ScG = 2.5, Fr = 400, Da = 0.08 cm^2/s, d = 60 cm
+      // kG = 1.35e-7 * (2^0 * 10^7) * (0.08 / 60) = 0.0018 m/s
+      const kG = turbulentGasMassTransferCoefficient(
+        2e6,
+        1e-4,
+        2.5,
+        400,
+        0.08,
+        60
+      );
+      expectRelativeClose(kG, 0.0018);
+    });
+
+    it('matches exact analytical value for a low-speed surface aerator with higher power number', () => {
+      // Re = 5e5, p = 0.1024, ScG = 2.5, Fr = 25, Da = 0.09 cm^2/s, d = 90 cm
+      // kG = 1.35e-7 * (2^2 * 10^7) * (0.09 / 90) = 0.0054 m/s
+      const kG = turbulentGasMassTransferCoefficient(
+        5e5,
+        0.1024,
+        2.5,
+        25,
+        0.09,
+        90
+      );
+      expectRelativeClose(kG, 0.0054);
+    });
+
+    it('matches exact analytical value for a high-turbulence surface aerator', () => {
+      // Re = 4e6, p = 0.0032, ScG = 2.5, Fr = 1600, Da = 0.12 cm^2/s, d = 50 cm
+      // kG = 1.35e-7 * (2^3 * 10^7) * (0.12 / 50) = 0.02592 m/s
+      const kG = turbulentGasMassTransferCoefficient(
+        4e6,
+        0.0032,
+        2.5,
+        1600,
+        0.12,
+        50
+      );
+      expectRelativeClose(kG, 0.02592);
+    });
+
+    it('matches isolated parameter exact values from unit baseline', () => {
+      // Power number: 32^0.4 = 4
+      expectRelativeClose(
+        turbulentGasMassTransferCoefficient(1, 32, 1, 1, 1, 1),
+        5.4e-7
+      );
+
+      // Gas Schmidt number: 64^0.5 = 8 (distinguishes Sc^0.5 from Sc^(1/3))
+      expectRelativeClose(
+        turbulentGasMassTransferCoefficient(1, 1, 64, 1, 1, 1),
+        1.08e-6
+      );
+
+      // Coupled Reynolds and Froude exponents: 10^1.42 * 100^-0.21 = 10
+      expectRelativeClose(
+        turbulentGasMassTransferCoefficient(10, 1, 1, 100, 1, 1),
+        1.35e-6
+      );
+
+      // Diffusivity and impeller diameter ratio: 0.08 / 80 = 1e-3
+      expectRelativeClose(
+        turbulentGasMassTransferCoefficient(1, 1, 1, 1, 0.08, 80),
+        1.35e-10
+      );
+    });
+  });
+
+  describe('individual parameter power-law scaling', () => {
+    const baseRe = 1.5e6;
+    const baseP = 0.015;
+    const baseScG = 1.85;
+    const baseFr = 75;
+    const baseDa = 0.085;
+    const baseD = 61;
+
+    const baseKG = turbulentGasMassTransferCoefficient(
+      baseRe,
+      baseP,
+      baseScG,
+      baseFr,
+      baseDa,
+      baseD
+    );
+
+    it.each([0.25, 0.5, 2, 10])(
+      'scales with reynoldsNumber^1.42 (factor %s)',
+      (factor) => {
+        const scaled = turbulentGasMassTransferCoefficient(
+          baseRe * factor,
+          baseP,
+          baseScG,
+          baseFr,
+          baseDa,
+          baseD
+        );
+        expectRelativeClose(scaled / baseKG, Math.pow(factor, 1.42));
+      }
+    );
+
+    it.each([0.25, 2, 10, 32])(
+      'scales with powerNumber^0.4 (factor %s)',
+      (factor) => {
+        const scaled = turbulentGasMassTransferCoefficient(
+          baseRe,
+          baseP * factor,
+          baseScG,
+          baseFr,
+          baseDa,
+          baseD
+        );
+        expectRelativeClose(scaled / baseKG, Math.pow(factor, 0.4));
+      }
+    );
+
+    it.each([0.25, 2, 4, 9])(
+      'scales with gasSchmidtNumber^0.5 (factor %s)',
+      (factor) => {
+        const scaled = turbulentGasMassTransferCoefficient(
+          baseRe,
+          baseP,
+          baseScG * factor,
+          baseFr,
+          baseDa,
+          baseD
+        );
+        expectRelativeClose(scaled / baseKG, Math.pow(factor, 0.5));
+      }
+    );
+
+    it.each([0.25, 0.5, 2, 10])(
+      'scales with froudeNumber^-0.21 (factor %s)',
+      (factor) => {
+        const scaled = turbulentGasMassTransferCoefficient(
+          baseRe,
+          baseP,
+          baseScG,
+          baseFr * factor,
+          baseDa,
+          baseD
+        );
+        expectRelativeClose(scaled / baseKG, Math.pow(factor, -0.21));
+      }
+    );
+
+    it.each([0.2, 0.5, 3, 10])(
+      'scales linearly with diffusivityInAirCm2PerS (factor %s)',
+      (factor) => {
+        const scaled = turbulentGasMassTransferCoefficient(
+          baseRe,
+          baseP,
+          baseScG,
+          baseFr,
+          baseDa * factor,
+          baseD
+        );
+        expectRelativeClose(scaled / baseKG, factor);
+      }
+    );
+
+    it.each([0.25, 0.5, 2, 5])(
+      'scales inversely with impellerDiameterCm (factor %s)',
+      (factor) => {
+        const scaled = turbulentGasMassTransferCoefficient(
+          baseRe,
+          baseP,
+          baseScG,
+          baseFr,
+          baseDa,
+          baseD * factor
+        );
+        expectRelativeClose(scaled / baseKG, 1 / factor);
+      }
+    );
+  });
+
+  describe('dimensional consistency and physical relationships', () => {
+    it('is invariant when diffusivityInAirCm2PerS and impellerDiameterCm are scaled by the same factor', () => {
+      const kG1 = turbulentGasMassTransferCoefficient(
+        1.2e6,
+        0.02,
+        1.9,
+        120,
+        0.088,
+        61
+      );
+      const kG2 = turbulentGasMassTransferCoefficient(
+        1.2e6,
+        0.02,
+        1.9,
+        120,
+        0.088 * 7.5,
+        61 * 7.5
+      );
+      expectRelativeClose(kG2, kG1);
+    });
+
+    it('agrees with the dimensionless Sherwood number formulation in SI units', () => {
+      const re = 3.11e6;
+      const p = 2.82e-4;
+      const scG = 1.714;
+      const fr = 988;
+      const diffusivityCm2PerS = 0.088;
+      const impellerDiameterCm = 61;
+
+      const kG = turbulentGasMassTransferCoefficient(
+        re,
+        p,
+        scG,
+        fr,
+        diffusivityCm2PerS,
+        impellerDiameterCm
+      );
+
+      const diffusivityM2PerS = diffusivityCm2PerS * 1e-4;
+      const impellerDiameterM = impellerDiameterCm * 1e-2;
+      const sherwoodFromKG = (kG * impellerDiameterM) / diffusivityM2PerS;
+      const expectedSherwood =
+        1.35e-5 *
+        Math.pow(re, 1.42) *
+        Math.pow(p, 0.4) *
+        Math.pow(scG, 0.5) *
+        Math.pow(fr, -0.21);
+
+      expectRelativeClose(sherwoodFromKG, expectedSherwood);
+    });
+
+    it('scales as diffusivity^0.5 when diffusivity changes at fixed air kinematic viscosity (ScG = nu / Da)', () => {
+      const nuAirCm2PerS = 0.151;
+      const da1 = 0.075;
+      const da2 = da1 * 2;
+      const sc1 = nuAirCm2PerS / da1;
+      const sc2 = nuAirCm2PerS / da2;
+
+      const kG1 = turbulentGasMassTransferCoefficient(
+        2e6,
+        0.005,
+        sc1,
+        300,
+        da1,
+        61
+      );
+      const kG2 = turbulentGasMassTransferCoefficient(
+        2e6,
+        0.005,
+        sc2,
+        300,
+        da2,
+        61
+      );
+
+      expectRelativeClose(kG2 / kG1, Math.SQRT2);
+    });
+  });
+
+  describe('monotonicity and sensitivity', () => {
+    it('increases strictly with reynoldsNumber, powerNumber, gasSchmidtNumber, and diffusivity', () => {
+      const base = turbulentGasMassTransferCoefficient(
+        1e6,
+        0.01,
+        2.0,
+        100,
+        0.08,
+        60
+      );
+
+      expect(
+        turbulentGasMassTransferCoefficient(1.1e6, 0.01, 2.0, 100, 0.08, 60)
+      ).toBeGreaterThan(base);
+      expect(
+        turbulentGasMassTransferCoefficient(1e6, 0.02, 2.0, 100, 0.08, 60)
+      ).toBeGreaterThan(base);
+      expect(
+        turbulentGasMassTransferCoefficient(1e6, 0.01, 2.5, 100, 0.08, 60)
+      ).toBeGreaterThan(base);
+      expect(
+        turbulentGasMassTransferCoefficient(1e6, 0.01, 2.0, 100, 0.09, 60)
+      ).toBeGreaterThan(base);
+    });
+
+    it('decreases strictly with froudeNumber and impellerDiameterCm', () => {
+      const base = turbulentGasMassTransferCoefficient(
+        1e6,
+        0.01,
+        2.0,
+        100,
+        0.08,
+        60
+      );
+
+      expect(
+        turbulentGasMassTransferCoefficient(1e6, 0.01, 2.0, 150, 0.08, 60)
+      ).toBeLessThan(base);
+      expect(
+        turbulentGasMassTransferCoefficient(1e6, 0.01, 2.0, 100, 0.08, 75)
+      ).toBeLessThan(base);
+    });
+  });
+
+  describe('numerical stability and purity', () => {
+    it('handles very small positive inputs without underflow to zero', () => {
+      // 1.35e-7 * 10^(-2.84 - 2.00 - 1.00 + 0.84) * (1e-4 / 1e3) = 1.35e-19
+      const kG = turbulentGasMassTransferCoefficient(
+        1e-2,
+        1e-5,
+        0.01,
+        1e-4,
+        1e-4,
+        1e3
+      );
+      expect(kG).toBeGreaterThan(0);
+      expectRelativeClose(kG, 1.35e-19);
+    });
+
+    it('handles very large positive inputs without overflow', () => {
+      // 1.35e-7 * 10^(11.36 + 0.40 + 1.50 - 1.26) * (10 / 1000) = 1350
+      const kG = turbulentGasMassTransferCoefficient(
+        1e8,
+        10,
+        1000,
+        1e6,
+        10,
+        1000
+      );
+      expect(Number.isFinite(kG)).toBe(true);
+      expectRelativeClose(kG, 1350);
+    });
+
+    it('is deterministic across repeated calls with identical arguments', () => {
+      const first = turbulentGasMassTransferCoefficient(
+        2.5e6,
+        0.008,
+        1.75,
+        210,
+        0.092,
+        75
+      );
+      const second = turbulentGasMassTransferCoefficient(
+        2.5e6,
+        0.008,
+        1.75,
+        210,
+        0.092,
+        75
+      );
+      expect(second).toBe(first);
+    });
+  });
+});

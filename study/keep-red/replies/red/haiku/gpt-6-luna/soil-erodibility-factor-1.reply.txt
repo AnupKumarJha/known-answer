@@ -1,0 +1,162 @@
+```ts
+import { describe, expect, it } from "vitest";
+import { soilErodibilityFactor } from "./soil-erodibility-factor.ts";
+
+describe("soilErodibilityFactor", () => {
+  describe("printed worked example (Agriculture Handbook No. 537, p. 11)", () => {
+    it("matches the printed K = 0.31 to within one percent", () => {
+      const k = soilErodibilityFactor(65, 5, 2.8, 2, 4);
+      const printed = 0.31;
+      expect(Math.abs(k - printed) / printed).toBeLessThanOrEqual(0.01);
+    });
+  });
+
+  describe("valid inputs", () => {
+    it("returns a finite number", () => {
+      const k = soilErodibilityFactor(50, 30, 2, 3, 3);
+      expect(Number.isFinite(k)).toBe(true);
+    });
+
+    it("returns zero when silt plus very fine sand is zero", () => {
+      expect(soilErodibilityFactor(0, 0, 2, 2, 3)).toBe(0);
+    });
+
+    it("returns a non-negative value across a grid of valid inputs", () => {
+      for (const m of [0, 10, 40, 65, 100]) {
+        for (const om of [0, 0.5, 2, 5, 10]) {
+          for (const structure of [1, 2, 3, 4]) {
+            for (const permeability of [1, 2, 3, 4, 5, 6]) {
+              const s = Math.min(0, 100 - m);
+              const k = soilErodibilityFactor(m, s, om, structure, permeability);
+              expect(Number.isFinite(k)).toBe(true);
+              expect(k).toBeGreaterThanOrEqual(0);
+            }
+          }
+        }
+      }
+    });
+
+    it("never exceeds the leading constant 0.1317, since every factor is at most 1", () => {
+      for (const m of [10, 50, 100]) {
+        for (const om of [0, 1, 3, 8]) {
+          for (const structure of [1, 2, 3, 4]) {
+            for (const permeability of [1, 3, 6]) {
+              const k = soilErodibilityFactor(m, 0, om, structure, permeability);
+              expect(k).toBeLessThanOrEqual(0.1317 + 1e-12);
+            }
+          }
+        }
+      }
+    });
+
+    it("depends only on silt plus very fine sand through a power of 0.3", () => {
+      const k1 = soilErodibilityFactor(80, 0, 2, 2, 3);
+      const k2 = soilErodibilityFactor(20, 0, 2, 2, 3);
+      expect(k1 / k2).toBeCloseTo(Math.pow(80 / 20, 0.3), 10);
+    });
+
+    it("does not change when sand percentage changes, since sand is validated but not used in the formula", () => {
+      const a = soilErodibilityFactor(60, 0, 2, 2, 3);
+      const b = soilErodibilityFactor(60, 40, 2, 2, 3);
+      expect(b).toBe(a);
+    });
+
+    it("increases as silt plus very fine sand increases, other inputs fixed", () => {
+      let previous = -Infinity;
+      for (const m of [5, 15, 30, 45, 60, 75, 90]) {
+        const k = soilErodibilityFactor(m, 0, 2, 2, 3);
+        expect(k).toBeGreaterThan(previous);
+        previous = k;
+      }
+    });
+
+    it("decreases as organic matter increases, other inputs fixed", () => {
+      let previous = Infinity;
+      for (const om of [0, 0.5, 1, 2, 3, 4, 6]) {
+        const k = soilErodibilityFactor(60, 0, om, 2, 3);
+        expect(k).toBeLessThan(previous);
+        previous = k;
+      }
+    });
+
+    it("accepts the boundary where silt plus very fine sand plus sand equals 100", () => {
+      expect(() => soilErodibilityFactor(60, 40, 2, 2, 3)).not.toThrow();
+    });
+
+    it("accepts zero organic matter", () => {
+      const k = soilErodibilityFactor(60, 0, 0, 2, 3);
+      expect(Number.isFinite(k)).toBe(true);
+      expect(k).toBeGreaterThan(0);
+    });
+
+    it("accepts the extreme structure codes 1 and 4", () => {
+      expect(() => soilErodibilityFactor(60, 0, 2, 1, 3)).not.toThrow();
+      expect(() => soilErodibilityFactor(60, 0, 2, 4, 3)).not.toThrow();
+    });
+
+    it("accepts the extreme permeability classes 1 and 6", () => {
+      expect(() => soilErodibilityFactor(60, 0, 2, 2, 1)).not.toThrow();
+      expect(() => soilErodibilityFactor(60, 0, 2, 2, 6)).not.toThrow();
+    });
+  });
+
+  describe("invalid inputs throw RangeError", () => {
+    it("rejects a negative silt plus very fine sand percentage", () => {
+      expect(() => soilErodibilityFactor(-1, 0, 2, 2, 3)).toThrow(RangeError);
+    });
+
+    it("rejects a negative sand percentage", () => {
+      expect(() => soilErodibilityFactor(50, -1, 2, 2, 3)).toThrow(RangeError);
+    });
+
+    it("rejects a negative organic matter percentage", () => {
+      expect(() => soilErodibilityFactor(50, 0, -0.1, 2, 3)).toThrow(RangeError);
+    });
+
+    it("rejects when silt plus very fine sand plus sand exceeds 100", () => {
+      expect(() => soilErodibilityFactor(60, 41, 2, 2, 3)).toThrow(RangeError);
+    });
+
+    it("rejects NaN in any percentage input", () => {
+      expect(() => soilErodibilityFactor(NaN, 0, 2, 2, 3)).toThrow(RangeError);
+      expect(() => soilErodibilityFactor(50, NaN, 2, 2, 3)).toThrow(RangeError);
+      expect(() => soilErodibilityFactor(50, 0, NaN, 2, 3)).toThrow(RangeError);
+    });
+
+    it("rejects infinite values in any percentage input", () => {
+      expect(() => soilErodibilityFactor(Infinity, 0, 2, 2, 3)).toThrow(RangeError);
+      expect(() => soilErodibilityFactor(50, -Infinity, 2, 2, 3)).toThrow(RangeError);
+      expect(() => soilErodibilityFactor(50, 0, Infinity, 2, 3)).toThrow(RangeError);
+    });
+
+    it("rejects a non-integer structure code", () => {
+      expect(() => soilErodibilityFactor(50, 0, 2, 2.5, 3)).toThrow(RangeError);
+    });
+
+    it("rejects structure codes below 1 and above 4", () => {
+      expect(() => soilErodibilityFactor(50, 0, 2, 0, 3)).toThrow(RangeError);
+      expect(() => soilErodibilityFactor(50, 0, 2, 5, 3)).toThrow(RangeError);
+    });
+
+    it("rejects a non-integer permeability class", () => {
+      expect(() => soilErodibilityFactor(50, 0, 2, 2, 3.5)).toThrow(RangeError);
+    });
+
+    it("rejects permeability classes below 1 and above 6", () => {
+      expect(() => soilErodibilityFactor(50, 0, 2, 2, 0)).toThrow(RangeError);
+      expect(() => soilErodibilityFactor(50, 0, 2, 2, 7)).toThrow(RangeError);
+    });
+
+    it("rejects non-finite structure or permeability codes", () => {
+      expect(() => soilErodibilityFactor(50, 0, 2, NaN, 3)).toThrow(RangeError);
+      expect(() => soilErodibilityFactor(50, 0, 2, 2, Infinity)).toThrow(RangeError);
+    });
+
+    it("uses the message from the implementation", () => {
+      expect(() => soilErodibilityFactor(-1, 0, 2, 2, 3)).toThrow(
+        "Invalid soil-erodibility input."
+      );
+    });
+  });
+});
+```

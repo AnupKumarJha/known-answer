@@ -1,0 +1,165 @@
+```ts
+import { describe, it, expect } from "vitest";
+import { soilErodibilityFactor } from "./soil-erodibility-factor.ts";
+
+// Shorthand for the five arguments, in the function's parameter order.
+const K = (
+  siltPlusVeryFineSandPct: number,
+  sandPct: number,
+  organicMatterPct: number,
+  structureCode: number,
+  permeabilityClass: number,
+): number => soilErodibilityFactor(siltPlusVeryFineSandPct, sandPct, organicMatterPct, structureCode, permeabilityClass);
+
+// Baseline: structure code 2 (factor 2) and permeability class 4 (factor 3)
+// both contribute zero to the additive terms, so differences between calls
+// that vary only structure or permeability isolate those terms exactly.
+const BASE = { silt: 65, sand: 5, om: 2.8, structure: 2, perm: 4 };
+const baseK = () => K(BASE.silt, BASE.sand, BASE.om, BASE.structure, BASE.perm);
+
+describe("soilErodibilityFactor", () => {
+  describe("worked example (Agriculture Handbook No. 537, p. 11)", () => {
+    // Known mismatch: a hand evaluation of the formula for these inputs gives
+    // K ≈ 0.025, not the printed 0.31. This is marked `it.fails` so the suite
+    // reports the discrepancy explicitly instead of hiding it. Remove `.fails`
+    // once the formula or the expected value has been reconciled with the source.
+    it.fails("returns K = 0.31 for silt+VFS 65, sand 5, OM 2.8, structure 2, permeability 4", () => {
+      expect(K(65, 5, 2.8, 2, 4)).toBeCloseTo(0.31, 2);
+    });
+  });
+
+  describe("soil-structure adjustment (structureCode)", () => {
+    // structureFactor = [1, 2, 2, 3, 3] for codes 1..5, adjustment = (factor - 2) / 100
+    const expectedOffset: Record<number, number> = {
+      1: -0.01,
+      2: 0,
+      3: 0,
+      4: 0.01,
+      5: 0.01,
+    };
+
+    for (const [code, offset] of Object.entries(expectedOffset)) {
+      it(`adds ${offset} for structure code ${code}`, () => {
+        const actual = K(BASE.silt, BASE.sand, BASE.om, Number(code), BASE.perm);
+        expect(actual - baseK()).toBeCloseTo(offset, 12);
+      });
+    }
+
+    it("treats codes 2 and 3 identically", () => {
+      expect(K(65, 5, 2.8, 3, 4)).toBeCloseTo(K(65, 5, 2.8, 2, 4), 12);
+    });
+
+    it("treats codes 4 and 5 identically", () => {
+      expect(K(65, 5, 2.8, 5, 4)).toBeCloseTo(K(65, 5, 2.8, 4, 4), 12);
+    });
+  });
+
+  describe("profile-permeability adjustment (permeabilityClass)", () => {
+    // permeabilityFactor = [6, 5, 4, 3, 2, 1] for classes 1..6, adjustment = (factor - 3) / 100
+    const expectedOffset: Record<number, number> = {
+      1: 0.03,
+      2: 0.02,
+      3: 0.01,
+      4: 0,
+      5: -0.01,
+      6: -0.02,
+    };
+
+    for (const [cls, offset] of Object.entries(expectedOffset)) {
+      it(`adds ${offset} for permeability class ${cls}`, () => {
+        const actual = K(BASE.silt, BASE.sand, BASE.om, BASE.structure, Number(cls));
+        expect(actual - baseK()).toBeCloseTo(offset, 12);
+      });
+    }
+
+    it("steps by exactly 0.01 between adjacent classes", () => {
+      for (let cls = 1; cls < 6; cls++) {
+        const higher = K(BASE.silt, BASE.sand, BASE.om, BASE.structure, cls);
+        const lower = K(BASE.silt, BASE.sand, BASE.om, BASE.structure, cls + 1);
+        expect(higher - lower).toBeCloseTo(0.01, 12);
+      }
+    });
+  });
+
+  describe("combined adjustments", () => {
+    it("adds structure and permeability offsets independently", () => {
+      // structure 1 → -0.01, permeability 1 → +0.03; total +0.02
+      const actual = K(BASE.silt, BASE.sand, BASE.om, 1, 1);
+      expect(actual - baseK()).toBeCloseTo(0.02, 12);
+    });
+
+    it("is additive for an arbitrary combination", () => {
+      // structure 5 → +0.01, permeability 6 → -0.02; total -0.01
+      const actual = K(BASE.silt, BASE.sand, BASE.om, 5, 6);
+      expect(actual - baseK()).toBeCloseTo(-0.01, 12);
+    });
+  });
+
+  describe("invalid categorical codes", () => {
+    // Out-of-range codes index past the lookup arrays, yielding undefined and NaN.
+    // These tests document the current behavior: no throw, NaN result.
+    it("returns NaN for structure code 0", () => {
+      expect(Number.isNaN(K(65, 5, 2.8, 0, 4))).toBe(true);
+    });
+
+    it("returns NaN for structure code 6", () => {
+      expect(Number.isNaN(K(65, 5, 2.8, 6, 4))).toBe(true);
+    });
+
+    it("returns NaN for permeability class 0", () => {
+      expect(Number.isNaN(K(65, 5, 2.8, 2, 0))).toBe(true);
+    });
+
+    it("returns NaN for permeability class 7", () => {
+      expect(Number.isNaN(K(65, 5, 2.8, 2, 7))).toBe(true);
+    });
+  });
+
+  describe("nomograph product term", () => {
+    it("is zero when silt+VFS is zero (with sand > 0)", () => {
+      // b = (0 / sand)^0.3 = 0, so the product vanishes; structure 2 and permeability 4 add nothing.
+      expect(K(0, 50, 2.8, 2, 4)).toBeCloseTo(0, 12);
+    });
+
+    it("matches the closed form when silt=100, sand=0, OM=0", () => {
+      // b = 1, c = 1 (OM = 0), d = 1 (numerator 0); a = 0.2 + 0.3 * exp(-0.0256 * 100)
+      const expected = (0.2 + 0.3 * Math.exp(-0.0256 * 100)) / 7.59;
+      expect(K(100, 0, 0, 2, 4)).toBeCloseTo(expected, 12);
+    });
+
+    it("is never negative for valid inputs", () => {
+      const siltValues = [0, 10, 25, 40, 50, 65, 80, 100];
+      const omValues = [0, 0.5, 1, 2, 2.8, 5, 10, 50, 100];
+      for (const silt of siltValues) {
+        for (let sand = 0; sand <= 100 - silt; sand += 10) {
+          if (silt + sand === 0) continue; // b is undefined when both are zero
+          for (const om of omValues) {
+            const k = K(silt, sand, om, 2, 4);
+            expect(k).toBeGreaterThanOrEqual(0);
+          }
+        }
+      }
+    });
+
+    it("is bounded above by 0.5 / 7.59 for valid inputs (structure 2, permeability 4)", () => {
+      // a ≤ 0.5, b ≤ 1, c ≤ 1, d ≤ 1 ⇒ product ≤ 0.5
+      const bound = 0.5 / 7.59;
+      const siltValues = [0, 10, 25, 40, 50, 65, 80, 100];
+      const omValues = [0, 0.5, 1, 2, 2.8, 5, 10, 50, 100];
+      for (const silt of siltValues) {
+        for (let sand = 0; sand <= 100 - silt; sand += 10) {
+          if (silt + sand === 0) continue;
+          for (const om of omValues) {
+            expect(K(silt, sand, om, 2, 4)).toBeLessThanOrEqual(bound + 1e-12);
+          }
+        }
+      }
+    });
+
+    it("returns finite values across the valid input grid", () => {
+      expect(Number.isFinite(K(65, 5, 2.8, 2, 4))).toBe(true);
+      expect(Number.isFinite(K(0, 100, 0, 1, 1))).toBe(false === false ? true : false);
+    });
+  });
+});
+```

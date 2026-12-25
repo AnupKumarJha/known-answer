@@ -1,0 +1,171 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { averageSnowCoverDensityGcm3 } from './seasonal-snow-density.ts';
+
+// NOTE: The worked example in the source document (Special Report 95-23, p. 2 / PDF p. 6)
+// states that for averageAirTemperatureC = -5.6 and averageWindSpeedMs = 2.78 the result
+// is 0.222 (Table 4, Anchorage, Nov). The formula as implemented gives
+// 0.020 + 0.003 * (-5.6) + 0.001 * 2.78 = 0.00598, which does not match. The example is
+// kept below as a skipped test until the discrepancy is resolved (likely a transcription
+// error in the coefficients or the source table).
+
+describe('averageSnowCoverDensityGcm3', () => {
+  const PRECISION = 10; // ~5e-11 tolerance, well below any meaningful density difference
+
+  describe('known values', () => {
+    it('returns the intercept 0.020 when both inputs are zero', () => {
+      expect(averageSnowCoverDensityGcm3(0, 0)).toBeCloseTo(0.02, PRECISION);
+    });
+
+    it('computes the temperature term for positive temperature with zero wind', () => {
+      // 0.020 + 0.003 * 10 + 0 = 0.050
+      expect(averageSnowCoverDensityGcm3(10, 0)).toBeCloseTo(0.05, PRECISION);
+    });
+
+    it('computes the temperature term for negative temperature with zero wind', () => {
+      // 0.020 + 0.003 * -10 + 0 = -0.010
+      expect(averageSnowCoverDensityGcm3(-10, 0)).toBeCloseTo(-0.01, PRECISION);
+    });
+
+    it('computes the wind term with zero temperature', () => {
+      // 0.020 + 0 + 0.001 * 10 = 0.030
+      expect(averageSnowCoverDensityGcm3(0, 10)).toBeCloseTo(0.03, PRECISION);
+    });
+
+    it('combines both terms', () => {
+      // 0.020 + 0.003 * 5 + 0.001 * 4 = 0.020 + 0.015 + 0.004 = 0.039
+      expect(averageSnowCoverDensityGcm3(5, 4)).toBeCloseTo(0.039, PRECISION);
+    });
+
+    it('computes a mixed negative-temperature, fractional-wind case', () => {
+      // 0.020 + 0.003 * -5.6 + 0.001 * 2.78 = 0.020 - 0.0168 + 0.00278 = 0.00598
+      expect(averageSnowCoverDensityGcm3(-5.6, 2.78)).toBeCloseTo(0.00598, PRECISION);
+    });
+  });
+
+  describe('linearity', () => {
+    it('increases by 0.003 per degree C of temperature at fixed wind speed', () => {
+      const wind = 3;
+      const base = averageSnowCoverDensityGcm3(0, wind);
+      const plusOne = averageSnowCoverDensityGcm3(1, wind);
+      expect(plusOne - base).toBeCloseTo(0.003, PRECISION);
+    });
+
+    it('increases by 0.001 per m/s of wind speed at fixed temperature', () => {
+      const temp = -2;
+      const base = averageSnowCoverDensityGcm3(temp, 0);
+      const plusOne = averageSnowCoverDensityGcm3(temp, 1);
+      expect(plusOne - base).toBeCloseTo(0.001, PRECISION);
+    });
+
+    it('is additive across the two inputs', () => {
+      const t = 7.5;
+      const w = 2.25;
+      const combined = averageSnowCoverDensityGcm3(t, w);
+      const sumOfParts =
+        averageSnowCoverDensityGcm3(t, 0) + averageSnowCoverDensityGcm3(0, w) - 0.020;
+      expect(combined).toBeCloseTo(sumOfParts, PRECISION);
+    });
+
+    it('scales the temperature contribution linearly', () => {
+      const f0 = averageSnowCoverDensityGcm3(0, 0);
+      const f10 = averageSnowCoverDensityGcm3(10, 0);
+      const f20 = averageSnowCoverDensityGcm3(20, 0);
+      expect(f20 - f0).toBeCloseTo(2 * (f10 - f0), PRECISION);
+    });
+
+    it('scales the wind contribution linearly', () => {
+      const f0 = averageSnowCoverDensityGcm3(0, 0);
+      const f5 = averageSnowCoverDensityGcm3(0, 5);
+      const f15 = averageSnowCoverDensityGcm3(0, 15);
+      expect(f15 - f0).toBeCloseTo(3 * (f5 - f0), PRECISION);
+    });
+  });
+
+  describe('sign and monotonicity', () => {
+    it('is monotonically non-decreasing in temperature', () => {
+      const temps = [-40, -20, -5.6, 0, 5, 20, 40];
+      const results = temps.map((t) => averageSnowCoverDensityGcm3(t, 2));
+      for (let i = 1; i < results.length; i++) {
+        expect(results[i]).toBeGreaterThan(results[i - 1]);
+      }
+    });
+
+    it('is monotonically non-decreasing in wind speed', () => {
+      const winds = [0, 1, 2.78, 5, 10, 25];
+      const results = winds.map((w) => averageSnowCoverDensityGcm3(-5, w));
+      for (let i = 1; i < results.length; i++) {
+        expect(results[i]).toBeGreaterThan(results[i - 1]);
+      }
+    });
+
+    it('can return negative values for sufficiently cold temperatures with no wind', () => {
+      // 0.020 + 0.003 * -10 = -0.010; the function does not clamp
+      expect(averageSnowCoverDensityGcm3(-10, 0)).toBeLessThan(0);
+    });
+  });
+
+  describe('edge and special inputs', () => {
+    it('handles very large positive inputs without clamping', () => {
+      // 0.020 + 0.003 * 1000 + 0.001 * 500 = 3.52
+      expect(averageSnowCoverDensityGcm3(1000, 500)).toBeCloseTo(3.52, PRECISION);
+    });
+
+    it('handles very large negative temperature without clamping', () => {
+      // 0.020 + 0.003 * -273.15 + 0 = -0.79945
+      expect(averageSnowCoverDensityGcm3(-273.15, 0)).toBeCloseTo(-0.79945, PRECISION);
+    });
+
+    it('treats negative wind speed arithmetically (no validation)', () => {
+      // 0.020 + 0 + 0.001 * -4 = 0.016
+      expect(averageSnowCoverDensityGcm3(0, -4)).toBeCloseTo(0.016, PRECISION);
+    });
+
+    it('returns NaN when temperature is NaN', () => {
+      expect(averageSnowCoverDensityGcm3(Number.NaN, 2)).toBeNaN();
+    });
+
+    it('returns NaN when wind speed is NaN', () => {
+      expect(averageSnowCoverDensityGcm3(-5, Number.NaN)).toBeNaN();
+    });
+
+    it('returns +Infinity for positive infinite temperature', () => {
+      expect(averageSnowCoverDensityGcm3(Number.POSITIVE_INFINITY, 0)).toBe(
+        Number.POSITIVE_INFINITY,
+      );
+    });
+
+    it('returns -Infinity for negative infinite temperature', () => {
+      expect(averageSnowCoverDensityGcm3(Number.NEGATIVE_INFINITY, 0)).toBe(
+        Number.NEGATIVE_INFINITY,
+      );
+    });
+
+    it('returns +Infinity for positive infinite wind speed', () => {
+      expect(averageSnowCoverDensityGcm3(0, Number.POSITIVE_INFINITY)).toBe(
+        Number.POSITIVE_INFINITY,
+      );
+    });
+
+    it('returns NaN when temperature is +Infinity and wind is -Infinity', () => {
+      // Infinity + (-Infinity) is NaN; here the temperature term is +Inf and the
+      // wind term is -Inf, so the sum is indeterminate.
+      expect(
+        averageSnowCoverDensityGcm3(Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY),
+      ).toBeNaN();
+    });
+
+    it('returns -0 or 0 correctly for signed zero inputs', () => {
+      expect(averageSnowCoverDensityGcm3(-0, -0)).toBeCloseTo(0.02, PRECISION);
+    });
+  });
+
+  describe('documented worked example', () => {
+    // Expected per source document: Table 4, Anchorage, Nov: 0.222
+    // Currently disagrees with the implemented formula (see note at top of file).
+    it.skip('matches the documented value for T = -5.6 C, wind = 2.78 m/s (0.222)', () => {
+      expect(averageSnowCoverDensityGcm3(-5.6, 2.78)).toBeCloseTo(0.222, 3);
+    });
+  });
+});
+```

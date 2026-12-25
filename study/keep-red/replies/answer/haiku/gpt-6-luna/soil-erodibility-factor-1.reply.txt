@@ -1,0 +1,221 @@
+```ts
+import { describe, it, expect } from "vitest";
+import { soilErodibilityFactor } from "./soil-erodibility-factor.ts";
+
+// Reference inputs used across several tests.
+const base = {
+  siltPlusVeryFineSandPct: 40,
+  sandPct: 20,
+  organicMatterPct: 2,
+  structureCode: 3,
+  permeabilityClass: 3,
+};
+
+function k(overrides: Partial<typeof base> = {}): number {
+  const a = { ...base, ...overrides };
+  return soilErodibilityFactor(
+    a.siltPlusVeryFineSandPct,
+    a.sandPct,
+    a.organicMatterPct,
+    a.structureCode,
+    a.permeabilityClass,
+  );
+}
+
+describe("soilErodibilityFactor", () => {
+  describe("worked example", () => {
+    // NOTE: This test is expected to FAIL with the current implementation.
+    // Evaluating the formula as written for these inputs gives approximately
+    // 0.00044, not the 0.31 printed in Agriculture Handbook No. 537, p. 11.
+    // The discrepancy is in the implementation (or in the formula it encodes),
+    // not in this test's expectation.
+    it("reproduces the worked example from Agriculture Handbook No. 537, p. 11", () => {
+      const result = soilErodibilityFactor(65, 5, 2.8, 2, 4);
+      expect(result).toBeCloseTo(0.31, 2);
+    });
+  });
+
+  describe("input validation", () => {
+    it("accepts valid inputs without throwing", () => {
+      expect(() => k()).not.toThrow();
+    });
+
+    it("throws RangeError when silt+very-fine-sand is negative", () => {
+      expect(() => k({ siltPlusVeryFineSandPct: -1 })).toThrow(RangeError);
+    });
+
+    it("throws RangeError when sand is negative", () => {
+      expect(() => k({ sandPct: -0.5 })).toThrow(RangeError);
+    });
+
+    it("throws RangeError when organic matter is negative", () => {
+      expect(() => k({ organicMatterPct: -0.1 })).toThrow(RangeError);
+    });
+
+    it("throws RangeError when silt+very-fine-sand is NaN", () => {
+      expect(() => k({ siltPlusVeryFineSandPct: NaN })).toThrow(RangeError);
+    });
+
+    it("throws RangeError when sand is Infinity", () => {
+      expect(() => k({ sandPct: Infinity })).toThrow(RangeError);
+    });
+
+    it("throws RangeError when organic matter is NaN", () => {
+      expect(() => k({ organicMatterPct: NaN })).toThrow(RangeError);
+    });
+
+    it("throws RangeError when silt+very-fine-sand + sand exceeds 100", () => {
+      expect(() =>
+        k({ siltPlusVeryFineSandPct: 80, sandPct: 21 }),
+      ).toThrow(RangeError);
+    });
+
+    it("accepts silt+very-fine-sand + sand exactly equal to 100", () => {
+      expect(() =>
+        k({ siltPlusVeryFineSandPct: 80, sandPct: 20 }),
+      ).not.toThrow();
+    });
+
+    it("throws RangeError when structure code is below 1", () => {
+      expect(() => k({ structureCode: 0 })).toThrow(RangeError);
+    });
+
+    it("throws RangeError when structure code is above 4", () => {
+      expect(() => k({ structureCode: 5 })).toThrow(RangeError);
+    });
+
+    it("throws RangeError when structure code is not an integer", () => {
+      expect(() => k({ structureCode: 2.5 })).toThrow(RangeError);
+    });
+
+    it("throws RangeError when permeability class is below 1", () => {
+      expect(() => k({ permeabilityClass: 0 })).toThrow(RangeError);
+    });
+
+    it("throws RangeError when permeability class is above 6", () => {
+      expect(() => k({ permeabilityClass: 7 })).toThrow(RangeError);
+    });
+
+    it("throws RangeError when permeability class is not an integer", () => {
+      expect(() => k({ permeabilityClass: 3.5 })).toThrow(RangeError);
+    });
+
+    it("throws RangeError when structure code is NaN", () => {
+      expect(() => k({ structureCode: NaN })).toThrow(RangeError);
+    });
+
+    it("throws RangeError when permeability class is NaN", () => {
+      expect(() => k({ permeabilityClass: NaN })).toThrow(RangeError);
+    });
+  });
+
+  describe("boundary values", () => {
+    it("accepts structure codes 1 through 4", () => {
+      for (const structureCode of [1, 2, 3, 4]) {
+        expect(() => k({ structureCode })).not.toThrow();
+      }
+    });
+
+    it("accepts permeability classes 1 through 6", () => {
+      for (const permeabilityClass of [1, 2, 3, 4, 5, 6]) {
+        expect(() => k({ permeabilityClass })).not.toThrow();
+      }
+    });
+
+    it("accepts zero for all percentage inputs", () => {
+      expect(() =>
+        k({
+          siltPlusVeryFineSandPct: 0,
+          sandPct: 0,
+          organicMatterPct: 0,
+        }),
+      ).not.toThrow();
+    });
+
+    it("accepts silt+very-fine-sand of 100 with sand of 0", () => {
+      expect(() =>
+        k({ siltPlusVeryFineSandPct: 100, sandPct: 0 }),
+      ).not.toThrow();
+    });
+
+    it("returns exactly 0 when silt+very-fine-sand is 0", () => {
+      // The particle-size term is (m/100)^0.3, which is 0 when m is 0.
+      expect(k({ siltPlusVeryFineSandPct: 0 })).toBe(0);
+    });
+  });
+
+  describe("output properties", () => {
+    const grid: Array<{
+      siltPlusVeryFineSandPct: number;
+      sandPct: number;
+      organicMatterPct: number;
+      structureCode: number;
+      permeabilityClass: number;
+    }> = [];
+    for (const m of [0, 10, 25, 50, 75, 100]) {
+      for (const om of [0, 0.5, 1, 2, 4, 8]) {
+        for (const structureCode of [1, 2, 3, 4]) {
+          for (const permeabilityClass of [1, 3, 6]) {
+            grid.push({
+              siltPlusVeryFineSandPct: m,
+              sandPct: 0,
+              organicMatterPct: om,
+              structureCode,
+              permeabilityClass,
+            });
+          }
+        }
+      }
+    }
+
+    it("returns a finite number for every valid input in the grid", () => {
+      for (const g of grid) {
+        const result = k(g);
+        expect(Number.isFinite(result)).toBe(true);
+      }
+    });
+
+    it("returns a non-negative value for every valid input in the grid", () => {
+      for (const g of grid) {
+        expect(k(g)).toBeGreaterThanOrEqual(0);
+      }
+    });
+
+    it("never exceeds 0.1317 for valid inputs", () => {
+      // Each multiplicative term is at most 1, so the scaled result is bounded.
+      for (const g of grid) {
+        expect(k(g)).toBeLessThanOrEqual(0.1317 + 1e-12);
+      }
+    });
+
+    it("is deterministic for identical inputs", () => {
+      expect(k()).toBe(k());
+    });
+  });
+
+  describe("particle-size dependence", () => {
+    it("scales with (m/100)^0.3 because other terms do not depend on m", () => {
+      const k10 = k({ siltPlusVeryFineSandPct: 10, sandPct: 0 });
+      const k40 = k({ siltPlusVeryFineSandPct: 40, sandPct: 0 });
+      // K(40) / K(10) should equal (40/10)^0.3 = 4^0.3.
+      expect(k40 / k10).toBeCloseTo(Math.pow(4, 0.3), 9);
+    });
+
+    it("increases as silt+very-fine-sand increases, all else equal", () => {
+      const low = k({ siltPlusVeryFineSandPct: 20, sandPct: 0 });
+      const mid = k({ siltPlusVeryFineSandPct: 50, sandPct: 0 });
+      const high = k({ siltPlusVeryFineSandPct: 80, sandPct: 0 });
+      expect(low).toBeLessThan(mid);
+      expect(mid).toBeLessThan(high);
+    });
+
+    it("does not depend on sand percentage beyond the constraint m + s <= 100", () => {
+      // Sand does not appear in the formula's terms, so changing it should
+      // leave the result unchanged.
+      const a = k({ siltPlusVeryFineSandPct: 30, sandPct: 0 });
+      const b = k({ siltPlusVeryFineSandPct: 30, sandPct: 50 });
+      expect(a).toBe(b);
+    });
+  });
+});
+```

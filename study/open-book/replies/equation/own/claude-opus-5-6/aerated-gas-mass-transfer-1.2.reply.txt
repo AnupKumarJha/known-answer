@@ -1,0 +1,134 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+// Source equation (US EPA AP-42, Fifth Edition, Volume I, Section 4.3, page 4.3-9):
+//
+//   k_g (m/s) = (1.35 x 10^-7)(Re)^1.42 (P)^0.4 (Sc_G)^0.5 (Fr)^-0.21 (Da MW_a / d)
+//
+// NOTE: the implementation these tests were written against omits MW_a, the
+// molecular weight of air, so its results are low by a factor of about 29.
+// The tests in "published equation" follow the source and are expected to FAIL
+// until the function is fixed, e.g. by multiplying by 29. MW_a is not a
+// parameter of the function, so the conventional 29 g/mol is assumed here.
+const MW_AIR = 29;
+
+type Inputs = {
+  re: number;
+  p: number;
+  sc: number;
+  fr: number;
+  da: number;
+  d: number;
+};
+
+const base: Inputs = { re: 1e6, p: 1e-3, sc: 4, fr: 0.1, da: 0.1, d: 50 };
+
+const kg = (overrides: Partial<Inputs> = {}): number => {
+  const { re, p, sc, fr, da, d } = { ...base, ...overrides };
+  return turbulentGasMassTransferCoefficient(re, p, sc, fr, da, d);
+};
+
+const expectRelativelyClose = (
+  actual: number,
+  expected: number,
+  tolerance = 1e-6,
+): void => {
+  expect(Math.abs(actual / expected - 1)).toBeLessThan(tolerance);
+};
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('published equation', () => {
+    it('reduces to 1.35e-7 * MW_a when every argument is 1', () => {
+      expectRelativelyClose(
+        turbulentGasMassTransferCoefficient(1, 1, 1, 1, 1, 1),
+        1.35e-7 * MW_AIR,
+      );
+    });
+
+    it('matches a hand-calculated example', () => {
+      // Re^1.42 * P^0.4 * Fr^-0.21 = 10^(8.52 - 1.2 + 0.21) = 10^7.53 = 3.38844156e7
+      // Sc_G^0.5 = 2
+      // Da * MW_a / d = 0.1 * 29 / 50 = 0.058
+      // k_g = 1.35e-7 * 3.38844156e7 * 2 * 0.058 = 0.53062995 m/s
+      expectRelativelyClose(kg(), 0.53062995);
+    });
+  });
+
+  describe('scaling with each argument', () => {
+    it.each<[string, Partial<Inputs>, number]>([
+      ['Reynolds number x10 (exponent 1.42)', { re: base.re * 10 }, 26.3026799],
+      ['power number x32 (exponent 0.4)', { p: base.p * 32 }, 4],
+      ['gas Schmidt number x4 (exponent 0.5)', { sc: base.sc * 4 }, 2],
+      ['Froude number x10 (exponent -0.21)', { fr: base.fr * 10 }, 0.6165950],
+      ['diffusivity x2 (linear)', { da: base.da * 2 }, 2],
+      ['impeller diameter x2 (inverse)', { d: base.d * 2 }, 0.5],
+    ])('%s', (_label, overrides, expectedRatio) => {
+      expectRelativelyClose(kg(overrides) / kg(), expectedRatio);
+    });
+
+    it('depends only on the ratio of diffusivity to impeller diameter', () => {
+      expectRelativelyClose(kg({ da: base.da * 7, d: base.d * 7 }), kg(), 1e-12);
+    });
+
+    it('combines the effects of several arguments multiplicatively', () => {
+      const combined = kg({
+        p: base.p * 32,
+        sc: base.sc * 4,
+        da: base.da * 3,
+        d: base.d * 2,
+      });
+      // 4 * 2 * 3 / 2
+      expectRelativelyClose(combined / kg(), 12);
+    });
+  });
+
+  describe('general behaviour', () => {
+    it.each<[string, Inputs]>([
+      ['small inputs', { re: 1e3, p: 1e-5, sc: 0.5, fr: 1e-3, da: 0.01, d: 10 }],
+      ['baseline inputs', base],
+      ['large inputs', { re: 1e7, p: 10, sc: 5, fr: 100, da: 1, d: 300 }],
+    ])('returns a finite positive value for %s', (_label, inputs) => {
+      const result = kg(inputs);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+  });
+
+  // The function performs no validation; these tests record the resulting
+  // floating-point behaviour rather than anything specified by AP-42.
+  describe('boundary and invalid inputs', () => {
+    it.each<[string, Partial<Inputs>]>([
+      ['Reynolds number', { re: 0 }],
+      ['power number', { p: 0 }],
+      ['gas Schmidt number', { sc: 0 }],
+      ['diffusivity', { da: 0 }],
+    ])('returns 0 when the %s is 0', (_label, overrides) => {
+      expect(kg(overrides)).toBe(0);
+    });
+
+    it.each<[string, Partial<Inputs>]>([
+      ['Froude number', { fr: 0 }],
+      ['impeller diameter', { d: 0 }],
+    ])('returns Infinity when the %s is 0', (_label, overrides) => {
+      expect(kg(overrides)).toBe(Infinity);
+    });
+
+    it.each<[string, Partial<Inputs>]>([
+      ['Reynolds number', { re: -1 }],
+      ['power number', { p: -1 }],
+      ['gas Schmidt number', { sc: -1 }],
+      ['Froude number', { fr: -1 }],
+    ])('returns NaN when the %s is negative', (_label, overrides) => {
+      expect(kg(overrides)).toBeNaN();
+    });
+
+    it.each<[keyof Inputs]>([['re'], ['p'], ['sc'], ['fr'], ['da'], ['d']])(
+      'propagates NaN from %s',
+      (key) => {
+        expect(kg({ [key]: NaN })).toBeNaN();
+      },
+    );
+  });
+});
+```

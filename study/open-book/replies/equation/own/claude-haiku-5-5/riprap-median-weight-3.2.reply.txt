@@ -1,0 +1,105 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { zeroDamageRiprapWeightKg } from './riprap-median-weight.ts';
+
+// NOTE: The implementation uses W50 = gammaR * H^3 / (2.0 * (Sr - 1)^3 * cot),
+// where Sr = gammaR / 1000. The cited Eqs. (4)-(5) (Technical Paper No. 81-5, p. 10)
+// give Nsz = 1.45 * cot^(1/6) and W50 = wr * H^3 / (Nsz^3 * (Sr - 1)^3), which has
+// cot^(1/2) in the denominator and no factor of 2.0. The tests below pin the current
+// implementation. The paper-derived relation is listed as a todo at the end.
+
+describe('zeroDamageRiprapWeightKg', () => {
+  describe('reference values', () => {
+    it('returns 1000 for unit specific gravity 2, H = 1 m, cot = 1', () => {
+      // Sr = 2 -> (Sr - 1)^3 = 1; W = 2000 * 1 / (2 * 1 * 1) = 1000
+      expect(zeroDamageRiprapWeightKg(2000, 1, 1)).toBeCloseTo(1000, 10);
+    });
+
+    it('returns 187.5 for gamma = 3000, H = 1 m, cot = 1', () => {
+      // Sr = 3 -> (Sr - 1)^3 = 8; W = 3000 / (2 * 8 * 1) = 187.5
+      expect(zeroDamageRiprapWeightKg(3000, 1, 1)).toBeCloseTo(187.5, 10);
+    });
+
+    it('returns approximately 147.4803 for typical quarrystone (gamma = 2650, H = 1 m, cot = 2)', () => {
+      // Sr = 2.65 -> (1.65)^3 = 4.492125; W = 2650 / (2 * 4.492125 * 2) = 147.4803...
+      expect(zeroDamageRiprapWeightKg(2650, 1, 2)).toBeCloseTo(147.4803, 3);
+    });
+
+    it('returns 125 for gamma = 2000, H = 0.5 m, cot = 1', () => {
+      // W = 2000 * 0.125 / (2 * 1 * 1) = 125
+      expect(zeroDamageRiprapWeightKg(2000, 0.5, 1)).toBeCloseTo(125, 10);
+    });
+  });
+
+  describe('scaling behavior', () => {
+    it('scales with the cube of wave height', () => {
+      const w1 = zeroDamageRiprapWeightKg(2650, 1, 2);
+      const w3 = zeroDamageRiprapWeightKg(2650, 3, 2);
+      expect(w3 / w1).toBeCloseTo(27, 10);
+    });
+
+    it('scales with the cube of wave height for a different height pair', () => {
+      const w2 = zeroDamageRiprapWeightKg(2000, 2, 1);
+      const w1 = zeroDamageRiprapWeightKg(2000, 1, 1);
+      expect(w2 / w1).toBeCloseTo(8, 10);
+    });
+
+    it('is inversely proportional to cot of the slope angle', () => {
+      const cot2 = zeroDamageRiprapWeightKg(2650, 1, 2);
+      const cot4 = zeroDamageRiprapWeightKg(2650, 1, 4);
+      expect(cot2 / cot4).toBeCloseTo(2, 10);
+    });
+
+    it('increases with stone unit weight for fixed wave height and slope', () => {
+      const light = zeroDamageRiprapWeightKg(2300, 1.5, 2);
+      const heavy = zeroDamageRiprapWeightKg(2800, 1.5, 2);
+      expect(heavy).toBeGreaterThan(light);
+    });
+
+    it('increases with wave height for fixed stone and slope', () => {
+      const small = zeroDamageRiprapWeightKg(2650, 0.8, 2);
+      const large = zeroDamageRiprapWeightKg(2650, 1.6, 2);
+      expect(large).toBeGreaterThan(small);
+    });
+
+    it('decreases as the slope becomes steeper (smaller cot)', () => {
+      const gentle = zeroDamageRiprapWeightKg(2650, 1, 3);
+      const steep = zeroDamageRiprapWeightKg(2650, 1, 1.5);
+      expect(steep).toBeGreaterThan(gentle);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns 0 when wave height is 0', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 0, 2)).toBe(0);
+    });
+
+    it('returns Infinity when stone unit weight equals fresh water unit weight (Sr = 1)', () => {
+      // (Sr - 1)^3 = 0 in the denominator
+      expect(zeroDamageRiprapWeightKg(1000, 1, 2)).toBe(Infinity);
+    });
+
+    it('returns a finite positive value for very small positive wave height', () => {
+      const w = zeroDamageRiprapWeightKg(2650, 1e-6, 2);
+      expect(Number.isFinite(w)).toBe(true);
+      expect(w).toBeGreaterThan(0);
+    });
+
+    it('returns a finite positive value for a large wave height', () => {
+      const w = zeroDamageRiprapWeightKg(2650, 100, 2);
+      expect(Number.isFinite(w)).toBe(true);
+      expect(w).toBeGreaterThan(0);
+    });
+
+    it('returns a number type', () => {
+      expect(typeof zeroDamageRiprapWeightKg(2650, 1, 2)).toBe('number');
+    });
+  });
+
+  describe('paper relation (Eqs. 4-5)', () => {
+    // Not yet matched by the implementation. Enable once the formula is reconciled
+    // with Nsz = 1.45 * cot^(1/6) and W50 = wr * H^3 / (Nsz^3 * (Sr - 1)^3).
+    it.todo('matches W50 = wr * H^3 / (1.45^3 * cot^(1/2) * (Sr - 1)^3) from Eqs. (4)-(5)');
+  });
+});
+```

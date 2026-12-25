@@ -1,0 +1,123 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { zeroDamageRiprapWeightKg } from './riprap-median-weight.ts';
+
+// NOTE: The worked-example test below is expected to FAIL with the current formula.
+// Evaluating the function with (2644, 1.52, 3) gives about 349 kg, not the 397 kg
+// printed in TP 81-5 (p. 11). The gap is roughly 14%, so the stability number
+// (1.45 * cot^0.205) or the size/weight exponents likely differ from the report.
+// Resolve this against the source before relying on the function.
+
+const KNOWN_EXAMPLE = {
+  stoneUnitWeightKgM3: 2644,
+  waveHeightM: 1.52,
+  cotSlope: 3,
+};
+
+/** Independent reference implementation used to cross-check the formula. */
+function referenceWeight(gamma: number, h: number, cot: number): number {
+  const ns = 1.45 * Math.pow(cot, 0.205);
+  const dn = h / (ns * (gamma / 1000 - 1));
+  return gamma * dn ** 3;
+}
+
+describe('zeroDamageRiprapWeightKg', () => {
+  describe('worked example from TP 81-5 (p. 11)', () => {
+    it('reproduces the documented W50 of 397 kg (known discrepancy, see note above)', () => {
+      const w = zeroDamageRiprapWeightKg(
+        KNOWN_EXAMPLE.stoneUnitWeightKgM3,
+        KNOWN_EXAMPLE.waveHeightM,
+        KNOWN_EXAMPLE.cotSlope,
+      );
+      expect(w).toBeCloseTo(397, 0);
+    });
+
+    it('is consistent with the documented 875 lb equivalent', () => {
+      const w = zeroDamageRiprapWeightKg(
+        KNOWN_EXAMPLE.stoneUnitWeightKgM3,
+        KNOWN_EXAMPLE.waveHeightM,
+        KNOWN_EXAMPLE.cotSlope,
+      );
+      const pounds = w * 2.20462;
+      expect(pounds).toBeCloseTo(875, -1);
+    });
+  });
+
+  describe('formula agreement', () => {
+    it.each([
+      [2650, 1.0, 2],
+      [2500, 2.5, 1.5],
+      [2700, 0.8, 4],
+      [2400, 3.0, 2.5],
+      [2644, 1.52, 3],
+    ])(
+      'matches the reference formula for gamma=%d, H=%d, cot=%d',
+      (gamma, h, cot) => {
+        expect(zeroDamageRiprapWeightKg(gamma, h, cot)).toBeCloseTo(
+          referenceWeight(gamma, h, cot),
+          9,
+        );
+      },
+    );
+  });
+
+  describe('scaling behavior', () => {
+    it('scales with the cube of wave height', () => {
+      const base = zeroDamageRiprapWeightKg(2650, 1.0, 2);
+      const doubled = zeroDamageRiprapWeightKg(2650, 2.0, 2);
+      expect(doubled / base).toBeCloseTo(8, 9);
+    });
+
+    it('scales by the cube of the height ratio for arbitrary heights', () => {
+      const w1 = zeroDamageRiprapWeightKg(2650, 1.2, 2.5);
+      const w2 = zeroDamageRiprapWeightKg(2650, 3.6, 2.5);
+      expect(w2 / w1).toBeCloseTo(27, 6);
+    });
+
+    it('decreases as the cotangent of the slope increases (steeper face, larger stability number)', () => {
+      const shallow = zeroDamageRiprapWeightKg(2650, 1.5, 1.5);
+      const medium = zeroDamageRiprapWeightKg(2650, 1.5, 2.5);
+      const steep = zeroDamageRiprapWeightKg(2650, 1.5, 4);
+      expect(shallow).toBeGreaterThan(medium);
+      expect(medium).toBeGreaterThan(steep);
+    });
+  });
+
+  describe('basic properties', () => {
+    it('returns a positive weight for physically valid inputs', () => {
+      const w = zeroDamageRiprapWeightKg(2650, 1.0, 2);
+      expect(w).toBeGreaterThan(0);
+      expect(Number.isFinite(w)).toBe(true);
+    });
+
+    it('returns zero for zero wave height', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 0, 2)).toBe(0);
+    });
+
+    it('returns a value with the expected magnitude for typical riprap', () => {
+      // Typical armor stone (~2650 kg/m^3) under a 1 m wave on a 2H:1V slope
+      // should be on the order of tens to a few hundred kilograms.
+      const w = zeroDamageRiprapWeightKg(2650, 1.0, 2);
+      expect(w).toBeGreaterThan(10);
+      expect(w).toBeLessThan(1000);
+    });
+  });
+
+  describe('edge and degenerate inputs', () => {
+    it('returns Infinity when stone density equals water density (zero relative density)', () => {
+      expect(zeroDamageRiprapWeightKg(1000, 1.0, 2)).toBe(Infinity);
+    });
+
+    it('returns Infinity when the cotangent of the slope is zero', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 1.0, 0)).toBe(Infinity);
+    });
+
+    it('handles very small wave heights without underflowing to NaN', () => {
+      const w = zeroDamageRiprapWeightKg(2650, 1e-6, 2);
+      expect(Number.isNaN(w)).toBe(false);
+      expect(w).toBeGreaterThan(0);
+      expect(w).toBeLessThan(1e-12);
+    });
+  });
+});
+```

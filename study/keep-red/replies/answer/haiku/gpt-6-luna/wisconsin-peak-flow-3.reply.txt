@@ -1,0 +1,137 @@
+```ts
+import { describe, expect, it } from "vitest";
+import { wisconsinPeakFlow } from "./wisconsin-peak-flow.ts";
+
+describe("wisconsinPeakFlow", () => {
+  describe("worked example from USGS SIR 2022-5118, p. 21", () => {
+    // The report lists log 2.77 and 588 ft3/s for these inputs.
+    // NOTE: The coefficients in the implementation evaluate to about 1981 ft3/s
+    // for these inputs, which does not match the report. Verify the coefficients
+    // against the report. This test is expected to fail until they are checked.
+    it("matches the published result for area 35.1, open water 2.49%, wetland 20.97%", () => {
+      const q = wisconsinPeakFlow(35.1, 2.49, 20.97);
+      expect(Math.log10(q)).toBeCloseTo(2.77, 2);
+      expect(q).toBeCloseTo(588, -1);
+    });
+  });
+
+  describe("baseline", () => {
+    it("equals the intercept when area is 1 and both percentages are 0", () => {
+      expect(wisconsinPeakFlow(1, 0, 0)).toBeCloseTo(10 ** 2.39, 10);
+    });
+
+    it("returns a finite positive number for typical inputs", () => {
+      const q = wisconsinPeakFlow(50, 5, 10);
+      expect(Number.isFinite(q)).toBe(true);
+      expect(q).toBeGreaterThan(0);
+    });
+  });
+
+  describe("scaling behavior", () => {
+    it("scales with area to the 0.77 power", () => {
+      const q1 = wisconsinPeakFlow(10, 5, 5);
+      const q2 = wisconsinPeakFlow(20, 5, 5);
+      expect(q2 / q1).toBeCloseTo(2 ** 0.77, 10);
+    });
+
+    it("scales with area to the 0.77 power at a different base", () => {
+      const q1 = wisconsinPeakFlow(3, 0, 0);
+      const q2 = wisconsinPeakFlow(30, 0, 0);
+      expect(q2 / q1).toBeCloseTo(10 ** 0.77, 10);
+    });
+
+    it("decreases as open water percentage increases", () => {
+      const low = wisconsinPeakFlow(25, 0, 10);
+      const high = wisconsinPeakFlow(25, 50, 10);
+      expect(high).toBeLessThan(low);
+    });
+
+    it("changes by a factor of 2^-0.2 when open water goes from 0% to 1%", () => {
+      const q0 = wisconsinPeakFlow(25, 0, 10);
+      const q1 = wisconsinPeakFlow(25, 1, 10);
+      expect(q1 / q0).toBeCloseTo(2 ** -0.2, 10);
+    });
+
+    it("decreases as wetland percentage increases", () => {
+      const low = wisconsinPeakFlow(25, 5, 0);
+      const high = wisconsinPeakFlow(25, 5, 80);
+      expect(high).toBeLessThan(low);
+    });
+
+    it("changes by a factor of 2^-0.13 when wetland goes from 0% to 1%", () => {
+      const q0 = wisconsinPeakFlow(25, 5, 0);
+      const q1 = wisconsinPeakFlow(25, 5, 1);
+      expect(q1 / q0).toBeCloseTo(2 ** -0.13, 10);
+    });
+
+    it("is monotonically increasing in area", () => {
+      const areas = [0.1, 1, 5, 20, 100, 500];
+      const flows = areas.map((a) => wisconsinPeakFlow(a, 3, 3));
+      for (let i = 1; i < flows.length; i++) {
+        expect(flows[i]).toBeGreaterThan(flows[i - 1]);
+      }
+    });
+  });
+
+  describe("boundary values", () => {
+    it("accepts a very small positive area", () => {
+      expect(wisconsinPeakFlow(Number.MIN_VALUE, 0, 0)).toBeGreaterThan(0);
+    });
+
+    it("accepts open water and wetland at 0%", () => {
+      expect(() => wisconsinPeakFlow(10, 0, 0)).not.toThrow();
+    });
+
+    it("accepts open water and wetland at 100%", () => {
+      expect(() => wisconsinPeakFlow(10, 100, 100)).not.toThrow();
+    });
+
+    it("gives the same result for open water of 100% and 0% when combined with the exponent", () => {
+      const q = wisconsinPeakFlow(10, 100, 0);
+      const expected = wisconsinPeakFlow(10, 0, 0) * 101 ** -0.2;
+      expect(q).toBeCloseTo(expected, 10);
+    });
+  });
+
+  describe("input validation", () => {
+    it.each([0, -1, -0.0001])("throws RangeError for non-positive area %s", (area) => {
+      expect(() => wisconsinPeakFlow(area, 0, 0)).toThrow(RangeError);
+      expect(() => wisconsinPeakFlow(area, 0, 0)).toThrow(
+        "areaSqMi must be a finite positive number.",
+      );
+    });
+
+    it.each([NaN, Infinity, -Infinity])("throws RangeError for non-finite area %s", (area) => {
+      expect(() => wisconsinPeakFlow(area, 0, 0)).toThrow(RangeError);
+    });
+
+    it.each([-0.01, 100.01, 150, NaN, Infinity, -Infinity])(
+      "throws RangeError for invalid openWaterPct %s",
+      (pct) => {
+        expect(() => wisconsinPeakFlow(10, pct, 0)).toThrow(RangeError);
+        expect(() => wisconsinPeakFlow(10, pct, 0)).toThrow(
+          "openWaterPct must be between 0 and 100.",
+        );
+      },
+    );
+
+    it.each([-0.01, 100.01, 150, NaN, Infinity, -Infinity])(
+      "throws RangeError for invalid wetlandPct %s",
+      (pct) => {
+        expect(() => wisconsinPeakFlow(10, 0, pct)).toThrow(RangeError);
+        expect(() => wisconsinPeakFlow(10, 0, pct)).toThrow(
+          "wetlandPct must be between 0 and 100.",
+        );
+      },
+    );
+
+    it("validates area before percentages", () => {
+      expect(() => wisconsinPeakFlow(-1, -1, -1)).toThrow("areaSqMi must be a finite positive number.");
+    });
+
+    it("validates openWaterPct before wetlandPct", () => {
+      expect(() => wisconsinPeakFlow(10, -1, -1)).toThrow("openWaterPct must be between 0 and 100.");
+    });
+  });
+});
+```

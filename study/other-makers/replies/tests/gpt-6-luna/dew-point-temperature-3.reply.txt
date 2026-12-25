@@ -1,0 +1,41 @@
+import { describe, expect, it } from 'vitest';
+import { dewPointTemperature } from './dew-point-temperature.ts';
+
+describe('dewPointTemperature', () => {
+  it('returns the expected dew point for a typical vapor pressure', () => {
+    // 1.228 kPa (12.28 mb) corresponds to a dew point of approximately 50°F.
+    expect(dewPointTemperature(12.28)).toBeCloseTo(50, 0);
+  });
+
+  it('returns a finite temperature for positive vapor pressure', () => {
+    expect(dewPointTemperature(10)).toEqual(expect.any(Number));
+    expect(Number.isFinite(dewPointTemperature(10))).toBe(true);
+  });
+
+  it('increases as vapor pressure increases', () => {
+    expect(dewPointTemperature(15)).toBeGreaterThan(dewPointTemperature(10));
+    expect(dewPointTemperature(20)).toBeGreaterThan(dewPointTemperature(15));
+  });
+
+  it('returns the same result for the same input', () => {
+    expect(dewPointTemperature(12.28)).toBe(dewPointTemperature(12.28));
+  });
+
+  it('returns negative infinity for zero vapor pressure', () => {
+    expect(dewPointTemperature(0)).toBe(-Infinity);
+  });
+
+  it('returns NaN for negative vapor pressure', () => {
+    expect(dewPointTemperature(-1)).toBeNaN();
+  });
+
+  it('returns NaN for NaN input', () => {
+    expect(dewPointTemperature(Number.NaN)).toBeNaN();
+  });
+
+  it('returns positive infinity for positive infinity input', () => {
+    expect(dewPointTemperature(Number.POSITIVE_INFINITY)).toBe(
+      Number.POSITIVE_INFINITY,
+    );
+  });
+});

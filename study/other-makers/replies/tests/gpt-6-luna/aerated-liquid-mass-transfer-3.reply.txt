@@ -1,0 +1,86 @@
+import { describe, expect, it } from 'vitest';
+import { turbulentLiquidMassTransferCoefficient } from './aerated-liquid-mass-transfer.ts';
+
+describe('turbulentLiquidMassTransferCoefficient', () => {
+  it('computes the coefficient from the oxygen transfer rate, area, diffusivity, and temperature', () => {
+    const oxygenTransferRatingLbPerHpHr = 2;
+    const aeratorPowerHp = 10;
+    const waterTempC = 20;
+    const oxygenCorrectionFactor = 0.8;
+    const turbulentAreaFt2 = 100;
+    const diffusivityInWaterCm2PerS = 2.1e-5;
+
+    const oxygenMassTransferKgPerS =
+      oxygenTransferRatingLbPerHpHr *
+      aeratorPowerHp *
+      oxygenCorrectionFactor *
+      0.45359237 /
+      3600;
+    const turbulentAreaM2 = turbulentAreaFt2 * 0.09290304;
+    const expected =
+      0.0021 * Math.sqrt(oxygenMassTransferKgPerS / turbulentAreaM2);
+
+    expect(
+      turbulentLiquidMassTransferCoefficient(
+        oxygenTransferRatingLbPerHpHr,
+        aeratorPowerHp,
+        waterTempC,
+        oxygenCorrectionFactor,
+        turbulentAreaFt2,
+        diffusivityInWaterCm2PerS,
+      ),
+    ).toBeCloseTo(expected, 12);
+  });
+
+  it('scales with the square root of oxygen transfer rating, power, correction factor, and inverse area', () => {
+    const baseline = turbulentLiquidMassTransferCoefficient(2, 10, 20, 0.8, 100, 2.1e-5);
+
+    expect(turbulentLiquidMassTransferCoefficient(8, 10, 20, 0.8, 100, 2.1e-5)).toBeCloseTo(
+      baseline * 2,
+      12,
+    );
+    expect(turbulentLiquidMassTransferCoefficient(2, 40, 20, 0.8, 100, 2.1e-5)).toBeCloseTo(
+      baseline * 2,
+      12,
+    );
+    expect(turbulentLiquidMassTransferCoefficient(2, 10, 20, 3.2, 100, 2.1e-5)).toBeCloseTo(
+      baseline * 2,
+      12,
+    );
+    expect(turbulentLiquidMassTransferCoefficient(2, 10, 20, 0.8, 400, 2.1e-5)).toBeCloseTo(
+      baseline / 2,
+      12,
+    );
+  });
+
+  it('scales with the square root of diffusivity', () => {
+    const baseline = turbulentLiquidMassTransferCoefficient(2, 10, 20, 0.8, 100, 2.1e-5);
+
+    expect(turbulentLiquidMassTransferCoefficient(2, 10, 20, 0.8, 100, 8.4e-5)).toBeCloseTo(
+      baseline * 2,
+      12,
+    );
+    expect(turbulentLiquidMassTransferCoefficient(2, 10, 20, 0.8, 100, 5.25e-6)).toBeCloseTo(
+      baseline / 2,
+      12,
+    );
+  });
+
+  it('applies the liquid-film temperature adjustment relative to 20 °C', () => {
+    const baseline = turbulentLiquidMassTransferCoefficient(2, 10, 20, 0.8, 100, 2.1e-5);
+
+    expect(turbulentLiquidMassTransferCoefficient(2, 10, 30, 0.8, 100, 2.1e-5)).toBeCloseTo(
+      baseline * Math.pow(1.024, 10),
+      12,
+    );
+    expect(turbulentLiquidMassTransferCoefficient(2, 10, 10, 0.8, 100, 2.1e-5)).toBeCloseTo(
+      baseline * Math.pow(1.024, -10),
+      12,
+    );
+  });
+
+  it('returns zero when oxygen transfer rate or correction factor is zero', () => {
+    expect(turbulentLiquidMassTransferCoefficient(0, 10, 20, 0.8, 100, 2.1e-5)).toBe(0);
+    expect(turbulentLiquidMassTransferCoefficient(2, 10, 20, 0, 100, 2.1e-5)).toBe(0);
+  });
+});

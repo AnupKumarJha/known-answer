@@ -1,0 +1,117 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+// Reference: US EPA AP-42, Fifth Edition, Volume I, Section 4.3, page 4.3-9:
+//
+//   k_g (m/s) = (1.35 x 10^-7)(Re)^1.42 (P)^0.4 (Sc_G)^0.5 (Fr)^-0.21 (Da MW_a/d)
+//
+// NOTE: these tests follow the published equation, with a Froude exponent of
+// -0.21. The implementation currently uses -0.7, so every test marked
+// "[Froude exponent]" is expected to fail until the implementation is corrected.
+
+type Inputs = {
+  re: number;
+  p: number;
+  sc: number;
+  fr: number;
+  da: number;
+  d: number;
+};
+
+const unit: Inputs = { re: 1, p: 1, sc: 1, fr: 1, da: 1, d: 1 };
+const typical: Inputs = { re: 1e6, p: 0.1, sc: 1.44, fr: 0.1, da: 0.1, d: 50 };
+
+const kg = ({ re, p, sc, fr, da, d }: Inputs): number =>
+  turbulentGasMassTransferCoefficient(re, p, sc, fr, da, d);
+
+/** Asserts agreement within a relative tolerance, as results span many orders of magnitude. */
+function expectRelativelyClose(actual: number, expected: number, tolerance = 1e-6): void {
+  expect(actual / expected).toBeGreaterThan(1 - tolerance);
+  expect(actual / expected).toBeLessThan(1 + tolerance);
+}
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('reference values', () => {
+    it('reduces to 1.35e-7 times the molecular weight of air when all inputs are 1', () => {
+      expectRelativelyClose(kg(unit), 3.915e-6);
+    });
+
+    it('matches a hand calculation with a Froude number of 1', () => {
+      // 1.35e-7 * 10^7.1 * 1 * 2 * 1 * (0.2 * 29 / 58)
+      expectRelativelyClose(
+        kg({ re: 1e5, p: 1, sc: 4, fr: 1, da: 0.2, d: 58 }),
+        0.339909861,
+      );
+    });
+
+    it('[Froude exponent] matches a hand calculation with a Froude number of 0.01', () => {
+      // 1.35e-7 * 10^7.1 * 1 * 2 * 10^0.42 * (0.2 * 29 / 58)
+      expectRelativelyClose(
+        kg({ re: 1e5, p: 1, sc: 4, fr: 0.01, da: 0.2, d: 58 }),
+        0.894054028,
+      );
+    });
+
+    it('[Froude exponent] matches a hand calculation with every input different from 1', () => {
+      // 1.35e-7 * 10^8.52 * 10^-0.4 * 1.2 * 10^0.21 * (0.1 * 29 / 50)
+      expectRelativelyClose(kg(typical), 2.008829179);
+    });
+  });
+
+  describe('scaling with each input', () => {
+    // Expected ratio when the given input is multiplied by 10.
+    it.each<[string, keyof Inputs, number]>([
+      ['Reynolds number to the power 1.42', 're', 26.30267992],
+      ['power number to the power 0.4', 'p', 2.511886432],
+      ['Schmidt number to the power 0.5', 'sc', 3.16227766],
+      ['[Froude exponent] Froude number to the power -0.21', 'fr', 0.616595002],
+      ['diffusivity linearly', 'da', 10],
+      ['impeller diameter inversely', 'd', 0.1],
+    ])('scales with %s', (_label, key, expectedRatio) => {
+      for (const base of [unit, typical]) {
+        const scaled = { ...base, [key]: base[key] * 10 };
+        expectRelativelyClose(kg(scaled) / kg(base), expectedRatio);
+      }
+    });
+
+    it('is unchanged when diffusivity and impeller diameter scale together', () => {
+      const scaled = { ...typical, da: typical.da * 3, d: typical.d * 3 };
+      expectRelativelyClose(kg(scaled), kg(typical), 1e-12);
+    });
+  });
+
+  describe('direction of change', () => {
+    it.each<keyof Inputs>(['re', 'p', 'sc', 'da'])('increases as %s increases', (key) => {
+      expect(kg({ ...typical, [key]: typical[key] * 1.1 })).toBeGreaterThan(kg(typical));
+    });
+
+    it.each<keyof Inputs>(['fr', 'd'])('decreases as %s increases', (key) => {
+      expect(kg({ ...typical, [key]: typical[key] * 1.1 })).toBeLessThan(kg(typical));
+    });
+  });
+
+  describe('boundary behaviour', () => {
+    it.each<keyof Inputs>(['re', 'p', 'sc', 'da'])('returns 0 when %s is 0', (key) => {
+      expect(kg({ ...typical, [key]: 0 })).toBe(0);
+    });
+
+    it.each<keyof Inputs>(['re', 'p', 'sc', 'fr', 'da', 'd'])(
+      'propagates NaN from %s',
+      (key) => {
+        expect(kg({ ...typical, [key]: Number.NaN })).toBeNaN();
+      },
+    );
+
+    it('returns a finite positive value across a wide range of positive inputs', () => {
+      for (const re of [1e3, 1e5, 1e7]) {
+        for (const fr of [1e-3, 1, 10]) {
+          const result = kg({ ...typical, re, fr });
+          expect(Number.isFinite(result)).toBe(true);
+          expect(result).toBeGreaterThan(0);
+        }
+      }
+    });
+  });
+});
+```

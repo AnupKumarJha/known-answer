@@ -1,0 +1,56 @@
+import { describe, expect, it } from 'vitest';
+import { soilErodibilityFactor } from './soil-erodibility-factor.ts';
+
+describe('soilErodibilityFactor', () => {
+  it('matches the handbook worked example to its printed precision', () => {
+    const result = soilErodibilityFactor(65, 5, 2.8, 2, 4);
+
+    expect(result).toBeCloseTo(0.31, 2);
+  });
+
+  it('returns a finite number for each supported structure and permeability class', () => {
+    for (let structureCode = 1; structureCode <= 5; structureCode += 1) {
+      for (let permeabilityClass = 1; permeabilityClass <= 6; permeabilityClass += 1) {
+        const result = soilErodibilityFactor(65, 5, 2.8, structureCode, permeabilityClass);
+
+        expect(Number.isFinite(result)).toBe(true);
+      }
+    }
+  });
+
+  it('applies the documented structure factor adjustments', () => {
+    const baseline = soilErodibilityFactor(65, 5, 2.8, 2, 4);
+
+    expect(soilErodibilityFactor(65, 5, 2.8, 1, 4)).toBeCloseTo(baseline - 0.01, 12);
+    expect(soilErodibilityFactor(65, 5, 2.8, 2, 4)).toBeCloseTo(baseline, 12);
+    expect(soilErodibilityFactor(65, 5, 2.8, 3, 4)).toBeCloseTo(baseline, 12);
+    expect(soilErodibilityFactor(65, 5, 2.8, 4, 4)).toBeCloseTo(baseline + 0.01, 12);
+    expect(soilErodibilityFactor(65, 5, 2.8, 5, 4)).toBeCloseTo(baseline + 0.01, 12);
+  });
+
+  it('applies the documented permeability factor adjustments', () => {
+    const baseline = soilErodibilityFactor(65, 5, 2.8, 2, 4);
+
+    expect(soilErodibilityFactor(65, 5, 2.8, 2, 1)).toBeCloseTo(baseline + 0.03, 12);
+    expect(soilErodibilityFactor(65, 5, 2.8, 2, 2)).toBeCloseTo(baseline + 0.02, 12);
+    expect(soilErodibilityFactor(65, 5, 2.8, 2, 3)).toBeCloseTo(baseline + 0.01, 12);
+    expect(soilErodibilityFactor(65, 5, 2.8, 2, 4)).toBeCloseTo(baseline, 12);
+    expect(soilErodibilityFactor(65, 5, 2.8, 2, 5)).toBeCloseTo(baseline - 0.01, 12);
+    expect(soilErodibilityFactor(65, 5, 2.8, 2, 6)).toBeCloseTo(baseline - 0.02, 12);
+  });
+
+  it('changes by the combined adjustments when both classification codes change', () => {
+    const baseline = soilErodibilityFactor(65, 5, 2.8, 2, 4);
+    const adjusted = soilErodibilityFactor(65, 5, 2.8, 4, 1);
+
+    expect(adjusted - baseline).toBeCloseTo(0.04, 12);
+  });
+
+  it('changes when the soil texture or organic matter inputs change', () => {
+    const baseline = soilErodibilityFactor(65, 5, 2.8, 2, 4);
+
+    expect(soilErodibilityFactor(55, 5, 2.8, 2, 4)).not.toBeCloseTo(baseline, 12);
+    expect(soilErodibilityFactor(65, 10, 2.8, 2, 4)).not.toBeCloseTo(baseline, 12);
+    expect(soilErodibilityFactor(65, 5, 1, 2, 4)).not.toBeCloseTo(baseline, 12);
+  });
+});

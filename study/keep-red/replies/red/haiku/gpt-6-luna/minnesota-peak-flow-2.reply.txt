@@ -1,0 +1,121 @@
+```ts
+import { describe, it, expect } from "vitest";
+import { minnesotaPeakFlow } from "./minnesota-peak-flow.ts";
+
+// Printed worked example: Scientific Investigations Report 2023-5079, page 9 (PDF 17)
+const PRINTED_AREA_SQ_MI = 2.216;
+const PRINTED_PMPE_MM = 133.265;
+const PRINTED_FLOW_FT3_S = 1059.254;
+
+const REL_TOL = 0.01; // 1 percent, because the document rounds
+
+function relativeError(actual: number, expected: number): number {
+  return Math.abs(actual - expected) / Math.abs(expected);
+}
+
+describe("minnesotaPeakFlow", () => {
+  describe("printed worked example", () => {
+    it("matches the printed 1% AEP peak flow within 1 percent", () => {
+      const actual = minnesotaPeakFlow(PRINTED_AREA_SQ_MI, PRINTED_PMPE_MM);
+      expect(relativeError(actual, PRINTED_FLOW_FT3_S)).toBeLessThanOrEqual(REL_TOL);
+    });
+  });
+
+  describe("input validation", () => {
+    it.each([0, -1, -0.001])("throws RangeError for non-positive areaSqMi (%s)", (area) => {
+      expect(() => minnesotaPeakFlow(area, 100)).toThrow(RangeError);
+    });
+
+    it.each([NaN, Infinity, -Infinity])("throws RangeError for non-finite areaSqMi (%s)", (area) => {
+      expect(() => minnesotaPeakFlow(area, 100)).toThrow(RangeError);
+    });
+
+    it.each([NaN, Infinity, -Infinity])("throws RangeError for non-finite pmpeMm (%s)", (pmpe) => {
+      expect(() => minnesotaPeakFlow(1, pmpe)).toThrow(RangeError);
+    });
+
+    it("reports the offending parameter name in the area error", () => {
+      expect(() => minnesotaPeakFlow(0, 100)).toThrow("areaSqMi");
+    });
+
+    it("reports the offending parameter name in the PMPE error", () => {
+      expect(() => minnesotaPeakFlow(1, NaN)).toThrow("pmpeMm");
+    });
+
+    it("validates areaSqMi before pmpeMm when both are invalid", () => {
+      expect(() => minnesotaPeakFlow(0, NaN)).toThrow("areaSqMi");
+    });
+  });
+
+  describe("closed-form values", () => {
+    it("returns 10^b0 when area and PMPE are both 1 (log terms vanish)", () => {
+      // log10(1) = 0, so Q = 10^3.658
+      const expected = 10 ** 3.658;
+      expect(relativeError(minnesotaPeakFlow(1, 1), expected)).toBeLessThanOrEqual(1e-12);
+    });
+  });
+
+  describe("scaling exponents", () => {
+    it("scales with area raised to b1 = 0.753", () => {
+      const base = minnesotaPeakFlow(2, 100);
+      const doubled = minnesotaPeakFlow(4, 100);
+      expect(doubled / base).toBeCloseTo(2 ** 0.753, 10);
+    });
+
+    it("scales with PMPE raised to b2 = 0.586", () => {
+      const base = minnesotaPeakFlow(5, 50);
+      const doubled = minnesotaPeakFlow(5, 100);
+      expect(doubled / base).toBeCloseTo(2 ** 0.586, 10);
+    });
+
+    it("scales by 10^b1 when area is multiplied by 10", () => {
+      const base = minnesotaPeakFlow(1.5, 120);
+      const scaled = minnesotaPeakFlow(15, 120);
+      expect(scaled / base).toBeCloseTo(10 ** 0.753, 10);
+    });
+
+    it("scales by 10^b2 when PMPE is multiplied by 10", () => {
+      const base = minnesotaPeakFlow(3, 12);
+      const scaled = minnesotaPeakFlow(3, 120);
+      expect(scaled / base).toBeCloseTo(10 ** 0.586, 10);
+    });
+  });
+
+  describe("monotonicity", () => {
+    it.each([
+      [0.5, 2, 10],
+      [1, 50, 120],
+      [10, 200, 300],
+    ])("increases with area (A=%s, PMPE=%s vs A=%s)", (a1, pmpe, a2) => {
+      expect(minnesotaPeakFlow(a2, pmpe)).toBeGreaterThan(minnesotaPeakFlow(a1, pmpe));
+    });
+
+    it.each([
+      [2, 10, 50],
+      [5, 100, 200],
+      [20, 1, 2],
+    ])("increases with PMPE (A=%s, PMPE=%s vs %s)", (area, p1, p2) => {
+      expect(minnesotaPeakFlow(area, p2)).toBeGreaterThan(minnesotaPeakFlow(area, p1));
+    });
+  });
+
+  describe("output properties", () => {
+    it.each([
+      [0.01, 1],
+      [1, 25],
+      [100, 400],
+      [1000, 600],
+    ])("returns a positive finite number (A=%s, PMPE=%s)", (area, pmpe) => {
+      const q = minnesotaPeakFlow(area, pmpe);
+      expect(Number.isFinite(q)).toBe(true);
+      expect(q).toBeGreaterThan(0);
+    });
+
+    it("is deterministic for repeated calls", () => {
+      const first = minnesotaPeakFlow(3.3, 111);
+      const second = minnesotaPeakFlow(3.3, 111);
+      expect(second).toBe(first);
+    });
+  });
+});
+```

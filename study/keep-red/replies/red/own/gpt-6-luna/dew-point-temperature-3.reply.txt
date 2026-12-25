@@ -1,0 +1,38 @@
+import { describe, expect, it } from 'vitest';
+import { dewPointTemperature } from './dew-point-temperature.ts';
+
+describe('dewPointTemperature', () => {
+  it('matches the handbook worked example within one percent', () => {
+    const result = dewPointTemperature(20.9);
+
+    expect(Math.abs(result - 64.8) / 64.8).toBeLessThanOrEqual(0.01);
+  });
+
+  it('returns a finite temperature for a positive vapor pressure', () => {
+    expect(Number.isFinite(dewPointTemperature(10))).toBe(true);
+  });
+
+  it('increases as vapor pressure increases', () => {
+    expect(dewPointTemperature(20)).toBeGreaterThan(dewPointTemperature(10));
+  });
+
+  it('returns a lower dew point for a lower vapor pressure', () => {
+    expect(dewPointTemperature(5)).toBeLessThan(dewPointTemperature(10));
+  });
+
+  it('produces a dew point below freezing at a low vapor pressure', () => {
+    expect(dewPointTemperature(2)).toBeLessThan(32);
+  });
+
+  it('produces a dew point above freezing at a sufficiently high vapor pressure', () => {
+    expect(dewPointTemperature(10)).toBeGreaterThan(32);
+  });
+
+  it('returns negative infinity when vapor pressure is zero', () => {
+    expect(dewPointTemperature(0)).toBe(Number.NEGATIVE_INFINITY);
+  });
+
+  it('returns NaN when vapor pressure is negative', () => {
+    expect(dewPointTemperature(-1)).toBeNaN();
+  });
+});

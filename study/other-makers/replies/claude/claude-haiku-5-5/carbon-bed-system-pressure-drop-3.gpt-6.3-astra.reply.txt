@@ -1,0 +1,260 @@
+import { describe, expect, it } from 'vitest';
+import { carbonAdsorberSystemPressureDrop } from './carbon-bed-system-pressure-drop.ts';
+
+describe('carbonAdsorberSystemPressureDrop', () => {
+  describe('pressure drop calculations', () => {
+    it.each([
+      { thickness: 1, velocity: 1, expected: 1 },
+      { thickness: 1, velocity: 100, expected: 100 },
+      { thickness: 3, velocity: 1, expected: 3 },
+      { thickness: 2, velocity: 50, expected: 100 },
+      { thickness: 3, velocity: 100, expected: 300 },
+      { thickness: 4, velocity: 125, expected: 500 },
+      { thickness: 10, velocity: 200, expected: 2000 },
+    ])(
+      'returns $expected in H2O for a $thickness ft bed at $velocity ft/min',
+      ({ thickness, velocity, expected }) => {
+        expect(carbonAdsorberSystemPressureDrop(thickness, velocity)).toBe(
+          expected,
+        );
+      },
+    );
+
+    it.each([
+      { thickness: 0.5, velocity: 100, expected: 50 },
+      { thickness: 2.5, velocity: 75, expected: 187.5 },
+      { thickness: 3, velocity: 12.5, expected: 37.5 },
+      { thickness: 1.25, velocity: 42.5, expected: 53.125 },
+      { thickness: 0.1, velocity: 0.2, expected: 0.02 },
+      { thickness: 2.75, velocity: 83.3, expected: 229.075 },
+      { thickness: 0.001, velocity: 0.001, expected: 0.000001 },
+    ])(
+      'handles fractional inputs of $thickness ft and $velocity ft/min',
+      ({ thickness, velocity, expected }) => {
+        expect(
+          carbonAdsorberSystemPressureDrop(thickness, velocity),
+        ).toBeCloseTo(expected, 12);
+      },
+    );
+  });
+
+  describe('zero pressure drop and miscellaneous losses', () => {
+    it.each([
+      { thickness: 0, velocity: 0 },
+      { thickness: 0, velocity: 100 },
+      { thickness: 3, velocity: 0 },
+      { thickness: 0, velocity: 0.001 },
+      { thickness: 0.001, velocity: 0 },
+      { thickness: 0, velocity: Number.MAX_VALUE },
+      { thickness: Number.MAX_VALUE, velocity: 0 },
+    ])(
+      'returns zero without additional losses for $thickness ft at $velocity ft/min',
+      ({ thickness, velocity }) => {
+        expect(carbonAdsorberSystemPressureDrop(thickness, velocity)).toBe(0);
+      },
+    );
+
+    it.each([
+      { thickness: -0, velocity: 100 },
+      { thickness: 3, velocity: -0 },
+      { thickness: -0, velocity: -0 },
+    ])(
+      'accepts negative zero for thickness $thickness and velocity $velocity',
+      ({ thickness, velocity }) => {
+        expect(carbonAdsorberSystemPressureDrop(thickness, velocity)).toBe(0);
+      },
+    );
+  });
+
+  describe('linear scaling', () => {
+    it.each([0.25, 0.5, 2, 3, 10])(
+      'scales pressure drop by %s when bed thickness is scaled by that factor',
+      (factor) => {
+        const thickness = 2.5;
+        const velocity = 80;
+        const baseline = carbonAdsorberSystemPressureDrop(thickness, velocity);
+
+        expect(
+          carbonAdsorberSystemPressureDrop(thickness * factor, velocity),
+        ).toBeCloseTo(baseline * factor, 12);
+      },
+    );
+
+    it.each([0.25, 0.5, 2, 3, 10])(
+      'scales pressure drop by %s when superficial velocity is scaled by that factor',
+      (factor) => {
+        const thickness = 2.5;
+        const velocity = 80;
+        const baseline = carbonAdsorberSystemPressureDrop(thickness, velocity);
+
+        expect(
+          carbonAdsorberSystemPressureDrop(thickness, velocity * factor),
+        ).toBeCloseTo(baseline * factor, 12);
+      },
+    );
+
+    it('quadruples pressure drop when both inputs are doubled', () => {
+      const baseline = carbonAdsorberSystemPressureDrop(3, 75);
+
+      expect(carbonAdsorberSystemPressureDrop(6, 150)).toBe(4 * baseline);
+    });
+
+    it('preserves pressure drop when thickness doubles and velocity halves', () => {
+      expect(carbonAdsorberSystemPressureDrop(4, 50)).toBe(
+        carbonAdsorberSystemPressureDrop(2, 100),
+      );
+    });
+
+    it('produces additive pressure drops for successive bed thicknesses at the same velocity', () => {
+      const velocity = 80;
+      const firstBed = carbonAdsorberSystemPressureDrop(1.5, velocity);
+      const secondBed = carbonAdsorberSystemPressureDrop(2.5, velocity);
+
+      expect(carbonAdsorberSystemPressureDrop(4, velocity)).toBe(
+        firstBed + secondBed,
+      );
+    });
+  });
+
+  describe('numeric boundaries', () => {
+    it.each([
+      { thickness: Number.MIN_VALUE, velocity: 1, expected: Number.MIN_VALUE },
+      { thickness: 1, velocity: Number.MIN_VALUE, expected: Number.MIN_VALUE },
+      { thickness: Number.MAX_VALUE, velocity: 1, expected: Number.MAX_VALUE },
+      { thickness: 1, velocity: Number.MAX_VALUE, expected: Number.MAX_VALUE },
+      { thickness: Number.EPSILON, velocity: 1, expected: Number.EPSILON },
+      { thickness: 1, velocity: Number.EPSILON, expected: Number.EPSILON },
+      { thickness: 1e150, velocity: 1e150, expected: 1e300 },
+    ])(
+      'accepts finite boundary values of $thickness ft and $velocity ft/min',
+      ({ thickness, velocity, expected }) => {
+        expect(carbonAdsorberSystemPressureDrop(thickness, velocity)).toBe(
+          expected,
+        );
+      },
+    );
+
+    it('returns positive infinity when multiplication of finite inputs overflows', () => {
+      expect(carbonAdsorberSystemPressureDrop(Number.MAX_VALUE, 2)).toBe(
+        Number.POSITIVE_INFINITY,
+      );
+    });
+
+    it('returns zero when multiplication of positive inputs underflows', () => {
+      expect(
+        carbonAdsorberSystemPressureDrop(Number.MIN_VALUE, Number.MIN_VALUE),
+      ).toBe(0);
+    });
+  });
+
+  describe('input validation', () => {
+    const thicknessError =
+      'bedThicknessFt must be a non-negative finite number';
+    const velocityError =
+      'superficialBedVelocityFtPerMin must be a non-negative finite number';
+
+    const invalidNumbers = [
+      -1,
+      -0.001,
+      -Number.MIN_VALUE,
+      -Number.EPSILON,
+      -Number.MAX_VALUE,
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+      Number.NEGATIVE_INFINITY,
+    ];
+
+    describe('invalid bed thickness', () => {
+      it.each(invalidNumbers)(
+        'throws a RangeError for bed thickness %s',
+        (thickness) => {
+          const calculate = () =>
+            carbonAdsorberSystemPressureDrop(thickness, 100);
+
+          expect(calculate).toThrow(RangeError);
+          expect(calculate).toThrow(new RangeError(thicknessError));
+        },
+      );
+
+      it('rejects invalid thickness even when velocity is zero', () => {
+        expect(() => carbonAdsorberSystemPressureDrop(-1, 0)).toThrow(
+          new RangeError(thicknessError),
+        );
+      });
+    });
+
+    describe('invalid superficial bed velocity', () => {
+      it.each(invalidNumbers)(
+        'throws a RangeError for superficial bed velocity %s',
+        (velocity) => {
+          const calculate = () =>
+            carbonAdsorberSystemPressureDrop(3, velocity);
+
+          expect(calculate).toThrow(RangeError);
+          expect(calculate).toThrow(new RangeError(velocityError));
+        },
+      );
+
+      it('rejects invalid velocity even when thickness is zero', () => {
+        expect(() => carbonAdsorberSystemPressureDrop(0, -1)).toThrow(
+          new RangeError(velocityError),
+        );
+      });
+    });
+
+    describe('validation order', () => {
+      it.each([
+        { thickness: -1, velocity: -1 },
+        { thickness: Number.NaN, velocity: Number.NaN },
+        { thickness: Number.POSITIVE_INFINITY, velocity: -1 },
+        { thickness: -1, velocity: Number.POSITIVE_INFINITY },
+        {
+          thickness: Number.NEGATIVE_INFINITY,
+          velocity: Number.NEGATIVE_INFINITY,
+        },
+      ])(
+        'reports the thickness error first when both inputs are invalid ($thickness, $velocity)',
+        ({ thickness, velocity }) => {
+          expect(() =>
+            carbonAdsorberSystemPressureDrop(thickness, velocity),
+          ).toThrow(new RangeError(thicknessError));
+        },
+      );
+    });
+
+    describe('non-numeric values passed at runtime', () => {
+      const invalidRuntimeValues = [
+        { label: 'undefined', value: undefined },
+        { label: 'null', value: null },
+        { label: 'a numeric string', value: '42' },
+        { label: 'an empty string', value: '' },
+        { label: 'a non-numeric string', value: 'invalid' },
+        { label: 'true', value: true },
+        { label: 'false', value: false },
+        { label: 'an empty array', value: [] },
+        { label: 'an array containing a number', value: [42] },
+        { label: 'a plain object', value: {} },
+        { label: 'a boxed number', value: new Number(42) },
+        { label: 'a symbol', value: Symbol('invalid') },
+      ];
+
+      it.each(invalidRuntimeValues)(
+        'rejects $label as bed thickness without coercion',
+        ({ value }) => {
+          expect(() =>
+            carbonAdsorberSystemPressureDrop(value as unknown as number, 100),
+          ).toThrow(new RangeError(thicknessError));
+        },
+      );
+
+      it.each(invalidRuntimeValues)(
+        'rejects $label as superficial bed velocity without coercion',
+        ({ value }) => {
+          expect(() =>
+            carbonAdsorberSystemPressureDrop(3, value as unknown as number),
+          ).toThrow(new RangeError(velocityError));
+        },
+      );
+    });
+  });
+});
