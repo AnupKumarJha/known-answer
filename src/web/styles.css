@@ -537,10 +537,12 @@ h3 {
 .answer.struck::after {
   opacity: 1;
 }
-/* A cell of the chart is narrow: the stroke must not touch the answer beside it. */
-.chart .answer::after {
-  left: -1px;
-  right: -1px;
+/* A cell of the chart is narrow on a phone: the stroke must not touch the answer beside it. */
+@media (max-width: 699px) {
+  .chart .answer::after {
+    left: -1px;
+    right: -1px;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .answer > span,
