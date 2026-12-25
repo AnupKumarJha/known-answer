@@ -1,0 +1,150 @@
+```typescript
+import { describe, it, expect } from 'vitest';
+import { douglasFirBarkVolume } from './douglas-fir-bark-volume.ts';
+
+const B0 = 0.000031886237;
+const B1 = 1.21260513951;
+const B2 = 1.978577263767;
+
+describe('douglasFirBarkVolume', () => {
+  describe('equation', () => {
+    it('returns the intercept constant when DBH and height are both 1', () => {
+      expect(douglasFirBarkVolume(1, 1)).toBe(B0);
+    });
+
+    it('matches the published equation for a typical tree', () => {
+      const expected = B0 * 20 ** B1 * 100 ** B2;
+      expect(douglasFirBarkVolume(20, 100)).toBeCloseTo(expected, 12);
+    });
+
+    it('matches the published equation for a small tree', () => {
+      const expected = B0 * 4 ** B1 * 15 ** B2;
+      expect(douglasFirBarkVolume(4, 15)).toBeCloseTo(expected, 12);
+    });
+
+    it('matches the published equation for a large tree', () => {
+      const expected = B0 * 60 ** B1 * 250 ** B2;
+      expect(douglasFirBarkVolume(60, 250)).toBeCloseTo(expected, 10);
+    });
+
+    it('returns a positive value for positive inputs', () => {
+      expect(douglasFirBarkVolume(10, 80)).toBeGreaterThan(0);
+    });
+  });
+
+  describe('power-law scaling', () => {
+    it('scales by 2^b1 when DBH is doubled', () => {
+      const base = douglasFirBarkVolume(12, 90);
+      const doubled = douglasFirBarkVolume(24, 90);
+      expect(doubled / base).toBeCloseTo(2 ** B1, 10);
+    });
+
+    it('scales by 2^b2 when height is doubled', () => {
+      const base = douglasFirBarkVolume(12, 45);
+      const doubled = douglasFirBarkVolume(12, 90);
+      expect(doubled / base).toBeCloseTo(2 ** B2, 10);
+    });
+
+    it('scales by k^b1 when DBH is multiplied by k', () => {
+      const k = 3.5;
+      const base = douglasFirBarkVolume(10, 70);
+      const scaled = douglasFirBarkVolume(10 * k, 70);
+      expect(scaled / base).toBeCloseTo(k ** B1, 10);
+    });
+
+    it('scales by k^b2 when height is multiplied by k', () => {
+      const k = 0.25;
+      const base = douglasFirBarkVolume(10, 70);
+      const scaled = douglasFirBarkVolume(10, 70 * k);
+      expect(scaled / base).toBeCloseTo(k ** B2, 10);
+    });
+
+    it('scales multiplicatively in both arguments simultaneously', () => {
+      const base = douglasFirBarkVolume(8, 50);
+      const scaled = douglasFirBarkVolume(16, 100);
+      expect(scaled / base).toBeCloseTo(2 ** (B1 + B2), 10);
+    });
+  });
+
+  describe('monotonicity', () => {
+    it('increases with DBH at fixed height', () => {
+      const h = 100;
+      const dbhs = [2, 5, 10, 20, 40];
+      const volumes = dbhs.map((d) => douglasFirBarkVolume(d, h));
+      for (let i = 1; i < volumes.length; i++) {
+        expect(volumes[i]).toBeGreaterThan(volumes[i - 1]);
+      }
+    });
+
+    it('increases with height at fixed DBH', () => {
+      const d = 15;
+      const heights = [10, 30, 60, 120, 200];
+      const volumes = heights.map((h) => douglasFirBarkVolume(d, h));
+      for (let i = 1; i < volumes.length; i++) {
+        expect(volumes[i]).toBeGreaterThan(volumes[i - 1]);
+      }
+    });
+
+    it('grows faster with height than with DBH in relative terms', () => {
+      // b2 (~1.98) > b1 (~1.21), so a 10% increase in height yields a larger
+      // proportional gain than a 10% increase in DBH.
+      const base = douglasFirBarkVolume(20, 100);
+      const moreDbh = douglasFirBarkVolume(22, 100);
+      const moreHeight = douglasFirBarkVolume(20, 110);
+      expect(moreHeight / base).toBeGreaterThan(moreDbh / base);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns 0 when DBH is 0', () => {
+      expect(douglasFirBarkVolume(0, 100)).toBe(0);
+    });
+
+    it('returns 0 when height is 0', () => {
+      expect(douglasFirBarkVolume(20, 0)).toBe(0);
+    });
+
+    it('returns 0 when both DBH and height are 0', () => {
+      expect(douglasFirBarkVolume(0, 0)).toBe(0);
+    });
+
+    it('returns NaN for negative DBH because of the non-integer exponent', () => {
+      expect(Number.isNaN(douglasFirBarkVolume(-10, 100))).toBe(true);
+    });
+
+    it('returns NaN for negative height because of the non-integer exponent', () => {
+      expect(Number.isNaN(douglasFirBarkVolume(10, -100))).toBe(true);
+    });
+
+    it('returns Infinity for infinite DBH', () => {
+      expect(douglasFirBarkVolume(Infinity, 100)).toBe(Infinity);
+    });
+
+    it('returns Infinity for infinite height', () => {
+      expect(douglasFirBarkVolume(20, Infinity)).toBe(Infinity);
+    });
+
+    it('returns NaN when an input is NaN', () => {
+      expect(Number.isNaN(douglasFirBarkVolume(NaN, 100))).toBe(true);
+      expect(Number.isNaN(douglasFirBarkVolume(20, NaN))).toBe(true);
+    });
+
+    it('handles very small positive inputs without underflowing to a non-finite value', () => {
+      const v = douglasFirBarkVolume(1e-3, 1e-3);
+      expect(Number.isFinite(v)).toBe(true);
+      expect(v).toBeGreaterThanOrEqual(0);
+    });
+
+    it('handles very large positive inputs without overflowing to NaN', () => {
+      const v = douglasFirBarkVolume(1e6, 1e6);
+      expect(Number.isNaN(v)).toBe(false);
+      expect(v).toBeGreaterThan(0);
+    });
+
+    it('handles fractional inputs', () => {
+      const expected = B0 * 12.5 ** B1 * 72.3 ** B2;
+      expect(douglasFirBarkVolume(12.5, 72.3)).toBeCloseTo(expected, 12);
+    });
+  });
+});
+```

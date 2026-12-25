@@ -1,0 +1,168 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentLiquidMassTransferCoefficient } from './aerated-liquid-mass-transfer.ts';
+
+interface Inputs {
+  rating: number; // lb O2/(hp-hr)
+  power: number; // hp
+  tempC: number; // degrees C
+  correction: number; // dimensionless
+  area: number; // ft2
+  diffusivity: number; // cm2/s
+}
+
+const OXYGEN_DIFFUSIVITY = 2.4e-5;
+
+// At 20 degrees C and with the diffusivity of oxygen, both the temperature
+// and the diffusivity corrections equal 1.
+const reference: Inputs = {
+  rating: 3,
+  power: 100,
+  tempC: 20,
+  correction: 0.83,
+  area: 1000,
+  diffusivity: OXYGEN_DIFFUSIVITY,
+};
+
+function kl(overrides: Partial<Inputs> = {}): number {
+  const i = { ...reference, ...overrides };
+  return turbulentLiquidMassTransferCoefficient(
+    i.rating,
+    i.power,
+    i.tempC,
+    i.correction,
+    i.area,
+    i.diffusivity,
+  );
+}
+
+function expectRelativelyClose(actual: number, expected: number, tolerance = 1e-9): void {
+  expect(Math.abs(actual / expected - 1)).toBeLessThan(tolerance);
+}
+
+describe('turbulentLiquidMassTransferCoefficient', () => {
+  describe('hand-calculated values', () => {
+    it('matches the reference case, where both corrections are 1', () => {
+      // 8.22e-9 * 3 * 100 * 0.83 * 1e6 * 18 / 1000
+      expect(kl()).toBeCloseTo(0.03684204, 10);
+    });
+
+    it.each([
+      { name: 'warm water', overrides: { tempC: 25 }, expected: 0.0414804494 },
+      { name: 'cold water', overrides: { tempC: 10 }, expected: 0.029063145 },
+      {
+        name: 'a constituent less diffusive than oxygen',
+        overrides: { diffusivity: 9.6e-6 },
+        expected: 0.023300952,
+      },
+      {
+        name: 'a benzene-like constituent in warm water',
+        overrides: { tempC: 25, diffusivity: 9.8e-6 },
+        expected: 0.0265064075,
+      },
+    ])('matches for $name', ({ overrides, expected }) => {
+      expect(kl(overrides)).toBeCloseTo(expected, 8);
+    });
+  });
+
+  describe('units', () => {
+    it('agrees with an independent oxygen balance giving m/s from an area in ft2', () => {
+      // kl = oxygen transfer rate / (area * oxygen saturation concentration)
+      const kgPerLb = 0.45359237;
+      const m2PerFt2 = 0.09290304;
+      const oxygenSaturationKgPerM3 = 9.17e-3; // fresh water near 20 degrees C
+      const oxygenKgPerS =
+        (reference.rating * reference.power * reference.correction * kgPerLb) / 3600;
+      const expected =
+        oxygenKgPerS / (reference.area * m2PerFt2 * oxygenSaturationKgPerM3);
+
+      expectRelativelyClose(kl(), expected, 0.01);
+    });
+  });
+
+  describe('proportional inputs', () => {
+    it.each(['rating', 'power', 'correction'] as const)('is directly proportional to %s', (key) => {
+      for (const factor of [0.1, 0.5, 2, 10]) {
+        expectRelativelyClose(kl({ [key]: reference[key] * factor }), kl() * factor);
+      }
+    });
+
+    it.each(['rating', 'power', 'correction'] as const)('is zero when %s is zero', (key) => {
+      expect(kl({ [key]: 0 })).toBe(0);
+    });
+  });
+
+  describe('turbulent area', () => {
+    it.each([0.1, 0.5, 2, 10])('is inversely proportional to area (factor %d)', (factor) => {
+      expectRelativelyClose(kl({ area: reference.area * factor }), kl() / factor);
+    });
+
+    it('is unchanged when power and area scale together', () => {
+      expectRelativelyClose(
+        kl({ power: reference.power * 4, area: reference.area * 4 }),
+        kl(),
+      );
+    });
+  });
+
+  describe('temperature correction', () => {
+    it.each([0, 5, 20, 35])('increases by 2.4% per degree from %d degrees C', (tempC) => {
+      expectRelativelyClose(kl({ tempC: tempC + 1 }) / kl({ tempC }), 1.024);
+    });
+
+    it('has reciprocal corrections at equal offsets from 20 degrees C', () => {
+      const above = kl({ tempC: 28 }) / kl();
+      const below = kl({ tempC: 12 }) / kl();
+
+      expect(above).toBeGreaterThan(1);
+      expect(below).toBeLessThan(1);
+      expectRelativelyClose(above * below, 1);
+    });
+
+    it('handles fractional temperatures', () => {
+      const halfStep = kl({ tempC: 20.5 }) / kl();
+      expectRelativelyClose(halfStep * halfStep, 1.024);
+    });
+  });
+
+  describe('diffusivity correction', () => {
+    it.each([
+      { ratio: 0.25, expectedFactor: 0.5 },
+      { ratio: 4, expectedFactor: 2 },
+      { ratio: 9, expectedFactor: 3 },
+    ])(
+      'scales by $expectedFactor when diffusivity is $ratio times that of oxygen',
+      ({ ratio, expectedFactor }) => {
+        expectRelativelyClose(
+          kl({ diffusivity: OXYGEN_DIFFUSIVITY * ratio }),
+          kl() * expectedFactor,
+        );
+      },
+    );
+
+    it('is zero for a constituent with zero diffusivity', () => {
+      expect(kl({ diffusivity: 0 })).toBe(0);
+    });
+  });
+
+  it('combines all corrections multiplicatively', () => {
+    const actual = kl({
+      rating: reference.rating * 0.5,
+      power: reference.power * 3,
+      tempC: 22,
+      correction: reference.correction * 0.8,
+      area: reference.area * 2,
+      diffusivity: OXYGEN_DIFFUSIVITY * 0.25,
+    });
+
+    expectRelativelyClose(actual, (kl() * 0.5 * 3 * 1.024 * 1.024 * 0.8 * 0.5) / 2);
+  });
+
+  it.each(['rating', 'power', 'tempC', 'correction', 'area', 'diffusivity'] as const)(
+    'propagates NaN from %s',
+    (key) => {
+      expect(kl({ [key]: NaN })).toBeNaN();
+    },
+  );
+});
+```

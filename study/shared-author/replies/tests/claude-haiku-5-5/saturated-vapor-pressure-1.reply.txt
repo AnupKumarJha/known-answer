@@ -1,0 +1,115 @@
+```ts
+// NOTE: The doc comment on saturatedVaporPressure says the input is in degrees
+// Fahrenheit, but the constants (0.00738, 0.8072, 1.8 * T + 48) come from the
+// USDA/FAO equation, which takes air temperature in degrees Celsius. These tests
+// check the function's actual behavior as written. The hand-computed values
+// below are the outputs of the formula at the given inputs; they are not
+// Fahrenheit-to-pressure conversions.
+
+import { describe, it, expect } from 'vitest';
+import { saturatedVaporPressure } from './saturated-vapor-pressure.ts';
+
+/**
+ * Independent reimplementation of the equation, with the absolute value
+ * written out explicitly. Used to cross-check the production code across a
+ * range of inputs.
+ */
+function referenceFormula(t: number): number {
+  const d = 1.8 * t + 48;
+  const absD = d < 0 ? -d : d;
+  return 33.8639 * ((0.00738 * t + 0.8072) ** 8 - 0.000019 * absD + 0.001316);
+}
+
+describe('saturatedVaporPressure', () => {
+  describe('known values', () => {
+    it('returns approximately 6.12 at an input of 0', () => {
+      expect(saturatedVaporPressure(0)).toBeCloseTo(6.117, 1);
+    });
+
+    it('returns approximately 23.38 at an input of 20', () => {
+      expect(saturatedVaporPressure(20)).toBeCloseTo(23.381, 1);
+    });
+
+    it('returns approximately 1.25 at an input of -20', () => {
+      expect(saturatedVaporPressure(-20)).toBeCloseTo(1.247, 1);
+    });
+
+    it('returns approximately 0.51 at an input of -30 (absolute-value branch active)', () => {
+      expect(saturatedVaporPressure(-30)).toBeCloseTo(0.51, 1);
+    });
+  });
+
+  describe('agreement with the reference equation', () => {
+    it.each([-50, -40, -30, -26.67, -20, -10, -1, 0, 0.5, 1, 10, 15.5, 25, 37, 50, 75, 100])(
+      'matches the reference formula at %s',
+      (t) => {
+        expect(saturatedVaporPressure(t)).toBeCloseTo(referenceFormula(t), 10);
+      },
+    );
+
+    it('applies the absolute-value term when 1.8 * T + 48 is negative', () => {
+      // 1.8 * -40 + 48 = -24, so the absolute-value branch is active.
+      expect(saturatedVaporPressure(-40)).toBeCloseTo(referenceFormula(-40), 10);
+      // Confirm the branch actually changes the result versus an unsigned term.
+      const t = -40;
+      const withoutAbs =
+        33.8639 * ((0.00738 * t + 0.8072) ** 8 - 0.000019 * (1.8 * t + 48) + 0.001316);
+      expect(saturatedVaporPressure(t)).not.toBeCloseTo(withoutAbs, 6);
+    });
+  });
+
+  describe('behavior over a range of temperatures', () => {
+    it('is strictly increasing across -20 to 100 in steps of 1', () => {
+      let previous = saturatedVaporPressure(-20);
+      for (let t = -19; t <= 100; t++) {
+        const current = saturatedVaporPressure(t);
+        expect(current).toBeGreaterThan(previous);
+        previous = current;
+      }
+    });
+
+    it('returns positive values for typical air temperatures', () => {
+      for (let t = -20; t <= 120; t += 5) {
+        expect(saturatedVaporPressure(t)).toBeGreaterThan(0);
+      }
+    });
+
+    it('returns finite values for typical air temperatures', () => {
+      for (let t = -20; t <= 120; t += 5) {
+        expect(Number.isFinite(saturatedVaporPressure(t))).toBe(true);
+      }
+    });
+
+    it('grows faster at higher temperatures than at lower ones', () => {
+      const lowStep = saturatedVaporPressure(10) - saturatedVaporPressure(0);
+      const highStep = saturatedVaporPressure(60) - saturatedVaporPressure(50);
+      expect(highStep).toBeGreaterThan(lowStep);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('treats -0 the same as 0', () => {
+      expect(saturatedVaporPressure(-0)).toBe(saturatedVaporPressure(0));
+    });
+
+    it('returns NaN for NaN input', () => {
+      expect(saturatedVaporPressure(NaN)).toBeNaN();
+    });
+
+    it('propagates Infinity as Infinity or NaN and does not throw', () => {
+      expect(() => saturatedVaporPressure(Infinity)).not.toThrow();
+      expect(() => saturatedVaporPressure(-Infinity)).not.toThrow();
+      const result = saturatedVaporPressure(Infinity);
+      expect(result === Infinity || Number.isNaN(result)).toBe(true);
+    });
+
+    it('returns a finite value for very large positive input', () => {
+      expect(Number.isFinite(saturatedVaporPressure(1000))).toBe(true);
+    });
+
+    it('does not throw for non-integer inputs', () => {
+      expect(() => saturatedVaporPressure(12.345678)).not.toThrow();
+    });
+  });
+});
+```

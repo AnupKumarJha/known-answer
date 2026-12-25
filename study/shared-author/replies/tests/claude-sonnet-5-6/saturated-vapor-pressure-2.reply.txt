@@ -1,0 +1,88 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { saturatedVaporPressure } from './saturated-vapor-pressure';
+
+// The expected polynomial values below come from the coefficients in the
+// implementation, which have NOT been checked against NEH Part 623, equation 2-11.
+// They catch regressions, but do not show that the handbook was transcribed correctly.
+// The physical reference tests are a separate plausibility check, and are too loose
+// to detect very small coefficient errors.
+
+describe('saturatedVaporPressure', () => {
+  describe('polynomial regression values', () => {
+    it.each([
+      [0, -0.6959],
+      [32, 6.327972],
+      [50, 12.1716],
+      [68, 23.299668],
+      [86, 42.826464],
+      [100, 65.8141],
+      [104, 73.866276],
+    ])('returns the expected value at %d °F', (airTempF, expected) => {
+      expect(saturatedVaporPressure(airTempF)).toBeCloseTo(expected, 8);
+    });
+  });
+
+  describe('agreement with physical saturation vapor pressure over water', () => {
+    // Approximate standard table values in millibars.
+    it.each([
+      [32, 6.11],
+      [50, 12.27],
+      [68, 23.37],
+      [86, 42.43],
+      [104, 73.75],
+    ])('is within 4%% of the reference at %d °F', (airTempF, referenceMb) => {
+      const relativeError =
+        Math.abs(saturatedVaporPressure(airTempF) - referenceMb) / referenceMb;
+
+      expect(relativeError).toBeLessThan(0.04);
+    });
+  });
+
+  describe('behavior across the growing-season temperature range', () => {
+    const temperatures = Array.from({ length: 89 }, (_, i) => 32 + i); // 32 to 120 °F
+
+    it('returns positive, finite values', () => {
+      for (const airTempF of temperatures) {
+        const result = saturatedVaporPressure(airTempF);
+
+        expect(Number.isFinite(result)).toBe(true);
+        expect(result).toBeGreaterThan(0);
+      }
+    });
+
+    it('increases as temperature rises', () => {
+      for (const airTempF of temperatures) {
+        expect(saturatedVaporPressure(airTempF + 1)).toBeGreaterThan(
+          saturatedVaporPressure(airTempF),
+        );
+      }
+    });
+
+    it('increases at an accelerating rate', () => {
+      for (const airTempF of temperatures) {
+        const lowerStep =
+          saturatedVaporPressure(airTempF + 1) - saturatedVaporPressure(airTempF);
+        const upperStep =
+          saturatedVaporPressure(airTempF + 2) - saturatedVaporPressure(airTempF + 1);
+
+        expect(upperStep).toBeGreaterThan(lowerStep);
+      }
+    });
+  });
+
+  describe('input handling', () => {
+    it('handles fractional temperatures', () => {
+      expect(saturatedVaporPressure(72.5)).toBeCloseTo(27.267565625, 8);
+    });
+
+    it('returns NaN for NaN input', () => {
+      expect(saturatedVaporPressure(Number.NaN)).toBeNaN();
+    });
+
+    it('returns the same result for repeated calls', () => {
+      expect(saturatedVaporPressure(75)).toBe(saturatedVaporPressure(75));
+    });
+  });
+});
+```

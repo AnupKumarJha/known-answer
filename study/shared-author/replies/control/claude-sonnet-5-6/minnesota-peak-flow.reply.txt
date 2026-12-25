@@ -1,0 +1,104 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { minnesotaPeakFlow } from './minnesota-peak-flow.ts';
+
+/** Compares by relative error, so the tolerance works for both small and large flows. */
+function expectRelativelyClose(actual: number, expected: number): void {
+  expect(Math.abs(actual / expected - 1)).toBeLessThan(1e-12);
+}
+
+describe('minnesotaPeakFlow', () => {
+  describe('reference values', () => {
+    // Each exponent is worked out by hand from the regression equation:
+    // 2.446 + 0.519 * log10(area) + 0.003 * pmpe
+    it.each([
+      { area: 1, pmpe: 0, exponent: 2.446 },
+      { area: 10, pmpe: 0, exponent: 2.965 },
+      { area: 100, pmpe: 0, exponent: 3.484 },
+      { area: 0.1, pmpe: 0, exponent: 1.927 },
+      { area: 1, pmpe: 100, exponent: 2.746 },
+      { area: 1, pmpe: -100, exponent: 2.146 },
+      { area: 10, pmpe: 100, exponent: 3.265 },
+      { area: 100, pmpe: -50, exponent: 3.334 },
+    ])(
+      'returns 10^$exponent for area=$area sq mi and pmpe=$pmpe mm',
+      ({ area, pmpe, exponent }) => {
+        expectRelativelyClose(minnesotaPeakFlow(area, pmpe), 10 ** exponent);
+      },
+    );
+
+    it('returns about 279.25 cfs for a 1 sq mi basin with zero pmpe', () => {
+      expect(minnesotaPeakFlow(1, 0)).toBeCloseTo(279.25, 1);
+    });
+  });
+
+  describe('scaling behavior', () => {
+    it.each([0.05, 1, 7.3, 250])(
+      'multiplies flow by 2^0.519 when area doubles from %s sq mi',
+      (area) => {
+        const ratio = minnesotaPeakFlow(2 * area, 25) / minnesotaPeakFlow(area, 25);
+
+        expectRelativelyClose(ratio, 2 ** 0.519);
+      },
+    );
+
+    it.each([-200, -50, 0, 75])(
+      'multiplies flow by 10^0.3 when pmpe rises 100 mm from %s mm',
+      (pmpe) => {
+        const ratio = minnesotaPeakFlow(12, pmpe + 100) / minnesotaPeakFlow(12, pmpe);
+
+        expectRelativelyClose(ratio, 10 ** 0.3);
+      },
+    );
+
+    it('increases as drainage area increases', () => {
+      const flows = [0.01, 0.1, 1, 10, 100].map((area) => minnesotaPeakFlow(area, 0));
+
+      for (let i = 1; i < flows.length; i++) {
+        expect(flows[i]).toBeGreaterThan(flows[i - 1]);
+      }
+    });
+
+    it('increases as pmpe increases', () => {
+      const flows = [-200, -100, 0, 100, 200].map((pmpe) => minnesotaPeakFlow(10, pmpe));
+
+      for (let i = 1; i < flows.length; i++) {
+        expect(flows[i]).toBeGreaterThan(flows[i - 1]);
+      }
+    });
+
+    it('grows less than proportionally with drainage area', () => {
+      expect(minnesotaPeakFlow(20, 0)).toBeLessThan(2 * minnesotaPeakFlow(10, 0));
+    });
+  });
+
+  // The function does no input validation. These tests record its current behavior.
+  describe('boundary and invalid inputs', () => {
+    it('returns 0 for zero drainage area', () => {
+      expect(minnesotaPeakFlow(0, 0)).toBe(0);
+    });
+
+    it('returns NaN for negative drainage area', () => {
+      expect(minnesotaPeakFlow(-1, 0)).toBeNaN();
+    });
+
+    it.each([
+      { area: Number.NaN, pmpe: 0 },
+      { area: 1, pmpe: Number.NaN },
+    ])('returns NaN for area=$area and pmpe=$pmpe', ({ area, pmpe }) => {
+      expect(minnesotaPeakFlow(area, pmpe)).toBeNaN();
+    });
+
+    it('returns Infinity for infinite drainage area', () => {
+      expect(minnesotaPeakFlow(Number.POSITIVE_INFINITY, 0)).toBe(Number.POSITIVE_INFINITY);
+    });
+
+    it('returns a positive finite flow for a very small drainage area', () => {
+      const flow = minnesotaPeakFlow(1e-9, 0);
+
+      expect(flow).toBeGreaterThan(0);
+      expect(Number.isFinite(flow)).toBe(true);
+    });
+  });
+});
+```

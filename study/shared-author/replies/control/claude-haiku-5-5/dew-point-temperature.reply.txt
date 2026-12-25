@@ -1,0 +1,98 @@
+```typescript
+import { describe, it, expect } from 'vitest';
+import { dewPointTemperature } from './dew-point-temperature.ts';
+
+describe('dewPointTemperature', () => {
+  describe('known values', () => {
+    it('returns -164.8 when vapor pressure is zero', () => {
+      expect(dewPointTemperature(0)).toBe(-164.8);
+    });
+
+    it('returns -7.8 when vapor pressure is 1 mb (1^0.125 = 1)', () => {
+      expect(dewPointTemperature(1)).toBeCloseTo(-7.8, 10);
+    });
+
+    it('returns 149.2 when vapor pressure is 256 mb (256^0.125 = 2)', () => {
+      expect(dewPointTemperature(256)).toBeCloseTo(149.2, 10);
+    });
+
+    it('returns -86.3 when vapor pressure is 1/256 mb (2^-8 ^0.125 = 0.5)', () => {
+      expect(dewPointTemperature(1 / 256)).toBeCloseTo(-86.3, 10);
+    });
+
+    it('returns about 57.2315 when vapor pressure is 16 mb (16^0.125 = sqrt(2))', () => {
+      expect(dewPointTemperature(16)).toBeCloseTo(57.2315, 4);
+    });
+
+    it('returns about 279.2631 when vapor pressure is 4096 mb (4096^0.125 = 2^1.5)', () => {
+      expect(dewPointTemperature(4096)).toBeCloseTo(279.2631, 4);
+    });
+
+    it('returns about 6.4297 when vapor pressure is 2 mb', () => {
+      expect(dewPointTemperature(2)).toBeCloseTo(6.4297, 4);
+    });
+
+    it('returns about 44.5629 when vapor pressure is 10 mb', () => {
+      expect(dewPointTemperature(10)).toBeCloseTo(44.5629, 4);
+    });
+  });
+
+  describe('shape of the curve', () => {
+    it('is strictly increasing across a range of vapor pressures', () => {
+      const pressures = [0, 0.1, 0.5, 1, 2, 5, 10, 20, 50, 100, 500, 1000];
+      const results = pressures.map((p) => dewPointTemperature(p));
+
+      for (let i = 1; i < results.length; i++) {
+        expect(results[i]).toBeGreaterThan(results[i - 1]);
+      }
+    });
+
+    it('is always finite for non-negative finite inputs', () => {
+      for (const p of [0, 1e-9, 0.001, 1, 25, 1e6]) {
+        expect(Number.isFinite(dewPointTemperature(p))).toBe(true);
+      }
+    });
+
+    it('grows slowly: doubling vapor pressure adds a constant ratio to the power term', () => {
+      // f(2p) - f(p) = 157 * p^0.125 * (2^0.125 - 1), so the increase depends on p.
+      const p = 8;
+      const delta = dewPointTemperature(2 * p) - dewPointTemperature(p);
+      const expected = 157 * p ** 0.125 * (2 ** 0.125 - 1);
+      expect(delta).toBeCloseTo(expected, 10);
+    });
+  });
+
+  describe('inverse relationship', () => {
+    it('recovers the original vapor pressure when inverted', () => {
+      // Solving Td = 157 * e^0.125 - 164.8 for e gives e = ((Td + 164.8) / 157) ^ 8.
+      const pressures = [0.25, 1, 3.5, 6.1078, 10, 25, 100, 800];
+
+      for (const e of pressures) {
+        const td = dewPointTemperature(e);
+        const recovered = ((td + 164.8) / 157) ** 8;
+        expect(recovered).toBeCloseTo(e, 8);
+      }
+    });
+  });
+
+  describe('special numeric inputs', () => {
+    it('returns Infinity for Infinity input', () => {
+      expect(dewPointTemperature(Infinity)).toBe(Infinity);
+    });
+
+    it('returns NaN for NaN input', () => {
+      expect(dewPointTemperature(NaN)).toBeNaN();
+    });
+
+    it('returns NaN for negative vapor pressure, since a fractional power of a negative number is undefined', () => {
+      // Vapor pressure cannot be negative physically; this documents the current behavior.
+      expect(dewPointTemperature(-1)).toBeNaN();
+      expect(dewPointTemperature(-10)).toBeNaN();
+    });
+
+    it('returns -0 handling consistent with zero input', () => {
+      expect(dewPointTemperature(-0)).toBe(-164.8);
+    });
+  });
+});
+```

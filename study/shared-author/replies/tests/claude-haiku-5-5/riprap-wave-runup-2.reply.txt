@@ -1,0 +1,86 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+// Gravitational acceleration used by the implementation, m/s^2.
+const G = 9.80665;
+
+// Runup coefficient A used by the implementation. Its value is flagged in the
+// source as unverified against TP 81-5, so these tests use it only to check
+// internal consistency of the formula, not agreement with the reference.
+const A = 1.2;
+
+// Closed form of R = H * A * xi, with xi = tan(theta) / sqrt(H / L0) and
+// L0 = g * T^2 / (2 * pi). Simplifies to R = A * tan(theta) * sqrt(H * L0).
+function expectedRunupM(waveHeightM: number, wavePeriodS: number, cotSlope: number): number {
+  const L0 = (G * wavePeriodS * wavePeriodS) / (2 * Math.PI);
+  return (A / cotSlope) * Math.sqrt(waveHeightM * L0);
+}
+
+describe('riprapWaveRunupM', () => {
+  describe('known value', () => {
+    it('computes the runup for a hand-checked case', () => {
+      // With T = 2*pi/sqrt(g), L0 = 2*pi exactly, so sqrt(H * L0) = sqrt(2*pi).
+      // Cot = 2 gives tan = 0.5, so R = 1.2 * 0.5 * sqrt(2*pi) ≈ 1.503977.
+      const T = (2 * Math.PI) / Math.sqrt(G);
+      expect(riprapWaveRunupM(1, T, 2)).toBeCloseTo(1.503977, 5);
+    });
+  });
+
+  describe('formula consistency', () => {
+    it.each([
+      [0.5, 4, 1.5],
+      [1, 6, 2],
+      [2, 8, 3],
+      [0.25, 2.5, 4],
+      [3.5, 10, 2.75],
+    ])('matches the closed form for H=%f, T=%f, cot=%f', (h, t, cot) => {
+      expect(riprapWaveRunupM(h, t, cot)).toBeCloseTo(expectedRunupM(h, t, cot), 10);
+    });
+
+    it('returns a positive value for valid inputs', () => {
+      expect(riprapWaveRunupM(1.2, 7, 2.5)).toBeGreaterThan(0);
+    });
+  });
+
+  describe('scaling behavior', () => {
+    it('scales with the square root of wave height', () => {
+      const base = riprapWaveRunupM(1, 6, 2);
+      expect(riprapWaveRunupM(4, 6, 2)).toBeCloseTo(2 * base, 10);
+      expect(riprapWaveRunupM(9, 6, 2)).toBeCloseTo(3 * base, 10);
+    });
+
+    it('scales linearly with wave period', () => {
+      const base = riprapWaveRunupM(1, 4, 2);
+      expect(riprapWaveRunupM(1, 8, 2)).toBeCloseTo(2 * base, 10);
+      expect(riprapWaveRunupM(1, 12, 2)).toBeCloseTo(3 * base, 10);
+    });
+
+    it('scales inversely with the cotangent of the slope', () => {
+      // Doubling the cotangent halves the tangent, and so halves the runup.
+      const base = riprapWaveRunupM(1, 6, 2);
+      expect(riprapWaveRunupM(1, 6, 4)).toBeCloseTo(base / 2, 10);
+      expect(riprapWaveRunupM(1, 6, 1)).toBeCloseTo(2 * base, 10);
+    });
+
+    it('increases with wave height, period, and steepness', () => {
+      expect(riprapWaveRunupM(2, 6, 2)).toBeGreaterThan(riprapWaveRunupM(1, 6, 2));
+      expect(riprapWaveRunupM(1, 8, 2)).toBeGreaterThan(riprapWaveRunupM(1, 6, 2));
+      expect(riprapWaveRunupM(1, 6, 1.5)).toBeGreaterThan(riprapWaveRunupM(1, 6, 3));
+    });
+  });
+
+  describe('input validation', () => {
+    it.each([
+      [0, 6, 2, 'waveHeightM is zero'],
+      [-1, 6, 2, 'waveHeightM is negative'],
+      [1, 0, 2, 'wavePeriodS is zero'],
+      [1, -6, 2, 'wavePeriodS is negative'],
+      [1, 6, 0, 'cotSlope is zero'],
+      [1, 6, -2, 'cotSlope is negative'],
+    ])('throws a RangeError when %s', (h, t, cot) => {
+      expect(() => riprapWaveRunupM(h, t, cot)).toThrow(RangeError);
+    });
+  });
+});
+```

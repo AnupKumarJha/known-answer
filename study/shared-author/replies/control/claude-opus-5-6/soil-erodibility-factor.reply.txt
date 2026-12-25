@@ -1,0 +1,160 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { soilErodibilityFactor } from './soil-erodibility-factor.ts';
+
+// Structure code 2 and permeability class 3 are the reference classes:
+// both of their adjustment terms are zero, leaving only the texture term.
+const REF_STRUCTURE = 2;
+const REF_PERMEABILITY = 3;
+
+describe('soilErodibilityFactor', () => {
+  describe('reference values', () => {
+    it('reproduces the Handbook 537 nomograph example (K = 0.31)', () => {
+      // 65% silt + very fine sand, 5% sand, 2.8% organic matter,
+      // structure 2, permeability 4
+      const k = soilErodibilityFactor(65, 5, 2.8, 2, 4);
+      expect(k).toBeCloseTo(0.31, 2);
+      expect(k).toBeCloseTo(0.31085, 4);
+    });
+
+    it('matches a hand calculation with both adjustments at zero', () => {
+      // M = 20 * (20 + 30) = 1000; M^1.14 = 10^3.42 = 2630.268
+      // 100K = 2.1e-4 * 2630.268 * (12 - 2) = 5.523563
+      expect(
+        soilErodibilityFactor(20, 30, 2, REF_STRUCTURE, REF_PERMEABILITY),
+      ).toBeCloseTo(0.05523563, 7);
+    });
+
+    it('matches a hand calculation with both adjustments at their maximum', () => {
+      // M = 10 * (10 + 0) = 100; M^1.14 = 10^2.28 = 190.5461
+      // 100K = 0.4001468 + 3.25 * 2 + 2.5 * 3 = 14.4001468
+      expect(soilErodibilityFactor(10, 0, 2, 4, 6)).toBeCloseTo(0.144001468, 7);
+    });
+  });
+
+  describe('texture term', () => {
+    it('vanishes when there is no silt or very fine sand', () => {
+      expect(
+        soilErodibilityFactor(0, 80, 2, REF_STRUCTURE, REF_PERMEABILITY),
+      ).toBeCloseTo(0, 12);
+    });
+
+    it('leaves only the structure and permeability terms when it vanishes', () => {
+      // 100K = 3.25 * 1 + 2.5 * 1 = 5.75
+      expect(soilErodibilityFactor(0, 80, 2, 3, 4)).toBeCloseTo(0.0575, 12);
+    });
+
+    it('scales with the particle-size parameter M to the power 1.14', () => {
+      // M = 20 * 30 = 600 and M = 20 * 60 = 1200
+      const single = soilErodibilityFactor(20, 10, 2, REF_STRUCTURE, REF_PERMEABILITY);
+      const double = soilErodibilityFactor(20, 40, 2, REF_STRUCTURE, REF_PERMEABILITY);
+      expect(double / single).toBeCloseTo(2 ** 1.14, 8);
+    });
+
+    it('gives equal K for different textures sharing the same M', () => {
+      // 20 * (20 + 30) = 25 * (25 + 15) = 1000
+      const a = soilErodibilityFactor(20, 30, 2, 3, 4);
+      const b = soilErodibilityFactor(25, 15, 2, 3, 4);
+      expect(a).toBeCloseTo(b, 12);
+    });
+
+    it('increases with silt plus very fine sand at constant sand', () => {
+      const values = [10, 25, 40, 55, 70].map((silt) =>
+        soilErodibilityFactor(silt, 20, 2, 2, 3),
+      );
+      for (let i = 1; i < values.length; i++) {
+        expect(values[i]).toBeGreaterThan(values[i - 1]);
+      }
+    });
+
+    it('increases as sand replaces clay at constant silt', () => {
+      const values = [0, 15, 30, 45, 60].map((sand) =>
+        soilErodibilityFactor(40, sand, 2, 2, 3),
+      );
+      for (let i = 1; i < values.length; i++) {
+        expect(values[i]).toBeGreaterThan(values[i - 1]);
+      }
+    });
+
+    it('does not treat silt and sand as interchangeable', () => {
+      const silty = soilErodibilityFactor(60, 20, 2, 2, 3);
+      const sandy = soilErodibilityFactor(20, 60, 2, 2, 3);
+      // Same clay content, so the ratio depends only on the silt fractions.
+      expect(silty / sandy).toBeCloseTo(3 ** 1.14, 8);
+    });
+
+    it('handles a soil with no clay', () => {
+      // M = 10 * 100 = 1000, the same M as the hand calculation above
+      expect(
+        soilErodibilityFactor(10, 90, 2, REF_STRUCTURE, REF_PERMEABILITY),
+      ).toBeCloseTo(0.05523563, 7);
+    });
+  });
+
+  describe('organic matter', () => {
+    it('scales the texture term by (12 - organic matter)', () => {
+      const none = soilErodibilityFactor(40, 30, 0, REF_STRUCTURE, REF_PERMEABILITY);
+      const four = soilErodibilityFactor(40, 30, 4, REF_STRUCTURE, REF_PERMEABILITY);
+      expect(none / four).toBeCloseTo(12 / 8, 10);
+    });
+
+    it('lowers K by equal amounts for equal increments', () => {
+      const [k0, k1, k2, k3, k4] = [0, 1, 2, 3, 4].map((om) =>
+        soilErodibilityFactor(40, 30, om, 3, 4),
+      );
+      const step = k0 - k1;
+      expect(step).toBeGreaterThan(0);
+      expect(k1 - k2).toBeCloseTo(step, 12);
+      expect(k2 - k3).toBeCloseTo(step, 12);
+      expect(k3 - k4).toBeCloseTo(step, 12);
+    });
+
+    it('does not affect the structure and permeability terms', () => {
+      const adjustment = (om: number) =>
+        soilErodibilityFactor(40, 30, om, 4, 6) -
+        soilErodibilityFactor(40, 30, om, REF_STRUCTURE, REF_PERMEABILITY);
+      expect(adjustment(0)).toBeCloseTo(0.14, 12);
+      expect(adjustment(4)).toBeCloseTo(0.14, 12);
+    });
+  });
+
+  describe('structure code', () => {
+    it.each([
+      [1, -0.0325],
+      [2, 0],
+      [3, 0.0325],
+      [4, 0.065],
+    ])('code %i shifts K by %f relative to code 2', (code, shift) => {
+      const reference = soilErodibilityFactor(50, 25, 2, REF_STRUCTURE, 3);
+      const actual = soilErodibilityFactor(50, 25, 2, code, 3);
+      expect(actual - reference).toBeCloseTo(shift, 12);
+    });
+  });
+
+  describe('permeability class', () => {
+    it.each([
+      [1, -0.05],
+      [2, -0.025],
+      [3, 0],
+      [4, 0.025],
+      [5, 0.05],
+      [6, 0.075],
+    ])('class %i shifts K by %f relative to class 3', (permeability, shift) => {
+      const reference = soilErodibilityFactor(50, 25, 2, 2, REF_PERMEABILITY);
+      const actual = soilErodibilityFactor(50, 25, 2, 2, permeability);
+      expect(actual - reference).toBeCloseTo(shift, 12);
+    });
+  });
+
+  it('adds the structure and permeability adjustments independently', () => {
+    const base = soilErodibilityFactor(50, 25, 2, REF_STRUCTURE, REF_PERMEABILITY);
+    const structureOnly = soilErodibilityFactor(50, 25, 2, 4, REF_PERMEABILITY);
+    const permeabilityOnly = soilErodibilityFactor(50, 25, 2, REF_STRUCTURE, 5);
+    const both = soilErodibilityFactor(50, 25, 2, 4, 5);
+    expect(both - base).toBeCloseTo(
+      structureOnly - base + (permeabilityOnly - base),
+      12,
+    );
+  });
+});
+```

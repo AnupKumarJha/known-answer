@@ -1,0 +1,102 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+/** Wave period (s) that gives a chosen wave steepness H/L0, with L0 = 9.8 T² / 2π. */
+const periodForSteepness = (waveHeightM: number, steepness: number): number =>
+  Math.sqrt((2 * Math.PI * waveHeightM) / (9.8 * steepness));
+
+describe('riprapWaveRunupM', () => {
+  describe('reference values', () => {
+    // At H/L0 = 0.01, sqrt(H/L0) = 0.1, so R/H = 0.956 / (0.398 + 0.1 cot).
+    it.each([
+      { cotSlope: 1.5, ratio: 0.956 / 0.548 },
+      { cotSlope: 2, ratio: 0.956 / 0.598 },
+      { cotSlope: 3, ratio: 0.956 / 0.698 },
+      { cotSlope: 4, ratio: 0.956 / 0.798 },
+      { cotSlope: 6, ratio: 0.956 / 0.998 },
+    ])('matches the runup equation for cot = $cotSlope', ({ cotSlope, ratio }) => {
+      const waveHeightM = 1.5;
+      const wavePeriodS = periodForSteepness(waveHeightM, 0.01);
+
+      expect(riprapWaveRunupM(waveHeightM, wavePeriodS, cotSlope)).toBeCloseTo(
+        waveHeightM * ratio,
+        10,
+      );
+    });
+
+    it.each([
+      { waveHeightM: 1, wavePeriodS: 5, cotSlope: 2, expectedM: 1.3309 },
+      { waveHeightM: 2, wavePeriodS: 8, cotSlope: 3, expectedM: 2.3242 },
+    ])(
+      'returns about $expectedM m for H = $waveHeightM m, T = $wavePeriodS s, cot = $cotSlope',
+      ({ waveHeightM, wavePeriodS, cotSlope, expectedM }) => {
+        expect(riprapWaveRunupM(waveHeightM, wavePeriodS, cotSlope)).toBeCloseTo(expectedM, 3);
+      },
+    );
+
+    it('uses the best-fit coefficients, not the rounded 1.0 and 0.4', () => {
+      const wavePeriodS = periodForSteepness(1, 0.01);
+      const result = riprapWaveRunupM(1, wavePeriodS, 2);
+      const roundedResult = 1 / (0.4 + 0.1 * 2);
+
+      expect(result).toBeCloseTo(0.956 / 0.598, 10);
+      expect(Math.abs(result - roundedResult)).toBeGreaterThan(0.05);
+    });
+  });
+
+  describe('physical behavior', () => {
+    it('increases with wave height', () => {
+      const results = [0.25, 0.5, 1, 2, 4].map((h) => riprapWaveRunupM(h, 7, 3));
+
+      for (let i = 1; i < results.length; i++) {
+        expect(results[i]).toBeGreaterThan(results[i - 1]);
+      }
+    });
+
+    it('increases with wave period', () => {
+      const results = [3, 5, 7, 10, 15].map((t) => riprapWaveRunupM(1, t, 3));
+
+      for (let i = 1; i < results.length; i++) {
+        expect(results[i]).toBeGreaterThan(results[i - 1]);
+      }
+    });
+
+    it('decreases as the slope gets flatter', () => {
+      const results = [1.5, 2, 3, 4, 6].map((cot) => riprapWaveRunupM(1, 6, cot));
+
+      for (let i = 1; i < results.length; i++) {
+        expect(results[i]).toBeLessThan(results[i - 1]);
+      }
+    });
+
+    it.each([0.25, 4, 10])('obeys Froude scaling with a length scale of %s', (scale) => {
+      const base = riprapWaveRunupM(1.2, 6, 2.5);
+      const scaled = riprapWaveRunupM(1.2 * scale, 6 * Math.sqrt(scale), 2.5);
+
+      expect(scaled).toBeCloseTo(base * scale, 10);
+    });
+  });
+
+  describe('limits', () => {
+    it('returns zero for zero wave height', () => {
+      expect(riprapWaveRunupM(0, 6, 3)).toBe(0);
+    });
+
+    it('returns zero in the limit of zero wave period', () => {
+      expect(riprapWaveRunupM(1, 0, 3)).toBe(0);
+    });
+
+    it('approaches H × 0.956 / 0.398 for very long periods', () => {
+      expect(riprapWaveRunupM(1, 1e9, 3)).toBeCloseTo(0.956 / 0.398, 6);
+    });
+
+    it('stays below the long-period limit for ordinary conditions', () => {
+      const result = riprapWaveRunupM(2, 9, 2);
+
+      expect(result).toBeGreaterThan(0);
+      expect(result).toBeLessThan((2 * 0.956) / 0.398);
+    });
+  });
+});
+```

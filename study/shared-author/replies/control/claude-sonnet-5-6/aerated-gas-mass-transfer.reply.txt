@@ -1,0 +1,106 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+type Args = Parameters<typeof turbulentGasMassTransferCoefficient>;
+
+interface Inputs {
+  re: number;
+  p: number;
+  sc: number;
+  fr: number;
+  da: number;
+  d: number;
+}
+
+const unit: Inputs = { re: 1, p: 1, sc: 1, fr: 1, da: 1, d: 1 };
+
+// Illustrative values for a mechanical surface aerator
+const typical: Inputs = { re: 3e6, p: 2.8, sc: 1.7, fr: 0.99, da: 0.088, d: 61 };
+
+const toArgs = ({ re, p, sc, fr, da, d }: Inputs): Args => [re, p, sc, fr, da, d];
+
+const kG = (overrides: Partial<Inputs> = {}, base: Inputs = typical): number =>
+  turbulentGasMassTransferCoefficient(...toArgs({ ...base, ...overrides }));
+
+// Results span many orders of magnitude, so compare by ratio rather than
+// by absolute decimal places.
+const expectRelative = (actual: number, expected: number): void => {
+  expect(actual / expected).toBeCloseTo(1, 10);
+};
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('reference values', () => {
+    it('reduces to 1.35e-7 * 29 when every input is 1', () => {
+      expectRelative(kG({}, unit), 3.915e-6);
+    });
+
+    it('applies every exponent correctly for inputs with exact powers', () => {
+      // (2^50)^1.42 = 2^71, 32^0.4 = 2^2, 4^0.5 = 2, (2^100)^-0.21 = 2^-21
+      const result = kG({ re: 2 ** 50, p: 32, sc: 4, fr: 2 ** 100 }, unit);
+
+      expectRelative(result, 3.915e-6 * 2 ** 53);
+    });
+
+    it('matches a logarithmic evaluation of the AP-42 correlation', () => {
+      const { re, p, sc, fr, da, d } = typical;
+      const expected = Math.exp(
+        Math.log(1.35e-7) +
+          1.42 * Math.log(re) +
+          0.4 * Math.log(p) +
+          0.5 * Math.log(sc) -
+          0.21 * Math.log(fr) +
+          Math.log(da) +
+          Math.log(29) -
+          Math.log(d),
+      );
+
+      expectRelative(kG(), expected);
+    });
+
+    it('returns a positive, finite value for typical inputs', () => {
+      expect(Number.isFinite(kG())).toBe(true);
+      expect(kG()).toBeGreaterThan(0);
+    });
+  });
+
+  describe('scaling behaviour', () => {
+    it.each([
+      { name: 'Reynolds number', key: 're', exponent: 1.42 },
+      { name: 'power number', key: 'p', exponent: 0.4 },
+      { name: 'gas Schmidt number', key: 'sc', exponent: 0.5 },
+      { name: 'Froude number', key: 'fr', exponent: -0.21 },
+      { name: 'diffusivity in air', key: 'da', exponent: 1 },
+      { name: 'impeller diameter', key: 'd', exponent: -1 },
+    ] as const)('scales with $name to the power $exponent', ({ key, exponent }) => {
+      for (const factor of [0.1, 2, 10]) {
+        const scaled = kG({ [key]: typical[key] * factor });
+
+        expectRelative(scaled / kG(), factor ** exponent);
+      }
+    });
+  });
+
+  describe('boundary inputs (no validation is performed)', () => {
+    it.each(['re', 'p', 'sc', 'da'] as const)('returns 0 when %s is 0', (key) => {
+      expect(kG({ [key]: 0 })).toBe(0);
+    });
+
+    it.each(['fr', 'd'] as const)('returns Infinity when %s is 0', (key) => {
+      expect(kG({ [key]: 0 })).toBe(Infinity);
+    });
+
+    it.each(['re', 'p', 'sc', 'fr'] as const)('returns NaN when %s is negative', (key) => {
+      expect(kG({ [key]: -1 })).toBeNaN();
+    });
+
+    it.each(['da', 'd'] as const)('returns a negative value when %s is negative', (key) => {
+      expect(kG({ [key]: -typical[key] })).toBeCloseTo(-kG(), 12);
+    });
+
+    it.each(['re', 'p', 'sc', 'fr', 'da', 'd'] as const)('propagates NaN from %s', (key) => {
+      expect(kG({ [key]: NaN })).toBeNaN();
+    });
+  });
+});
+```

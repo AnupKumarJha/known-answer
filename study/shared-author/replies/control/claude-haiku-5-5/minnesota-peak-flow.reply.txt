@@ -1,0 +1,133 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { minnesotaPeakFlow } from './minnesota-peak-flow.ts';
+
+describe('minnesotaPeakFlow', () => {
+  describe('known values', () => {
+    it('returns 10^2.446 for a 1 sq mi area and zero precipitation-minus-evaporation', () => {
+      expect(minnesotaPeakFlow(1, 0) / 279.25).toBeCloseTo(1, 4);
+    });
+
+    it('returns 10^2.965 for a 10 sq mi area and zero precipitation-minus-evaporation', () => {
+      expect(minnesotaPeakFlow(10, 0) / 922.57).toBeCloseTo(1, 4);
+    });
+
+    it('returns 10^3.484 for a 100 sq mi area and zero precipitation-minus-evaporation', () => {
+      expect(minnesotaPeakFlow(100, 0)).toBeCloseTo(Math.pow(10, 3.484), 6);
+    });
+
+    it('returns 10^(2.446 + 0.003 * P) when area is 1 sq mi', () => {
+      expect(minnesotaPeakFlow(1, 500)).toBeCloseTo(Math.pow(10, 2.446 + 1.5), 6);
+    });
+  });
+
+  describe('scaling relationships', () => {
+    it('multiplies flow by 2^0.519 when drainage area doubles', () => {
+      const ratio = minnesotaPeakFlow(2, 300) / minnesotaPeakFlow(1, 300);
+      expect(ratio).toBeCloseTo(Math.pow(2, 0.519), 10);
+    });
+
+    it('multiplies flow by 10^0.519 when drainage area increases tenfold', () => {
+      const ratio = minnesotaPeakFlow(10, 250) / minnesotaPeakFlow(1, 250);
+      expect(ratio).toBeCloseTo(Math.pow(10, 0.519), 10);
+    });
+
+    it('multiplies flow by 10^0.3 when precipitation-minus-evaporation rises by 100 mm', () => {
+      const ratio = minnesotaPeakFlow(5, 400) / minnesotaPeakFlow(5, 300);
+      expect(ratio).toBeCloseTo(Math.pow(10, 0.3), 10);
+    });
+
+    it('scales multiplicatively: area and precipitation effects combine', () => {
+      const base = minnesotaPeakFlow(3, 200);
+      const scaledArea = minnesotaPeakFlow(6, 200);
+      const scaledBoth = minnesotaPeakFlow(6, 400);
+      expect(scaledBoth / scaledArea).toBeCloseTo(Math.pow(10, 0.3), 10);
+      expect(scaledArea / base).toBeCloseTo(Math.pow(2, 0.519), 10);
+    });
+
+    it('follows a power law in area: doubling the exponent step gives the same ratio', () => {
+      const r1 = minnesotaPeakFlow(4, 0) / minnesotaPeakFlow(2, 0);
+      const r2 = minnesotaPeakFlow(8, 0) / minnesotaPeakFlow(4, 0);
+      expect(r1).toBeCloseTo(r2, 10);
+    });
+  });
+
+  describe('monotonicity', () => {
+    it('increases with drainage area for fixed precipitation-minus-evaporation', () => {
+      const areas = [0.1, 0.5, 1, 2, 5, 10, 50, 100];
+      const flows = areas.map((a) => minnesotaPeakFlow(a, 300));
+      for (let i = 1; i < flows.length; i++) {
+        expect(flows[i]).toBeGreaterThan(flows[i - 1]);
+      }
+    });
+
+    it('increases with precipitation-minus-evaporation for fixed area', () => {
+      const pmpes = [-200, -100, 0, 100, 200, 400, 800];
+      const flows = pmpes.map((p) => minnesotaPeakFlow(2, p));
+      for (let i = 1; i < flows.length; i++) {
+        expect(flows[i]).toBeGreaterThan(flows[i - 1]);
+      }
+    });
+  });
+
+  describe('output properties', () => {
+    it('returns a number', () => {
+      expect(typeof minnesotaPeakFlow(1, 0)).toBe('number');
+    });
+
+    it('returns a strictly positive value for positive area', () => {
+      expect(minnesotaPeakFlow(0.01, -500)).toBeGreaterThan(0);
+      expect(minnesotaPeakFlow(1000, 1000)).toBeGreaterThan(0);
+    });
+
+    it('returns a finite value for reasonable inputs', () => {
+      expect(Number.isFinite(minnesotaPeakFlow(25, 350))).toBe(true);
+    });
+
+    it('is deterministic for the same inputs', () => {
+      expect(minnesotaPeakFlow(7.5, 320)).toBe(minnesotaPeakFlow(7.5, 320));
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns 0 when drainage area is 0 (log10(0) is -Infinity)', () => {
+      expect(minnesotaPeakFlow(0, 300)).toBe(0);
+    });
+
+    it('returns NaN when drainage area is negative', () => {
+      expect(minnesotaPeakFlow(-1, 300)).toBeNaN();
+    });
+
+    it('returns NaN when drainage area is NaN', () => {
+      expect(minnesotaPeakFlow(NaN, 300)).toBeNaN();
+    });
+
+    it('returns NaN when precipitation-minus-evaporation is NaN', () => {
+      expect(minnesotaPeakFlow(1, NaN)).toBeNaN();
+    });
+
+    it('handles a very small positive area without throwing', () => {
+      expect(() => minnesotaPeakFlow(1e-9, 0)).not.toThrow();
+      expect(minnesotaPeakFlow(1e-9, 0)).toBeGreaterThan(0);
+    });
+
+    it('handles very large area without overflowing to a non-finite value for moderate inputs', () => {
+      expect(Number.isFinite(minnesotaPeakFlow(1e6, 0))).toBe(true);
+    });
+
+    it('handles negative precipitation-minus-evaporation', () => {
+      const flow = minnesotaPeakFlow(2, -300);
+      expect(flow).toBeGreaterThan(0);
+      expect(flow).toBeLessThan(minnesotaPeakFlow(2, 0));
+    });
+
+    it('treats infinite precipitation-minus-evaporation as infinite flow', () => {
+      expect(minnesotaPeakFlow(1, Infinity)).toBe(Infinity);
+    });
+
+    it('returns 0 for infinitely negative precipitation-minus-evaporation', () => {
+      expect(minnesotaPeakFlow(1, -Infinity)).toBe(0);
+    });
+  });
+});
+```

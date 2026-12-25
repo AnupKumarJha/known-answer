@@ -1,0 +1,147 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { saturatedVaporPressure } from './saturated-vapor-pressure.ts';
+
+/** Asserts that `actual` is within a relative tolerance of `expected`. */
+function expectRelativelyClose(
+  actual: number,
+  expected: number,
+  tolerance: number,
+): void {
+  expect(Math.abs(actual - expected) / Math.abs(expected)).toBeLessThanOrEqual(
+    tolerance,
+  );
+}
+
+describe('saturatedVaporPressure', () => {
+  describe('exact points of the equation', () => {
+    // Temperatures chosen so that (164.8 + T) / 157 is a simple ratio.
+    it.each([
+      { airTempF: -86.3, ratio: '1/2', expected: 1 / 256 },
+      { airTempF: -7.8, ratio: '1', expected: 1 },
+      { airTempF: 70.7, ratio: '3/2', expected: 25.62890625 },
+      { airTempF: 149.2, ratio: '2', expected: 256 },
+      { airTempF: 306.2, ratio: '3', expected: 6561 },
+    ])(
+      'returns $expected mb at $airTempF °F (base ratio $ratio)',
+      ({ airTempF, expected }) => {
+        expectRelativelyClose(
+          saturatedVaporPressure(airTempF),
+          expected,
+          1e-12,
+        );
+      },
+    );
+
+    it('returns zero at -164.8 °F, where the base of the power is zero', () => {
+      expect(saturatedVaporPressure(-164.8)).toBe(0);
+    });
+  });
+
+  describe('precomputed values at typical temperatures', () => {
+    it.each([
+      { airTempF: 32, expected: 6.095 },
+      { airTempF: 50, expected: 12.277 },
+      { airTempF: 68, expected: 23.37 },
+      { airTempF: 86, expected: 42.406 },
+      { airTempF: 104, expected: 73.831 },
+    ])('returns about $expected mb at $airTempF °F', ({ airTempF, expected }) => {
+      expect(saturatedVaporPressure(airTempF)).toBeCloseTo(expected, 2);
+    });
+  });
+
+  describe('agreement with physical saturation vapor pressure', () => {
+    // Commonly tabulated saturation vapor pressures over water, in millibars.
+    // The equation is an approximation, so allow a 1% difference.
+    it.each([
+      { airTempF: 32, celsius: 0, tabulated: 6.11 },
+      { airTempF: 50, celsius: 10, tabulated: 12.27 },
+      { airTempF: 68, celsius: 20, tabulated: 23.39 },
+      { airTempF: 86, celsius: 30, tabulated: 42.43 },
+      { airTempF: 104, celsius: 40, tabulated: 73.8 },
+    ])(
+      'is within 1% of $tabulated mb at $airTempF °F ($celsius °C)',
+      ({ airTempF, tabulated }) => {
+        expectRelativelyClose(
+          saturatedVaporPressure(airTempF),
+          tabulated,
+          0.01,
+        );
+      },
+    );
+  });
+
+  describe('shape of the curve', () => {
+    const temperatures = Array.from({ length: 171 }, (_, i) => i - 40); // -40 to 130 °F
+
+    it('is positive and finite across realistic air temperatures', () => {
+      for (const airTempF of temperatures) {
+        const pressure = saturatedVaporPressure(airTempF);
+        expect(Number.isFinite(pressure)).toBe(true);
+        expect(pressure).toBeGreaterThan(0);
+      }
+    });
+
+    it('strictly increases with temperature', () => {
+      for (const airTempF of temperatures) {
+        expect(saturatedVaporPressure(airTempF + 1)).toBeGreaterThan(
+          saturatedVaporPressure(airTempF),
+        );
+      }
+    });
+
+    it('increases at an increasing rate (is convex)', () => {
+      for (const airTempF of temperatures) {
+        const below = saturatedVaporPressure(airTempF - 1);
+        const middle = saturatedVaporPressure(airTempF);
+        const above = saturatedVaporPressure(airTempF + 1);
+        expect(above - middle).toBeGreaterThan(middle - below);
+      }
+    });
+  });
+
+  describe('input handling', () => {
+    it('handles 0 °F', () => {
+      expectRelativelyClose(
+        saturatedVaporPressure(0),
+        (164.8 / 157) ** 8,
+        1e-12,
+      );
+    });
+
+    it('treats negative zero the same as zero', () => {
+      expect(saturatedVaporPressure(-0)).toBe(saturatedVaporPressure(0));
+    });
+
+    it('distinguishes fractional temperatures', () => {
+      const pressure = saturatedVaporPressure(70.5);
+      expect(pressure).toBeGreaterThan(saturatedVaporPressure(70));
+      expect(pressure).toBeLessThan(saturatedVaporPressure(71));
+    });
+
+    it('returns NaN for NaN', () => {
+      expect(saturatedVaporPressure(NaN)).toBeNaN();
+    });
+
+    it('returns Infinity for Infinity', () => {
+      expect(saturatedVaporPressure(Infinity)).toBe(Infinity);
+    });
+  });
+
+  describe('outside the physically meaningful range', () => {
+    // Documents current behavior: the even exponent makes the curve symmetric
+    // about -164.8 °F, so results below that temperature are not meaningful.
+    it('mirrors around -164.8 °F', () => {
+      expectRelativelyClose(
+        saturatedVaporPressure(-164.8 - 157),
+        saturatedVaporPressure(-164.8 + 157),
+        1e-12,
+      );
+    });
+
+    it('returns Infinity for -Infinity', () => {
+      expect(saturatedVaporPressure(-Infinity)).toBe(Infinity);
+    });
+  });
+});
+```

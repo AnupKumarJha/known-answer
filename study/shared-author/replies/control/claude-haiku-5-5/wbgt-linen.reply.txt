@@ -1,0 +1,123 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { linenSupplyWbgtC } from './wbgt-linen.ts';
+
+/**
+ * Reference formula (from the function under test):
+ *   WBGT = 10.4157 + 0.3316 * T + 0.2426 * (T / S)
+ * where T = airportDryBulbC and S = skyCoverTenths.
+ */
+describe('linenSupplyWbgtC', () => {
+  describe('known values', () => {
+    it('returns the intercept when dry-bulb temperature is 0 °C', () => {
+      expect(linenSupplyWbgtC(0, 5)).toBeCloseTo(10.4157, 4);
+    });
+
+    it('computes WBGT at 10 °C with 10 tenths sky cover', () => {
+      // 10.4157 + 3.316 + 0.2426 = 13.9743
+      expect(linenSupplyWbgtC(10, 10)).toBeCloseTo(13.9743, 4);
+    });
+
+    it('computes WBGT at 20 °C with 4 tenths sky cover (lower partly cloudy bound)', () => {
+      // 10.4157 + 6.632 + 1.213 = 18.2607
+      expect(linenSupplyWbgtC(20, 4)).toBeCloseTo(18.2607, 4);
+    });
+
+    it('computes WBGT at 20 °C with 7 tenths sky cover (upper partly cloudy bound)', () => {
+      // 10.4157 + 6.632 + 0.6931428571... = 17.7408428571...
+      expect(linenSupplyWbgtC(20, 7)).toBeCloseTo(17.7408428571, 4);
+    });
+
+    it('computes WBGT at 25 °C with 10 tenths sky cover (overcast)', () => {
+      // 10.4157 + 8.29 + 0.6065 = 19.3122
+      expect(linenSupplyWbgtC(25, 10)).toBeCloseTo(19.3122, 4);
+    });
+
+    it('computes WBGT at 30 °C with 7 tenths sky cover', () => {
+      // 10.4157 + 9.948 + 1.0397142857... = 21.4034142857...
+      expect(linenSupplyWbgtC(30, 7)).toBeCloseTo(21.4034142857, 4);
+    });
+
+    it('computes WBGT for a negative dry-bulb temperature', () => {
+      // 10.4157 - 1.658 - 0.6065 = 8.1512
+      expect(linenSupplyWbgtC(-5, 2)).toBeCloseTo(8.1512, 4);
+    });
+  });
+
+  describe('formula components', () => {
+    it('uses 0.3316 as the coefficient on dry-bulb temperature', () => {
+      // With S = 1, the ratio term equals T, so the slope in T is 0.3316 + 0.2426 = 0.5742.
+      const base = linenSupplyWbgtC(0, 1);
+      expect(linenSupplyWbgtC(1, 1) - base).toBeCloseTo(0.5742, 4);
+    });
+
+    it('returns the same result for equal ratios of temperature to sky cover with equal values', () => {
+      // T/S ratio term depends only on the quotient, but the linear term also depends on T,
+      // so verify the explicit formula at several points instead.
+      const cases: Array<[number, number]> = [
+        [1, 1],
+        [12, 3],
+        [-8, 4],
+        [33, 9],
+      ];
+      for (const [t, s] of cases) {
+        const expected = 10.4157 + 0.3316 * t + 0.2426 * (t / s);
+        expect(linenSupplyWbgtC(t, s)).toBeCloseTo(expected, 10);
+      }
+    });
+  });
+
+  describe('monotonicity', () => {
+    it('increases with dry-bulb temperature for a fixed positive sky cover', () => {
+      const s = 5;
+      let previous = linenSupplyWbgtC(-10, s);
+      for (let t = -9; t <= 40; t++) {
+        const current = linenSupplyWbgtC(t, s);
+        expect(current).toBeGreaterThan(previous);
+        previous = current;
+      }
+    });
+
+    it('decreases as sky cover increases for a fixed positive temperature', () => {
+      const t = 25;
+      let previous = linenSupplyWbgtC(t, 1);
+      for (let s = 2; s <= 10; s++) {
+        const current = linenSupplyWbgtC(t, s);
+        expect(current).toBeLessThan(previous);
+        previous = current;
+      }
+    });
+
+    it('is less sensitive to sky cover at higher sky cover values', () => {
+      const t = 25;
+      const dropLow = linenSupplyWbgtC(t, 1) - linenSupplyWbgtC(t, 2);
+      const dropHigh = linenSupplyWbgtC(t, 9) - linenSupplyWbgtC(t, 10);
+      expect(dropLow).toBeGreaterThan(dropHigh);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns Infinity for a positive temperature with zero sky cover', () => {
+      // Division by zero in the T / S term; the function does no input validation.
+      expect(linenSupplyWbgtC(20, 0)).toBe(Infinity);
+    });
+
+    it('returns -Infinity for a negative temperature with zero sky cover', () => {
+      expect(linenSupplyWbgtC(-20, 0)).toBe(-Infinity);
+    });
+
+    it('returns NaN for zero temperature with zero sky cover', () => {
+      // 0 / 0 is NaN, which propagates through the sum.
+      expect(linenSupplyWbgtC(0, 0)).toBeNaN();
+    });
+
+    it('returns a finite number for very large inputs', () => {
+      expect(Number.isFinite(linenSupplyWbgtC(1e6, 10))).toBe(true);
+    });
+
+    it('returns a finite number for very small positive sky cover', () => {
+      expect(Number.isFinite(linenSupplyWbgtC(20, 1e-6))).toBe(true);
+    });
+  });
+});
+```

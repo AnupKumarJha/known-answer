@@ -1,0 +1,124 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { douglasFirBarkVolume } from './douglas-fir-bark-volume.ts';
+
+// NOTE: The implementation is an UNVERIFIED APPROXIMATION of USFS GTR WO-104 (NSVB).
+// These tests pin its current behavior. Passing them does NOT show that the form or
+// coefficients match the published values. Update the expected values when the
+// GTR WO-104 entry for species 202, division 240, replaces them.
+
+const A = 0.000647;
+const B = 1.9;
+const C = 0.9;
+
+/** Asserts that two values agree within a relative tolerance. */
+function expectRelativelyClose(actual: number, expected: number, tolerance = 1e-12): void {
+  expect(Math.abs(actual / expected - 1)).toBeLessThan(tolerance);
+}
+
+describe('douglasFirBarkVolume', () => {
+  describe('reference values', () => {
+    it('gives about 13.19 cu ft for D = 20 in, H = 110 ft (recalled, unverified fit point)', () => {
+      expect(douglasFirBarkVolume(20, 110)).toBeCloseTo(13.19, 1);
+    });
+
+    it('returns the leading coefficient when D = 1 and H = 1', () => {
+      expect(douglasFirBarkVolume(1, 1)).toBe(A);
+    });
+
+    it.each([
+      [5, 30],
+      [12.5, 75],
+      [20, 110],
+      [36, 160],
+      [80, 250],
+    ])('matches a * D^b * H^c for D = %s in, H = %s ft', (d, h) => {
+      expectRelativelyClose(douglasFirBarkVolume(d, h), A * d ** B * h ** C);
+    });
+  });
+
+  describe('scaling behavior', () => {
+    it('scales with diameter to the power 1.9', () => {
+      const ratio = douglasFirBarkVolume(40, 110) / douglasFirBarkVolume(20, 110);
+
+      expectRelativelyClose(ratio, 2 ** B);
+    });
+
+    it('scales with height to the power 0.9', () => {
+      const ratio = douglasFirBarkVolume(20, 200) / douglasFirBarkVolume(20, 100);
+
+      expectRelativelyClose(ratio, 2 ** C);
+    });
+
+    it('is more sensitive to diameter than to height', () => {
+      expect(douglasFirBarkVolume(40, 100)).toBeGreaterThan(douglasFirBarkVolume(20, 200));
+    });
+
+    it('does not treat diameter and height as interchangeable', () => {
+      expect(douglasFirBarkVolume(20, 110)).not.toBeCloseTo(douglasFirBarkVolume(110, 20), 2);
+    });
+  });
+
+  describe('monotonicity', () => {
+    it('increases strictly with diameter at a fixed height', () => {
+      const volumes = [1, 5, 10, 20, 40, 80].map((d) => douglasFirBarkVolume(d, 100));
+
+      for (let i = 1; i < volumes.length; i++) {
+        expect(volumes[i]).toBeGreaterThan(volumes[i - 1]);
+      }
+    });
+
+    it('increases strictly with height at a fixed diameter', () => {
+      const volumes = [10, 50, 100, 150, 200, 300].map((h) => douglasFirBarkVolume(20, h));
+
+      for (let i = 1; i < volumes.length; i++) {
+        expect(volumes[i]).toBeGreaterThan(volumes[i - 1]);
+      }
+    });
+  });
+
+  describe('boundary and invalid inputs', () => {
+    it.each([
+      [0, 110],
+      [20, 0],
+      [0, 0],
+    ])('returns 0 for D = %s, H = %s', (d, h) => {
+      expect(douglasFirBarkVolume(d, h)).toBe(0);
+    });
+
+    it('returns a small positive finite volume for very small trees', () => {
+      const volume = douglasFirBarkVolume(0.1, 4.5);
+
+      expect(volume).toBeGreaterThan(0);
+      expect(Number.isFinite(volume)).toBe(true);
+    });
+
+    // The function does no input validation. These document what it currently does.
+    it.each([
+      [-20, 110],
+      [20, -110],
+      [-20, -110],
+    ])('returns NaN for negative input D = %s, H = %s', (d, h) => {
+      expect(douglasFirBarkVolume(d, h)).toBeNaN();
+    });
+
+    it.each([
+      [Number.NaN, 110],
+      [20, Number.NaN],
+    ])('propagates NaN for D = %s, H = %s', (d, h) => {
+      expect(douglasFirBarkVolume(d, h)).toBeNaN();
+    });
+
+    it.each([
+      [Number.POSITIVE_INFINITY, 110],
+      [20, Number.POSITIVE_INFINITY],
+    ])('returns Infinity for D = %s, H = %s', (d, h) => {
+      expect(douglasFirBarkVolume(d, h)).toBe(Number.POSITIVE_INFINITY);
+    });
+  });
+
+  it('is deterministic', () => {
+    expect(douglasFirBarkVolume(20, 110)).toBe(douglasFirBarkVolume(20, 110));
+  });
+});
+```

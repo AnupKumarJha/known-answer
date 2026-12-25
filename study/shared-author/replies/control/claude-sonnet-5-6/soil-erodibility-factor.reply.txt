@@ -1,0 +1,108 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { soilErodibilityFactor } from './soil-erodibility-factor.ts';
+
+const PRECISION = 10;
+
+describe('soilErodibilityFactor', () => {
+  describe('reference values', () => {
+    it('reproduces the Agriculture Handbook 537 nomograph example (K = 0.31)', () => {
+      // 65% silt + very fine sand, 5% sand, 2.8% OM, structure 2, permeability 4
+      const k = soilErodibilityFactor(65, 5, 2.8, 2, 4);
+
+      expect(k).toBeCloseTo(0.31, 2);
+      expect(k).toBeCloseTo(0.31085, 4);
+    });
+
+    it('matches a hand-calculated medium-textured soil', () => {
+      // M = 40 * 80 = 3200; structure and permeability terms are both zero
+      expect(soilErodibilityFactor(40, 40, 2, 2, 3)).toBeCloseTo(0.20801, 4);
+    });
+  });
+
+  describe('texture term', () => {
+    it('is zero when there is no silt or very fine sand', () => {
+      expect(soilErodibilityFactor(0, 60, 2, 2, 3)).toBeCloseTo(0, PRECISION);
+    });
+
+    it('depends on the particle-size parameter M, not on the individual fractions', () => {
+      // Both give M = 2000: 40 * (40 + 10) and 25 * (25 + 55)
+      const a = soilErodibilityFactor(40, 10, 2, 2, 3);
+      const b = soilErodibilityFactor(25, 55, 2, 2, 3);
+
+      expect(a).toBeCloseTo(b, PRECISION);
+    });
+
+    it('scales with M raised to the power 1.14', () => {
+      // M = 20 * 50 = 1000 and M = 40 * 50 = 2000
+      const low = soilErodibilityFactor(20, 30, 2, 2, 3);
+      const high = soilErodibilityFactor(40, 10, 2, 2, 3);
+
+      expect(high / low).toBeCloseTo(2 ** 1.14, PRECISION);
+    });
+
+    it('increases with silt plus very fine sand at a fixed sand content', () => {
+      const values = [10, 30, 50, 70].map((silt) => soilErodibilityFactor(silt, 20, 2, 2, 3));
+
+      for (let i = 1; i < values.length; i++) {
+        expect(values[i]).toBeGreaterThan(values[i - 1]);
+      }
+    });
+
+    it('decreases as clay replaces sand', () => {
+      const lessClay = soilErodibilityFactor(40, 40, 2, 2, 3); // 20% clay
+      const moreClay = soilErodibilityFactor(40, 10, 2, 2, 3); // 50% clay
+
+      expect(moreClay).toBeLessThan(lessClay);
+    });
+  });
+
+  describe('organic matter', () => {
+    it('cancels the texture term at 12%', () => {
+      expect(soilErodibilityFactor(65, 5, 12, 2, 3)).toBeCloseTo(0, PRECISION);
+    });
+
+    it('reduces K linearly', () => {
+      const at0 = soilErodibilityFactor(65, 5, 0, 2, 3);
+      const at2 = soilErodibilityFactor(65, 5, 2, 2, 3);
+      const at4 = soilErodibilityFactor(65, 5, 4, 2, 3);
+
+      expect(at0).toBeGreaterThan(at2);
+      expect(at0 - at2).toBeCloseTo(at2 - at4, PRECISION);
+      expect(at2 / at0).toBeCloseTo(10 / 12, PRECISION);
+    });
+  });
+
+  describe('soil-structure code', () => {
+    it.each([
+      [1, -0.0325],
+      [2, 0],
+      [3, 0.0325],
+      [4, 0.065],
+    ])('code %i contributes %f', (code, expected) => {
+      // 12% OM isolates the structure and permeability terms
+      expect(soilErodibilityFactor(40, 40, 12, code, 3)).toBeCloseTo(expected, PRECISION);
+    });
+  });
+
+  describe('profile-permeability class', () => {
+    it.each([
+      [1, -0.05],
+      [2, -0.025],
+      [3, 0],
+      [4, 0.025],
+      [5, 0.05],
+      [6, 0.075],
+    ])('class %i contributes %f', (permeability, expected) => {
+      expect(soilErodibilityFactor(40, 40, 12, 2, permeability)).toBeCloseTo(expected, PRECISION);
+    });
+  });
+
+  it('adds the structure and permeability adjustments to the texture term', () => {
+    const base = soilErodibilityFactor(40, 40, 2, 2, 3);
+    const adjusted = soilErodibilityFactor(40, 40, 2, 4, 6);
+
+    expect(adjusted - base).toBeCloseTo(0.065 + 0.075, PRECISION);
+  });
+});
+```

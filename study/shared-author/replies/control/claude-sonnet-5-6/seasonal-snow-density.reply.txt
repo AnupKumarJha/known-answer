@@ -1,0 +1,78 @@
+```typescript
+import { describe, it, expect } from 'vitest';
+import { averageSnowCoverDensityGcm3 } from './seasonal-snow-density.ts';
+
+const PRECISION = 10;
+
+describe('averageSnowCoverDensityGcm3', () => {
+  describe('reference values', () => {
+    it.each([
+      { temperature: 0, wind: 0, expected: 0.152 },
+      { temperature: -10, wind: 0, expected: 0.183 },
+      { temperature: -20, wind: 0, expected: 0.214 },
+      { temperature: 0, wind: 5, expected: 0.247 },
+      { temperature: -10, wind: 3, expected: 0.24 },
+      { temperature: -25, wind: 4, expected: 0.3055 },
+      { temperature: -30, wind: 2.5, expected: 0.2925 },
+      { temperature: -12.5, wind: 1.6, expected: 0.22115 },
+      { temperature: -40, wind: 10, expected: 0.466 },
+      { temperature: 5, wind: 2, expected: 0.1745 },
+    ])(
+      'returns $expected g/cm³ at $temperature °C and $wind m/s',
+      ({ temperature, wind, expected }) => {
+        expect(averageSnowCoverDensityGcm3(temperature, wind)).toBeCloseTo(expected, PRECISION);
+      },
+    );
+  });
+
+  describe('temperature dependence', () => {
+    it('increases by 0.0031 g/cm³ for each degree of cooling', () => {
+      const warmer = averageSnowCoverDensityGcm3(-10, 3);
+      const colder = averageSnowCoverDensityGcm3(-11, 3);
+
+      expect(colder - warmer).toBeCloseTo(0.0031, PRECISION);
+    });
+
+    it('decreases steadily as the air gets warmer', () => {
+      const densities = [-40, -30, -20, -10, 0].map((t) => averageSnowCoverDensityGcm3(t, 3));
+
+      for (let i = 1; i < densities.length; i++) {
+        expect(densities[i]).toBeLessThan(densities[i - 1]);
+      }
+    });
+  });
+
+  describe('wind speed dependence', () => {
+    it('increases by 0.019 g/cm³ for each additional meter per second', () => {
+      const calmer = averageSnowCoverDensityGcm3(-15, 2);
+      const windier = averageSnowCoverDensityGcm3(-15, 3);
+
+      expect(windier - calmer).toBeCloseTo(0.019, PRECISION);
+    });
+
+    it('increases steadily as the wind gets stronger', () => {
+      const densities = [0, 1, 2, 5, 10].map((w) => averageSnowCoverDensityGcm3(-15, w));
+
+      for (let i = 1; i < densities.length; i++) {
+        expect(densities[i]).toBeGreaterThan(densities[i - 1]);
+      }
+    });
+  });
+
+  it('adds the temperature and wind effects independently', () => {
+    const base = averageSnowCoverDensityGcm3(0, 0);
+    const temperatureEffect = averageSnowCoverDensityGcm3(-18, 0) - base;
+    const windEffect = averageSnowCoverDensityGcm3(0, 6) - base;
+
+    expect(averageSnowCoverDensityGcm3(-18, 6)).toBeCloseTo(
+      base + temperatureEffect + windEffect,
+      PRECISION,
+    );
+  });
+
+  it('propagates NaN from either argument', () => {
+    expect(averageSnowCoverDensityGcm3(Number.NaN, 3)).toBeNaN();
+    expect(averageSnowCoverDensityGcm3(-10, Number.NaN)).toBeNaN();
+  });
+});
+```

@@ -1,0 +1,122 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { zeroDamageRiprapWeightKg } from './riprap-median-weight.ts';
+
+// Reference implementation of the same Hudson-type relation, used to compute
+// expected values independently of the function under test.
+// NOTE: K_D = 2.0 mirrors the value in the source under test. It is flagged there
+// as unverified against TP 81-5, so these tests check the formula's structure,
+// not the coefficient's correctness.
+const K_D = 2.0;
+const FRESH_WATER = 1000;
+
+function referenceW50(gammaR: number, h: number, cot: number): number {
+  const sr = gammaR / FRESH_WATER;
+  return (gammaR * h ** 3) / (K_D * (sr - 1) ** 3 * cot);
+}
+
+describe('zeroDamageRiprapWeightKg', () => {
+  describe('known values', () => {
+    it('matches the Hudson-type relation for typical granite riprap (2650 kg/m^3)', () => {
+      const result = zeroDamageRiprapWeightKg(2650, 1, 1);
+      expect(result).toBeCloseTo(referenceW50(2650, 1, 1), 6);
+      expect(result).toBeCloseTo(294.96, 1);
+    });
+
+    it('matches the relation for a 2 m wave on a 1V:2H slope (cot = 2)', () => {
+      const result = zeroDamageRiprapWeightKg(2650, 2, 2);
+      expect(result).toBeCloseTo(referenceW50(2650, 2, 2), 6);
+    });
+
+    it('matches the relation for a lighter stone (2400 kg/m^3) on a 1V:3H slope', () => {
+      const result = zeroDamageRiprapWeightKg(2400, 1.5, 3);
+      expect(result).toBeCloseTo(referenceW50(2400, 1.5, 3), 6);
+    });
+
+    it('matches the relation for a denser stone (2900 kg/m^3)', () => {
+      const result = zeroDamageRiprapWeightKg(2900, 0.8, 2.5);
+      expect(result).toBeCloseTo(referenceW50(2900, 0.8, 2.5), 6);
+    });
+  });
+
+  describe('scaling behavior', () => {
+    it('scales with the cube of wave height', () => {
+      const base = zeroDamageRiprapWeightKg(2650, 1, 2);
+      expect(zeroDamageRiprapWeightKg(2650, 2, 2)).toBeCloseTo(base * 8, 6);
+      expect(zeroDamageRiprapWeightKg(2650, 3, 2)).toBeCloseTo(base * 27, 6);
+      expect(zeroDamageRiprapWeightKg(2650, 0.5, 2)).toBeCloseTo(base / 8, 6);
+    });
+
+    it('scales linearly with cotangent of slope', () => {
+      const base = zeroDamageRiprapWeightKg(2650, 1.2, 2);
+      expect(zeroDamageRiprapWeightKg(2650, 1.2, 4)).toBeCloseTo(base * 2, 6);
+      expect(zeroDamageRiprapWeightKg(2650, 1.2, 1)).toBeCloseTo(base / 2, 6);
+    });
+
+    it('is inversely proportional to the cotangent (steeper slope needs larger stone)', () => {
+      const gentle = zeroDamageRiprapWeightKg(2650, 1, 4);
+      const steep = zeroDamageRiprapWeightKg(2650, 1, 1.5);
+      expect(steep).toBeGreaterThan(gentle);
+    });
+
+    it('increases with wave height', () => {
+      const small = zeroDamageRiprapWeightKg(2650, 0.5, 2);
+      const large = zeroDamageRiprapWeightKg(2650, 1.5, 2);
+      expect(large).toBeGreaterThan(small);
+    });
+
+    it('is linear in stone unit weight when relative density term is held fixed', () => {
+      // Doubling both gamma_r and gamma_w leaves Sr unchanged, so W50 doubles.
+      // The function fixes gamma_w at 1000, so verify via the reference instead:
+      // for a fixed Sr-1 factor, the numerator's gamma_r scaling is captured by the formula.
+      const a = zeroDamageRiprapWeightKg(2650, 1, 2);
+      const expected = referenceW50(2650, 1, 2);
+      expect(a).toBeCloseTo(expected, 6);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns zero for zero wave height', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 0, 2)).toBe(0);
+    });
+
+    it('returns a finite positive value for positive inputs', () => {
+      const result = zeroDamageRiprapWeightKg(2650, 1, 2);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+
+    it('returns Infinity when stone density equals fresh water density (Sr - 1 = 0)', () => {
+      expect(zeroDamageRiprapWeightKg(1000, 1, 2)).toBe(Infinity);
+    });
+
+    it('returns a near-zero value for a cotangent approaching infinity (horizontal face)', () => {
+      const result = zeroDamageRiprapWeightKg(2650, 1, 1e12);
+      expect(result).toBeCloseTo(0, 6);
+    });
+
+    it('returns a negative value for a negative cotangent (invalid geometry, no guard)', () => {
+      // Documents current behavior: no input validation is performed.
+      expect(zeroDamageRiprapWeightKg(2650, 1, -2)).toBeLessThan(0);
+    });
+
+    it('returns a negative value for stone lighter than water (no guard)', () => {
+      // Sr < 1 makes (Sr - 1)^3 negative, flipping the sign. Documents current behavior.
+      expect(zeroDamageRiprapWeightKg(800, 1, 2)).toBeLessThan(0);
+    });
+  });
+
+  describe('numerical stability', () => {
+    it('handles very large wave heights without overflow to NaN', () => {
+      const result = zeroDamageRiprapWeightKg(2650, 1e3, 2);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeCloseTo(referenceW50(2650, 1e3, 2), -3);
+    });
+
+    it('handles very small wave heights', () => {
+      const result = zeroDamageRiprapWeightKg(2650, 1e-3, 2);
+      expect(result).toBeCloseTo(referenceW50(2650, 1e-3, 2), 12);
+    });
+  });
+});
+```

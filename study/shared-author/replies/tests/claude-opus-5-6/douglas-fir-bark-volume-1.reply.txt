@@ -1,0 +1,127 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { douglasFirBarkVolume } from './douglas-fir-bark-volume.ts';
+
+// Published coefficients, restated here so that accidental edits to the source are caught.
+const A = 0.000031886237;
+const B = 1.21260351329;
+const C = 1.978577263767;
+
+/** Asserts equality within a relative tolerance, suitable for values of any magnitude. */
+function expectRelativelyClose(actual: number, expected: number, tolerance = 1e-10): void {
+  expect(Math.abs(actual - expected)).toBeLessThanOrEqual(Math.abs(expected) * tolerance);
+}
+
+describe('douglasFirBarkVolume', () => {
+  describe('reference values', () => {
+    // Expected values were worked out independently of the implementation.
+    it('computes about 13.191 cubic feet for a 20 in, 110 ft tree', () => {
+      expect(douglasFirBarkVolume(20, 110)).toBeCloseTo(13.1914, 3);
+    });
+
+    it('computes about 4.714 cubic feet for a 10 in, 100 ft tree', () => {
+      expect(douglasFirBarkVolume(10, 100)).toBeCloseTo(4.7137, 3);
+    });
+
+    it('reduces to the leading coefficient when diameter and height are both 1', () => {
+      expectRelativelyClose(douglasFirBarkVolume(1, 1), A);
+    });
+  });
+
+  describe('Schumacher-Hall form', () => {
+    it.each([
+      [1, 5],
+      [5, 30],
+      [12.7, 83.5],
+      [20, 110],
+      [36, 180],
+      [80, 280],
+    ])('matches a * D^b * H^c for D = %d in, H = %d ft', (dbh, height) => {
+      // Evaluated in log space rather than by repeating the source expression.
+      const expected = Math.exp(Math.log(A) + B * Math.log(dbh) + C * Math.log(height));
+      expectRelativelyClose(douglasFirBarkVolume(dbh, height), expected);
+    });
+
+    it.each([
+      [5, 30],
+      [20, 110],
+      [60, 250],
+    ])('scales by 2^b when diameter doubles from D = %d in, H = %d ft', (dbh, height) => {
+      const ratio = douglasFirBarkVolume(2 * dbh, height) / douglasFirBarkVolume(dbh, height);
+      expectRelativelyClose(ratio, 2 ** B);
+    });
+
+    it.each([
+      [5, 30],
+      [20, 110],
+      [60, 150],
+    ])('scales by 2^c when height doubles from D = %d in, H = %d ft', (dbh, height) => {
+      const ratio = douglasFirBarkVolume(dbh, 2 * height) / douglasFirBarkVolume(dbh, height);
+      expectRelativelyClose(ratio, 2 ** C);
+    });
+
+    it('does not treat diameter and height as interchangeable', () => {
+      expect(douglasFirBarkVolume(20, 110)).toBeGreaterThan(douglasFirBarkVolume(110, 20));
+    });
+  });
+
+  describe('monotonicity', () => {
+    it('strictly increases with diameter at a fixed height', () => {
+      const volumes = [1, 5, 10, 20, 40, 80].map((dbh) => douglasFirBarkVolume(dbh, 100));
+      for (let i = 1; i < volumes.length; i++) {
+        expect(volumes[i]).toBeGreaterThan(volumes[i - 1]!);
+      }
+    });
+
+    it('strictly increases with height at a fixed diameter', () => {
+      const volumes = [5, 25, 50, 100, 200, 300].map((height) => douglasFirBarkVolume(20, height));
+      for (let i = 1; i < volumes.length; i++) {
+        expect(volumes[i]).toBeGreaterThan(volumes[i - 1]!);
+      }
+    });
+  });
+
+  describe('zero and very small inputs', () => {
+    it.each([
+      [0, 110],
+      [20, 0],
+      [0, 0],
+    ])('returns 0 for D = %d in, H = %d ft', (dbh, height) => {
+      expect(douglasFirBarkVolume(dbh, height)).toBe(0);
+    });
+
+    it('returns a small positive volume for a tiny tree', () => {
+      const volume = douglasFirBarkVolume(0.1, 1);
+      expect(volume).toBeGreaterThan(0);
+      expect(volume).toBeLessThan(A);
+    });
+  });
+
+  // The function does no input validation. These tests document the resulting behavior.
+  describe('invalid and non-finite inputs', () => {
+    it.each([
+      [-20, 110],
+      [20, -110],
+      [-20, -110],
+    ])('returns NaN for negative input: D = %d, H = %d', (dbh, height) => {
+      expect(douglasFirBarkVolume(dbh, height)).toBeNaN();
+    });
+
+    it.each([
+      [NaN, 110],
+      [20, NaN],
+      [NaN, NaN],
+    ])('propagates NaN: D = %d, H = %d', (dbh, height) => {
+      expect(douglasFirBarkVolume(dbh, height)).toBeNaN();
+    });
+
+    it.each([
+      [Infinity, 110],
+      [20, Infinity],
+      [Infinity, Infinity],
+    ])('returns Infinity for infinite input: D = %d, H = %d', (dbh, height) => {
+      expect(douglasFirBarkVolume(dbh, height)).toBe(Infinity);
+    });
+  });
+});
+```

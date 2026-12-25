@@ -1,0 +1,72 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { linenSupplyWbgtC } from './wbgt-linen.ts';
+
+const PRECISION = 10;
+
+describe('linenSupplyWbgtC', () => {
+  describe('reference values (hand-calculated from the regression equation)', () => {
+    it.each([
+      { dryBulb: 20, sky: 4, expected: 18.2607 },
+      { dryBulb: 28, sky: 4, expected: 21.3987 },
+      { dryBulb: 30, sky: 5, expected: 21.8193 },
+      { dryBulb: 24, sky: 6, expected: 19.3445 },
+      { dryBulb: 35, sky: 7, expected: 23.2347 },
+      { dryBulb: 25.5, sky: 5, expected: 20.10876 },
+    ])(
+      'returns $expected °C for $dryBulb °C and $sky tenths',
+      ({ dryBulb, sky, expected }) => {
+        expect(linenSupplyWbgtC(dryBulb, sky)).toBeCloseTo(expected, PRECISION);
+      },
+    );
+  });
+
+  describe('dry-bulb temperature', () => {
+    it.each([4, 5, 6, 7])(
+      'returns the intercept at 0 °C with %i tenths of sky cover',
+      (sky) => {
+        expect(linenSupplyWbgtC(0, sky)).toBeCloseTo(10.4157, PRECISION);
+      },
+    );
+
+    it('handles sub-zero temperatures', () => {
+      expect(linenSupplyWbgtC(-10, 5)).toBeCloseTo(6.6145, PRECISION);
+    });
+
+    it.each([4, 5, 6, 7])(
+      'increases by 0.3316 + 0.2426 / %i per degree',
+      (sky) => {
+        const change = linenSupplyWbgtC(31, sky) - linenSupplyWbgtC(30, sky);
+
+        expect(change).toBeCloseTo(0.3316 + 0.2426 / sky, PRECISION);
+      },
+    );
+
+    it('is linear in temperature at a fixed sky cover', () => {
+      const midpoint = (linenSupplyWbgtC(20, 5) + linenSupplyWbgtC(36, 5)) / 2;
+
+      expect(linenSupplyWbgtC(28, 5)).toBeCloseTo(midpoint, PRECISION);
+    });
+  });
+
+  describe('sky cover', () => {
+    it('predicts a lower WBGT as sky cover increases at a positive temperature', () => {
+      const results = [4, 5, 6, 7].map((sky) => linenSupplyWbgtC(30, sky));
+
+      for (let i = 1; i < results.length; i++) {
+        expect(results[i]).toBeLessThan(results[i - 1]);
+      }
+    });
+
+    it('divides temperature by sky cover in tenths, not by a fraction', () => {
+      const skyTerm = linenSupplyWbgtC(30, 5) - 10.4157 - 0.3316 * 30;
+
+      expect(skyTerm).toBeCloseTo(0.2426 * 6, PRECISION);
+    });
+  });
+
+  it('returns the same result for repeated calls with the same inputs', () => {
+    expect(linenSupplyWbgtC(30, 5)).toBe(linenSupplyWbgtC(30, 5));
+  });
+});
+```

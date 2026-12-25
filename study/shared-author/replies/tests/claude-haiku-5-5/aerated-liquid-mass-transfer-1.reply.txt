@@ -1,0 +1,129 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { turbulentLiquidMassTransferCoefficient } from './aerated-liquid-mass-transfer.ts';
+
+// Reference inputs: 2 lb O2/(hp-hr), 100 hp, 20 °C, correction factor 1,
+// 10,000 ft² turbulent area, and oxygen's own diffusivity (2.1e-5 cm²/s),
+// so the diffusivity ratio is exactly 1.
+const BASE = {
+  oxygenTransferRatingLbPerHpHr: 2,
+  aeratorPowerHp: 100,
+  waterTempC: 20,
+  oxygenCorrectionFactor: 1,
+  turbulentAreaFt2: 10_000,
+  diffusivityInWaterCm2PerS: 2.1e-5,
+};
+
+function kL(overrides: Partial<typeof BASE> = {}): number {
+  const p = { ...BASE, ...overrides };
+  return turbulentLiquidMassTransferCoefficient(
+    p.oxygenTransferRatingLbPerHpHr,
+    p.aeratorPowerHp,
+    p.waterTempC,
+    p.oxygenCorrectionFactor,
+    p.turbulentAreaFt2,
+    p.diffusivityInWaterCm2PerS,
+  );
+}
+
+describe('turbulentLiquidMassTransferCoefficient', () => {
+  describe('reference values', () => {
+    it('matches a hand-computed value at 20 °C with oxygen diffusivity', () => {
+      // Saturation at 20 °C ≈ 9.0218 mg/L; O2 flux ≈ 2.71306e-5 kg/(m²·s)
+      // kL ≈ 2.71306e-5 / 0.00902181 ≈ 3.00722e-3 m/s
+      expect(kL()).toBeCloseTo(0.003007, 5);
+    });
+
+    it('matches a hand-computed value at 0 °C', () => {
+      // Saturation at 0 °C = 14.652 mg/L exactly
+      expect(kL({ waterTempC: 0 })).toBeCloseTo(0.0018517, 6);
+    });
+
+    it('scales by sqrt(D / D_O2) for a constituent with 4x the diffusivity', () => {
+      // sqrt(4) = 2, so the result doubles relative to the reference
+      expect(kL({ diffusivityInWaterCm2PerS: 4 * 2.1e-5 })).toBeCloseTo(0.0060144, 5);
+    });
+  });
+
+  describe('proportionality', () => {
+    it.each([
+      ['oxygen transfer rating', 'oxygenTransferRatingLbPerHpHr', 3],
+      ['aerator power', 'aeratorPowerHp', 2.5],
+      ['oxygen correction factor', 'oxygenCorrectionFactor', 0.5],
+    ] as const)('is linear in %s', (_label, key, factor) => {
+      const base = kL();
+      const scaled = kL({ [key]: BASE[key] * factor });
+      expect(scaled).toBeCloseTo(base * factor, 12);
+    });
+
+    it('is inversely proportional to turbulent area', () => {
+      expect(kL({ turbulentAreaFt2: BASE.turbulentAreaFt2 * 2 })).toBeCloseTo(kL() / 2, 12);
+    });
+
+    it('is proportional to the square root of diffusivity', () => {
+      const base = kL();
+      expect(kL({ diffusivityInWaterCm2PerS: 9 * BASE.diffusivityInWaterCm2PerS }))
+        .toBeCloseTo(3 * base, 12);
+      expect(kL({ diffusivityInWaterCm2PerS: BASE.diffusivityInWaterCm2PerS / 4 }))
+        .toBeCloseTo(base / 2, 12);
+    });
+
+    it('is independent of the order of multiplicative inputs', () => {
+      const a = kL({ oxygenTransferRatingLbPerHpHr: 1.5, aeratorPowerHp: 40 });
+      const b = kL({ oxygenTransferRatingLbPerHpHr: 40, aeratorPowerHp: 1.5 });
+      // Rating and power enter only as a product
+      expect(a).toBeCloseTo(b, 12);
+    });
+  });
+
+  describe('temperature dependence', () => {
+    it('is larger at lower temperature, since oxygen saturation is higher', () => {
+      const temps = [0, 5, 10, 15, 20, 25, 30];
+      const values = temps.map((t) => kL({ waterTempC: t }));
+      for (let i = 1; i < values.length; i++) {
+        expect(values[i]).toBeLessThan(values[i - 1]);
+      }
+    });
+
+    it('scales inversely with the saturation concentration', () => {
+      // Saturation: 10 °C ≈ 11.27113 mg/L, 20 °C ≈ 9.02181 mg/L
+      const ratio = kL({ waterTempC: 20 }) / kL({ waterTempC: 10 });
+      expect(ratio).toBeCloseTo(9.021808 / 11.271126, 6);
+    });
+  });
+
+  describe('zero and edge inputs', () => {
+    it('returns 0 when the aerator power is 0', () => {
+      expect(kL({ aeratorPowerHp: 0 })).toBe(0);
+    });
+
+    it('returns 0 when the oxygen transfer rating is 0', () => {
+      expect(kL({ oxygenTransferRatingLbPerHpHr: 0 })).toBe(0);
+    });
+
+    it('returns 0 when the correction factor is 0', () => {
+      expect(kL({ oxygenCorrectionFactor: 0 })).toBe(0);
+    });
+
+    it('returns 0 when the constituent diffusivity is 0', () => {
+      expect(kL({ diffusivityInWaterCm2PerS: 0 })).toBe(0);
+    });
+
+    it('returns Infinity when the turbulent area is 0', () => {
+      expect(kL({ turbulentAreaFt2: 0 })).toBe(Infinity);
+    });
+
+    it('returns a finite, positive value for typical inputs', () => {
+      const value = kL();
+      expect(Number.isFinite(value)).toBe(true);
+      expect(value).toBeGreaterThan(0);
+    });
+  });
+
+  describe('return type', () => {
+    it('returns a number', () => {
+      expect(typeof kL()).toBe('number');
+    });
+  });
+});
+```

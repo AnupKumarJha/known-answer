@@ -1,0 +1,78 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { zeroDamageRiprapWeightKg } from './riprap-median-weight.ts';
+
+describe('zeroDamageRiprapWeightKg', () => {
+  describe('reference values', () => {
+    // With unit weight 2000 kg/m³, (Sr - 1) = 1, so W50 = 2000 * (H / Ns)^3.
+    // Choosing H = Ns gives exactly 2000 kg.
+    it.each([
+      { cotSlope: 1, waveHeightM: 1.45 },
+      { cotSlope: 64, waveHeightM: 2.9 },
+    ])(
+      'returns 2000 kg when H equals the stability number (cot = $cotSlope)',
+      ({ cotSlope, waveHeightM }) => {
+        expect(zeroDamageRiprapWeightKg(2000, waveHeightM, cotSlope)).toBeCloseTo(2000, 8);
+      },
+    );
+
+    it.each([
+      { unitWeight: 2000, height: 1, cot: 1, expected: 656.033 },
+      { unitWeight: 2650, height: 1, cot: 4, expected: 96.752 },
+    ])(
+      'gives $expected kg for unit weight $unitWeight, H = $height, cot = $cot',
+      ({ unitWeight, height, cot, expected }) => {
+        expect(zeroDamageRiprapWeightKg(unitWeight, height, cot)).toBeCloseTo(expected, 2);
+      },
+    );
+  });
+
+  describe('wave height dependence', () => {
+    const base = zeroDamageRiprapWeightKg(2650, 1, 3);
+
+    it.each([0.5, 2, 3, 5])('scales with the cube of wave height (factor %s)', (factor) => {
+      const result = zeroDamageRiprapWeightKg(2650, factor, 3);
+
+      expect(result / base).toBeCloseTo(factor ** 3, 10);
+    });
+
+    it('returns zero for zero wave height', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 0, 3)).toBe(0);
+    });
+  });
+
+  describe('slope dependence', () => {
+    it('requires lighter stone on flatter slopes', () => {
+      const weights = [1.5, 2, 3, 4, 6].map((cot) => zeroDamageRiprapWeightKg(2650, 1.5, cot));
+
+      for (let i = 1; i < weights.length; i++) {
+        expect(weights[i]).toBeLessThan(weights[i - 1]);
+      }
+    });
+
+    it('varies with the inverse square root of cot(slope)', () => {
+      const steep = zeroDamageRiprapWeightKg(2650, 1.5, 2);
+      const flat = zeroDamageRiprapWeightKg(2650, 1.5, 8);
+
+      expect(steep / flat).toBeCloseTo(2, 10);
+    });
+  });
+
+  describe('stone unit weight dependence', () => {
+    it('requires lighter stone when the stone is denser', () => {
+      const light = zeroDamageRiprapWeightKg(2400, 1.5, 3);
+      const dense = zeroDamageRiprapWeightKg(2900, 1.5, 3);
+
+      expect(dense).toBeLessThan(light);
+    });
+
+    it('follows unitWeight / (specific gravity - 1)^3 in fresh water', () => {
+      const a = zeroDamageRiprapWeightKg(2000, 1.5, 3);
+      const b = zeroDamageRiprapWeightKg(3000, 1.5, 3);
+
+      // (2000 / 1^3) / (3000 / 2^3) = 16 / 3
+      expect(a / b).toBeCloseTo(16 / 3, 10);
+    });
+  });
+});
+```

@@ -1,0 +1,137 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { douglasFirBarkWeight } from './douglas-fir-bark-weight.ts';
+
+const B0 = 0.009106538193;
+const B1 = 1.437894424586;
+const B2 = 1.336514272981;
+
+function reference(dbhIn: number, heightFt: number): number {
+  return B0 * dbhIn ** B1 * heightFt ** B2;
+}
+
+describe('douglasFirBarkWeight', () => {
+  describe('known values', () => {
+    it('matches the model equation at a typical tree size', () => {
+      expect(douglasFirBarkWeight(10, 100)).toBeCloseTo(reference(10, 100), 10);
+    });
+
+    it('falls in the expected range for a 10 in DBH, 100 ft tree (about 117.6 lb)', () => {
+      const result = douglasFirBarkWeight(10, 100);
+      expect(result).toBeGreaterThan(115);
+      expect(result).toBeLessThan(120);
+    });
+
+    it('returns the coefficient itself when both inputs are 1', () => {
+      expect(douglasFirBarkWeight(1, 1)).toBeCloseTo(B0, 15);
+    });
+  });
+
+  describe('scaling behavior', () => {
+    it('scales with DBH by 2 raised to the DBH exponent when DBH doubles', () => {
+      const base = douglasFirBarkWeight(8, 90);
+      const doubled = douglasFirBarkWeight(16, 90);
+      expect(doubled / base).toBeCloseTo(2 ** B1, 10);
+    });
+
+    it('scales with height by 2 raised to the height exponent when height doubles', () => {
+      const base = douglasFirBarkWeight(12, 60);
+      const doubled = douglasFirBarkWeight(12, 120);
+      expect(doubled / base).toBeCloseTo(2 ** B2, 10);
+    });
+
+    it('is multiplicatively separable in DBH and height', () => {
+      const a = douglasFirBarkWeight(6, 50);
+      const b = douglasFirBarkWeight(12, 100);
+      const c = douglasFirBarkWeight(12, 50);
+      const d = douglasFirBarkWeight(6, 100);
+      expect(a * b).toBeCloseTo(c * d, 9);
+    });
+
+    it('increases with DBH when height is held constant', () => {
+      const dbhValues = [1, 2, 5, 10, 20, 40, 80];
+      const weights = dbhValues.map((d) => douglasFirBarkWeight(d, 100));
+      for (let i = 1; i < weights.length; i++) {
+        expect(weights[i]).toBeGreaterThan(weights[i - 1]);
+      }
+    });
+
+    it('increases with height when DBH is held constant', () => {
+      const heights = [10, 25, 50, 100, 200, 300];
+      const weights = heights.map((h) => douglasFirBarkWeight(12, h));
+      for (let i = 1; i < weights.length; i++) {
+        expect(weights[i]).toBeGreaterThan(weights[i - 1]);
+      }
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns 0 when DBH is 0', () => {
+      expect(douglasFirBarkWeight(0, 100)).toBe(0);
+    });
+
+    it('returns 0 when height is 0', () => {
+      expect(douglasFirBarkWeight(10, 0)).toBe(0);
+    });
+
+    it('returns 0 when both inputs are 0', () => {
+      expect(douglasFirBarkWeight(0, 0)).toBe(0);
+    });
+
+    it('returns a small positive value for very small positive inputs', () => {
+      const result = douglasFirBarkWeight(0.01, 0.01);
+      expect(result).toBeGreaterThan(0);
+      expect(Number.isFinite(result)).toBe(true);
+    });
+
+    it('returns a finite value for very large inputs', () => {
+      const result = douglasFirBarkWeight(1000, 1000);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+
+    it('returns NaN for a negative DBH because of the fractional exponent', () => {
+      expect(douglasFirBarkWeight(-10, 100)).toBeNaN();
+    });
+
+    it('returns NaN for a negative height because of the fractional exponent', () => {
+      expect(douglasFirBarkWeight(10, -100)).toBeNaN();
+    });
+
+    it('returns NaN when DBH is NaN', () => {
+      expect(douglasFirBarkWeight(Number.NaN, 100)).toBeNaN();
+    });
+
+    it('returns NaN when height is NaN', () => {
+      expect(douglasFirBarkWeight(10, Number.NaN)).toBeNaN();
+    });
+
+    it('returns Infinity when DBH is Infinity and height is positive', () => {
+      expect(douglasFirBarkWeight(Number.POSITIVE_INFINITY, 100)).toBe(Number.POSITIVE_INFINITY);
+    });
+
+    it('returns Infinity when height is Infinity and DBH is positive', () => {
+      expect(douglasFirBarkWeight(10, Number.POSITIVE_INFINITY)).toBe(Number.POSITIVE_INFINITY);
+    });
+  });
+
+  describe('representative tree sizes', () => {
+    it.each([
+      [1, 10],
+      [4, 30],
+      [8, 60],
+      [12, 90],
+      [20, 150],
+      [36, 200],
+    ])('matches the reference equation for DBH %d in and height %d ft', (dbh, height) => {
+      expect(douglasFirBarkWeight(dbh, height)).toBeCloseTo(reference(dbh, height), 10);
+    });
+
+    it('returns a plausible magnitude for a large mature tree (36 in, 200 ft)', () => {
+      const result = douglasFirBarkWeight(36, 200);
+      expect(result).toBeGreaterThan(5000);
+      expect(result).toBeLessThan(20000);
+    });
+  });
+});
+```

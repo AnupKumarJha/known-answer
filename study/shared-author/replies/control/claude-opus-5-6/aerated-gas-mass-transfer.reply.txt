@@ -1,0 +1,147 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+type Inputs = {
+  re: number;
+  p: number;
+  sc: number;
+  fr: number;
+  da: number;
+  d: number;
+};
+
+const base: Inputs = { re: 3e6, p: 8e-4, sc: 1.7, fr: 1.2, da: 0.09, d: 61 };
+
+const calc = (overrides: Partial<Inputs> = {}): number => {
+  const { re, p, sc, fr, da, d } = { ...base, ...overrides };
+  return turbulentGasMassTransferCoefficient(re, p, sc, fr, da, d);
+};
+
+/** Relative comparison, because results span many orders of magnitude. */
+const expectRelativelyClose = (actual: number, expected: number, tolerance = 1e-10): void => {
+  expect(Number.isFinite(actual)).toBe(true);
+  expect(Math.abs(actual / expected - 1)).toBeLessThan(tolerance);
+};
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('hand-calculated values', () => {
+    it('reduces to 1.35e-7 * 29 when every argument is 1', () => {
+      expectRelativelyClose(turbulentGasMassTransferCoefficient(1, 1, 1, 1, 1, 1), 3.915e-6);
+    });
+
+    // Inputs are powers of ten chosen so the fractional exponents sum to whole numbers.
+    it.each([
+      {
+        // 10^(7.1 - 1.6 + 0.5) = 10^6; 0.135 * 0.1 * 29 / 50
+        name: 'unit Froude number',
+        args: [1e5, 1e-4, 10, 1, 0.1, 50] as const,
+        expected: 0.00783,
+      },
+      {
+        // 10^(8.52 - 1.6 + 0.5 - 0.42) = 10^7; 1.35 * 0.1 * 29 / 100
+        name: 'all factors contributing',
+        args: [1e6, 1e-4, 10, 100, 0.1, 100] as const,
+        expected: 0.03915,
+      },
+      {
+        // 10^(7.1 - 2 - 2.1) * sqrt(4) = 2000; the diameter cancels the molecular weight
+        name: 'diameter numerically equal to the molecular weight of air',
+        args: [1e5, 1e-5, 4, 1e10, 1, 29] as const,
+        expected: 2.7e-4,
+      },
+    ])('matches the equation: $name', ({ args, expected }) => {
+      expectRelativelyClose(turbulentGasMassTransferCoefficient(...args), expected);
+    });
+  });
+
+  describe('scaling with each argument', () => {
+    const cases: { name: string; key: keyof Inputs; exponent: number }[] = [
+      { name: 'Reynolds number', key: 're', exponent: 1.42 },
+      { name: 'power number', key: 'p', exponent: 0.4 },
+      { name: 'gas Schmidt number', key: 'sc', exponent: 0.5 },
+      { name: 'Froude number', key: 'fr', exponent: -0.21 },
+      { name: 'diffusivity in air', key: 'da', exponent: 1 },
+      { name: 'impeller diameter', key: 'd', exponent: -1 },
+    ];
+
+    describe.each(cases)('$name', ({ key, exponent }) => {
+      it.each([0.1, 0.5, 2, 10])(`follows a power law with exponent ${exponent} for factor %s`, (factor) => {
+        const ratio = calc({ [key]: base[key] * factor }) / calc();
+        expectRelativelyClose(ratio, factor ** exponent);
+      });
+
+      it(`${exponent > 0 ? 'increases' : 'decreases'} the coefficient as it grows`, () => {
+        const results = [0.5, 1, 2, 4].map((factor) => calc({ [key]: base[key] * factor }));
+        for (let i = 1; i < results.length; i++) {
+          if (exponent > 0) {
+            expect(results[i]).toBeGreaterThan(results[i - 1]!);
+          } else {
+            expect(results[i]).toBeLessThan(results[i - 1]!);
+          }
+        }
+      });
+    });
+
+    it('is unchanged when diffusivity and diameter scale together', () => {
+      expectRelativelyClose(calc({ da: base.da * 3, d: base.d * 3 }), calc());
+    });
+
+    it('combines the effects of several arguments multiplicatively', () => {
+      const ratio = calc({ re: base.re * 2, p: base.p * 3, fr: base.fr * 5 }) / calc();
+      expectRelativelyClose(ratio, 2 ** 1.42 * 3 ** 0.4 * 5 ** -0.21);
+    });
+  });
+
+  describe('general behaviour', () => {
+    it('returns a positive finite number for representative inputs', () => {
+      const result = calc();
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+
+    it('returns the same result for repeated calls', () => {
+      expect(calc()).toBe(calc());
+    });
+  });
+
+  // The function does not validate its inputs; these tests document the resulting arithmetic.
+  describe('boundary and invalid inputs', () => {
+    it.each([
+      ['Reynolds number', 're'],
+      ['power number', 'p'],
+      ['gas Schmidt number', 'sc'],
+      ['diffusivity', 'da'],
+    ] as const)('returns 0 when the %s is 0', (_name, key) => {
+      expect(calc({ [key]: 0 })).toBe(0);
+    });
+
+    it.each([
+      ['Froude number', 'fr'],
+      ['impeller diameter', 'd'],
+    ] as const)('returns Infinity when the %s is 0', (_name, key) => {
+      expect(calc({ [key]: 0 })).toBe(Infinity);
+    });
+
+    it.each([
+      ['Reynolds number', 're'],
+      ['power number', 'p'],
+      ['gas Schmidt number', 'sc'],
+      ['Froude number', 'fr'],
+    ] as const)('returns NaN when the %s is negative', (_name, key) => {
+      expect(calc({ [key]: -1 })).toBeNaN();
+    });
+
+    it.each([
+      ['Reynolds number', 're'],
+      ['power number', 'p'],
+      ['gas Schmidt number', 'sc'],
+      ['Froude number', 'fr'],
+      ['diffusivity', 'da'],
+      ['impeller diameter', 'd'],
+    ] as const)('propagates NaN from the %s', (_name, key) => {
+      expect(calc({ [key]: NaN })).toBeNaN();
+    });
+  });
+});
+```

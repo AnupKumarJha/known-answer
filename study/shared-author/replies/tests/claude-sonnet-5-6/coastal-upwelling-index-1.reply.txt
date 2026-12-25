@@ -1,0 +1,112 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { upwellingIndex } from './coastal-upwelling-index.ts';
+
+// Reference values are hand-derived from the implementation's stated constants
+// (Bakun's conventional values). They are NOT verified against output from the
+// UPWELL program in NWS WRCP No. 15.
+
+/** Exactly 10 m/s expressed in knots. */
+const TEN_MPS_IN_KNOTS = 10 / 0.514444;
+
+/** Index for a 10 m/s alongshore, upwelling-favorable wind at 30°N. */
+const REFERENCE_INDEX = 217.495646;
+
+/** US West Coast style geometry: offshore is due west. */
+const WEST = 270;
+
+describe('upwellingIndex', () => {
+  describe('reference values', () => {
+    it('computes a 10 m/s alongshore wind at 30°N', () => {
+      expect(upwellingIndex(30, WEST, TEN_MPS_IN_KNOTS, 0)).toBeCloseTo(REFERENCE_INDEX, 4);
+    });
+
+    it('computes a 20 knot north wind at 45°N on a west-facing coast', () => {
+      expect(upwellingIndex(45, WEST, 20, 0)).toBeCloseTo(162.81, 1);
+    });
+  });
+
+  describe('wind direction relative to the coast', () => {
+    it.each([
+      { coast: 'west-facing', normal: 270, windFrom: 0 },
+      { coast: 'south-facing', normal: 180, windFrom: 270 },
+      { coast: 'east-facing', normal: 90, windFrom: 180 },
+      { coast: 'north-facing', normal: 0, windFrom: 90 },
+    ])('is positive for upwelling-favorable wind on a $coast coast', ({ normal, windFrom }) => {
+      expect(upwellingIndex(30, normal, TEN_MPS_IN_KNOTS, windFrom)).toBeCloseTo(REFERENCE_INDEX, 4);
+    });
+
+    it.each([
+      { coast: 'west-facing', normal: 270, windFrom: 180 },
+      { coast: 'south-facing', normal: 180, windFrom: 90 },
+      { coast: 'east-facing', normal: 90, windFrom: 0 },
+      { coast: 'north-facing', normal: 0, windFrom: 270 },
+    ])('is negative for downwelling-favorable wind on a $coast coast', ({ normal, windFrom }) => {
+      expect(upwellingIndex(30, normal, TEN_MPS_IN_KNOTS, windFrom)).toBeCloseTo(-REFERENCE_INDEX, 4);
+    });
+
+    it.each([
+      { description: 'onshore', windFrom: 270 },
+      { description: 'offshore', windFrom: 90 },
+    ])('is zero for a purely $description wind', ({ windFrom }) => {
+      expect(upwellingIndex(30, WEST, TEN_MPS_IN_KNOTS, windFrom)).toBeCloseTo(0, 8);
+    });
+
+    it.each([
+      { windFrom: 30, factor: 0.8660254037844386 },
+      { windFrom: 45, factor: Math.SQRT1_2 },
+      { windFrom: 60, factor: 0.5 },
+      { windFrom: 120, factor: -0.5 },
+      { windFrom: 210, factor: -0.8660254037844386 },
+      { windFrom: 300, factor: 0.5 },
+    ])('scales by the alongshore component for wind from $windFrom°', ({ windFrom, factor }) => {
+      expect(upwellingIndex(30, WEST, TEN_MPS_IN_KNOTS, windFrom)).toBeCloseTo(REFERENCE_INDEX * factor, 4);
+    });
+
+    it('depends only on the angle between the wind and the coastline normal', () => {
+      const original = upwellingIndex(36, 250, 18, 325);
+      const rotated = upwellingIndex(36, 250 + 73, 18, 325 + 73);
+
+      expect(rotated).toBeCloseTo(original, 8);
+    });
+
+    it.each([-720, -360, 360, 720])('is unchanged when the wind direction is offset by %i°', (offset) => {
+      expect(upwellingIndex(36, 250, 18, 325 + offset)).toBeCloseTo(upwellingIndex(36, 250, 18, 325), 8);
+    });
+
+    it.each([-360, 360])('is unchanged when the coastline normal is offset by %i°', (offset) => {
+      expect(upwellingIndex(36, 250 + offset, 18, 325)).toBeCloseTo(upwellingIndex(36, 250, 18, 325), 8);
+    });
+  });
+
+  describe('wind speed', () => {
+    it.each([0, 90, 180, 270])('is zero in calm conditions with direction %i°', (windFrom) => {
+      expect(upwellingIndex(30, WEST, 0, windFrom)).toBeCloseTo(0, 12);
+    });
+
+    it.each([2, 3, 10])('scales with the square of wind speed (factor %i)', (factor) => {
+      const base = upwellingIndex(40, WEST, 7, 340);
+
+      expect(upwellingIndex(40, WEST, 7 * factor, 340)).toBeCloseTo(base * factor ** 2, 8);
+    });
+  });
+
+  describe('latitude', () => {
+    it.each([5, 15, 45, 60, 90])('is inversely proportional to sin(latitude) at %i°N', (latitude) => {
+      const expected = (REFERENCE_INDEX * 0.5) / Math.sin((latitude * Math.PI) / 180);
+
+      expect(upwellingIndex(latitude, WEST, TEN_MPS_IN_KNOTS, 0)).toBeCloseTo(expected, 4);
+    });
+
+    it('decreases in magnitude toward the pole for the same wind', () => {
+      const low = upwellingIndex(20, WEST, 15, 0);
+      const middle = upwellingIndex(40, WEST, 15, 0);
+      const high = upwellingIndex(60, WEST, 15, 0);
+
+      expect(low).toBeGreaterThan(middle);
+      expect(middle).toBeGreaterThan(high);
+      expect(high).toBeGreaterThan(0);
+    });
+  });
+});
+```

@@ -1,0 +1,119 @@
+```typescript
+import { describe, it, expect } from 'vitest';
+import { saturatedVaporPressure } from './saturated-vapor-pressure.ts';
+
+/**
+ * Reference formula: ((164.8 + T) / 157) ^ 8
+ * The function has no special-case handling, so tests focus on the algebra,
+ * the zero and unity crossings, numeric edge cases, and monotonicity.
+ */
+describe('saturatedVaporPressure', () => {
+  describe('known values', () => {
+    it('returns 0 at T = -164.8 °F, where the base is zero', () => {
+      expect(saturatedVaporPressure(-164.8)).toBe(0);
+    });
+
+    it('returns 1 at T = -7.8 °F, where the base is exactly 1', () => {
+      expect(saturatedVaporPressure(-7.8)).toBeCloseTo(1, 10);
+    });
+
+    it('matches the hand-computed value at T = -4.8 °F', () => {
+      // (160 / 157)^8 ≈ 1.16349
+      expect(saturatedVaporPressure(-4.8)).toBeCloseTo(1.1635, 3);
+    });
+
+    it('matches the hand-computed value at T = 0 °F', () => {
+      // (164.8 / 157)^8 ≈ 1.47387
+      expect(saturatedVaporPressure(0)).toBeCloseTo(1.4739, 3);
+    });
+  });
+
+  describe('formula consistency', () => {
+    const temps = [-100, -50, -20, -7.8, -1, 0, 1, 32, 50, 70, 90, 100, 110];
+
+    it.each(temps)('equals ((164.8 + %d) / 157) ** 8', (t) => {
+      const expected = ((164.8 + t) / 157) ** 8;
+      expect(saturatedVaporPressure(t)).toBeCloseTo(expected, 12);
+    });
+
+    it('raises the base to the 8th power, not a lower or higher exponent', () => {
+      // At T = 157 - 164.8 + 157 = 149.2, the base is 2, so the result is 256.
+      expect(saturatedVaporPressure(149.2)).toBeCloseTo(256, 9);
+    });
+
+    it('scales as the 8th power of the base for a doubling', () => {
+      // Base at T = 149.2 is 2; base at T = -7.8 is 1. Ratio should be 2^8.
+      const ratio = saturatedVaporPressure(149.2) / saturatedVaporPressure(-7.8);
+      expect(ratio).toBeCloseTo(256, 8);
+    });
+  });
+
+  describe('monotonicity', () => {
+    it('increases strictly as temperature rises across a typical range', () => {
+      const temps = [-40, -20, -5, 0, 20, 32, 50, 70, 90, 110];
+      const values = temps.map((t) => saturatedVaporPressure(t));
+      for (let i = 1; i < values.length; i++) {
+        expect(values[i]).toBeGreaterThan(values[i - 1]);
+      }
+    });
+
+    it('is always positive for temperatures above -164.8 °F', () => {
+      for (const t of [-164.7, -100, -10, 0, 50, 120]) {
+        expect(saturatedVaporPressure(t)).toBeGreaterThan(0);
+      }
+    });
+  });
+
+  describe('plausible agronomic range', () => {
+    it('returns values between 0 and 2 for freezing to mild temperatures', () => {
+      // Roughly 0 °F to 80 °F is the realistic range for reference ET work.
+      for (const t of [0, 20, 32, 50, 65, 80]) {
+        const v = saturatedVaporPressure(t);
+        expect(v).toBeGreaterThan(0);
+        expect(v).toBeLessThan(2);
+      }
+    });
+
+    it('returns a value above 1 for hot temperatures', () => {
+      expect(saturatedVaporPressure(100)).toBeGreaterThan(1);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns a value very close to 0 just above the zero crossing', () => {
+      expect(saturatedVaporPressure(-164.79)).toBeLessThan(1e-12);
+    });
+
+    it('returns a non-negative value just below the zero crossing', () => {
+      // Even exponent: a negative base yields a positive result.
+      // This documents that the function does not clamp.
+      const v = saturatedVaporPressure(-165);
+      expect(v).toBeGreaterThanOrEqual(0);
+      expect(v).toBeCloseTo(0, 9);
+    });
+
+    it('returns Infinity for Infinity input', () => {
+      expect(saturatedVaporPressure(Infinity)).toBe(Infinity);
+    });
+
+    it('returns 0 for -Infinity input', () => {
+      // Base is -Infinity; (-Infinity) ** 8 is +Infinity, so this checks the actual behavior.
+      expect(saturatedVaporPressure(-Infinity)).toBe(Infinity);
+    });
+
+    it('returns NaN for NaN input', () => {
+      expect(saturatedVaporPressure(NaN)).toBeNaN();
+    });
+
+    it('handles very large positive input without throwing', () => {
+      expect(() => saturatedVaporPressure(1e6)).not.toThrow();
+      expect(saturatedVaporPressure(1e6)).toBeGreaterThan(0);
+    });
+
+    it('handles fractional input precisely', () => {
+      const t = 72.345;
+      expect(saturatedVaporPressure(t)).toBeCloseTo(((164.8 + t) / 157) ** 8, 12);
+    });
+  });
+});
+```

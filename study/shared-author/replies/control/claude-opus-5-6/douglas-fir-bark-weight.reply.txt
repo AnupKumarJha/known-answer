@@ -1,0 +1,117 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { douglasFirBarkWeight } from './douglas-fir-bark-weight.ts';
+
+const COEFFICIENT = 0.009106538193;
+const DBH_EXPONENT = 1.437894424586;
+const HEIGHT_EXPONENT = 1.336514272981;
+
+/** Asserts that two numbers agree to within a relative tolerance. */
+function expectRelativelyClose(actual: number, expected: number, tolerance = 1e-10): void {
+  expect(Math.abs(actual / expected - 1)).toBeLessThan(tolerance);
+}
+
+describe('douglasFirBarkWeight', () => {
+  describe('reference values', () => {
+    it('predicts about 361.78 lb for a 20 in, 110 ft tree', () => {
+      expect(douglasFirBarkWeight(20, 110)).toBeCloseTo(361.7825, 3);
+    });
+
+    it('predicts about 59.40 lb for a 10 in, 60 ft tree', () => {
+      expect(douglasFirBarkWeight(10, 60)).toBeCloseTo(59.39806, 3);
+    });
+
+    it('returns the leading coefficient when both inputs are 1', () => {
+      expect(douglasFirBarkWeight(1, 1)).toBeCloseTo(COEFFICIENT, 14);
+    });
+  });
+
+  describe('scaling behaviour', () => {
+    const trees: Array<[dbhIn: number, heightFt: number]> = [
+      [1, 10],
+      [5.5, 35.5],
+      [20, 110],
+      [60, 250],
+    ];
+
+    it.each(trees)('scales with the diameter exponent at %d in, %d ft', (dbhIn, heightFt) => {
+      const ratio = douglasFirBarkWeight(dbhIn * 2, heightFt) / douglasFirBarkWeight(dbhIn, heightFt);
+      expectRelativelyClose(ratio, 2 ** DBH_EXPONENT);
+    });
+
+    it.each(trees)('scales with the height exponent at %d in, %d ft', (dbhIn, heightFt) => {
+      const ratio = douglasFirBarkWeight(dbhIn, heightFt * 2) / douglasFirBarkWeight(dbhIn, heightFt);
+      expectRelativelyClose(ratio, 2 ** HEIGHT_EXPONENT);
+    });
+
+    it.each(trees)('scales with the sum of the exponents at %d in, %d ft', (dbhIn, heightFt) => {
+      const ratio =
+        douglasFirBarkWeight(dbhIn * 2, heightFt * 2) / douglasFirBarkWeight(dbhIn, heightFt);
+      expectRelativelyClose(ratio, 2 ** (DBH_EXPONENT + HEIGHT_EXPONENT));
+    });
+  });
+
+  describe('monotonicity', () => {
+    it('increases with diameter at a fixed height', () => {
+      const weights = [1, 5, 10, 20, 40, 80].map((dbhIn) => douglasFirBarkWeight(dbhIn, 100));
+      for (let i = 1; i < weights.length; i++) {
+        expect(weights[i]).toBeGreaterThan(weights[i - 1]!);
+      }
+    });
+
+    it('increases with height at a fixed diameter', () => {
+      const weights = [5, 20, 50, 100, 200, 300].map((heightFt) =>
+        douglasFirBarkWeight(20, heightFt),
+      );
+      for (let i = 1; i < weights.length; i++) {
+        expect(weights[i]).toBeGreaterThan(weights[i - 1]!);
+      }
+    });
+  });
+
+  describe('argument order', () => {
+    it('treats the first argument as diameter and the second as height', () => {
+      // The diameter exponent is larger, so swapping in the larger number raises the result.
+      expect(douglasFirBarkWeight(110, 20)).toBeGreaterThan(douglasFirBarkWeight(20, 110));
+    });
+  });
+
+  describe('output for valid trees', () => {
+    it.each([
+      [0.1, 4.5],
+      [1, 6],
+      [12.7, 83.4],
+      [100, 330],
+    ])('is finite and positive at %d in, %d ft', (dbhIn, heightFt) => {
+      const weight = douglasFirBarkWeight(dbhIn, heightFt);
+      expect(Number.isFinite(weight)).toBe(true);
+      expect(weight).toBeGreaterThan(0);
+    });
+  });
+
+  describe('edge cases', () => {
+    it.each([
+      [0, 110],
+      [20, 0],
+      [0, 0],
+    ])('returns 0 when an input is zero (%d in, %d ft)', (dbhIn, heightFt) => {
+      expect(douglasFirBarkWeight(dbhIn, heightFt)).toBe(0);
+    });
+
+    // The function does not validate its inputs. These tests record the current
+    // behaviour: a negative base with a fractional exponent evaluates to NaN.
+    it.each([
+      [-20, 110],
+      [20, -110],
+      [-20, -110],
+    ])('returns NaN for negative input (%d in, %d ft)', (dbhIn, heightFt) => {
+      expect(douglasFirBarkWeight(dbhIn, heightFt)).toBeNaN();
+    });
+
+    it('propagates NaN from either argument', () => {
+      expect(douglasFirBarkWeight(NaN, 110)).toBeNaN();
+      expect(douglasFirBarkWeight(20, NaN)).toBeNaN();
+    });
+  });
+});
+```

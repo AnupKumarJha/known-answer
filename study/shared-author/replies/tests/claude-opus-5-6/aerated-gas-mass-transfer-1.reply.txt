@@ -1,0 +1,159 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+/*
+ * NOTE: the "absolute values" tests are expected to FAIL against the current
+ * implementation, because it appears to omit a term.
+ *
+ * As I recall AP-42 Table 4.3-1 (not looked up while writing this file), the
+ * last factor is (Da * MWa / d), where MWa is the molecular weight of air
+ * (about 29 g/g-mol), not (Da / d):
+ *
+ *   kG = (1.35e-7) Re^1.42 P^0.4 ScG^0.5 Fr^-0.21 (Da * MWa / d)
+ *
+ * A units check supports this. The underlying dimensionless correlation is
+ * kG * d / Da = 3.9e-4 * Re^1.42 * ..., which gives a constant of 3.9e-6 with
+ * kG in m/s, and 1.35e-7 * 29 = 3.9e-6. Without MWa, results are about 29 times
+ * too low. Please confirm against the published table, then fix the function
+ * and its doc comment rather than relaxing these expectations.
+ *
+ * The remaining tests hold with or without the missing constant factor.
+ */
+
+type Inputs = {
+  re: number;
+  p: number;
+  sc: number;
+  fr: number;
+  da: number;
+  d: number;
+};
+
+const BASE: Inputs = { re: 1e6, p: 1e-5, sc: 1.44, fr: 1000, da: 0.1, d: 50 };
+
+function kG(overrides: Partial<Inputs> = {}): number {
+  const { re, p, sc, fr, da, d } = { ...BASE, ...overrides };
+  return turbulentGasMassTransferCoefficient(re, p, sc, fr, da, d);
+}
+
+function expectRelativelyClose(actual: number, expected: number, tolerance = 1e-9): void {
+  expect(Math.abs(actual / expected - 1)).toBeLessThan(tolerance);
+}
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('absolute values (m/s), including the molecular weight of air', () => {
+    // Expected values worked out independently with MWa = 29 g/g-mol.
+    // The 0.5% tolerance also accepts MWa = 28.97.
+    const TOLERANCE = 0.005;
+
+    it('equals the leading constant times MWa when every input is 1', () => {
+      expectRelativelyClose(
+        turbulentGasMassTransferCoefficient(1, 1, 1, 1, 1, 1),
+        3.915e-6,
+        TOLERANCE,
+      );
+    });
+
+    it.each<{ name: string; inputs: Inputs; expected: number }>([
+      {
+        // 1.35e-7 * 10^8.52 * 10^-2 * 1.2 * 10^-0.63 * (0.1 * 29 / 50)
+        name: 'higher Reynolds number case',
+        inputs: BASE,
+        expected: 7.2936e-3,
+      },
+      {
+        // 1.35e-7 * 10^7.1 * 10^-2 * 1 * 10^-0.42 * (0.08 * 29 / 40)
+        name: 'lower Reynolds number case',
+        inputs: { re: 1e5, p: 1e-5, sc: 1, fr: 100, da: 0.08, d: 40 },
+        expected: 3.7477e-4,
+      },
+    ])('matches the hand calculation: $name', ({ inputs, expected }) => {
+      expectRelativelyClose(kG(inputs), expected, TOLERANCE);
+    });
+  });
+
+  describe('scaling with each input', () => {
+    // Ratio of outputs when a single input is multiplied by the given factor.
+    it.each<{ key: keyof Inputs; label: string; factor: number; ratio: number }>([
+      { key: 're', label: 'Re^1.42', factor: 10, ratio: 26.30267991895382 },
+      { key: 'p', label: 'P^0.4', factor: 32, ratio: 4 },
+      { key: 'sc', label: 'ScG^0.5', factor: 4, ratio: 2 },
+      { key: 'fr', label: 'Fr^-0.21', factor: 10, ratio: 0.6165950018614822 },
+      { key: 'da', label: 'Da^1', factor: 3, ratio: 3 },
+      { key: 'd', label: 'd^-1', factor: 2, ratio: 0.5 },
+    ])('scales as $label', ({ key, factor, ratio }) => {
+      expectRelativelyClose(kG({ [key]: BASE[key] * factor }) / kG(), ratio);
+    });
+
+    it('depends on diffusivity and diameter only through their ratio', () => {
+      expectRelativelyClose(kG({ da: BASE.da * 7, d: BASE.d * 7 }), kG());
+    });
+
+    it('combines the effects of several inputs multiplicatively', () => {
+      // P x32 -> x4, ScG x4 -> x2, Da x3 -> x3, d x2 -> x0.5
+      const combined = kG({
+        p: BASE.p * 32,
+        sc: BASE.sc * 4,
+        da: BASE.da * 3,
+        d: BASE.d * 2,
+      });
+      expectRelativelyClose(combined / kG(), 12);
+    });
+  });
+
+  describe('general behaviour', () => {
+    it('returns a positive, finite value for physical inputs', () => {
+      const result = kG();
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+
+    it('stays finite and positive for very large and very small physical inputs', () => {
+      for (const result of [
+        kG({ re: 1e9, fr: 1e5 }),
+        kG({ re: 1, p: 1e-9, fr: 1e-3 }),
+      ]) {
+        expect(Number.isFinite(result)).toBe(true);
+        expect(result).toBeGreaterThan(0);
+      }
+    });
+  });
+
+  // The function does no input validation. These tests document the resulting
+  // floating point behaviour; update them if validation is added.
+  describe('degenerate inputs', () => {
+    it.each<{ name: string; overrides: Partial<Inputs> }>([
+      { name: 'Reynolds number', overrides: { re: 0 } },
+      { name: 'power number', overrides: { p: 0 } },
+      { name: 'Schmidt number', overrides: { sc: 0 } },
+      { name: 'diffusivity', overrides: { da: 0 } },
+    ])('returns 0 when the $name is 0', ({ overrides }) => {
+      expect(kG(overrides)).toBe(0);
+    });
+
+    it.each<{ name: string; overrides: Partial<Inputs> }>([
+      { name: 'Froude number', overrides: { fr: 0 } },
+      { name: 'impeller diameter', overrides: { d: 0 } },
+    ])('returns Infinity when the $name is 0', ({ overrides }) => {
+      expect(kG(overrides)).toBe(Infinity);
+    });
+
+    it.each<{ name: string; overrides: Partial<Inputs> }>([
+      { name: 'Reynolds number', overrides: { re: -1e6 } },
+      { name: 'power number', overrides: { p: -1e-5 } },
+      { name: 'Schmidt number', overrides: { sc: -1.44 } },
+      { name: 'Froude number', overrides: { fr: -1000 } },
+    ])('returns NaN when the $name is negative', ({ overrides }) => {
+      expect(kG(overrides)).toBeNaN();
+    });
+
+    it.each<keyof Inputs>(['re', 'p', 'sc', 'fr', 'da', 'd'])(
+      'propagates NaN from %s',
+      (key) => {
+        expect(kG({ [key]: NaN })).toBeNaN();
+      },
+    );
+  });
+});
+```

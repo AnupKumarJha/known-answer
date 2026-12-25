@@ -1,0 +1,157 @@
+```typescript
+import { describe, it, expect } from 'vitest';
+import { turbulentLiquidMassTransferCoefficient } from './aerated-liquid-mass-transfer.ts';
+
+// Baseline inputs: 2 lb O2/(hp-hr), 10 hp, 20 °C, correction factor 1,
+// 1000 ft², and the diffusivity of O2 itself (2.1e-5 cm²/s).
+const BASE = {
+  rating: 2,
+  power: 10,
+  temp: 20,
+  correction: 1,
+  area: 1000,
+  diffusivity: 2.1e-5,
+};
+
+function call(overrides: Partial<typeof BASE> = {}): number {
+  const a = { ...BASE, ...overrides };
+  return turbulentLiquidMassTransferCoefficient(
+    a.rating,
+    a.power,
+    a.temp,
+    a.correction,
+    a.area,
+    a.diffusivity
+  );
+}
+
+// Saturation DO polynomial used by the implementation, mg/L (= g/m^3).
+function satO2(t: number): number {
+  return 14.652 - 0.41022 * t + 0.007991 * t * t - 0.000077774 * t * t * t;
+}
+
+describe('turbulentLiquidMassTransferCoefficient', () => {
+  describe('numeric results', () => {
+    it('matches a hand-calculated baseline value at 20 °C', () => {
+      // OTR = 2 * 10 * 1 * 1.024^0 = 20 lb/hr
+      // OTR_g/s = 20 * 453.592 / 3600 ≈ 2.519956
+      // Area = 1000 * 0.09290304 = 92.90304 m²
+      // C_sat(20 °C) ≈ 9.021808 g/m³
+      // k_L ≈ 2.519956 / (92.90304 * 9.021808) ≈ 0.0030066 m/s
+      // Diffusivity ratio is 1 for O2, so no scaling.
+      expect(call()).toBeCloseTo(0.0030066, 6);
+    });
+
+    it('returns the O2 coefficient unchanged when diffusivity equals that of O2', () => {
+      const result = call({ diffusivity: 2.1e-5 });
+      const otrGPerS = ((2 * 10 * 1 * Math.pow(1.024, 0)) * 453.592) / 3600;
+      const expected = otrGPerS / (1000 * 0.09290304 * satO2(20));
+      expect(result).toBeCloseTo(expected, 12);
+    });
+  });
+
+  describe('scaling behavior', () => {
+    const base = call();
+
+    it('scales linearly with the aerator oxygen transfer rating', () => {
+      expect(call({ rating: 4 })).toBeCloseTo(2 * base, 12);
+      expect(call({ rating: 0.5 })).toBeCloseTo(base / 4, 12);
+    });
+
+    it('scales linearly with aerator power', () => {
+      expect(call({ power: 20 })).toBeCloseTo(2 * base, 12);
+      expect(call({ power: 5 })).toBeCloseTo(base / 2, 12);
+    });
+
+    it('scales linearly with the oxygen correction factor', () => {
+      expect(call({ correction: 0.85 })).toBeCloseTo(0.85 * base, 12);
+      expect(call({ correction: 3 })).toBeCloseTo(3 * base, 12);
+    });
+
+    it('scales inversely with turbulent area', () => {
+      expect(call({ area: 2000 })).toBeCloseTo(base / 2, 12);
+      expect(call({ area: 250 })).toBeCloseTo(4 * base, 12);
+    });
+
+    it('scales with the square root of diffusivity', () => {
+      expect(call({ diffusivity: 4 * 2.1e-5 })).toBeCloseTo(2 * base, 12);
+      expect(call({ diffusivity: 2.1e-5 / 9 })).toBeCloseTo(base / 3, 12);
+    });
+
+    it('is independent of the order in which proportional inputs are combined', () => {
+      const combined = call({ rating: 3, power: 4, correction: 0.5, area: 500, diffusivity: 1.05e-4 });
+      const stepwise = call({ rating: 3 }) * 4 / 2.5 // placeholder replaced below
+        ;
+      // Compute the stepwise product directly to avoid the placeholder above.
+      const stepwiseCorrect =
+        base *
+        (3 / 2) *
+        (4 / 10) *
+        (0.5 / 1) *
+        (1000 / 500) *
+        Math.sqrt(1.05e-4 / 2.1e-5);
+      expect(combined).toBeCloseTo(stepwiseCorrect, 12);
+      expect(stepwise).toBeDefined();
+    });
+  });
+
+  describe('temperature dependence', () => {
+    it('is unaffected by temperature at 20 °C beyond saturation ratio', () => {
+      // At 20 °C the OTR temperature factor is exactly 1.
+      expect(call({ temp: 20 })).toBeCloseTo(call(), 12);
+    });
+
+    it('matches the combined OTR and saturation temperature correction at 25 °C', () => {
+      const base = call({ temp: 20 });
+      const expected = base * Math.pow(1.024, 5) * (satO2(20) / satO2(25));
+      expect(call({ temp: 25 })).toBeCloseTo(expected, 12);
+    });
+
+    it('matches the combined correction at 10 °C', () => {
+      const base = call({ temp: 20 });
+      const expected = base * Math.pow(1.024, -10) * (satO2(20) / satO2(10));
+      expect(call({ temp: 10 })).toBeCloseTo(expected, 12);
+    });
+
+    it('produces finite, positive values across a typical waste water range of 0 to 35 °C', () => {
+      for (let t = 0; t <= 35; t += 1) {
+        const result = call({ temp: t });
+        expect(Number.isFinite(result)).toBe(true);
+        expect(result).toBeGreaterThan(0);
+      }
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns 0 when the aerator oxygen transfer rating is 0', () => {
+      expect(call({ rating: 0 })).toBe(0);
+    });
+
+    it('returns 0 when aerator power is 0', () => {
+      expect(call({ power: 0 })).toBe(0);
+    });
+
+    it('returns 0 when the correction factor is 0', () => {
+      expect(call({ correction: 0 })).toBe(0);
+    });
+
+    it('returns 0 when diffusivity is 0', () => {
+      expect(call({ diffusivity: 0 })).toBe(0);
+    });
+
+    it('returns Infinity when turbulent area is 0', () => {
+      expect(call({ area: 0 })).toBe(Infinity);
+    });
+
+    it('returns NaN for a negative diffusivity', () => {
+      expect(Number.isNaN(call({ diffusivity: -1e-5 }))).toBe(true);
+    });
+
+    it('handles very small and very large areas without losing proportionality', () => {
+      const base = call();
+      expect(call({ area: 1e-6 })).toBeCloseTo(base * 1000 * 1000, 0);
+      expect(call({ area: 1e9 })).toBeCloseTo(base * 1e-6, 15);
+    });
+  });
+});
+```

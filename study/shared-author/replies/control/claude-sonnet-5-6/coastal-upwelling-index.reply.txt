@@ -1,0 +1,98 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { upwellingIndex } from './coastal-upwelling-index';
+
+// Reference case: 20 kn wind at 30°N, blowing so that transport is directly offshore.
+//   speed    = 20 * 51.479                     = 1029.58 cm/s
+//   stress   = 0.00122 * 0.0013 * 1029.58^2    ≈ 1.681215 dyn/cm^2
+//   coriolis = 2 * 0.000072921 * sin(30°)      = 0.000072921 s^-1
+//   index    = stress / coriolis * 0.01        ≈ 230.553 t/s per 100 m
+const REFERENCE = 230.553;
+
+// West coast: offshore is due west, so a northerly wind favours upwelling.
+const WEST = 270;
+const NORTH_WIND = 0;
+
+describe('upwellingIndex', () => {
+  describe('magnitude', () => {
+    it('matches the hand-calculated reference value', () => {
+      expect(upwellingIndex(30, WEST, 20, NORTH_WIND)).toBeCloseTo(REFERENCE, 2);
+    });
+
+    it.each([
+      [45, 163.026],
+      [90, 115.276],
+    ])('matches the hand-calculated value at latitude %d°', (latitude, expected) => {
+      expect(upwellingIndex(latitude, WEST, 20, NORTH_WIND)).toBeCloseTo(expected, 2);
+    });
+
+    it('is zero in calm conditions', () => {
+      expect(upwellingIndex(30, WEST, 0, NORTH_WIND)).toBeCloseTo(0, 10);
+    });
+
+    it.each([0.5, 2, 3])('scales with the square of wind speed (factor %d)', (factor) => {
+      const base = upwellingIndex(40, WEST, 12, NORTH_WIND);
+
+      expect(upwellingIndex(40, WEST, 12 * factor, NORTH_WIND)).toBeCloseTo(base * factor ** 2, 8);
+    });
+
+    it('is inversely proportional to the sine of latitude', () => {
+      const at30 = upwellingIndex(30, WEST, 20, NORTH_WIND);
+      const at60 = upwellingIndex(60, WEST, 20, NORTH_WIND);
+
+      expect(at30 / at60).toBeCloseTo(Math.sqrt(3), 10);
+    });
+  });
+
+  describe('wind direction on a west-facing coast', () => {
+    it.each([
+      ['north (full upwelling)', 0, REFERENCE],
+      ['northeast', 45, REFERENCE * Math.SQRT1_2],
+      ['east (cross-shore)', 90, 0],
+      ['southeast', 135, -REFERENCE * Math.SQRT1_2],
+      ['south (full downwelling)', 180, -REFERENCE],
+      ['southwest', 225, -REFERENCE * Math.SQRT1_2],
+      ['west (cross-shore)', 270, 0],
+      ['northwest', 315, REFERENCE * Math.SQRT1_2],
+    ])('handles wind from the %s', (_label, windDirection, expected) => {
+      expect(upwellingIndex(30, WEST, 20, windDirection)).toBeCloseTo(expected, 2);
+    });
+  });
+
+  describe('coastline orientation', () => {
+    // With the wind blowing alongshore and the coast on its left (looking downwind),
+    // Ekman transport to the right of the wind is directly offshore.
+    it.each([
+      ['west', 270, 0],
+      ['north', 0, 90],
+      ['east', 90, 180],
+      ['south', 180, 270],
+    ])('gives full upwelling on a %s-facing coast', (_label, coastNormal, windDirection) => {
+      expect(upwellingIndex(30, coastNormal, 20, windDirection)).toBeCloseTo(REFERENCE, 2);
+    });
+
+    it('depends only on the wind direction relative to the coast', () => {
+      const original = upwellingIndex(36, 250, 15, 330);
+      const rotated = upwellingIndex(36, 250 + 73, 15, 330 + 73);
+
+      expect(rotated).toBeCloseTo(original, 8);
+    });
+  });
+
+  describe('angle wrapping', () => {
+    it.each([-720, -360, 360, 720])('ignores a %d° offset in wind direction', (offset) => {
+      expect(upwellingIndex(30, WEST, 20, 30 + offset)).toBeCloseTo(
+        upwellingIndex(30, WEST, 20, 30),
+        8,
+      );
+    });
+
+    it.each([-360, 360])('ignores a %d° offset in coastline normal', (offset) => {
+      expect(upwellingIndex(30, WEST + offset, 20, 30)).toBeCloseTo(
+        upwellingIndex(30, WEST, 20, 30),
+        8,
+      );
+    });
+  });
+});
+```

@@ -1,0 +1,117 @@
+```typescript
+import { describe, it, expect } from 'vitest';
+import { upwellingIndex } from './coastal-upwelling-index.ts';
+
+// Reference case: 45°N, coast facing west (offshore = 270°), 10 knots from due north.
+// Expected ≈ 40.90 metric tons/s per 100 m of coast.
+const LAT = 45;
+const OFFSHORE_WEST = 270;
+const REFERENCE = upwellingIndex(LAT, OFFSHORE_WEST, 10, 0);
+
+describe('upwellingIndex', () => {
+  describe('reference value', () => {
+    it('matches the hand-computed upwelling index for a northerly wind on a west-facing coast', () => {
+      expect(REFERENCE).toBeCloseTo(40.9, 1);
+    });
+
+    it('returns a finite number for typical inputs', () => {
+      expect(Number.isFinite(REFERENCE)).toBe(true);
+    });
+  });
+
+  describe('sign convention (positive = offshore transport)', () => {
+    it('is positive for northerly winds on a west-facing coast (upwelling)', () => {
+      expect(upwellingIndex(LAT, OFFSHORE_WEST, 10, 0)).toBeGreaterThan(0);
+    });
+
+    it('is negative for southerly winds on a west-facing coast (downwelling)', () => {
+      expect(upwellingIndex(LAT, OFFSHORE_WEST, 10, 180)).toBeCloseTo(-REFERENCE, 1);
+    });
+
+    it('reverses sign when the coastline normal points the opposite way', () => {
+      // Offshore = east (90°): northerly wind now drives onshore transport.
+      expect(upwellingIndex(LAT, 90, 10, 0)).toBeCloseTo(-REFERENCE, 1);
+    });
+
+    it('is positive for easterly winds on a north-facing coast (offshore = north)', () => {
+      // Westward stress, Ekman transport to the right (north) in the NH.
+      expect(upwellingIndex(LAT, 0, 10, 90)).toBeCloseTo(REFERENCE, 1);
+    });
+  });
+
+  describe('wind direction geometry', () => {
+    it('is approximately zero for alongshore wind (easterly wind on a west-facing coast)', () => {
+      expect(upwellingIndex(LAT, OFFSHORE_WEST, 10, 90)).toBeCloseTo(0, 6);
+    });
+
+    it('scales with the offshore component of the wind (northwesterly wind, cos 45°)', () => {
+      const northwest = upwellingIndex(LAT, OFFSHORE_WEST, 10, 315);
+      expect(northwest).toBeCloseTo(REFERENCE * Math.SQRT1_2, 3);
+    });
+
+    it('is zero when the wind is directed along the coastline normal axis perpendicular to offshore', () => {
+      // Offshore = south (180°), easterly wind has no north-south component in the stress
+      // that projects onto offshore transport for a north-facing... checked via west-facing coast with
+      // wind from south-east symmetry: wind from 0 on a south-facing coast gives zero.
+      expect(upwellingIndex(LAT, 180, 10, 0)).toBeCloseTo(0, 6);
+    });
+  });
+
+  describe('magnitude scaling', () => {
+    it('returns zero for zero wind speed', () => {
+      expect(upwellingIndex(LAT, OFFSHORE_WEST, 0, 0)).toBe(0);
+    });
+
+    it('scales quadratically with wind speed', () => {
+      const doubled = upwellingIndex(LAT, OFFSHORE_WEST, 20, 0);
+      expect(doubled / REFERENCE).toBeCloseTo(4, 10);
+    });
+
+    it('scales linearly with the knots-to-m/s factor in the speed term', () => {
+      // Doubling speed quadruples the stress-driven transport; check the 10 kn value is consistent
+      // with the 20 kn value divided by 4.
+      const tenKnots = upwellingIndex(LAT, OFFSHORE_WEST, 10, 0);
+      const twentyKnots = upwellingIndex(LAT, OFFSHORE_WEST, 20, 0);
+      expect(twentyKnots).toBeCloseTo(tenKnots * 4, 8);
+    });
+  });
+
+  describe('latitude dependence', () => {
+    it('is inversely proportional to the Coriolis parameter (sin of latitude)', () => {
+      const at30 = upwellingIndex(30, OFFSHORE_WEST, 10, 0);
+      const at45 = upwellingIndex(45, OFFSHORE_WEST, 10, 0);
+      // sin(45°) / sin(30°) = √2, so the 30° value is √2 times the 45° value.
+      expect(at30 / at45).toBeCloseTo(Math.SQRT2, 10);
+    });
+
+    it('reverses sign in the Southern Hemisphere because the Coriolis parameter changes sign', () => {
+      expect(upwellingIndex(-LAT, OFFSHORE_WEST, 10, 0)).toBeCloseTo(-REFERENCE, 1);
+    });
+
+    it('is larger at higher latitudes for the same wind (smaller |f|)', () => {
+      const low = upwellingIndex(20, OFFSHORE_WEST, 10, 0);
+      const high = upwellingIndex(60, OFFSHORE_WEST, 10, 0);
+      expect(Math.abs(low)).toBeGreaterThan(Math.abs(high));
+    });
+  });
+
+  describe('errors and edge cases', () => {
+    it('throws a RangeError at the equator, where the Coriolis parameter is zero', () => {
+      expect(() => upwellingIndex(0, OFFSHORE_WEST, 10, 0)).toThrow(RangeError);
+    });
+
+    it('propagates NaN when the wind speed is NaN', () => {
+      expect(upwellingIndex(LAT, OFFSHORE_WEST, NaN, 0)).toBeNaN();
+    });
+
+    it('propagates NaN when the wind direction is NaN', () => {
+      expect(upwellingIndex(LAT, OFFSHORE_WEST, 10, NaN)).toBeNaN();
+    });
+
+    it('accepts directions outside 0–360 and treats them as equivalent modulo 360', () => {
+      expect(upwellingIndex(LAT, OFFSHORE_WEST, 10, 360)).toBeCloseTo(REFERENCE, 6);
+      expect(upwellingIndex(LAT, OFFSHORE_WEST, 10, -360)).toBeCloseTo(REFERENCE, 6);
+    });
+  });
+});
+```

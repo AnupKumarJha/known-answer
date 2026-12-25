@@ -1,0 +1,177 @@
+```typescript
+import { describe, it, expect } from 'vitest';
+import { turbulentLiquidMassTransferCoefficient } from './aerated-liquid-mass-transfer.ts';
+
+const fn = turbulentLiquidMassTransferCoefficient;
+
+// Reference inputs: at 20 C with no correction factor, kL = 2.78e-6 * sqrt(rating * power / area) * (D / 2e-5)^0.5
+const BASE = {
+  oxygenTransferRatingLbPerHpHr: 2,
+  aeratorPowerHp: 10,
+  waterTempC: 20,
+  oxygenCorrectionFactor: 1,
+  turbulentAreaFt2: 100,
+  diffusivityInWaterCm2PerS: 2.0e-5,
+};
+
+function call(overrides: Partial<typeof BASE> = {}): number {
+  const p = { ...BASE, ...overrides };
+  return fn(
+    p.oxygenTransferRatingLbPerHpHr,
+    p.aeratorPowerHp,
+    p.waterTempC,
+    p.oxygenCorrectionFactor,
+    p.turbulentAreaFt2,
+    p.diffusivityInWaterCm2PerS
+  );
+}
+
+function expectRelativeClose(actual: number, expected: number, relTol = 1e-9): void {
+  expect(Math.abs(actual - expected) / Math.abs(expected)).toBeLessThanOrEqual(relTol);
+}
+
+describe('turbulentLiquidMassTransferCoefficient', () => {
+  describe('reference calculation', () => {
+    it('matches the hand-computed value for the base case', () => {
+      // flux = 2 * 10 / 100 = 0.2 lb/(hr-ft2); kL = 2.78e-6 * sqrt(0.2)
+      expectRelativeClose(call(), 2.78e-6 * Math.sqrt(0.2));
+    });
+
+    it('matches a hard-coded value for the base case', () => {
+      // 2.78e-6 * 0.4472135955 = 1.2432538e-6 m/s
+      expectRelativeClose(call(), 1.2432538e-6, 1e-6);
+    });
+
+    it('returns a finite, positive number for typical inputs', () => {
+      const result = call();
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+
+    it('returns a number type', () => {
+      expect(typeof call()).toBe('number');
+    });
+  });
+
+  describe('temperature correction', () => {
+    it('applies no temperature correction at 20 C', () => {
+      expectRelativeClose(call({ waterTempC: 20 }), 2.78e-6 * Math.sqrt(0.2));
+    });
+
+    it('increases kL with temperature above 20 C', () => {
+      expect(call({ waterTempC: 30 })).toBeGreaterThan(call({ waterTempC: 20 }));
+    });
+
+    it('decreases kL with temperature below 20 C', () => {
+      expect(call({ waterTempC: 10 })).toBeLessThan(call({ waterTempC: 20 }));
+    });
+
+    it('scales as the square root of the 1.024^(T-20) factor', () => {
+      // kL ~ sqrt(flux), flux ~ 1.024^(T-20), so kL ratio = 1.024^((T2-T1)/2)
+      const ratio = call({ waterTempC: 30 }) / call({ waterTempC: 20 });
+      expectRelativeClose(ratio, Math.pow(1.024, 5));
+    });
+
+    it('scales correctly for a temperature below 20 C', () => {
+      const ratio = call({ waterTempC: 0 }) / call({ waterTempC: 20 });
+      expectRelativeClose(ratio, Math.pow(1.024, -10));
+    });
+  });
+
+  describe('scaling with aerator inputs', () => {
+    it('scales with the square root of the oxygen transfer rating', () => {
+      const ratio = call({ oxygenTransferRatingLbPerHpHr: 8 }) / call();
+      expectRelativeClose(ratio, 2);
+    });
+
+    it('scales with the square root of aerator power', () => {
+      const ratio = call({ aeratorPowerHp: 40 }) / call();
+      expectRelativeClose(ratio, 2);
+    });
+
+    it('scales with the square root of the oxygen correction factor', () => {
+      const ratio = call({ oxygenCorrectionFactor: 0.5 }) / call();
+      expectRelativeClose(ratio, Math.SQRT1_2);
+    });
+
+    it('increases monotonically with aerator power', () => {
+      const low = call({ aeratorPowerHp: 5 });
+      const mid = call({ aeratorPowerHp: 10 });
+      const high = call({ aeratorPowerHp: 20 });
+      expect(low).toBeLessThan(mid);
+      expect(mid).toBeLessThan(high);
+    });
+  });
+
+  describe('scaling with turbulent area', () => {
+    it('scales with the inverse square root of area', () => {
+      // Quadrupling the area halves the flux's square root contribution
+      const ratio = call({ turbulentAreaFt2: 400 }) / call();
+      expectRelativeClose(ratio, 0.5);
+    });
+
+    it('decreases kL as area increases', () => {
+      expect(call({ turbulentAreaFt2: 200 })).toBeLessThan(call({ turbulentAreaFt2: 100 }));
+    });
+  });
+
+  describe('scaling with diffusivity', () => {
+    it('returns the oxygen value when diffusivity equals the O2 reference', () => {
+      // With D = 2.0e-5 cm2/s, the D ratio is exactly 1
+      expectRelativeClose(call({ diffusivityInWaterCm2PerS: 2.0e-5 }), call());
+    });
+
+    it('scales with the square root of diffusivity', () => {
+      // 4x diffusivity -> 2x kL
+      const ratio = call({ diffusivityInWaterCm2PerS: 8.0e-5 }) / call();
+      expectRelativeClose(ratio, 2, 1e-9);
+    });
+
+    it('returns zero when diffusivity is zero', () => {
+      expect(call({ diffusivityInWaterCm2PerS: 0 })).toBe(0);
+    });
+  });
+
+  describe('zero and degenerate inputs', () => {
+    it('returns zero when the oxygen transfer rating is zero', () => {
+      expect(call({ oxygenTransferRatingLbPerHpHr: 0 })).toBe(0);
+    });
+
+    it('returns zero when aerator power is zero', () => {
+      expect(call({ aeratorPowerHp: 0 })).toBe(0);
+    });
+
+    it('returns zero when the oxygen correction factor is zero', () => {
+      expect(call({ oxygenCorrectionFactor: 0 })).toBe(0);
+    });
+
+    it('returns Infinity when turbulent area is zero (unguarded division)', () => {
+      expect(call({ turbulentAreaFt2: 0 })).toBe(Infinity);
+    });
+
+    it('returns NaN for a negative oxygen flux (unguarded square root)', () => {
+      expect(Number.isNaN(call({ aeratorPowerHp: -10 }))).toBe(true);
+    });
+  });
+
+  describe('combined scaling', () => {
+    it('scales as sqrt(rating * power * correction / area) with diffusivity held fixed', () => {
+      const scaled = call({
+        oxygenTransferRatingLbPerHpHr: 3,
+        aeratorPowerHp: 20,
+        oxygenCorrectionFactor: 0.8,
+        turbulentAreaFt2: 50,
+      });
+      const expected = 2.78e-6 * Math.sqrt((3 * 20 * 0.8) / 50);
+      expectRelativeClose(scaled, expected);
+    });
+
+    it('combines temperature and diffusivity effects multiplicatively', () => {
+      const combined = call({ waterTempC: 25, diffusivityInWaterCm2PerS: 1.0e-5 });
+      const expected =
+        call() * Math.sqrt(Math.pow(1.024, 5)) * Math.sqrt(1.0e-5 / 2.0e-5);
+      expectRelativeClose(combined, expected);
+    });
+  });
+});
+```

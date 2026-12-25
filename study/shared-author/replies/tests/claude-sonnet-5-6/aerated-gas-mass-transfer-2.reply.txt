@@ -1,0 +1,125 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+type Args = Parameters<typeof turbulentGasMassTransferCoefficient>;
+
+interface Inputs {
+  re: number;
+  power: number;
+  sc: number;
+  fr: number;
+  diffusivity: number;
+  diameter: number;
+}
+
+const BASE: Inputs = {
+  re: 1e5,
+  power: 32,
+  sc: 4,
+  fr: 1,
+  diffusivity: 0.08,
+  diameter: 40,
+};
+
+// 1.35e-7 * (1e5)^1.42 * 32^0.4 * 4^0.5 * 1^-0.21 * (0.08 / 40)
+// = 1.35e-7 * 10^7.1 * 4 * 2 * 1 * 0.002
+const BASE_EXPECTED = 0.027192788894754;
+
+const toArgs = (i: Inputs): Args => [i.re, i.power, i.sc, i.fr, i.diffusivity, i.diameter];
+
+const calculate = (overrides: Partial<Inputs> = {}): number =>
+  turbulentGasMassTransferCoefficient(...toArgs({ ...BASE, ...overrides }));
+
+// The results span many orders of magnitude, so compare relative error
+// rather than a fixed number of decimal places.
+const expectRelativelyClose = (actual: number, expected: number): void => {
+  expect(Math.abs(actual / expected - 1)).toBeLessThan(1e-12);
+};
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('reference values', () => {
+    it('returns the leading constant when every argument is 1', () => {
+      expectRelativelyClose(turbulentGasMassTransferCoefficient(1, 1, 1, 1, 1, 1), 1.35e-7);
+    });
+
+    it('matches an independently worked example', () => {
+      expectRelativelyClose(calculate(), BASE_EXPECTED);
+    });
+
+    it('matches a worked example with a Froude number below 1', () => {
+      // 0.1^-0.21 = 10^0.21
+      expectRelativelyClose(calculate({ fr: 0.1 }), BASE_EXPECTED * 1.6218100973589298);
+    });
+  });
+
+  describe('dependence on each argument', () => {
+    it.each<[string, keyof Inputs, number]>([
+      ['Reynolds number', 're', 1.42],
+      ['power number', 'power', 0.4],
+      ['gas Schmidt number', 'sc', 0.5],
+      ['Froude number', 'fr', -0.21],
+      ['diffusivity in air', 'diffusivity', 1],
+      ['impeller diameter', 'diameter', -1],
+    ])('scales with the %s raised to the correct exponent', (_name, key, exponent) => {
+      for (const factor of [0.1, 0.5, 2, 10]) {
+        const scaled = calculate({ [key]: BASE[key] * factor });
+
+        expectRelativelyClose(scaled / calculate(), factor ** exponent);
+      }
+    });
+
+    it('depends on diffusivity and diameter only through their ratio', () => {
+      expectRelativelyClose(
+        calculate({ diffusivity: BASE.diffusivity * 7, diameter: BASE.diameter * 7 }),
+        calculate(),
+      );
+    });
+  });
+
+  describe('zero inputs', () => {
+    it.each<[string, keyof Inputs]>([
+      ['Reynolds number', 're'],
+      ['power number', 'power'],
+      ['gas Schmidt number', 'sc'],
+      ['diffusivity in air', 'diffusivity'],
+    ])('returns 0 when the %s is 0', (_name, key) => {
+      expect(calculate({ [key]: 0 })).toBe(0);
+    });
+
+    it.each<[string, keyof Inputs]>([
+      ['Froude number', 'fr'],
+      ['impeller diameter', 'diameter'],
+    ])('returns Infinity when the %s is 0', (_name, key) => {
+      expect(calculate({ [key]: 0 })).toBe(Infinity);
+    });
+  });
+
+  describe('invalid inputs', () => {
+    // The function does not validate its arguments. These tests record
+    // how invalid values currently propagate.
+    it.each<[string, keyof Inputs]>([
+      ['Reynolds number', 're'],
+      ['power number', 'power'],
+      ['gas Schmidt number', 'sc'],
+      ['Froude number', 'fr'],
+    ])('returns NaN when the %s is negative', (_name, key) => {
+      expect(calculate({ [key]: -2 })).toBeNaN();
+    });
+
+    it.each<[string, keyof Inputs]>([
+      ['diffusivity in air', 'diffusivity'],
+      ['impeller diameter', 'diameter'],
+    ])('returns a negated result when the %s is negative', (_name, key) => {
+      expectRelativelyClose(calculate({ [key]: -BASE[key] }), -BASE_EXPECTED);
+    });
+
+    it.each<keyof Inputs>(['re', 'power', 'sc', 'fr', 'diffusivity', 'diameter'])(
+      'returns NaN when %s is NaN',
+      (key) => {
+        expect(calculate({ [key]: NaN })).toBeNaN();
+      },
+    );
+  });
+});
+```

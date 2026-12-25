@@ -1,0 +1,100 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { permissibleWaterConcentrationMgPerCm3 as concentration } from './dermal-water-limit.ts';
+
+describe('permissibleWaterConcentrationMgPerCm3', () => {
+  // A lag time of π/6 h with a 1 h event makes the square-root term exactly 1.
+  const base = {
+    dose: 1,
+    fraction: 0.5,
+    permeability: 0.1,
+    lagTime: Math.PI / 6,
+    duration: 1,
+  };
+
+  const calculate = (overrides: Partial<typeof base> = {}): number => {
+    const p = { ...base, ...overrides };
+    return concentration(p.dose, p.fraction, p.permeability, p.lagTime, p.duration);
+  };
+
+  describe('known values', () => {
+    it('reduces to dose / (2 × FA × Kp) when the square-root term is 1', () => {
+      expect(calculate()).toBeCloseTo(10, 12);
+    });
+
+    it('includes a square-root term other than 1', () => {
+      // sqrt(6 × (2π/3) × 1 / π) = 2
+      expect(calculate({ lagTime: (2 * Math.PI) / 3 })).toBeCloseTo(5, 12);
+    });
+
+    it('matches a hand-calculated example', () => {
+      // 0.001 / (2 × 1 × 0.001 × sqrt(3 / π))
+      expect(concentration(0.001, 1, 0.001, 1, 0.5)).toBeCloseTo(0.5116633539732443, 12);
+    });
+  });
+
+  describe('proportionality', () => {
+    it('is directly proportional to the absorbed dose', () => {
+      expect(calculate({ dose: base.dose * 3 })).toBeCloseTo(calculate() * 3, 12);
+    });
+
+    it('is inversely proportional to the fraction absorbed', () => {
+      expect(calculate({ fraction: base.fraction * 2 })).toBeCloseTo(calculate() / 2, 12);
+    });
+
+    it('is inversely proportional to the permeability coefficient', () => {
+      expect(calculate({ permeability: base.permeability * 4 })).toBeCloseTo(calculate() / 4, 12);
+    });
+
+    it('is inversely proportional to the square root of the lag time', () => {
+      expect(calculate({ lagTime: base.lagTime * 4 })).toBeCloseTo(calculate() / 2, 12);
+    });
+
+    it('is inversely proportional to the square root of the event duration', () => {
+      expect(calculate({ duration: base.duration / 4 })).toBeCloseTo(calculate() * 2, 12);
+    });
+  });
+
+  it('recovers the original dose when substituted into the absorbed dose equation', () => {
+    const dose = 2.5e-4;
+    const fraction = 0.8;
+    const permeability = 0.015;
+    const lagTime = 0.56;
+    const duration = 0.58;
+
+    const water = concentration(dose, fraction, permeability, lagTime, duration);
+    const recovered =
+      2 * fraction * permeability * water * Math.sqrt((6 * lagTime * duration) / Math.PI);
+
+    expect(recovered).toBeCloseTo(dose, 15);
+  });
+
+  describe('boundary inputs', () => {
+    it('returns zero for a zero absorbed dose', () => {
+      expect(calculate({ dose: 0 })).toBe(0);
+    });
+
+    it.each(['fraction', 'permeability', 'lagTime', 'duration'] as const)(
+      'returns Infinity when %s is zero and the dose is positive',
+      (parameter) => {
+        expect(calculate({ [parameter]: 0 })).toBe(Infinity);
+      },
+    );
+
+    it('returns NaN when both the dose and a denominator term are zero', () => {
+      expect(calculate({ dose: 0, permeability: 0 })).toBeNaN();
+    });
+
+    it.each(['lagTime', 'duration'] as const)('returns NaN when %s is negative', (parameter) => {
+      expect(calculate({ [parameter]: -1 })).toBeNaN();
+    });
+
+    it.each(['dose', 'fraction', 'permeability', 'lagTime', 'duration'] as const)(
+      'propagates NaN from %s',
+      (parameter) => {
+        expect(calculate({ [parameter]: NaN })).toBeNaN();
+      },
+    );
+  });
+});
+```

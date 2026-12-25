@@ -1,0 +1,64 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { zeroDamageRiprapWeightKg } from './riprap-median-weight.ts';
+
+describe('zeroDamageRiprapWeightKg', () => {
+  describe('known values', () => {
+    it('matches the hand-computed weight for quartz-density stone (γ = 2650 kg/m³), H = 1 m, cot θ = 1', () => {
+      // Ns = 1.45 * 1^(1/6) = 1.45
+      // Δ - 1 = 2650/1000 - 1 = 1.65
+      // size = 1 / (1.45 * 1.65) ≈ 0.417973
+      // W = 2650 * size³ ≈ 193.50 kg
+      expect(zeroDamageRiprapWeightKg(2650, 1, 1)).toBeCloseTo(193.5, 1);
+    });
+
+    it('matches the hand-computed weight for H = 2 m, cot θ = 1 (weight scales as H³)', () => {
+      // Same as above with H = 2: 193.50 * 8 ≈ 1548.0 kg
+      expect(zeroDamageRiprapWeightKg(2650, 2, 1)).toBeCloseTo(1548.0, 0);
+    });
+  });
+
+  describe('scaling behaviour', () => {
+    it('scales with the cube of wave height', () => {
+      const w1 = zeroDamageRiprapWeightKg(2650, 1.5, 2);
+      const w2 = zeroDamageRiprapWeightKg(2650, 3, 2);
+      expect(w2 / w1).toBeCloseTo(8, 10);
+    });
+
+    it('scales with the cube of wave height for a different stone density and slope', () => {
+      const w1 = zeroDamageRiprapWeightKg(2400, 0.8, 3);
+      const w2 = zeroDamageRiprapWeightKg(2400, 0.8 * 3, 3);
+      expect(w2 / w1).toBeCloseTo(27, 9);
+    });
+
+    it('varies with cot θ as (cot θ)^(-1/2), since Ns ∝ (cot θ)^(1/6) and W ∝ Ns^(-3)', () => {
+      // cot θ from 1 to 64: Ns doubles (64^(1/6) = 2), size halves, W drops by 2³ = 8
+      const w1 = zeroDamageRiprapWeightKg(2650, 1, 1);
+      const w64 = zeroDamageRiprapWeightKg(2650, 1, 64);
+      expect(w64 / w1).toBeCloseTo(1 / 8, 10);
+    });
+
+    it('is independent of the absolute scale of cot θ beyond its power law', () => {
+      const w1 = zeroDamageRiprapWeightKg(2650, 1, 2);
+      const w2 = zeroDamageRiprapWeightKg(2650, 1, 2 * 64);
+      expect(w2 / w1).toBeCloseTo(1 / 8, 10);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns 0 when the wave height is 0', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 0, 2)).toBe(0);
+    });
+
+    it('returns a finite, positive weight for typical inputs', () => {
+      const w = zeroDamageRiprapWeightKg(2650, 1.2, 2);
+      expect(Number.isFinite(w)).toBe(true);
+      expect(w).toBeGreaterThan(0);
+    });
+
+    it('returns Infinity when the stone unit weight equals the water unit weight (Δ - 1 = 0)', () => {
+      expect(zeroDamageRiprapWeightKg(1000, 1, 2)).toBe(Infinity);
+    });
+  });
+});
+```

@@ -1,0 +1,109 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { soilErodibilityFactor } from './soil-erodibility-factor.ts';
+
+describe('soilErodibilityFactor', () => {
+  describe('zero-silt-and-very-fine-sand profiles (M = 0)', () => {
+    it('returns 0 when the organic and structure/permeability terms are at their neutral values', () => {
+      // M = 0, OM term = 0 (contributes nothing), structure = 2 and permeability = 3 are neutral
+      expect(soilErodibilityFactor(0, 50, 0, 2, 3)).toBeCloseTo(0, 10);
+    });
+
+    it('is independent of organic matter when M = 0', () => {
+      expect(soilErodibilityFactor(0, 50, 0, 2, 3)).toBeCloseTo(soilErodibilityFactor(0, 50, 5, 2, 3), 10);
+      expect(soilErodibilityFactor(0, 50, 0, 2, 3)).toBeCloseTo(soilErodibilityFactor(0, 50, 12, 2, 3), 10);
+    });
+
+    it('returns only the structure and permeability contributions when M = 0', () => {
+      // 3.25 * (3 - 2) + 2.5 * (4 - 3) = 5.75 -> K = 0.0575
+      expect(soilErodibilityFactor(0, 50, 0, 3, 4)).toBeCloseTo(0.0575, 10);
+    });
+  });
+
+  describe('structure-code term (3.25 * (b - 2) / 100)', () => {
+    it('adds 0.0325 per structure-code step', () => {
+      const k3 = soilErodibilityFactor(0, 50, 0, 3, 3);
+      const k4 = soilErodibilityFactor(0, 50, 0, 4, 3);
+      expect(k3).toBeCloseTo(0.0325, 10);
+      expect(k4 - k3).toBeCloseTo(0.0325, 10);
+    });
+
+    it('subtracts 0.0325 per structure-code step below 2', () => {
+      expect(soilErodibilityFactor(0, 50, 0, 1, 3)).toBeCloseTo(-0.0325, 10);
+    });
+  });
+
+  describe('profile-permeability term (2.5 * (c - 3) / 100)', () => {
+    it('adds 0.025 per permeability-class step', () => {
+      const p3 = soilErodibilityFactor(0, 50, 0, 2, 3);
+      const p4 = soilErodibilityFactor(0, 50, 0, 2, 4);
+      expect(p4 - p3).toBeCloseTo(0.025, 10);
+    });
+
+    it('subtracts 0.05 for permeability class 1 relative to class 3', () => {
+      expect(soilErodibilityFactor(0, 50, 0, 2, 1)).toBeCloseTo(-0.05, 10);
+    });
+  });
+
+  describe('M term (2.1 * M^1.14 * 1e-4 * (12 - OM) / 100)', () => {
+    it('matches a hand-computed reference value for M = 1000', () => {
+      // silt 10, sand 90 -> clay 0 -> M = 10 * 100 = 1000
+      // 1000^1.14 ≈ 2630.27; K ≈ 2.1 * 2630.27 * 1e-4 * 12 / 100 ≈ 0.066283
+      expect(soilErodibilityFactor(10, 90, 0, 2, 3)).toBeCloseTo(0.06628, 4);
+    });
+
+    it('matches a hand-computed reference value for M = 100', () => {
+      // silt 1, sand 99 -> clay 0 -> M = 1 * 100 = 100
+      // 100^1.14 ≈ 190.546; K ≈ 0.0048018
+      expect(soilErodibilityFactor(1, 99, 0, 2, 3)).toBeCloseTo(0.0048018, 6);
+    });
+
+    it('contributes nothing from the M term when organic matter is 12', () => {
+      expect(soilErodibilityFactor(10, 90, 12, 2, 3)).toBeCloseTo(0, 10);
+    });
+
+    it('decreases K as organic matter increases (below 12)', () => {
+      const om0 = soilErodibilityFactor(10, 90, 0, 2, 3);
+      const om2 = soilErodibilityFactor(10, 90, 2, 2, 3);
+      const om4 = soilErodibilityFactor(10, 90, 4, 2, 3);
+      expect(om2).toBeLessThan(om0);
+      expect(om4).toBeLessThan(om2);
+    });
+
+    it('matches a hand-computed reference value with organic matter = 2', () => {
+      // 0.066283 - 2.1 * 2630.27 * 1e-4 * 2 / 100 ≈ 0.066283 - 0.011047 = 0.055236
+      expect(soilErodibilityFactor(10, 90, 2, 2, 3)).toBeCloseTo(0.05524, 4);
+    });
+
+    it('increases K as silt plus very fine sand (M) increases', () => {
+      const smallM = soilErodibilityFactor(10, 90, 0, 2, 3); // M = 1000
+      const largeM = soilErodibilityFactor(20, 80, 0, 2, 3); // M = 2000
+      expect(largeM).toBeGreaterThan(smallM);
+    });
+
+    it('uses M = silt * (silt + sand), so clay reduces M and therefore K', () => {
+      // silt 10, sand 50 -> clay 40 -> M = 10 * 60 = 600 < 1000
+      const withClay = soilErodibilityFactor(10, 50, 0, 2, 3);
+      const noClay = soilErodibilityFactor(10, 90, 0, 2, 3); // M = 1000
+      expect(withClay).toBeLessThan(noClay);
+      expect(withClay).toBeGreaterThan(0);
+    });
+  });
+
+  describe('combined behaviour', () => {
+    it('is the sum of the M term and the structure and permeability terms', () => {
+      const base = soilErodibilityFactor(10, 90, 2, 2, 3);
+      const shifted = soilErodibilityFactor(10, 90, 2, 4, 5);
+      // structure +2 steps => +0.065; permeability +2 steps => +0.05
+      expect(shifted - base).toBeCloseTo(0.065 + 0.05, 10);
+    });
+
+    it('returns a finite number for a typical topsoil-like input', () => {
+      const k = soilErodibilityFactor(40, 40, 3, 3, 3);
+      expect(Number.isFinite(k)).toBe(true);
+      expect(k).toBeGreaterThan(0);
+      expect(k).toBeLessThan(1);
+    });
+  });
+});
+```

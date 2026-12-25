@@ -1,0 +1,240 @@
+```typescript
+import { describe, it, expect } from 'vitest';
+import { newMexicoMeanFlow } from './new-mexico-mean-flow.ts';
+
+/**
+ * Independent reference computing each component in log space, so the
+ * tests don't just re-run the same expression as the implementation.
+ */
+function componentsLogSpace(areaSqMi: number, elevationFt: number, precipIn: number) {
+  const small = Math.exp(
+    0.99 * Math.log(areaSqMi) + 7.56 * Math.log(elevationFt) - 71.33,
+  );
+  const large = Math.exp(
+    1.85 * Math.log(areaSqMi) + 5.01 * Math.log(precipIn) - 24.05,
+  );
+  return { small, large };
+}
+
+function expectedWeightedMean(areaSqMi: number, elevationFt: number, precipIn: number): number {
+  const { small, large } = componentsLogSpace(areaSqMi, elevationFt, precipIn);
+  return (4.94 * large + 5.32 * small) / (4.94 + 5.32);
+}
+
+// Typical inputs within the regression's stated domain (200–300 sq mi, below 8,000 ft).
+const TYPICAL = { area: 250, elevation: 6000, precip: 15 };
+
+describe('newMexicoMeanFlow', () => {
+  describe('return type and basic behavior', () => {
+    it('returns a number', () => {
+      expect(typeof newMexicoMeanFlow(TYPICAL.area, TYPICAL.elevation, TYPICAL.precip)).toBe(
+        'number',
+      );
+    });
+
+    it('returns a finite value for typical inputs', () => {
+      const result = newMexicoMeanFlow(TYPICAL.area, TYPICAL.elevation, TYPICAL.precip);
+      expect(Number.isFinite(result)).toBe(true);
+    });
+
+    it('returns a non-negative value for typical inputs', () => {
+      const result = newMexicoMeanFlow(TYPICAL.area, TYPICAL.elevation, TYPICAL.precip);
+      expect(result).toBeGreaterThanOrEqual(0);
+    });
+
+    it('is deterministic for the same inputs', () => {
+      const a = newMexicoMeanFlow(TYPICAL.area, TYPICAL.elevation, TYPICAL.precip);
+      const b = newMexicoMeanFlow(TYPICAL.area, TYPICAL.elevation, TYPICAL.precip);
+      expect(a).toBe(b);
+    });
+  });
+
+  describe('agreement with the independent reference', () => {
+    const cases: Array<[number, number, number]> = [
+      [200, 4000, 10],
+      [250, 6000, 15],
+      [300, 7999, 20],
+      [200, 7500, 8],
+      [275, 5200, 12.5],
+      [225, 3000, 30],
+      [300, 1000, 5],
+    ];
+
+    it.each(cases)(
+      'matches the reference for area=%f, elevation=%f, precip=%f',
+      (area, elevation, precip) => {
+        const actual = newMexicoMeanFlow(area, elevation, precip);
+        const expected = expectedWeightedMean(area, elevation, precip);
+        expect(actual).toBeCloseTo(expected, 10);
+      },
+    );
+  });
+
+  describe('weighted-average structure', () => {
+    it('lies between the small and large component values', () => {
+      const { small, large } = componentsLogSpace(
+        TYPICAL.area,
+        TYPICAL.elevation,
+        TYPICAL.precip,
+      );
+      const result = newMexicoMeanFlow(TYPICAL.area, TYPICAL.elevation, TYPICAL.precip);
+      const lo = Math.min(small, large);
+      const hi = Math.max(small, large);
+      expect(result).toBeGreaterThanOrEqual(lo - 1e-12);
+      expect(result).toBeLessThanOrEqual(hi + 1e-12);
+    });
+
+    it('uses weights 4.94 (large) and 5.32 (small) by checking the exact blend', () => {
+      const { small, large } = componentsLogSpace(
+        TYPICAL.area,
+        TYPICAL.elevation,
+        TYPICAL.precip,
+      );
+      const result = newMexicoMeanFlow(TYPICAL.area, TYPICAL.elevation, TYPICAL.precip);
+      const expected = (4.94 * large + 5.32 * small) / 10.26;
+      expect(result).toBeCloseTo(expected, 10);
+    });
+
+    it('moves toward the large component as its weight dominates', () => {
+      // Sanity check on the blend: the result should be closer to whichever
+      // component is larger in magnitude here, weighted by 4.94 vs 5.32.
+      const { small, large } = componentsLogSpace(
+        TYPICAL.area,
+        TYPICAL.elevation,
+        TYPICAL.precip,
+      );
+      const result = newMexicoMeanFlow(TYPICAL.area, TYPICAL.elevation, TYPICAL.precip);
+      const fractionFromLarge = (result - small) / (large - small);
+      expect(fractionFromLarge).toBeCloseTo(4.94 / 10.26, 10);
+    });
+  });
+
+  describe('monotonicity (all exponents are positive)', () => {
+    it('increases with drainage area', () => {
+      const low = newMexicoMeanFlow(200, TYPICAL.elevation, TYPICAL.precip);
+      const mid = newMexicoMeanFlow(250, TYPICAL.elevation, TYPICAL.precip);
+      const high = newMexicoMeanFlow(300, TYPICAL.elevation, TYPICAL.precip);
+      expect(mid).toBeGreaterThan(low);
+      expect(high).toBeGreaterThan(mid);
+    });
+
+    it('increases with mean elevation', () => {
+      const low = newMexicoMeanFlow(TYPICAL.area, 3000, TYPICAL.precip);
+      const mid = newMexicoMeanFlow(TYPICAL.area, 5000, TYPICAL.precip);
+      const high = newMexicoMeanFlow(TYPICAL.area, 7900, TYPICAL.precip);
+      expect(mid).toBeGreaterThan(low);
+      expect(high).toBeGreaterThan(mid);
+    });
+
+    it('increases with annual precipitation', () => {
+      const low = newMexicoMeanFlow(TYPICAL.area, TYPICAL.elevation, 8);
+      const mid = newMexicoMeanFlow(TYPICAL.area, TYPICAL.elevation, 12);
+      const high = newMexicoMeanFlow(TYPICAL.area, TYPICAL.elevation, 20);
+      expect(mid).toBeGreaterThan(low);
+      expect(high).toBeGreaterThan(mid);
+    });
+  });
+
+  describe('scaling behavior', () => {
+    it('scales with the 1.85 and 0.99 area exponents in their respective components', () => {
+      // Doubling area multiplies the large term by 2^1.85 and the small term by 2^0.99.
+      const base = componentsLogSpace(TYPICAL.area, TYPICAL.elevation, TYPICAL.precip);
+      const doubled = componentsLogSpace(
+        TYPICAL.area * 2,
+        TYPICAL.elevation,
+        TYPICAL.precip,
+      );
+      expect(doubled.large / base.large).toBeCloseTo(2 ** 1.85, 10);
+      expect(doubled.small / base.small).toBeCloseTo(2 ** 0.99, 10);
+    });
+
+    it('scales the elevation term with exponent 7.56', () => {
+      const base = componentsLogSpace(TYPICAL.area, 4000, TYPICAL.precip);
+      const scaled = componentsLogSpace(TYPICAL.area, 8000, TYPICAL.precip);
+      expect(scaled.small / base.small).toBeCloseTo(2 ** 7.56, 8);
+    });
+
+    it('scales the precipitation term with exponent 5.01', () => {
+      const base = componentsLogSpace(TYPICAL.area, TYPICAL.elevation, 10);
+      const scaled = componentsLogSpace(TYPICAL.area, TYPICAL.elevation, 20);
+      expect(scaled.large / base.large).toBeCloseTo(2 ** 5.01, 8);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns 0 when area is 0', () => {
+      expect(newMexicoMeanFlow(0, TYPICAL.elevation, TYPICAL.precip)).toBe(0);
+    });
+
+    it('returns 0 when elevation is 0 and precipitation is 0', () => {
+      expect(newMexicoMeanFlow(TYPICAL.area, 0, 0)).toBe(0);
+    });
+
+    it('returns only the small-term contribution when precipitation is 0', () => {
+      const small = Math.exp(
+        0.99 * Math.log(TYPICAL.area) + 7.56 * Math.log(TYPICAL.elevation) - 71.33,
+      );
+      const result = newMexicoMeanFlow(TYPICAL.area, TYPICAL.elevation, 0);
+      expect(result).toBeCloseTo((5.32 * small) / 10.26, 10);
+    });
+
+    it('returns only the large-term contribution when elevation is 0', () => {
+      const large = Math.exp(
+        1.85 * Math.log(TYPICAL.area) + 5.01 * Math.log(TYPICAL.precip) - 24.05,
+      );
+      const result = newMexicoMeanFlow(TYPICAL.area, 0, TYPICAL.precip);
+      expect(result).toBeCloseTo((4.94 * large) / 10.26, 10);
+    });
+
+    it('returns a very small but positive value for extremely small area', () => {
+      const result = newMexicoMeanFlow(1e-6, TYPICAL.elevation, TYPICAL.precip);
+      expect(result).toBeGreaterThanOrEqual(0);
+      expect(result).toBeLessThan(newMexicoMeanFlow(TYPICAL.area, TYPICAL.elevation, TYPICAL.precip));
+    });
+
+    it('handles inputs outside the regression domain without throwing', () => {
+      expect(() => newMexicoMeanFlow(10000, 12000, 40)).not.toThrow();
+      expect(() => newMexicoMeanFlow(1, 1, 1)).not.toThrow();
+    });
+
+    it('returns exactly 0 when all inputs are 1 would NOT be expected; returns the exp-offset value', () => {
+      // With all inputs = 1, both terms reduce to exp(-constant).
+      const expected = (4.94 * Math.exp(-24.05) + 5.32 * Math.exp(-71.33)) / 10.26;
+      expect(newMexicoMeanFlow(1, 1, 1)).toBeCloseTo(expected, 15);
+    });
+
+    it('returns NaN for negative area or elevation or precipitation (fractional exponents)', () => {
+      // Non-integer powers of negative bases are undefined in real arithmetic.
+      expect(Number.isNaN(newMexicoMeanFlow(-250, TYPICAL.elevation, TYPICAL.precip))).toBe(true);
+      expect(Number.isNaN(newMexicoMeanFlow(TYPICAL.area, -6000, TYPICAL.precip))).toBe(true);
+      expect(Number.isNaN(newMexicoMeanFlow(TYPICAL.area, TYPICAL.elevation, -15))).toBe(true);
+    });
+
+    it('returns NaN when any input is NaN', () => {
+      expect(Number.isNaN(newMexicoMeanFlow(NaN, TYPICAL.elevation, TYPICAL.precip))).toBe(true);
+      expect(Number.isNaN(newMexicoMeanFlow(TYPICAL.area, NaN, TYPICAL.precip))).toBe(true);
+      expect(Number.isNaN(newMexicoMeanFlow(TYPICAL.area, TYPICAL.elevation, NaN))).toBe(true);
+    });
+
+    it('returns Infinity-free results for large but finite inputs at the domain edge', () => {
+      const result = newMexicoMeanFlow(300, 7999, 60);
+      expect(Number.isFinite(result)).toBe(true);
+    });
+  });
+
+  describe('regression-domain spot checks', () => {
+    it.each([
+      [200, 4000, 10],
+      [250, 6000, 15],
+      [300, 7999, 20],
+    ])(
+      'produces a positive finite flow for area=%f sq mi, elevation=%f ft, precip=%f in',
+      (area, elevation, precip) => {
+        const result = newMexicoMeanFlow(area, elevation, precip);
+        expect(result).toBeGreaterThan(0);
+        expect(Number.isFinite(result)).toBe(true);
+      },
+    );
+  });
+});
+```

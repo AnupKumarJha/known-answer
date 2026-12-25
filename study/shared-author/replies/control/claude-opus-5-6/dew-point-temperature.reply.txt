@@ -1,0 +1,141 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { dewPointTemperature } from './dew-point-temperature.ts';
+
+/** Inverse of equation 2-13: vapor pressure (mb) at a given dew point (°F). */
+const vaporPressureAt = (dewPointF: number): number =>
+  ((dewPointF + 164.8) / 157) ** 8;
+
+describe('dewPointTemperature', () => {
+  describe('hand-calculated values', () => {
+    // Inputs are exact eighth powers, so the eighth root is a round number
+    // and the expected result can be worked out by hand.
+    it.each([
+      { root: 1, vaporPressure: 1, expected: -7.8 },
+      { root: 1.2, vaporPressure: 4.29981696, expected: 23.6 },
+      { root: 1.25, vaporPressure: 5.9604644775390625, expected: 31.45 },
+      { root: 1.4, vaporPressure: 14.75789056, expected: 55 },
+      { root: 1.5, vaporPressure: 25.62890625, expected: 70.7 },
+      { root: 1.6, vaporPressure: 42.94967296, expected: 86.4 },
+      { root: 2, vaporPressure: 256, expected: 149.2 },
+    ])(
+      'returns $expected °F for $vaporPressure mb (eighth root $root)',
+      ({ vaporPressure, expected }) => {
+        expect(dewPointTemperature(vaporPressure)).toBeCloseTo(expected, 8);
+      },
+    );
+  });
+
+  describe('agreement with physical saturation vapor pressures', () => {
+    // Independent reference values for saturation over water. When air is
+    // saturated, its dew point equals its temperature.
+    it.each([
+      { vaporPressure: 6.11, expected: 32 },
+      { vaporPressure: 12.27, expected: 50 },
+      { vaporPressure: 23.37, expected: 68 },
+      { vaporPressure: 42.43, expected: 86 },
+      { vaporPressure: 73.78, expected: 104 },
+    ])(
+      'is within 0.2 °F of $expected °F at $vaporPressure mb',
+      ({ vaporPressure, expected }) => {
+        const error = Math.abs(dewPointTemperature(vaporPressure) - expected);
+        expect(error).toBeLessThan(0.2);
+      },
+    );
+  });
+
+  describe('mathematical properties', () => {
+    it.each([-20, 0, 15, 32, 45.5, 60, 75, 90, 110])(
+      'recovers a dew point of %d °F from its vapor pressure',
+      (dewPoint) => {
+        expect(dewPointTemperature(vaporPressureAt(dewPoint))).toBeCloseTo(
+          dewPoint,
+          8,
+        );
+      },
+    );
+
+    it('increases strictly with vapor pressure', () => {
+      const pressures = [0, 0.1, 0.5, 1, 2, 5, 10, 20, 40, 80, 160];
+      const results = pressures.map(dewPointTemperature);
+
+      for (let i = 1; i < results.length; i++) {
+        expect(results[i]).toBeGreaterThan(results[i - 1]);
+      }
+    });
+
+    it('rises more slowly at higher vapor pressures', () => {
+      const riseFrom = (pressure: number): number =>
+        dewPointTemperature(pressure + 5) - dewPointTemperature(pressure);
+
+      expect(riseFrom(5)).toBeGreaterThan(riseFrom(15));
+      expect(riseFrom(15)).toBeGreaterThan(riseFrom(30));
+      expect(riseFrom(30)).toBeGreaterThan(riseFrom(60));
+    });
+
+    it.each([0.05, 1, 6.11, 20])(
+      'doubles the offset temperature when %d mb is multiplied by 256',
+      (pressure) => {
+        const base = dewPointTemperature(pressure) + 164.8;
+        const scaled = dewPointTemperature(pressure * 256) + 164.8;
+
+        expect(scaled).toBeCloseTo(2 * base, 8);
+      },
+    );
+  });
+
+  describe('sign of the result', () => {
+    // The equation crosses 0 °F at (164.8 / 157) ** 8, about 1.474 mb.
+    const zeroCrossing = (164.8 / 157) ** 8;
+
+    it('is approximately zero at the zero crossing', () => {
+      expect(dewPointTemperature(zeroCrossing)).toBeCloseTo(0, 8);
+    });
+
+    it('is negative just below the zero crossing', () => {
+      expect(dewPointTemperature(zeroCrossing - 0.01)).toBeLessThan(0);
+    });
+
+    it('is positive just above the zero crossing', () => {
+      expect(dewPointTemperature(zeroCrossing + 0.01)).toBeGreaterThan(0);
+    });
+  });
+
+  describe('edge cases', () => {
+    // These document current behavior: the function does not validate input.
+    it('returns the equation offset for zero vapor pressure', () => {
+      expect(dewPointTemperature(0)).toBeCloseTo(-164.8, 10);
+    });
+
+    it('treats negative zero like zero', () => {
+      expect(dewPointTemperature(-0)).toBe(dewPointTemperature(0));
+    });
+
+    it('returns a finite value for a very small positive vapor pressure', () => {
+      const result = dewPointTemperature(1e-8);
+
+      // (1e-8) ** 0.125 = 0.1, so 15.7 - 164.8 = -149.1
+      expect(result).toBeCloseTo(-149.1, 8);
+    });
+
+    it.each([-0.001, -1, -25, -Infinity])(
+      'does not return a finite number for negative vapor pressure %d',
+      (pressure) => {
+        expect(Number.isFinite(dewPointTemperature(pressure))).toBe(false);
+      },
+    );
+
+    it('returns NaN for a finite negative vapor pressure', () => {
+      expect(dewPointTemperature(-10)).toBeNaN();
+    });
+
+    it('propagates NaN', () => {
+      expect(dewPointTemperature(NaN)).toBeNaN();
+    });
+
+    it('returns Infinity for infinite vapor pressure', () => {
+      expect(dewPointTemperature(Infinity)).toBe(Infinity);
+    });
+  });
+});
+```

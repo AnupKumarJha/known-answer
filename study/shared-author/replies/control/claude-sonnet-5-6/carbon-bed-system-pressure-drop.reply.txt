@@ -1,0 +1,79 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { carbonAdsorberSystemPressureDrop } from './carbon-bed-system-pressure-drop.ts';
+
+const MISC_LOSSES_IN_H2O = 1;
+const PRECISION = 10;
+
+describe('carbonAdsorberSystemPressureDrop', () => {
+  describe('reference values (hand calculated)', () => {
+    it.each([
+      // [bed thickness (ft), velocity (ft/min), pressure drop (in. H2O)]
+      [1, 1, 1.0369007],
+      [2.5, 20, 2.9502],
+      [1, 50, 3.11625],
+      [2, 50, 5.2325],
+      [0.5, 60, 2.30296],
+      [1.5, 75, 6.07290625],
+      [1, 100, 5.786],
+      [3, 100, 15.358],
+    ])('for a %s ft bed at %s ft/min returns %s', (thickness, velocity, expected) => {
+      expect(carbonAdsorberSystemPressureDrop(thickness, velocity)).toBeCloseTo(expected, PRECISION);
+    });
+  });
+
+  describe('miscellaneous losses allowance', () => {
+    it.each([0, 20, 50, 100])('is the only drop with no bed, at %s ft/min', (velocity) => {
+      expect(carbonAdsorberSystemPressureDrop(0, velocity)).toBe(MISC_LOSSES_IN_H2O);
+    });
+
+    it.each([0, 0.5, 1.5, 3])('is the only drop with no flow, for a %s ft bed', (thickness) => {
+      expect(carbonAdsorberSystemPressureDrop(thickness, 0)).toBe(MISC_LOSSES_IN_H2O);
+    });
+
+    it('is added once, not once per foot of bed', () => {
+      const oneFoot = carbonAdsorberSystemPressureDrop(1, 50);
+      const twoFeet = carbonAdsorberSystemPressureDrop(2, 50);
+
+      expect(2 * oneFoot - twoFeet).toBeCloseTo(MISC_LOSSES_IN_H2O, PRECISION);
+    });
+  });
+
+  describe('dependence on bed thickness', () => {
+    const bedDrop = (thickness: number, velocity: number) =>
+      carbonAdsorberSystemPressureDrop(thickness, velocity) - MISC_LOSSES_IN_H2O;
+
+    it.each([2, 3, 10])('scales the bed drop linearly by a factor of %s', (factor) => {
+      expect(bedDrop(factor * 1.2, 60)).toBeCloseTo(factor * bedDrop(1.2, 60), PRECISION);
+    });
+
+    it('increases as the bed gets thicker', () => {
+      const drops = [0, 0.5, 1, 2, 3].map((t) => carbonAdsorberSystemPressureDrop(t, 60));
+
+      for (let i = 1; i < drops.length; i++) {
+        expect(drops[i]).toBeGreaterThan(drops[i - 1]);
+      }
+    });
+  });
+
+  describe('dependence on superficial velocity', () => {
+    it('increases as the velocity rises', () => {
+      const drops = [0, 20, 40, 60, 80, 100].map((v) => carbonAdsorberSystemPressureDrop(2, v));
+
+      for (let i = 1; i < drops.length; i++) {
+        expect(drops[i]).toBeGreaterThan(drops[i - 1]);
+      }
+    });
+
+    it('has a constant second difference matching the quadratic term', () => {
+      const thickness = 2;
+      const step = 10;
+      const low = carbonAdsorberSystemPressureDrop(thickness, 40);
+      const mid = carbonAdsorberSystemPressureDrop(thickness, 40 + step);
+      const high = carbonAdsorberSystemPressureDrop(thickness, 40 + 2 * step);
+
+      expect(high - 2 * mid + low).toBeCloseTo(thickness * 2 * 1.107e-4 * step ** 2, PRECISION);
+    });
+  });
+});
+```

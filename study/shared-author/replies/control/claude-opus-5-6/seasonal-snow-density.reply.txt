@@ -1,0 +1,126 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { averageSnowCoverDensityGcm3 } from './seasonal-snow-density.ts';
+
+const PRECISION = 10;
+
+describe('averageSnowCoverDensityGcm3', () => {
+  describe('reference values', () => {
+    // Expected values worked out by hand from
+    // density = 0.152 - 0.0031 * T(°C) + 0.019 * V(m/s)
+    it.each([
+      { temperature: 0, wind: 0, expected: 0.152 },
+      { temperature: -10, wind: 0, expected: 0.183 },
+      { temperature: -30, wind: 0, expected: 0.245 },
+      { temperature: 0, wind: 1, expected: 0.171 },
+      { temperature: 0, wind: 10, expected: 0.342 },
+      { temperature: -5, wind: 3, expected: 0.2245 },
+      { temperature: -10, wind: 5, expected: 0.278 },
+      { temperature: -20, wind: 2, expected: 0.252 },
+      { temperature: -40, wind: 1.5, expected: 0.3045 },
+      { temperature: -12.5, wind: 4.2, expected: 0.27055 },
+      { temperature: 2, wind: 1, expected: 0.1648 },
+    ])(
+      'returns $expected g/cm³ at $temperature °C and $wind m/s',
+      ({ temperature, wind, expected }) => {
+        expect(averageSnowCoverDensityGcm3(temperature, wind)).toBeCloseTo(expected, PRECISION);
+      },
+    );
+  });
+
+  describe('temperature dependence', () => {
+    it.each([
+      { temperature: -40, wind: 0 },
+      { temperature: -15, wind: 3 },
+      { temperature: -1, wind: 8 },
+      { temperature: 0, wind: 5 },
+    ])(
+      'decreases by 0.0031 g/cm³ per °C of warming from $temperature °C at $wind m/s',
+      ({ temperature, wind }) => {
+        const change =
+          averageSnowCoverDensityGcm3(temperature + 1, wind) -
+          averageSnowCoverDensityGcm3(temperature, wind);
+        expect(change).toBeCloseTo(-0.0031, PRECISION);
+      },
+    );
+
+    it('strictly decreases as temperature rises at constant wind speed', () => {
+      const densities = [-40, -30, -20, -10, -5, 0].map((t) => averageSnowCoverDensityGcm3(t, 4));
+      for (let i = 1; i < densities.length; i++) {
+        expect(densities[i]).toBeLessThan(densities[i - 1]!);
+      }
+    });
+
+    it('is continuous and linear through the freezing point', () => {
+      const below = averageSnowCoverDensityGcm3(-2, 3);
+      const freezing = averageSnowCoverDensityGcm3(0, 3);
+      const above = averageSnowCoverDensityGcm3(2, 3);
+      expect((below + above) / 2).toBeCloseTo(freezing, PRECISION);
+    });
+  });
+
+  describe('wind speed dependence', () => {
+    it.each([
+      { temperature: -40, wind: 0 },
+      { temperature: -15, wind: 3 },
+      { temperature: -1, wind: 8 },
+      { temperature: 0, wind: 5 },
+    ])(
+      'increases by 0.019 g/cm³ per m/s of added wind from $wind m/s at $temperature °C',
+      ({ temperature, wind }) => {
+        const change =
+          averageSnowCoverDensityGcm3(temperature, wind + 1) -
+          averageSnowCoverDensityGcm3(temperature, wind);
+        expect(change).toBeCloseTo(0.019, PRECISION);
+      },
+    );
+
+    it('strictly increases with wind speed at constant temperature', () => {
+      const densities = [0, 0.5, 1, 2, 5, 10].map((v) => averageSnowCoverDensityGcm3(-15, v));
+      for (let i = 1; i < densities.length; i++) {
+        expect(densities[i]).toBeGreaterThan(densities[i - 1]!);
+      }
+    });
+  });
+
+  describe('combined effects', () => {
+    it('adds the temperature and wind effects without interaction', () => {
+      const base = averageSnowCoverDensityGcm3(0, 0);
+      const coldOnly = averageSnowCoverDensityGcm3(-25, 0) - base;
+      const windOnly = averageSnowCoverDensityGcm3(0, 6) - base;
+      const both = averageSnowCoverDensityGcm3(-25, 6) - base;
+      expect(both).toBeCloseTo(coldOnly + windOnly, PRECISION);
+    });
+
+    it('does not treat its arguments as interchangeable', () => {
+      expect(averageSnowCoverDensityGcm3(1, 5)).toBeCloseTo(0.2439, PRECISION);
+      expect(averageSnowCoverDensityGcm3(5, 1)).toBeCloseTo(0.1555, PRECISION);
+    });
+  });
+
+  describe('physical plausibility', () => {
+    it('stays between fresh snow and solid ice density over typical winter conditions', () => {
+      for (let temperature = -40; temperature <= 0; temperature += 5) {
+        for (let wind = 0; wind <= 10; wind += 1) {
+          const density = averageSnowCoverDensityGcm3(temperature, wind);
+          expect(density).toBeGreaterThan(0.1);
+          expect(density).toBeLessThan(0.917);
+        }
+      }
+    });
+  });
+
+  describe('non-finite inputs', () => {
+    it('returns NaN when either argument is NaN', () => {
+      expect(averageSnowCoverDensityGcm3(NaN, 5)).toBeNaN();
+      expect(averageSnowCoverDensityGcm3(-10, NaN)).toBeNaN();
+    });
+
+    it('propagates infinite inputs with the sign of their coefficient', () => {
+      expect(averageSnowCoverDensityGcm3(-Infinity, 5)).toBe(Infinity);
+      expect(averageSnowCoverDensityGcm3(Infinity, 5)).toBe(-Infinity);
+      expect(averageSnowCoverDensityGcm3(-10, Infinity)).toBe(Infinity);
+    });
+  });
+});
+```

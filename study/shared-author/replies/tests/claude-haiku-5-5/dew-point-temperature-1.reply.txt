@@ -1,0 +1,52 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { dewPointTemperature } from './dew-point-temperature.ts';
+
+describe('dewPointTemperature', () => {
+  describe('known values', () => {
+    it('returns about 44.54°F for 10 mb (1 kPa)', () => {
+      // ln(1) = 0, so C = 116.91 / 16.78 ≈ 6.9672, and F = C * 9/5 + 32
+      expect(dewPointTemperature(10)).toBeCloseTo(44.541, 2);
+    });
+
+    it('returns about 63.49°F for 20 mb (2 kPa)', () => {
+      expect(dewPointTemperature(20)).toBeCloseTo(63.49, 1);
+    });
+
+    it('returns approximately freezing (32°F) for about 6.1 mb, near the saturation vapor pressure at 0°C', () => {
+      expect(dewPointTemperature(6.1)).toBeCloseTo(32, 0);
+    });
+  });
+
+  describe('monotonicity', () => {
+    it('increases as vapor pressure increases', () => {
+      const pressures = [1, 2, 5, 6.1, 10, 15, 20, 30, 40, 50];
+      const results = pressures.map(dewPointTemperature);
+
+      for (let i = 1; i < results.length; i++) {
+        expect(results[i]).toBeGreaterThan(results[i - 1]);
+      }
+    });
+  });
+
+  describe('output type', () => {
+    it('returns a finite number for typical positive inputs', () => {
+      for (const mb of [1, 5, 10, 25, 50]) {
+        const result = dewPointTemperature(mb);
+        expect(typeof result).toBe('number');
+        expect(Number.isFinite(result)).toBe(true);
+      }
+    });
+  });
+
+  describe('invalid inputs', () => {
+    it('returns NaN for zero vapor pressure, since ln(0) is -Infinity', () => {
+      expect(dewPointTemperature(0)).toBeNaN();
+    });
+
+    it('returns NaN for negative vapor pressure, since ln of a negative number is undefined', () => {
+      expect(dewPointTemperature(-5)).toBeNaN();
+    });
+  });
+});
+```

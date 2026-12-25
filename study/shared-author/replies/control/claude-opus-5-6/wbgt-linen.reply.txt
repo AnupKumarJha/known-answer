@@ -1,0 +1,128 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { linenSupplyWbgtC } from './wbgt-linen.ts';
+
+// NOTE: Expected values were worked out by hand from the coefficients in the
+// implementation (10.4157, 0.3316, 0.2426). They have not been checked against
+// Appendix F of HEW Publication No. (NIOSH) 75-161, so these tests guard against
+// regressions but do not show that the model was transcribed correctly.
+// The predictions look low for a laundry (about 21.8 °C WBGT at 30 °C outdoors),
+// so compare the coefficients and the form of each term with the source.
+// Ideally, add a worked example from the publication as an independent test.
+
+const PRECISION = 8;
+const VALID_SKY_COVERS = [4, 5, 6, 7];
+
+describe('linenSupplyWbgtC', () => {
+  describe('hand-calculated values', () => {
+    it.each([
+      { dryBulb: 20, skyCover: 4, expected: 18.2607 },
+      { dryBulb: 25, skyCover: 5, expected: 19.9187 },
+      { dryBulb: 28.5, skyCover: 4, expected: 21.594825 },
+      { dryBulb: 30, skyCover: 5, expected: 21.8193 },
+      { dryBulb: 30, skyCover: 6, expected: 21.5767 },
+      { dryBulb: 32, skyCover: 4, expected: 22.9677 },
+      { dryBulb: 35, skyCover: 7, expected: 23.2347 },
+    ])(
+      'returns $expected °C for dry bulb $dryBulb °C and sky cover $skyCover tenths',
+      ({ dryBulb, skyCover, expected }) => {
+        expect(linenSupplyWbgtC(dryBulb, skyCover)).toBeCloseTo(expected, PRECISION);
+      },
+    );
+  });
+
+  describe('intercept', () => {
+    it.each(VALID_SKY_COVERS)(
+      'returns the intercept at 0 °C with sky cover %i tenths',
+      (skyCover) => {
+        expect(linenSupplyWbgtC(0, skyCover)).toBeCloseTo(10.4157, PRECISION);
+      },
+    );
+  });
+
+  describe('effect of airport dry-bulb temperature', () => {
+    it.each(VALID_SKY_COVERS)(
+      'increases with dry-bulb temperature at sky cover %i tenths',
+      (skyCover) => {
+        const results = [15, 20, 25, 30, 35, 40].map((t) => linenSupplyWbgtC(t, skyCover));
+
+        for (let i = 1; i < results.length; i++) {
+          expect(results[i]).toBeGreaterThan(results[i - 1]!);
+        }
+      },
+    );
+
+    it.each([
+      { skyCover: 4, slope: 0.39225 },
+      { skyCover: 5, slope: 0.38012 },
+    ])(
+      'rises by $slope °C per °C at sky cover $skyCover tenths',
+      ({ skyCover, slope }) => {
+        const lowRise = linenSupplyWbgtC(21, skyCover) - linenSupplyWbgtC(20, skyCover);
+        const highRise = linenSupplyWbgtC(36, skyCover) - linenSupplyWbgtC(35, skyCover);
+
+        expect(lowRise).toBeCloseTo(slope, PRECISION);
+        expect(highRise).toBeCloseTo(slope, PRECISION);
+      },
+    );
+
+    it('handles temperatures below freezing arithmetically', () => {
+      expect(linenSupplyWbgtC(-10, 5)).toBeCloseTo(6.6145, PRECISION);
+    });
+  });
+
+  describe('effect of sky cover', () => {
+    it('decreases as sky cover increases at a positive temperature', () => {
+      const results = VALID_SKY_COVERS.map((s) => linenSupplyWbgtC(30, s));
+
+      for (let i = 1; i < results.length; i++) {
+        expect(results[i]).toBeLessThan(results[i - 1]!);
+      }
+    });
+
+    it('varies inversely, not linearly, with sky cover', () => {
+      const dropFrom4To5 = linenSupplyWbgtC(30, 4) - linenSupplyWbgtC(30, 5);
+      const dropFrom6To7 = linenSupplyWbgtC(30, 6) - linenSupplyWbgtC(30, 7);
+
+      // 0.2426 * 30 * (1/4 - 1/5) and 0.2426 * 30 * (1/6 - 1/7)
+      expect(dropFrom4To5).toBeCloseTo(0.3639, PRECISION);
+      expect(dropFrom6To7).toBeCloseTo(7.278 / 42, PRECISION);
+      expect(dropFrom4To5).toBeGreaterThan(dropFrom6To7);
+    });
+  });
+
+  describe('argument order', () => {
+    it('treats the first argument as temperature and the second as sky cover', () => {
+      expect(linenSupplyWbgtC(30, 5)).not.toBeCloseTo(linenSupplyWbgtC(5, 30), 2);
+    });
+  });
+
+  describe('range of results', () => {
+    it('is finite and below the outdoor dry bulb across typical summer inputs', () => {
+      for (let dryBulb = 20; dryBulb <= 40; dryBulb += 1) {
+        for (const skyCover of VALID_SKY_COVERS) {
+          const result = linenSupplyWbgtC(dryBulb, skyCover);
+
+          expect(Number.isFinite(result)).toBe(true);
+          expect(result).toBeGreaterThan(10.4157);
+          expect(result).toBeLessThan(dryBulb);
+        }
+      }
+    });
+  });
+
+  describe('NaN inputs', () => {
+    it('propagates a NaN dry-bulb temperature', () => {
+      expect(linenSupplyWbgtC(Number.NaN, 5)).toBeNaN();
+    });
+
+    it('propagates a NaN sky cover', () => {
+      expect(linenSupplyWbgtC(30, Number.NaN)).toBeNaN();
+    });
+  });
+
+  // Sky cover outside 4 to 7 tenths is outside the documented model, and the
+  // function does not validate it (0 tenths divides by zero). That behavior is
+  // left untested so these tests do not lock it in as intended.
+});
+```

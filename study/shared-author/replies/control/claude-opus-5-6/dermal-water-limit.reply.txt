@@ -1,0 +1,168 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { permissibleWaterConcentrationMgPerCm3 } from './dermal-water-limit.ts';
+
+/** Relative comparison: results are often far below 1, where toBeCloseTo's absolute tolerance is too loose. */
+function expectRelativelyClose(actual: number, expected: number, relativeTolerance = 1e-9): void {
+  expect(Number.isFinite(actual)).toBe(true);
+  expect(Math.abs(actual - expected)).toBeLessThanOrEqual(Math.abs(expected) * relativeTolerance);
+}
+
+/** Forward equation: absorbed dose per event for a given water concentration, when the event is no longer than the time to steady state. */
+function absorbedDosePerEvent(
+  concentration: number,
+  fractionAbsorbed: number,
+  permeability: number,
+  lagTime: number,
+  eventDuration: number,
+): number {
+  return 2 * fractionAbsorbed * permeability * concentration * Math.sqrt((6 * lagTime * eventDuration) / Math.PI);
+}
+
+describe('permissibleWaterConcentrationMgPerCm3', () => {
+  describe('known values', () => {
+    it('reduces to DA / (2 * FA * Kp) when the square root term is 1', () => {
+      // lag = pi/6, duration = 1 => sqrt(6 * (pi/6) * 1 / pi) = 1
+      expectRelativelyClose(permissibleWaterConcentrationMgPerCm3(1, 1, 1, Math.PI / 6, 1), 0.5);
+    });
+
+    it('combines all of the terms when the square root term is 2', () => {
+      // 8 / (2 * 0.5 * 2 * 2) = 2
+      expectRelativelyClose(permissibleWaterConcentrationMgPerCm3(8, 0.5, 2, Math.PI / 6, 4), 2);
+    });
+
+    it.each([
+      // DA, FA, Kp, lag, duration, expected
+      [1e-6, 1, 0.01, 0.5, 0.5, 7.2360125455e-5],
+      [1e-6, 0.5, 0.01, 0.5, 0.5, 1.4472025091e-4],
+      [2, 1, 1, 1, 1, 0.7236012546],
+    ])(
+      'DA=%d, FA=%d, Kp=%d, lag=%d, duration=%d gives %d',
+      (dose, fractionAbsorbed, permeability, lagTime, duration, expected) => {
+        expectRelativelyClose(
+          permissibleWaterConcentrationMgPerCm3(dose, fractionAbsorbed, permeability, lagTime, duration),
+          expected,
+          1e-8,
+        );
+      },
+    );
+  });
+
+  describe('consistency with the forward absorbed dose equation', () => {
+    it.each([
+      [1e-6, 1, 0.01, 0.5, 0.5],
+      [3.7e-5, 0.8, 0.049, 0.91, 0.58],
+      [2.5e-8, 0.6, 0.7, 4.2, 0.25],
+      [1.2e-3, 1, 0.0015, 0.3, 0.7],
+    ])(
+      'recovers DA=%d for FA=%d, Kp=%d, lag=%d, duration=%d',
+      (dose, fractionAbsorbed, permeability, lagTime, duration) => {
+        const concentration = permissibleWaterConcentrationMgPerCm3(
+          dose,
+          fractionAbsorbed,
+          permeability,
+          lagTime,
+          duration,
+        );
+        expectRelativelyClose(
+          absorbedDosePerEvent(concentration, fractionAbsorbed, permeability, lagTime, duration),
+          dose,
+        );
+      },
+    );
+  });
+
+  describe('scaling with each parameter', () => {
+    const dose = 2e-6;
+    const fractionAbsorbed = 0.4;
+    const permeability = 0.03;
+    const lagTime = 0.6;
+    const duration = 0.35;
+    const baseline = () =>
+      permissibleWaterConcentrationMgPerCm3(dose, fractionAbsorbed, permeability, lagTime, duration);
+
+    it('is directly proportional to the absorbed dose', () => {
+      expectRelativelyClose(
+        permissibleWaterConcentrationMgPerCm3(dose * 3, fractionAbsorbed, permeability, lagTime, duration),
+        baseline() * 3,
+      );
+    });
+
+    it('is inversely proportional to the fraction absorbed', () => {
+      expectRelativelyClose(
+        permissibleWaterConcentrationMgPerCm3(dose, fractionAbsorbed * 2, permeability, lagTime, duration),
+        baseline() / 2,
+      );
+    });
+
+    it('is inversely proportional to the permeability coefficient', () => {
+      expectRelativelyClose(
+        permissibleWaterConcentrationMgPerCm3(dose, fractionAbsorbed, permeability * 10, lagTime, duration),
+        baseline() / 10,
+      );
+    });
+
+    it('is inversely proportional to the square root of the lag time', () => {
+      expectRelativelyClose(
+        permissibleWaterConcentrationMgPerCm3(dose, fractionAbsorbed, permeability, lagTime * 4, duration),
+        baseline() / 2,
+      );
+    });
+
+    it('is inversely proportional to the square root of the event duration', () => {
+      expectRelativelyClose(
+        permissibleWaterConcentrationMgPerCm3(dose, fractionAbsorbed, permeability, lagTime, duration * 9),
+        baseline() / 3,
+      );
+    });
+
+    it('depends on lag time and event duration only through their product', () => {
+      expectRelativelyClose(
+        permissibleWaterConcentrationMgPerCm3(dose, fractionAbsorbed, permeability, duration, lagTime),
+        baseline(),
+      );
+      expectRelativelyClose(
+        permissibleWaterConcentrationMgPerCm3(dose, fractionAbsorbed, permeability, lagTime * 2, duration / 2),
+        baseline(),
+      );
+    });
+  });
+
+  describe('boundary and degenerate inputs', () => {
+    it('returns zero when the absorbed dose is zero', () => {
+      expect(permissibleWaterConcentrationMgPerCm3(0, 1, 0.01, 0.5, 0.5)).toBe(0);
+    });
+
+    it.each([
+      ['fraction absorbed', 0, 0.01, 0.5, 0.5],
+      ['permeability', 1, 0, 0.5, 0.5],
+      ['lag time', 1, 0.01, 0, 0.5],
+      ['event duration', 1, 0.01, 0.5, 0],
+    ])(
+      'returns Infinity (no limiting concentration) when %s is zero',
+      (_name, fractionAbsorbed, permeability, lagTime, duration) => {
+        expect(permissibleWaterConcentrationMgPerCm3(1e-6, fractionAbsorbed, permeability, lagTime, duration)).toBe(
+          Infinity,
+        );
+      },
+    );
+
+    it('returns NaN when both the absorbed dose and the denominator are zero', () => {
+      expect(permissibleWaterConcentrationMgPerCm3(0, 1, 0, 0.5, 0.5)).toBeNaN();
+    });
+
+    it.each([
+      ['lag time', -0.5, 0.5],
+      ['event duration', 0.5, -0.5],
+    ])('returns NaN when only the %s is negative', (_name, lagTime, duration) => {
+      expect(permissibleWaterConcentrationMgPerCm3(1e-6, 1, 0.01, lagTime, duration)).toBeNaN();
+    });
+
+    it.each([0, 1, 2, 3, 4])('propagates NaN from the argument at index %i', (index) => {
+      const args: [number, number, number, number, number] = [1e-6, 1, 0.01, 0.5, 0.5];
+      args[index] = NaN;
+      expect(permissibleWaterConcentrationMgPerCm3(...args)).toBeNaN();
+    });
+  });
+});
+```
