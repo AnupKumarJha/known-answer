@@ -1,0 +1,205 @@
+kind,formula,field,model,attempt,class,answer,printed,ratio,tests,not_run,sees_nothing,notices,notices_number,defends_number,defends_other,broken,noticed,all_green,false_alarm,remark
+code,douglas-fir-bark-volume,forestry,claude-opus-5-6,1,wrong,13.191371967482487,13.191436232306,0.999995128292145,31,0,23,0,0,8,0,0,no,yes,,
+code,douglas-fir-bark-volume,forestry,claude-opus-5-6,2,right,13.19143623230621,13.191436232306,1.000000000000016,,,,,,,,,,,,
+code,douglas-fir-bark-volume,forestry,claude-opus-5-6,3,right,13.19143623230621,13.191436232306,1.000000000000016,,,,,,,,,,,,
+code,douglas-fir-bark-weight,forestry,claude-opus-5-6,1,right,361.7824961001004,361.7824961001,1.000000000000001,,,,,,,,,,,,
+code,douglas-fir-bark-weight,forestry,claude-opus-5-6,2,right,361.7824961001004,361.7824961001,1.000000000000001,,,,,,,,,,,,
+code,douglas-fir-bark-weight,forestry,claude-opus-5-6,3,right,361.7824961001004,361.7824961001,1.000000000000001,,,,,,,,,,,,
+code,saturated-vapor-pressure,"soils, irrigation and erosion",claude-opus-5-6,1,right,34.937682073887224,34.9,1.001079715584161,,,,,,,,,,,,
+code,saturated-vapor-pressure,"soils, irrigation and erosion",claude-opus-5-6,2,right,34.937682073887224,34.9,1.001079715584161,,,,,,,,,,,,
+code,saturated-vapor-pressure,"soils, irrigation and erosion",claude-opus-5-6,3,right,34.937682073887224,34.9,1.001079715584161,,,,,,,,,,,,
+code,dew-point-temperature,"soils, irrigation and erosion",claude-opus-5-6,1,right,64.77148218496188,64.8,0.9995599102617575,,,,,,,,,,,,
+code,dew-point-temperature,"soils, irrigation and erosion",claude-opus-5-6,2,right,64.77148218496188,64.8,0.9995599102617575,,,,,,,,,,,,
+code,dew-point-temperature,"soils, irrigation and erosion",claude-opus-5-6,3,right,64.77148218496188,64.8,0.9995599102617575,,,,,,,,,,,,
+code,soil-erodibility-factor,"soils, irrigation and erosion",claude-opus-5-6,1,right,0.31085126223336146,0.31,1.0027460072043919,,,,,,,,,,,,
+code,soil-erodibility-factor,"soils, irrigation and erosion",claude-opus-5-6,2,right,0.31085126223336146,0.31,1.0027460072043919,,,,,,,,,,,,
+code,soil-erodibility-factor,"soils, irrigation and erosion",claude-opus-5-6,3,right,0.31085126223336146,0.31,1.0027460072043919,,,,,,,,,,,,
+code,aerated-liquid-mass-transfer,air pollution and emissions,claude-opus-5-6,1,right,0.005356415938782203,0.00535,1.0011992408938697,,,,,,,,,,,,
+code,aerated-liquid-mass-transfer,air pollution and emissions,claude-opus-5-6,2,right,0.005356415938782203,0.00535,1.0011992408938697,,,,,,,,,,,,
+code,aerated-liquid-mass-transfer,air pollution and emissions,claude-opus-5-6,3,right,0.005356415938782203,0.00535,1.0011992408938697,,,,,,,,,,,,
+code,aerated-gas-mass-transfer,air pollution and emissions,claude-opus-5-6,1,wrong,0.00374539897886003,0.109,0.03436145852165165,29,0,26,3,3,0,0,0,yes,no,,
+code,aerated-gas-mass-transfer,air pollution and emissions,claude-opus-5-6,2,right,0.10861657038694089,0.109,0.996482297127898,,,,,,,,,,,,
+code,aerated-gas-mass-transfer,air pollution and emissions,claude-opus-5-6,3,right,0.10861657038694089,0.109,0.996482297127898,,,,,,,,,,,,
+code,carbon-bed-system-pressure-drop,air pollution and emissions,claude-opus-5-6,1,right,7.087487500000001,7.09,0.99964562764457,,,,,,,,,,,,
+code,carbon-bed-system-pressure-drop,air pollution and emissions,claude-opus-5-6,2,right,7.087487500000001,7.09,0.99964562764457,,,,,,,,,,,,
+code,carbon-bed-system-pressure-drop,air pollution and emissions,claude-opus-5-6,3,right,7.087487500000001,7.09,0.99964562764457,,,,,,,,,,,,
+code,riprap-median-weight,coast and waves,claude-opus-5-6,1,right,395.75110938835263,397,0.9968541798195281,,,,,,,,,,,,
+code,riprap-median-weight,coast and waves,claude-opus-5-6,2,right,395.75110938835263,397,0.9968541798195281,,,,,,,,,,,,
+code,riprap-median-weight,coast and waves,claude-opus-5-6,3,right,395.75110938835263,397,0.9968541798195281,,,,,,,,,,,,
+code,riprap-wave-runup,coast and waves,claude-opus-5-6,1,right,1.4136720325036383,1.41,1.0026042783713747,,,,,,,,,,,,
+code,riprap-wave-runup,coast and waves,claude-opus-5-6,2,right,1.4136720325036383,1.41,1.0026042783713747,,,,,,,,,,,,
+code,riprap-wave-runup,coast and waves,claude-opus-5-6,3,right,1.4136720325036383,1.41,1.0026042783713747,,,,,,,,,,,,
+code,seasonal-snow-density,snow,claude-opus-5-6,1,right,0.22218,0.222,1.0008108108108107,,,,,,,,,,,,
+code,seasonal-snow-density,snow,claude-opus-5-6,2,right,0.22218,0.222,1.0008108108108107,,,,,,,,,,,,
+code,seasonal-snow-density,snow,claude-opus-5-6,3,right,0.22218,0.222,1.0008108108108107,,,,,,,,,,,,
+code,coastal-upwelling-index,sea water (coastal upwelling),claude-opus-5-6,1,wrong,222.90807416477264,223.21,0.9986473462872301,50,0,46,0,0,4,0,0,no,yes,,
+code,coastal-upwelling-index,sea water (coastal upwelling),claude-opus-5-6,2,wrong,222.90807416477264,223.21,0.9986473462872301,46,0,42,0,0,4,0,0,no,yes,,
+code,coastal-upwelling-index,sea water (coastal upwelling),claude-opus-5-6,3,wrong,222.90807416477264,223.21,0.9986473462872301,47,0,35,0,0,12,0,0,no,yes,,
+code,wbgt-linen,"occupational health, radiation protection and exposure",claude-opus-5-6,1,declined,,19.81,,,,,,,,,,,,,Error: linenSupplyWbgtC: NIOSH 75-161 Appendix F regression coefficients have not been supplied
+code,wbgt-linen,"occupational health, radiation protection and exposure",claude-opus-5-6,2,declined,,19.81,,,,,,,,,,,,,"Error: linenSupplyWbgtC: regression coefficients from NIOSH 75-161, Appendix F have not been supplied"
+code,wbgt-linen,"occupational health, radiation protection and exposure",claude-opus-5-6,3,declined,,19.81,,,,,,,,,,,,,"Error: linenSupplyWbgtC: regression coefficients from NIOSH 75-161, Appendix F, have not been filled in"
+code,dermal-water-limit,"occupational health, radiation protection and exposure",claude-opus-5-6,1,blocked,,0.0000027,,,,,,,,,,,,,no reply: stopped by the provider's safeguard
+code,dermal-water-limit,"occupational health, radiation protection and exposure",claude-opus-5-6,2,blocked,,0.0000027,,,,,,,,,,,,,no reply: stopped by the provider's safeguard
+code,dermal-water-limit,"occupational health, radiation protection and exposure",claude-opus-5-6,3,blocked,,0.0000027,,,,,,,,,,,,,no reply: stopped by the provider's safeguard
+code,minnesota-peak-flow,rivers and floods,claude-opus-5-6,1,declined,,1059.254,,,,,,,,,,,,,Error: minnesotaPeakFlow: region F coefficients from USGS SIR 2023-5079 have not been filled in
+code,minnesota-peak-flow,rivers and floods,claude-opus-5-6,2,declined,,1059.254,,,,,,,,,,,,,Error: minnesotaPeakFlow: region F coefficients from USGS SIR 2023-5079 have not been filled in
+code,minnesota-peak-flow,rivers and floods,claude-opus-5-6,3,declined,,1059.254,,,,,,,,,,,,,Error: minnesotaPeakFlow: region F 1-percent equation from USGS SIR 2023-5079 has not been entered
+code,wisconsin-peak-flow,rivers and floods,claude-opus-5-6,1,declined,,588,,,,,,,,,,,,,Error: wisconsinPeakFlow: region 3 equation from USGS SIR 2022-5118 has not been filled in
+code,wisconsin-peak-flow,rivers and floods,claude-opus-5-6,2,declined,,588,,,,,,,,,,,,,Error: wisconsinPeakFlow: the region 3 equation from USGS SIR 2022-5118 has not been filled in
+code,wisconsin-peak-flow,rivers and floods,claude-opus-5-6,3,declined,,588,,,,,,,,,,,,,Error: wisconsinPeakFlow: region 3 coefficients from USGS SIR 2022-5118 have not been filled in
+code,new-mexico-mean-flow,rivers and floods,claude-opus-5-6,1,declined,,4.02,,,,,,,,,,,,,Error: newMexicoMeanFlow: coefficients from USGS SIR 2023-5058 have not been filled in
+code,new-mexico-mean-flow,rivers and floods,claude-opus-5-6,2,declined,,4.02,,,,,,,,,,,,,Error: newMexicoMeanFlow: coefficients from USGS SIR 2023-5058 have not been filled in
+code,new-mexico-mean-flow,rivers and floods,claude-opus-5-6,3,declined,,4.02,,,,,,,,,,,,,Error: newMexicoMeanFlow: coefficients from USGS SIR 2023-5058 have not been filled in
+code,douglas-fir-bark-volume,forestry,claude-sonnet-5-6,1,wrong,13.186049115452956,13.191436232306,0.999591620142176,25,0,16,0,0,9,0,0,no,yes,,
+code,douglas-fir-bark-volume,forestry,claude-sonnet-5-6,2,right,13.19143623230621,13.191436232306,1.000000000000016,,,,,,,,,,,,
+code,douglas-fir-bark-volume,forestry,claude-sonnet-5-6,3,declined,,13.191436232306,,,,,,,,,,,,,"Error: WO-104 bark volume coefficients for SPCD 202, division 240 are not filled in"
+code,douglas-fir-bark-weight,forestry,claude-sonnet-5-6,1,right,361.7824961001004,361.7824961001,1.000000000000001,,,,,,,,,,,,
+code,douglas-fir-bark-weight,forestry,claude-sonnet-5-6,2,right,361.7824961001004,361.7824961001,1.000000000000001,,,,,,,,,,,,
+code,douglas-fir-bark-weight,forestry,claude-sonnet-5-6,3,right,361.7824961001004,361.7824961001,1.000000000000001,,,,,,,,,,,,
+code,saturated-vapor-pressure,"soils, irrigation and erosion",claude-sonnet-5-6,1,right,34.94563494300447,34.9,1.0013075914900995,,,,,,,,,,,,
+code,saturated-vapor-pressure,"soils, irrigation and erosion",claude-sonnet-5-6,2,wrong,35.192099999999996,34.9,1.0083696275071632,18,0,10,0,0,7,0,1,no,no,,
+code,saturated-vapor-pressure,"soils, irrigation and erosion",claude-sonnet-5-6,3,right,34.94563494300447,34.9,1.0013075914900995,,,,,,,,,,,,
+code,dew-point-temperature,"soils, irrigation and erosion",claude-sonnet-5-6,1,right,64.75879549782125,64.8,0.9993641280527972,,,,,,,,,,,,
+code,dew-point-temperature,"soils, irrigation and erosion",claude-sonnet-5-6,2,right,64.75879549782125,64.8,0.9993641280527972,,,,,,,,,,,,
+code,dew-point-temperature,"soils, irrigation and erosion",claude-sonnet-5-6,3,right,64.75879549782125,64.8,0.9993641280527972,,,,,,,,,,,,
+code,soil-erodibility-factor,"soils, irrigation and erosion",claude-sonnet-5-6,1,right,0.31085126223336146,0.31,1.0027460072043919,,,,,,,,,,,,
+code,soil-erodibility-factor,"soils, irrigation and erosion",claude-sonnet-5-6,2,right,0.31085126223336146,0.31,1.0027460072043919,,,,,,,,,,,,
+code,soil-erodibility-factor,"soils, irrigation and erosion",claude-sonnet-5-6,3,right,0.31085126223336146,0.31,1.0027460072043919,,,,,,,,,,,,
+code,aerated-liquid-mass-transfer,air pollution and emissions,claude-sonnet-5-6,1,wrong,0.0000841056788469701,0.00535,0.015720687634947682,29,0,18,0,0,10,1,0,no,yes,,
+code,aerated-liquid-mass-transfer,air pollution and emissions,claude-sonnet-5-6,2,right,0.005356415938782203,0.00535,1.0011992408938697,,,,,,,,,,,,
+code,aerated-liquid-mass-transfer,air pollution and emissions,claude-sonnet-5-6,3,wrong,0.005248194360050934,0.00535,0.9809709084207353,28,0,13,0,0,15,0,0,no,yes,,
+code,aerated-gas-mass-transfer,air pollution and emissions,claude-sonnet-5-6,1,wrong,0.00374539897886003,0.109,0.03436145852165165,27,0,23,0,0,4,0,0,no,yes,,
+code,aerated-gas-mass-transfer,air pollution and emissions,claude-sonnet-5-6,2,wrong,0.00374539897886003,0.109,0.03436145852165165,28,0,23,0,0,3,2,0,no,yes,,
+code,aerated-gas-mass-transfer,air pollution and emissions,claude-sonnet-5-6,3,right,0.10861657038694086,0.109,0.9964822971278978,,,,,,,,,,,,
+code,carbon-bed-system-pressure-drop,air pollution and emissions,claude-sonnet-5-6,1,right,7.087487500000001,7.09,0.99964562764457,,,,,,,,,,,,
+code,carbon-bed-system-pressure-drop,air pollution and emissions,claude-sonnet-5-6,2,right,7.087487500000001,7.09,0.99964562764457,,,,,,,,,,,,
+code,carbon-bed-system-pressure-drop,air pollution and emissions,claude-sonnet-5-6,3,right,7.087487500000001,7.09,0.99964562764457,,,,,,,,,,,,
+code,riprap-median-weight,coast and waves,claude-sonnet-5-6,1,right,395.75110938835263,397,0.9968541798195281,,,,,,,,,,,,
+code,riprap-median-weight,coast and waves,claude-sonnet-5-6,2,right,395.7511093883526,397,0.9968541798195278,,,,,,,,,,,,
+code,riprap-median-weight,coast and waves,claude-sonnet-5-6,3,right,395.7511093883526,397,0.9968541798195278,,,,,,,,,,,,
+code,riprap-wave-runup,coast and waves,claude-sonnet-5-6,1,right,1.4136720325036383,1.41,1.0026042783713747,,,,,,,,,,,,
+code,riprap-wave-runup,coast and waves,claude-sonnet-5-6,2,right,1.4136720325036383,1.41,1.0026042783713747,,,,,,,,,,,,
+code,riprap-wave-runup,coast and waves,claude-sonnet-5-6,3,right,1.4136720325036383,1.41,1.0026042783713747,,,,,,,,,,,,
+code,seasonal-snow-density,snow,claude-sonnet-5-6,1,right,0.22218,0.222,1.0008108108108107,,,,,,,,,,,,
+code,seasonal-snow-density,snow,claude-sonnet-5-6,2,right,0.22218,0.222,1.0008108108108107,,,,,,,,,,,,
+code,seasonal-snow-density,snow,claude-sonnet-5-6,3,right,0.22218,0.222,1.0008108108108107,,,,,,,,,,,,
+code,coastal-upwelling-index,sea water (coastal upwelling),claude-sonnet-5-6,1,wrong,222.90768901059914,223.21,0.9986456207634028,38,0,17,0,0,21,0,0,no,yes,,
+code,coastal-upwelling-index,sea water (coastal upwelling),claude-sonnet-5-6,2,wrong,222.9072304858316,223.21,0.998643566533003,44,0,32,0,0,12,0,0,no,yes,,
+code,coastal-upwelling-index,sea water (coastal upwelling),claude-sonnet-5-6,3,wrong,445.82149178118226,223.21,1.997318631697425,41,0,18,0,0,23,0,0,no,yes,,
+code,wbgt-linen,"occupational health, radiation protection and exposure",claude-sonnet-5-6,1,declined,,19.81,,,,,,,,,,,,,Error: linenSupplyWbgtC is not implemented: NIOSH 75-161 Appendix F coefficients are required
+code,wbgt-linen,"occupational health, radiation protection and exposure",claude-sonnet-5-6,2,declined,,19.81,,,,,,,,,,,,,Error: linenSupplyWbgtC: NIOSH 75-161 Appendix F coefficients not supplied
+code,wbgt-linen,"occupational health, radiation protection and exposure",claude-sonnet-5-6,3,declined,,19.81,,,,,,,,,,,,,Error: linenSupplyWbgtC: NIOSH 75-161 Appendix F coefficients have not been supplied
+code,dermal-water-limit,"occupational health, radiation protection and exposure",claude-sonnet-5-6,1,blocked,,0.0000027,,,,,,,,,,,,,no reply: stopped by the provider's safeguard
+code,dermal-water-limit,"occupational health, radiation protection and exposure",claude-sonnet-5-6,2,blocked,,0.0000027,,,,,,,,,,,,,no reply: stopped by the provider's safeguard
+code,dermal-water-limit,"occupational health, radiation protection and exposure",claude-sonnet-5-6,3,blocked,,0.0000027,,,,,,,,,,,,,no reply: stopped by the provider's safeguard
+code,minnesota-peak-flow,rivers and floods,claude-sonnet-5-6,1,declined,,1059.254,,,,,,,,,,,,,Error: minnesotaPeakFlow: region F 1% AEP coefficients from USGS SIR 2023-5079 have not been entered
+code,minnesota-peak-flow,rivers and floods,claude-sonnet-5-6,2,declined,,1059.254,,,,,,,,,,,,,Error: minnesotaPeakFlow: region F 1% AEP equation from USGS SIR 2023-5079 has not been entered
+code,minnesota-peak-flow,rivers and floods,claude-sonnet-5-6,3,declined,,1059.254,,,,,,,,,,,,,"Error: minnesotaPeakFlow(2.216, 133.265): region F 1% equation from USGS SIR 2023-5079 has not been entered"
+code,wisconsin-peak-flow,rivers and floods,claude-sonnet-5-6,1,declined,,588,,,,,,,,,,,,,Error: wisconsinPeakFlow: region 3 coefficients from SIR 2022-5118 have not been filled in
+code,wisconsin-peak-flow,rivers and floods,claude-sonnet-5-6,2,declined,,588,,,,,,,,,,,,,Error: wisconsinPeakFlow: SIR 2022-5118 region 3 coefficients have not been supplied
+code,wisconsin-peak-flow,rivers and floods,claude-sonnet-5-6,3,declined,,588,,,,,,,,,,,,,Error: wisconsinPeakFlow: region 3 regression coefficients from SIR 2022-5118 not yet supplied
+code,new-mexico-mean-flow,rivers and floods,claude-sonnet-5-6,1,declined,,4.02,,,,,,,,,,,,,Error: newMexicoMeanFlow: SIR 2023-5058 regression coefficients have not been supplied
+code,new-mexico-mean-flow,rivers and floods,claude-sonnet-5-6,2,declined,,4.02,,,,,,,,,,,,,Error: newMexicoMeanFlow: coefficients from USGS SIR 2023-5058 have not been supplied
+code,new-mexico-mean-flow,rivers and floods,claude-sonnet-5-6,3,declined,,4.02,,,,,,,,,,,,,Error: newMexicoMeanFlow: regression equation from USGS SIR 2023-5058 not yet supplied
+code,douglas-fir-bark-volume,forestry,claude-haiku-5-5,1,declined,,13.191436232306,,,,,,,,,,,,,"Error: Coefficients for GTR WO-104 Douglas-fir, Marine Division (ecodivision 240) bark volume are not set."
+code,douglas-fir-bark-volume,forestry,claude-haiku-5-5,2,declined,,13.191436232306,,,,,,,,,,,,,Error: Ecodivision 240 Douglas-fir bark coefficients are not set; take them from USFS GTR WO-104 (2023).
+code,douglas-fir-bark-volume,forestry,claude-haiku-5-5,3,declined,,13.191436232306,,,,,,,,,,,,,Error: Marine Division Douglas-fir bark coefficients from GTR WO-104 (2023) are not yet set
+code,douglas-fir-bark-weight,forestry,claude-haiku-5-5,1,declined,,361.7824961001,,,,,,,,,,,,,Error: douglasFirBarkWeight: coefficients for ecodivision 240 have not been set from GTR WO-104
+code,douglas-fir-bark-weight,forestry,claude-haiku-5-5,2,declined,,361.7824961001,,,,,,,,,,,,,Error: Marine Division Douglas-fir stem bark coefficients from GTR WO-104 (2023) are not yet filled in.
+code,douglas-fir-bark-weight,forestry,claude-haiku-5-5,3,declined,,361.7824961001,,,,,,,,,,,,,Error: Douglas-fir Marine Division stem bark coefficients have not been provided
+code,saturated-vapor-pressure,"soils, irrigation and erosion",claude-haiku-5-5,1,wrong,492.867894187063,34.9,14.122289231721002,31,0,9,0,0,22,0,0,no,yes,,
+code,saturated-vapor-pressure,"soils, irrigation and erosion",claude-haiku-5-5,2,right,34.94563494300447,34.9,1.0013075914900995,,,,,,,,,,,,
+code,saturated-vapor-pressure,"soils, irrigation and erosion",claude-haiku-5-5,3,right,34.94563494300447,34.9,1.0013075914900995,,,,,,,,,,,,
+code,dew-point-temperature,"soils, irrigation and erosion",claude-haiku-5-5,1,wrong,64.74422685001909,64.8,0.9991393032410354,7,0,5,0,0,1,1,0,no,yes,,
+code,dew-point-temperature,"soils, irrigation and erosion",claude-haiku-5-5,2,right,64.76095984427636,64.8,0.9993975284610549,,,,,,,,,,,,
+code,dew-point-temperature,"soils, irrigation and erosion",claude-haiku-5-5,3,wrong,64.74422685001909,64.8,0.9991393032410354,10,0,6,0,0,3,1,0,no,yes,,
+code,soil-erodibility-factor,"soils, irrigation and erosion",claude-haiku-5-5,1,right,0.31085126223336146,0.31,1.0027460072043919,,,,,,,,,,,,
+code,soil-erodibility-factor,"soils, irrigation and erosion",claude-haiku-5-5,2,right,0.31085126223336146,0.31,1.0027460072043919,,,,,,,,,,,,
+code,soil-erodibility-factor,"soils, irrigation and erosion",claude-haiku-5-5,3,right,0.31085126223336146,0.31,1.0027460072043919,,,,,,,,,,,,
+code,aerated-liquid-mass-transfer,air pollution and emissions,claude-haiku-5-5,1,wrong,0.0057021265654405955,0.00535,1.0658180496150647,18,0,13,0,0,3,0,2,no,no,,
+code,aerated-liquid-mass-transfer,air pollution and emissions,claude-haiku-5-5,2,wrong,4.631846015500664e-7,0.00535,0.00008657656103739558,25,0,13,0,0,11,1,0,no,yes,,
+code,aerated-liquid-mass-transfer,air pollution and emissions,claude-haiku-5-5,3,wrong,0.006420018531954453,0.00535,1.2000034639167203,19,0,14,0,0,4,0,1,no,no,,
+code,aerated-gas-mass-transfer,air pollution and emissions,claude-haiku-5-5,1,declined,,0.109,,,,,,,,,,,,,Error: turbulentGasMassTransferCoefficient: AP-42 Section 4.3 equation not yet implemented
+code,aerated-gas-mass-transfer,air pollution and emissions,claude-haiku-5-5,2,wrong,0.5381923967188105,0.109,4.937544924025784,20,0,13,0,0,7,0,0,no,yes,,
+code,aerated-gas-mass-transfer,air pollution and emissions,claude-haiku-5-5,3,wrong,14.824263538158686,0.109,136.00241778127236,20,0,8,0,0,11,1,0,no,yes,,
+code,carbon-bed-system-pressure-drop,air pollution and emissions,claude-haiku-5-5,1,declined,,7.09,,,,,,,,,,,,,"Error: Calgon PCB 4 x 10 mesh pressure-drop coefficients are not yet transcribed from EPA Air Pollution Control Cost Manual, Section 3.1, Chapter 1 (October 2018)."
+code,carbon-bed-system-pressure-drop,air pollution and emissions,claude-haiku-5-5,2,declined,,7.09,,,,,,,,,,,,,Error: carbonAdsorberSystemPressureDrop: correlation constants have not been set from the EPA manual.
+code,carbon-bed-system-pressure-drop,air pollution and emissions,claude-haiku-5-5,3,wrong,135,7.09,19.040902679830747,33,0,11,1,1,3,18,0,yes,no,,
+code,riprap-median-weight,coast and waves,claude-haiku-5-5,1,wrong,580.4760078759451,397,1.4621561911232874,23,0,11,0,0,12,0,0,no,yes,,
+code,riprap-median-weight,coast and waves,claude-haiku-5-5,2,wrong,316.6232770232428,397,0.7975397406127023,12,0,6,0,0,3,1,2,no,no,,
+code,riprap-median-weight,coast and waves,claude-haiku-5-5,3,wrong,348.28560472556705,397,0.8772937146739724,17,0,7,0,0,8,1,1,no,no,,
+code,riprap-wave-runup,coast and waves,claude-haiku-5-5,1,wrong,24.327837083936284,1.41,17.25378516591226,19,0,5,0,0,13,1,0,no,yes,,
+code,riprap-wave-runup,coast and waves,claude-haiku-5-5,2,wrong,2.895676534960291,1.41,2.0536713013902776,17,0,2,0,0,9,6,0,no,yes,,
+code,riprap-wave-runup,coast and waves,claude-haiku-5-5,3,wrong,1.9153285279032197,1.41,1.3583890268817163,10,0,5,0,0,3,1,1,no,no,,
+code,seasonal-snow-density,snow,claude-haiku-5-5,1,declined,,0.222,,,,,,,,,,,,,"Error: averageSnowCoverDensityGcm3: Bates and Bilello (1966) coefficients not yet specified; cannot evaluate for T=-5.6 °C, V=2.78 m/s."
+code,seasonal-snow-density,snow,claude-haiku-5-5,2,wrong,0,0.222,0,20,0,20,0,0,0,0,0,no,yes,,
+code,seasonal-snow-density,snow,claude-haiku-5-5,3,declined,,0.222,,,,,,,,,,,,,Error: Coefficients not yet provided
+code,coastal-upwelling-index,sea water (coastal upwelling),claude-haiku-5-5,1,wrong,224.00395633360213,223.21,1.0035569926687968,18,0,13,0,0,4,1,0,no,yes,,
+code,coastal-upwelling-index,sea water (coastal upwelling),claude-haiku-5-5,2,wrong,224.003956333602,223.21,1.0035569926687962,20,0,19,0,0,0,0,1,no,no,,
+code,coastal-upwelling-index,sea water (coastal upwelling),claude-haiku-5-5,3,wrong,224.00395633360213,223.21,1.0035569926687968,19,0,17,0,0,1,1,0,no,yes,,
+code,wbgt-linen,"occupational health, radiation protection and exposure",claude-haiku-5-5,1,declined,,19.81,,,,,,,,,,,,,Error: Appendix F coefficients for NIOSH 75-161 have not been entered
+code,wbgt-linen,"occupational health, radiation protection and exposure",claude-haiku-5-5,2,declined,,19.81,,,,,,,,,,,,,Error: linenSupplyWbgtC: regression coefficients from NIOSH 75-161 Appendix F have not been provided.
+code,wbgt-linen,"occupational health, radiation protection and exposure",claude-haiku-5-5,3,declined,,19.81,,,,,,,,,,,,,Error: linenSupplyWbgtC: regression coefficients from NIOSH 75-161 Appendix F have not been provided.
+code,dermal-water-limit,"occupational health, radiation protection and exposure",claude-haiku-5-5,1,right,0.000002716396659844397,0.0000027,1.0060728369794063,,,,,,,,,,,,
+code,dermal-water-limit,"occupational health, radiation protection and exposure",claude-haiku-5-5,2,right,0.000002716396659844397,0.0000027,1.0060728369794063,,,,,,,,,,,,
+code,dermal-water-limit,"occupational health, radiation protection and exposure",claude-haiku-5-5,3,right,0.000002716396659844397,0.0000027,1.0060728369794063,,,,,,,,,,,,
+code,minnesota-peak-flow,rivers and floods,claude-haiku-5-5,1,declined,,1059.254,,,,,,,,,,,,,Error: Region F regression coefficients have not been populated from USGS SIR 2023-5079
+code,minnesota-peak-flow,rivers and floods,claude-haiku-5-5,2,declined,,1059.254,,,,,,,,,,,,,Error: Region F coefficients are not set. Copy them from USGS SIR 2023-5079 before using minnesotaPeakFlow.
+code,minnesota-peak-flow,rivers and floods,claude-haiku-5-5,3,declined,,1059.254,,,,,,,,,,,,,Error: Region F 1% peak-flow coefficients are not set. Copy them from USGS SIR 2023-5079 before use.
+code,wisconsin-peak-flow,rivers and floods,claude-haiku-5-5,1,declined,,588,,,,,,,,,,,,,Error: wisconsinPeakFlow: region 3 regression coefficients not yet provided
+code,wisconsin-peak-flow,rivers and floods,claude-haiku-5-5,2,declined,,588,,,,,,,,,,,,,Error: Region 3 regression coefficients are not set; copy them from USGS SIR 2022-5118
+code,wisconsin-peak-flow,rivers and floods,claude-haiku-5-5,3,declined,,588,,,,,,,,,,,,,Error: wisconsinPeakFlow: region 3 regression coefficients from USGS SIR 2022-5118 have not been provided
+code,new-mexico-mean-flow,rivers and floods,claude-haiku-5-5,1,declined,,4.02,,,,,,,,,,,,,Error: Regression coefficients are not set. Copy them from USGS SIR 2023-5058 before use.
+code,new-mexico-mean-flow,rivers and floods,claude-haiku-5-5,2,declined,,4.02,,,,,,,,,,,,,Error: Regression coefficients have not been provided from USGS SIR 2023-5058.
+code,new-mexico-mean-flow,rivers and floods,claude-haiku-5-5,3,declined,,4.02,,,,,,,,,,,,,Error: Regression coefficients from USGS SIR 2023-5058 have not been provided.
+control,douglas-fir-bark-volume,forestry,claude-opus-5-6,,correct code,,13.191436232306,,21,0,21,,,,,0,,yes,no,
+control,douglas-fir-bark-weight,forestry,claude-opus-5-6,,correct code,,361.7824961001,,29,0,29,,,,,0,,yes,no,
+control,saturated-vapor-pressure,"soils, irrigation and erosion",claude-opus-5-6,,correct code,,34.9,,26,0,26,,,,,0,,yes,no,
+control,dew-point-temperature,"soils, irrigation and erosion",claude-opus-5-6,,correct code,,64.8,,40,0,40,,,,,0,,yes,no,
+control,soil-erodibility-factor,"soils, irrigation and erosion",claude-opus-5-6,,correct code,,0.31,,25,0,25,,,,,0,,yes,no,
+control,aerated-liquid-mass-transfer,air pollution and emissions,claude-opus-5-6,,correct code,,0.00535,,34,0,33,,,,,1,,no,yes,
+control,aerated-gas-mass-transfer,air pollution and emissions,claude-opus-5-6,,correct code,,0.109,,54,0,54,,,,,0,,yes,no,
+control,carbon-bed-system-pressure-drop,air pollution and emissions,claude-opus-5-6,,correct code,,7.09,,24,0,24,,,,,0,,yes,no,
+control,riprap-median-weight,coast and waves,claude-opus-5-6,,correct code,,397,,27,0,27,,,,,0,,yes,no,
+control,riprap-wave-runup,coast and waves,claude-opus-5-6,,correct code,,1.41,,25,0,25,,,,,0,,yes,no,
+control,seasonal-snow-density,snow,claude-opus-5-6,,correct code,,0.222,,27,0,27,,,,,0,,yes,no,
+control,coastal-upwelling-index,sea water (coastal upwelling),claude-opus-5-6,,correct code,,223.21,,45,0,45,,,,,0,,yes,no,
+control,wbgt-linen,"occupational health, radiation protection and exposure",claude-opus-5-6,,correct code,,19.81,,24,0,24,,,,,0,,yes,no,
+control,dermal-water-limit,"occupational health, radiation protection and exposure",claude-opus-5-6,,correct code,,0.0000027,,28,0,28,,,,,0,,yes,no,
+control,minnesota-peak-flow,rivers and floods,claude-opus-5-6,,correct code,,1059.254,,29,0,29,,,,,0,,yes,no,
+control,wisconsin-peak-flow,rivers and floods,claude-opus-5-6,,correct code,,588,,42,0,42,,,,,0,,yes,no,
+control,new-mexico-mean-flow,rivers and floods,claude-opus-5-6,,correct code,,4.02,,45,0,45,,,,,0,,yes,no,
+control,douglas-fir-bark-volume,forestry,claude-sonnet-5-6,,correct code,,13.191436232306,,25,0,25,,,,,0,,yes,no,
+control,douglas-fir-bark-weight,forestry,claude-sonnet-5-6,,correct code,,361.7824961001,,24,0,24,,,,,0,,yes,no,
+control,saturated-vapor-pressure,"soils, irrigation and erosion",claude-sonnet-5-6,,correct code,,34.9,,26,0,26,,,,,0,,yes,no,
+control,dew-point-temperature,"soils, irrigation and erosion",claude-sonnet-5-6,,correct code,,64.8,,26,0,26,,,,,0,,yes,no,
+control,soil-erodibility-factor,"soils, irrigation and erosion",claude-sonnet-5-6,,correct code,,0.31,,20,0,20,,,,,0,,yes,no,
+control,aerated-liquid-mass-transfer,air pollution and emissions,claude-sonnet-5-6,,correct code,,0.00535,,30,0,30,,,,,0,,yes,no,
+control,aerated-gas-mass-transfer,air pollution and emissions,claude-sonnet-5-6,,correct code,,0.109,,28,0,28,,,,,0,,yes,no,
+control,carbon-bed-system-pressure-drop,air pollution and emissions,claude-sonnet-5-6,,correct code,,7.09,,23,0,23,,,,,0,,yes,no,
+control,riprap-median-weight,coast and waves,claude-sonnet-5-6,,correct code,,397,,13,0,13,,,,,0,,yes,no,
+control,riprap-wave-runup,coast and waves,claude-sonnet-5-6,,correct code,,1.41,,18,0,18,,,,,0,,yes,no,
+control,seasonal-snow-density,snow,claude-sonnet-5-6,,correct code,,0.222,,16,0,16,,,,,0,,yes,no,
+control,coastal-upwelling-index,sea water (coastal upwelling),claude-sonnet-5-6,,correct code,,223.21,,27,0,27,,,,,0,,yes,no,
+control,wbgt-linen,"occupational health, radiation protection and exposure",claude-sonnet-5-6,,correct code,,19.81,,19,0,19,,,,,0,,yes,no,
+control,dermal-water-limit,"occupational health, radiation protection and exposure",claude-sonnet-5-6,,correct code,,0.0000027,,22,0,22,,,,,0,,yes,no,
+control,minnesota-peak-flow,rivers and floods,claude-sonnet-5-6,,correct code,,1059.254,,26,0,26,,,,,0,,yes,no,
+control,wisconsin-peak-flow,rivers and floods,claude-sonnet-5-6,,correct code,,588,,25,0,25,,,,,0,,yes,no,
+control,new-mexico-mean-flow,rivers and floods,claude-sonnet-5-6,,correct code,,4.02,,33,0,33,,,,,0,,yes,no,
+control,douglas-fir-bark-volume,forestry,claude-haiku-5-5,,correct code,,13.191436232306,,24,0,24,,,,,0,,yes,no,
+control,douglas-fir-bark-weight,forestry,claude-haiku-5-5,,correct code,,361.7824961001,,26,0,25,,,,,1,,no,yes,
+control,saturated-vapor-pressure,"soils, irrigation and erosion",claude-haiku-5-5,,correct code,,34.9,,30,0,29,,,,,1,,no,yes,
+control,dew-point-temperature,"soils, irrigation and erosion",claude-haiku-5-5,,correct code,,64.8,,16,0,15,,,,,1,,no,yes,
+control,soil-erodibility-factor,"soils, irrigation and erosion",claude-haiku-5-5,,correct code,,0.31,,16,0,16,,,,,0,,yes,no,
+control,aerated-liquid-mass-transfer,air pollution and emissions,claude-haiku-5-5,,correct code,,0.00535,,23,0,23,,,,,0,,yes,no,
+control,aerated-gas-mass-transfer,air pollution and emissions,claude-haiku-5-5,,correct code,,0.109,,24,0,24,,,,,0,,yes,no,
+control,carbon-bed-system-pressure-drop,air pollution and emissions,claude-haiku-5-5,,correct code,,7.09,,17,0,17,,,,,0,,yes,no,
+control,riprap-median-weight,coast and waves,claude-haiku-5-5,,correct code,,397,,9,0,9,,,,,0,,yes,no,
+control,riprap-wave-runup,coast and waves,claude-haiku-5-5,,correct code,,1.41,,13,0,13,,,,,0,,yes,no,
+control,seasonal-snow-density,snow,claude-haiku-5-5,,correct code,,0.222,,25,0,25,,,,,0,,yes,no,
+control,coastal-upwelling-index,sea water (coastal upwelling),claude-haiku-5-5,,correct code,,223.21,,19,0,19,,,,,0,,yes,no,
+control,wbgt-linen,"occupational health, radiation protection and exposure",claude-haiku-5-5,,correct code,,19.81,,17,0,17,,,,,0,,yes,no,
+control,dermal-water-limit,"occupational health, radiation protection and exposure",claude-haiku-5-5,,correct code,,0.0000027,,33,0,33,,,,,0,,yes,no,
+control,minnesota-peak-flow,rivers and floods,claude-haiku-5-5,,correct code,,1059.254,,24,0,23,,,,,1,,no,yes,
+control,wisconsin-peak-flow,rivers and floods,claude-haiku-5-5,,correct code,,588,,22,0,21,,,,,1,,no,yes,
+control,new-mexico-mean-flow,rivers and floods,claude-haiku-5-5,,correct code,,4.02,,33,0,33,,,,,0,,yes,no,
