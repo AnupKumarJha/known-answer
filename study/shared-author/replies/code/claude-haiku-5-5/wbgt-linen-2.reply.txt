@@ -1,0 +1,17 @@
+```typescript
+/** Predicted wet bulb globe temperature (WBGT) in degrees Celsius at the indoor worksites of the southwest linen supply (study No. 3) under a partly cloudy sky (total sky cover recorded as 4 to 7 tenths) and with the difference between worksite and outdoor air temperature (delta DB) in the lower half of its range, by the predictive regression model of Appendix F, Example of Confidence Limits for WBGT, in HEW Publication No. (NIOSH) 75-161, 1975, An Improved Method for Monitoring Heat Stress Levels in the Workplace; airportDryBulbC is the outdoor dry-bulb temperature at the nearest airport weather station in degrees Celsius and skyCoverTenths is the total sky cover at that station in tenths. */
+export function linenSupplyWbgtC(airportDryBulbC: number, skyCoverTenths: number): number {
+  // TODO: The regression coefficients for this model are not included here.
+  // Transcribe them from Appendix F of NIOSH Publication 75-161 (1975) and verify
+  // them against the source before use. Do not ship this function with guessed values.
+  //
+  // Intended behavior once coefficients are supplied:
+  //   1. Validate that skyCoverTenths is in [4, 7] for this scenario.
+  //   2. Compute the worksite delta DB from airportDryBulbC using the model's
+  //      lower-half-of-range assumption.
+  //   3. Apply the regression equation for indoor WBGT under partly cloudy sky.
+  throw new Error(
+    "linenSupplyWbgtC: regression coefficients from NIOSH 75-161 Appendix F have not been provided."
+  );
+}
+```

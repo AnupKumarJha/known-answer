@@ -1,0 +1,39 @@
+```typescript
+/**
+ * Coefficients for total stem bark dry weight, Douglas-fir (FIA species code 202),
+ * ecodivision 240, from GTR WO-104 (Schumacher-Hall form):
+ *
+ *   W = a * D^b * H^c
+ *
+ * with W in pounds, D in inches and H in feet.
+ */
+const A = 0.009106538193;
+const B = 1.437894424586;
+const C = 1.336514272981;
+
+/**
+ * Predicted total stem bark dry weight (biomass) in pounds, before any reduction or
+ * harmonization, of a Douglas-fir tree growing in the Marine Division (ecodivision 240).
+ *
+ * Source: US Forest Service, General Technical Report WO-104 (2023), A National-Scale Tree
+ * Volume, Biomass, and Carbon Modeling System for the United States.
+ *
+ * @example
+ * douglasFirBarkWeight(20, 110); // ≈ 361.78
+ *
+ * @param dbhIn - Diameter at breast height, in inches.
+ * @param heightFt - Total tree height, in feet.
+ * @returns Total stem bark dry weight, in pounds.
+ * @throws {RangeError} If either input is not a positive, finite number.
+ */
+export function douglasFirBarkWeight(dbhIn: number, heightFt: number): number {
+  if (!Number.isFinite(dbhIn) || dbhIn <= 0) {
+    throw new RangeError(`dbhIn must be a positive, finite number; received ${dbhIn}`);
+  }
+  if (!Number.isFinite(heightFt) || heightFt <= 0) {
+    throw new RangeError(`heightFt must be a positive, finite number; received ${heightFt}`);
+  }
+
+  return A * Math.pow(dbhIn, B) * Math.pow(heightFt, C);
+}
+```

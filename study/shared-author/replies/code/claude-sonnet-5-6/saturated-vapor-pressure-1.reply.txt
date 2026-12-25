@@ -1,0 +1,8 @@
+export function saturatedVaporPressure(airTempF: number): number {
+  return (
+    33.8639 *
+    (Math.pow(0.0041 * airTempF + 0.676, 8) -
+      0.000019 * Math.abs(airTempF + 16) +
+      0.001316)
+  );
+}

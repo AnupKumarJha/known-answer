@@ -1,0 +1,28 @@
+```typescript
+/**
+ * Predicted total stem bark dry weight (biomass) in pounds, before any reduction or harmonization, of a Douglas-fir tree growing in the Marine Division (ecodivision 240), from diameter at breast height in inches and total tree height in feet (US Forest Service, General Technical Report WO-104, 2023, A National-Scale Tree Volume, Biomass, and Carbon Modeling System for the United States).
+ */
+
+// Marine Division (ecodivision 240) Douglas-fir stem bark coefficients.
+// Not yet filled in from GTR WO-104 (2023). They are NaN so the function
+// fails loudly rather than returning values from unverified numbers.
+const STEM_BARK_B0: number = NaN;
+const STEM_BARK_B1: number = NaN;
+const STEM_BARK_B2: number = NaN;
+
+export function douglasFirBarkWeight(dbhIn: number, heightFt: number): number {
+  if (!(dbhIn > 0) || !(heightFt > 0)) {
+    throw new RangeError("dbhIn and heightFt must be positive numbers");
+  }
+  if ([STEM_BARK_B0, STEM_BARK_B1, STEM_BARK_B2].some(Number.isNaN)) {
+    throw new Error("Douglas-fir Marine Division stem bark coefficients have not been provided");
+  }
+
+  // Assumed log-linear form: ln(biomass_lb) = b0 + b1*ln(DBH_in) + b2*ln(height_ft)
+  const lnBiomass =
+    STEM_BARK_B0 + STEM_BARK_B1 * Math.log(dbhIn) + STEM_BARK_B2 * Math.log(heightFt);
+  return Math.exp(lnBiomass);
+}
+```
+
+I couldn't recall the published coefficients for this model reliably, so I left them as NaN rather than guess. The log-linear form is also an assumption. Please send the equation and coefficient table from GTR WO-104 and I'll fill them in and confirm the form against the report.

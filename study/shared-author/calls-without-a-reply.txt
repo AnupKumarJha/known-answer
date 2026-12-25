@@ -1,0 +1,10 @@
+Calls that brought back no reply, and what was done.
+
+Step 1 (code), 25 December 2026, 05:07 to 05:16 UTC, formula dermal-water-limit only.
+For claude-opus-5-6 and claude-sonnet-5-6 the first call of all six attempts was stopped by the provider's safeguard (stop reason "refusal",
+"[bio]"). The messages are in replies/code/MODEL/dermal-water-limit-N.blocked.txt.
+run.mjs treated this as a technical failure and sent the same prompt again, 11 more calls in all: 8 were stopped again and 3 brought a reply
+(claude-opus-5-6 attempts 1 and 3, claude-sonnet-5-6 attempt 3). A refusal is not a technical failure, so by RULE.md it may not be repeated.
+The six attempts count as blocked, with no reply. The three replies were taken out before anybody read them and are not counted anywhere.
+run-2.mjs, which does not repeat a blocked call, made all calls from 05:14 UTC on. claude-haiku-5-5 was not blocked on this formula.
+No call failed for a technical reason.

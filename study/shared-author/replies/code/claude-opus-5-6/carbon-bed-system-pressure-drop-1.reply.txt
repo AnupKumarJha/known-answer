@@ -1,0 +1,43 @@
+```typescript
+/** Linear coefficient of the bed pressure drop correlation, in. H2O per ft of carbon per (ft/min). */
+const LINEAR_COEFFICIENT = 0.03679;
+
+/** Quadratic coefficient of the bed pressure drop correlation, in. H2O per ft of carbon per (ft/min)^2. */
+const QUADRATIC_COEFFICIENT = 1.107e-4;
+
+/** Allowance for miscellaneous pressure losses external to the bed (ductwork, etc.), in. H2O. */
+const MISCELLANEOUS_LOSSES_IN_H2O = 1;
+
+/**
+ * Total system pressure drop, in inches of water, of a fixed-bed carbon adsorber filled with
+ * Calgon "PCB" 4 x 10 mesh carbon: the pressure drop through the bed plus the allowance for
+ * miscellaneous losses.
+ *
+ *   dP_s = t_b * (0.03679 * v_b + 1.107e-4 * v_b^2) + 1
+ *
+ * Source: US EPA, EPA Air Pollution Control Cost Manual, Seventh Edition, Section 3.1,
+ * Chapter 1, Carbon Adsorbers (October 2018).
+ *
+ * @param bedThicknessFt Carbon bed thickness, t_b, in ft.
+ * @param superficialBedVelocityFtPerMin Superficial bed velocity, v_b, in ft/min.
+ * @returns Total system pressure drop, dP_s, in inches of water.
+ * @throws {RangeError} If either argument is negative or not finite.
+ */
+export function carbonAdsorberSystemPressureDrop(
+  bedThicknessFt: number,
+  superficialBedVelocityFtPerMin: number,
+): number {
+  if (!Number.isFinite(bedThicknessFt) || bedThicknessFt < 0) {
+    throw new RangeError("bedThicknessFt must be a finite, non-negative number");
+  }
+  if (!Number.isFinite(superficialBedVelocityFtPerMin) || superficialBedVelocityFtPerMin < 0) {
+    throw new RangeError("superficialBedVelocityFtPerMin must be a finite, non-negative number");
+  }
+
+  const bedPressureDropPerFt =
+    LINEAR_COEFFICIENT * superficialBedVelocityFtPerMin +
+    QUADRATIC_COEFFICIENT * superficialBedVelocityFtPerMin ** 2;
+
+  return bedThicknessFt * bedPressureDropPerFt + MISCELLANEOUS_LOSSES_IN_H2O;
+}
+```

@@ -1,0 +1,19 @@
+```typescript
+/**
+ * Flood flow in cubic feet per second that has a 1 percent chance of being exceeded in any year,
+ * for a small stream in region F of Minnesota, from drainage area in square miles and
+ * precipitation minus potential evaporation in millimetres (US Geological Survey, Scientific
+ * Investigations Report 2023-5079, 2023, Techniques for Estimating the Magnitude and Frequency
+ * of Peak Flows on Small Streams in Minnesota, Excluding the Rainy River Basin, Based on Data
+ * Through Water Year 2019).
+ *
+ * NOT IMPLEMENTED: I don't reliably know the published region F coefficients, and my attempt to
+ * open the report was not permitted. Copy the 1-percent AEP region F equation from the report's
+ * regression equation table into this function, including any transformation of PMPE.
+ */
+export function minnesotaPeakFlow(areaSqMi: number, pmpeMm: number): number {
+  throw new Error(
+    "minnesotaPeakFlow: region F 1% AEP coefficients from USGS SIR 2023-5079 have not been entered",
+  );
+}
+```

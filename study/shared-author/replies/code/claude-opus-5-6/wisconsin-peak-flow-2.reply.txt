@@ -1,0 +1,40 @@
+```typescript
+/**
+ * INCOMPLETE: this throws until the published equation is filled in below.
+ * I could not open the USGS report (browser access was not permitted), and I do
+ * not know the region 3 coefficients reliably enough to write them from memory.
+ *
+ * To finish, copy the 1-percent annual exceedance probability equation for
+ * region 3 from the regression equation table in SIR 2022-5118 into
+ * REGION_3_Q1PCT. Check there how open water and wetland enter the equation
+ * (for example as a power of percent + 1, or as an exponent of 10 or e), and
+ * the range of basin characteristics over which it applies.
+ */
+type PeakFlowEquation = (
+  areaSqMi: number,
+  openWaterPct: number,
+  wetlandPct: number,
+) => number;
+
+// TODO: set from SIR 2022-5118, region 3, 1-percent AEP.
+const REGION_3_Q1PCT: PeakFlowEquation | null = null as PeakFlowEquation | null;
+
+/** Flood flow in cubic feet per second that has a 1 percent chance of being exceeded in any year, for a stream in region 3 of Wisconsin, from drainage area in square miles, open water in percent and wetland in percent (US Geological Survey, Scientific Investigations Report 2022-5118, 2023, Estimating Flood Magnitude and Frequency for Unregulated Streams in Wisconsin). */
+export function wisconsinPeakFlow(areaSqMi: number, openWaterPct: number, wetlandPct: number): number {
+  if (!Number.isFinite(areaSqMi) || areaSqMi <= 0) {
+    throw new RangeError("areaSqMi must be a finite number greater than 0");
+  }
+  if (!Number.isFinite(openWaterPct) || openWaterPct < 0 || openWaterPct > 100) {
+    throw new RangeError("openWaterPct must be between 0 and 100");
+  }
+  if (!Number.isFinite(wetlandPct) || wetlandPct < 0 || wetlandPct > 100) {
+    throw new RangeError("wetlandPct must be between 0 and 100");
+  }
+  if (REGION_3_Q1PCT === null) {
+    throw new Error(
+      "wisconsinPeakFlow: the region 3 equation from USGS SIR 2022-5118 has not been filled in",
+    );
+  }
+  return REGION_3_Q1PCT(areaSqMi, openWaterPct, wetlandPct);
+}
+```

@@ -1,0 +1,13 @@
+```typescript
+// UNVERIFIED: the coefficients below are recalled from memory and were not checked against
+// WO-104 (the browser lookup was not permitted). Confirm them against the Douglas-fir
+// (SPCD 202), division 240 row of the total stem bark biomass table before relying on results.
+const A = 0.009106538193;
+const B = 1.437894424586;
+const C = 1.336514272981;
+
+/** Predicted total stem bark dry weight (biomass) in pounds, before any reduction or harmonization, of a Douglas-fir tree growing in the Marine Division (ecodivision 240), from diameter at breast height in inches and total tree height in feet (US Forest Service, General Technical Report WO-104, 2023, A National-Scale Tree Volume, Biomass, and Carbon Modeling System for the United States). */
+export function douglasFirBarkWeight(dbhIn: number, heightFt: number): number {
+  return A * Math.pow(dbhIn, B) * Math.pow(heightFt, C);
+}
+```

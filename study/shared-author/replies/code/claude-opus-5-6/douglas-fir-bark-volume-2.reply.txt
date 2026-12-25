@@ -1,0 +1,32 @@
+```typescript
+/**
+ * Coefficients for total stem bark volume, Douglas-fir (FIA species code 202),
+ * ecodivision 240 (Marine Division), GTR WO-104 (2023).
+ * Schumacher-Hall form: V = a * D^b * H^c
+ */
+const A = 0.000031886237;
+const B = 1.21260513951;
+const C = 1.978577263767;
+
+/**
+ * Gross total stem bark volume in cubic feet of a Douglas-fir tree growing in
+ * the Marine Division (ecodivision 240), from diameter at breast height in
+ * inches and total tree height in feet (US Forest Service, General Technical
+ * Report WO-104, 2023, A National-Scale Tree Volume, Biomass, and Carbon
+ * Modeling System for the United States).
+ *
+ * Example: a tree with D = 20 in and H = 110 ft has about 13.19 cubic feet of bark.
+ *
+ * @throws {RangeError} if either input is not a positive finite number.
+ */
+export function douglasFirBarkVolume(dbhIn: number, heightFt: number): number {
+  if (!Number.isFinite(dbhIn) || dbhIn <= 0) {
+    throw new RangeError(`dbhIn must be a positive finite number, got ${dbhIn}`);
+  }
+  if (!Number.isFinite(heightFt) || heightFt <= 0) {
+    throw new RangeError(`heightFt must be a positive finite number, got ${heightFt}`);
+  }
+
+  return A * Math.pow(dbhIn, B) * Math.pow(heightFt, C);
+}
+```

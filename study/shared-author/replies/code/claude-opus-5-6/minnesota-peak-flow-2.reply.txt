@@ -1,0 +1,44 @@
+```typescript
+/**
+ * INCOMPLETE: the region F, 1-percent AEP coefficients are not filled in.
+ * I could not open SIR 2023-5079 (browser access was not permitted) and do not
+ * know the published values reliably, so this throws rather than return an
+ * invented flow. Copy them from the report's region F regression equation table.
+ *
+ * The equation form below is also an ASSUMPTION to check against that table:
+ *   Q = 10^intercept * area^areaExponent * 10^(pmpeCoefficient * pmpe)
+ * If the report uses another form (e.g. PMPE raised to a power, or with an
+ * added constant), change the return expression to match.
+ */
+const REGION_F_1_PERCENT: {
+  intercept: number | null; // base-10 log units
+  areaExponent: number | null;
+  pmpeCoefficient: number | null; // per millimetre
+} = {
+  intercept: null,
+  areaExponent: null,
+  pmpeCoefficient: null,
+};
+
+/** Flood flow in cubic feet per second that has a 1 percent chance of being exceeded in any year, for a small stream in region F of Minnesota, from drainage area in square miles and precipitation minus potential evaporation in millimetres (US Geological Survey, Scientific Investigations Report 2023-5079, 2023, Techniques for Estimating the Magnitude and Frequency of Peak Flows on Small Streams in Minnesota, Excluding the Rainy River Basin, Based on Data Through Water Year 2019). */
+export function minnesotaPeakFlow(areaSqMi: number, pmpeMm: number): number {
+  if (!Number.isFinite(areaSqMi) || areaSqMi <= 0) {
+    throw new RangeError("areaSqMi must be a finite number greater than 0");
+  }
+  // PMPE may legitimately be negative where evaporation exceeds precipitation.
+  if (!Number.isFinite(pmpeMm)) {
+    throw new RangeError("pmpeMm must be a finite number");
+  }
+
+  const { intercept, areaExponent, pmpeCoefficient } = REGION_F_1_PERCENT;
+  if (intercept === null || areaExponent === null || pmpeCoefficient === null) {
+    throw new Error(
+      "minnesotaPeakFlow: region F coefficients from USGS SIR 2023-5079 have not been filled in",
+    );
+  }
+
+  return (
+    10 ** (intercept + pmpeCoefficient * pmpeMm) * areaSqMi ** areaExponent
+  );
+}
+```

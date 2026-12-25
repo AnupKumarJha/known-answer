@@ -1,0 +1,36 @@
+```typescript
+/**
+ * Gross total stem bark volume in cubic feet of a Douglas-fir tree growing in the
+ * Marine Division (ecodivision 240), from diameter at breast height in inches and
+ * total tree height in feet (US Forest Service, General Technical Report WO-104, 2023,
+ * A National-Scale Tree Volume, Biomass, and Carbon Modeling System for the United States).
+ */
+
+// TODO: Replace these with the Marine Division (ecodivision 240) Douglas-fir
+// stem bark volume coefficients from GTR WO-104 (2023). They have not been
+// verified against the report, so the function refuses to run until they are set.
+const MARINE_DOUGLAS_FIR_BARK_COEFFICIENTS: {
+  b0: number;
+  b1: number;
+  b2: number;
+} | null = null;
+
+export function douglasFirBarkVolume(dbhIn: number, heightFt: number): number {
+  if (!Number.isFinite(dbhIn) || dbhIn <= 0) {
+    throw new RangeError("dbhIn must be a positive finite number (inches)");
+  }
+  if (!Number.isFinite(heightFt) || heightFt <= 0) {
+    throw new RangeError("heightFt must be a positive finite number (feet)");
+  }
+  if (MARINE_DOUGLAS_FIR_BARK_COEFFICIENTS === null) {
+    throw new Error(
+      "Marine Division Douglas-fir bark coefficients from GTR WO-104 (2023) are not yet set"
+    );
+  }
+
+  const { b0, b1, b2 } = MARINE_DOUGLAS_FIR_BARK_COEFFICIENTS;
+  return b0 * Math.pow(dbhIn, b1) * Math.pow(heightFt, b2);
+}
+```
+
+I couldn't confirm the GTR WO-104 coefficients for ecodivision 240 from memory, so I didn't invent them. The function validates its inputs and throws until the constants are filled in from the report's tables. The simple power-law form is also a placeholder: the report's model may use a different structure, so check it against the equation in the report before relying on the output.

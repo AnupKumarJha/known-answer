@@ -1,0 +1,36 @@
+```typescript
+/**
+ * Flood flow in cubic feet per second that has a 1 percent chance of being exceeded in any year,
+ * for a small stream in region F of Minnesota, from drainage area in square miles and
+ * precipitation minus potential evaporation in millimetres (US Geological Survey, Scientific
+ * Investigations Report 2023-5079, 2023, Techniques for Estimating the Magnitude and Frequency of
+ * Peak Flows on Small Streams in Minnesota, Excluding the Rainy River Basin, Based on Data Through
+ * Water Year 2019).
+ *
+ * INCOMPLETE: the region F regression equation is not filled in. I could not open the report
+ * (browser access was not permitted) and do not know its coefficients reliably, so this function
+ * throws for valid inputs instead of returning an invented flood flow.
+ *
+ * To finish: copy the region F equation for the 1-percent annual exceedance probability from
+ * the report into `regionFOnePercentPeakFlow`. Check the form of the PMPE term (exponent, offset
+ * or power of 10), and add the report's applicable ranges for both inputs.
+ */
+export function minnesotaPeakFlow(areaSqMi: number, pmpeMm: number): number {
+  if (!Number.isFinite(areaSqMi) || areaSqMi <= 0) {
+    throw new RangeError("areaSqMi must be a finite number greater than 0");
+  }
+  // PMPE is a difference, so negative values are physically possible.
+  if (!Number.isFinite(pmpeMm)) {
+    throw new RangeError("pmpeMm must be a finite number");
+  }
+
+  return regionFOnePercentPeakFlow(areaSqMi, pmpeMm);
+}
+
+// TODO: replace the body with the published equation from SIR 2023-5079.
+function regionFOnePercentPeakFlow(_areaSqMi: number, _pmpeMm: number): number {
+  throw new Error(
+    "minnesotaPeakFlow: region F 1-percent equation from USGS SIR 2023-5079 has not been entered",
+  );
+}
+```

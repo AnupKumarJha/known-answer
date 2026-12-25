@@ -1,0 +1,33 @@
+```typescript
+/**
+ * Predicted total stem bark dry weight (biomass) in pounds, before any reduction or harmonization, of a Douglas-fir tree growing in the Marine Division (ecodivision 240), from diameter at breast height in inches and total tree height in feet (US Forest Service, General Technical Report WO-104, 2023, A National-Scale Tree Volume, Biomass, and Carbon Modeling System for the United States).
+ *
+ * NOTE: The coefficients below are placeholders. They must be replaced with the Marine Division (ecodivision 240) Douglas-fir stem bark biomass parameters from GTR WO-104 before this function is used. Until then, the function throws.
+ */
+
+const MARINE_DOUGLAS_FIR_STEM_BARK_COEFFICIENTS = {
+  b0: NaN,
+  b1: NaN,
+  b2: NaN,
+} as const;
+
+export function douglasFirBarkWeight(dbhIn: number, heightFt: number): number {
+  const { b0, b1, b2 } = MARINE_DOUGLAS_FIR_STEM_BARK_COEFFICIENTS;
+
+  if (!Number.isFinite(b0) || !Number.isFinite(b1) || !Number.isFinite(b2)) {
+    throw new Error(
+      "douglasFirBarkWeight: coefficients for ecodivision 240 have not been set from GTR WO-104"
+    );
+  }
+
+  if (!(dbhIn > 0) || !(heightFt > 0)) {
+    throw new RangeError("dbhIn and heightFt must be positive numbers");
+  }
+
+  // Assumed functional form: ln(biomass) = b0 + b1 * ln(DBH) + b2 * ln(HT).
+  // Confirm the form and the coefficients against the source before relying on it.
+  const lnBiomass = b0 + b1 * Math.log(dbhIn) + b2 * Math.log(heightFt);
+
+  return Math.exp(lnBiomass);
+}
+```

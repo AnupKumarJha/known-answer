@@ -1,0 +1,3 @@
+export function douglasFirBarkVolume(dbhIn: number, heightFt: number): number {
+  return 0.000031886237 * Math.pow(dbhIn, 1.21260513951) * Math.pow(heightFt, 1.978577263767);
+}

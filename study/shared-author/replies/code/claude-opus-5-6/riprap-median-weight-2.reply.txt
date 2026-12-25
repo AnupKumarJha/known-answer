@@ -1,0 +1,34 @@
+```typescript
+/** Unit weight of fresh water, kg/m^3. */
+const FRESH_WATER_UNIT_WEIGHT_KG_M3 = 1000;
+
+/**
+ * Coefficient and cotangent exponent of the zero-damage stability number,
+ *   Nsz = H / [(W50 / wr)^(1/3) * (wr / ww - 1)] = 1.45 * (cot theta)^(1/6)
+ * Recalled from CERC TP 81-5 (Ahrens, 1981), not checked against the report;
+ * verify both values against the source before using them for design.
+ */
+const ZERO_DAMAGE_COEFFICIENT = 1.45;
+const ZERO_DAMAGE_COT_EXPONENT = 1 / 6;
+
+/** Zero-damage median weight W50, in kilograms, of the dumped quarrystone riprap armor on an embankment slope in fresh water exposed to waves, from the zero-damage stability relation of US Army Corps of Engineers, Coastal Engineering Research Center, Technical Paper No. 81-5 (1981), "Design of Riprap Revetments for Protection Against Wave Attack"; stoneUnitWeightKgM3 is the unit weight of the armor stone in kilograms per cubic meter, waveHeightM the design wave height at the toe in meters, cotSlope the cotangent of the angle between the embankment face and the horizontal. */
+export function zeroDamageRiprapWeightKg(stoneUnitWeightKgM3: number, waveHeightM: number, cotSlope: number): number {
+  if (!Number.isFinite(stoneUnitWeightKgM3) || stoneUnitWeightKgM3 <= FRESH_WATER_UNIT_WEIGHT_KG_M3) {
+    throw new RangeError("stoneUnitWeightKgM3 must be finite and greater than the unit weight of fresh water (1000 kg/m^3)");
+  }
+  if (!Number.isFinite(waveHeightM) || waveHeightM < 0) {
+    throw new RangeError("waveHeightM must be finite and non-negative");
+  }
+  if (!Number.isFinite(cotSlope) || cotSlope <= 0) {
+    throw new RangeError("cotSlope must be finite and positive");
+  }
+
+  const relativeBuoyantDensity = stoneUnitWeightKgM3 / FRESH_WATER_UNIT_WEIGHT_KG_M3 - 1;
+  const stabilityNumber = ZERO_DAMAGE_COEFFICIENT * Math.pow(cotSlope, ZERO_DAMAGE_COT_EXPONENT);
+
+  // Side length of the cube equivalent in volume to the median stone, m.
+  const nominalDiameterM = waveHeightM / (stabilityNumber * relativeBuoyantDensity);
+
+  return stoneUnitWeightKgM3 * Math.pow(nominalDiameterM, 3);
+}
+```

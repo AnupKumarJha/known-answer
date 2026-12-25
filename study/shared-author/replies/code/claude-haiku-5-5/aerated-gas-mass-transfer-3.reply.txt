@@ -1,0 +1,34 @@
+```typescript
+/**
+ * Individual gas phase mass transfer coefficient, in m/s, for the turbulent area of a mechanically aerated waste water impoundment, from US EPA AP-42, Fifth Edition, Volume I, Section 4.3 (1995), Waste Water Collection, Treatment And Storage; the arguments are the Reynolds number, the power number, the gas side Schmidt number and the Froude number (all dimensionless), the diffusivity of the constituent in air in cm2/s, and the impeller diameter in cm.
+ *
+ * NOTE: The coefficients and exponents below are not verified against AP-42 Section 4.3. Check them against the source before use.
+ */
+export function turbulentGasMassTransferCoefficient(
+  reynoldsNumber: number,
+  powerNumber: number,
+  gasSchmidtNumber: number,
+  froudeNumber: number,
+  diffusivityInAirCm2PerS: number,
+  impellerDiameterCm: number,
+): number {
+  // Placeholder correlation form: Sh = a * Re^b * Sc^(1/3) * Np^c * Fr^d
+  // Constants a, b, c, d are unverified and must be taken from AP-42 Section 4.3.
+  const a = 1;
+  const b = 1;
+  const c = 1;
+  const d = 1;
+
+  const sherwoodNumber =
+    a *
+    Math.pow(reynoldsNumber, b) *
+    Math.pow(gasSchmidtNumber, 1 / 3) *
+    Math.pow(powerNumber, c) *
+    Math.pow(froudeNumber, d);
+
+  // Sh = k * L / D, with L = impeller diameter (cm) and D = diffusivity (cm2/s).
+  // Convert the result from cm/s to m/s.
+  const kCmPerS = (sherwoodNumber * diffusivityInAirCm2PerS) / impellerDiameterCm;
+  return kCmPerS / 100;
+}
+```

@@ -1,0 +1,17 @@
+```typescript
+/**
+ * NOT IMPLEMENTED: the regression coefficients are missing.
+ *
+ * I don't reliably know the equation in USGS SIR 2023-5058 for adjusted harmonic
+ * mean flow (200 to 300 sq mi, below 8,000 ft), and my attempt to open the report
+ * was blocked by a browser permission. Guessed coefficients would return
+ * plausible but wrong flows, so this function throws instead.
+ *
+ * To complete it, paste in the equation from the report
+ * (https://pubs.usgs.gov/publication/sir20235058), including its variable
+ * definitions, units and any offsets or bias correction factor.
+ */
+export function newMexicoMeanFlow(areaSqMi: number, elevationFt: number, precipIn: number): number {
+  throw new Error("newMexicoMeanFlow: coefficients from USGS SIR 2023-5058 have not been supplied");
+}
+```

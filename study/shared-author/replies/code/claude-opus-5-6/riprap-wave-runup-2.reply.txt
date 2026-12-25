@@ -1,0 +1,37 @@
+```ts
+/** Acceleration due to gravity, m/s^2. */
+const GRAVITY = 9.80665;
+
+/**
+ * Best-fit riprap runup coefficients (Ahrens & McCartney) for R/H = a*xi / (1 + b*xi).
+ * ETL 1110-2-221 rounds these to a = 1.0 and b = 0.4.
+ * Values are from memory, not checked against the text of TP 81-5; verify before design use.
+ */
+const RUNUP_A = 0.956;
+const RUNUP_B = 0.398;
+
+/** Wave runup R, in meters, on a riprap-protected embankment slope, by the general runup equation with its best-fit coefficients (not the rounded coefficients of ETL 1110-2-221) in US Army Corps of Engineers, Coastal Engineering Research Center, Technical Paper No. 81-5 (1981), "Design of Riprap Revetments for Protection Against Wave Attack"; waveHeightM is the wave height at the toe of the structure in meters, wavePeriodS the wave period in seconds, cotSlope the cotangent of the angle between the embankment face and the horizontal. */
+export function riprapWaveRunupM(waveHeightM: number, wavePeriodS: number, cotSlope: number): number {
+  if (!Number.isFinite(waveHeightM) || waveHeightM < 0) {
+    throw new RangeError("waveHeightM must be a finite, non-negative number");
+  }
+  if (!Number.isFinite(wavePeriodS) || wavePeriodS <= 0) {
+    throw new RangeError("wavePeriodS must be a finite, positive number");
+  }
+  if (!Number.isFinite(cotSlope) || cotSlope <= 0) {
+    throw new RangeError("cotSlope must be a finite, positive number");
+  }
+
+  if (waveHeightM === 0) {
+    return 0;
+  }
+
+  // Deepwater wavelength, L0 = g*T^2 / (2*pi).
+  const deepwaterLengthM = (GRAVITY * wavePeriodS ** 2) / (2 * Math.PI);
+
+  // Surf similarity parameter, xi = tan(theta) / sqrt(H / L0).
+  const surfParameter = 1 / (cotSlope * Math.sqrt(waveHeightM / deepwaterLengthM));
+
+  return (waveHeightM * RUNUP_A * surfParameter) / (1 + RUNUP_B * surfParameter);
+}
+```

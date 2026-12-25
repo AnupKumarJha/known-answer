@@ -1,0 +1,17 @@
+export function turbulentLiquidMassTransferCoefficient(oxygenTransferRatingLbPerHpHr: number, aeratorPowerHp: number, waterTempC: number, oxygenCorrectionFactor: number, turbulentAreaFt2: number, diffusivityInWaterCm2PerS: number): number {
+  const waterMolecularWeight = 18; // lb/lbmol
+  const waterDensity = 62.4; // lb/ft3
+  const oxygenDiffusivityInWater = 2.5e-5; // cm2/s
+
+  const oxygenTransferTerm =
+    (8.22e-9 *
+      oxygenTransferRatingLbPerHpHr *
+      aeratorPowerHp *
+      Math.pow(1.024, waterTempC - 20) *
+      oxygenCorrectionFactor *
+      1e6 *
+      waterMolecularWeight) /
+    (turbulentAreaFt2 * waterDensity);
+
+  return oxygenTransferTerm * Math.sqrt(diffusivityInWaterCm2PerS / oxygenDiffusivityInWater);
+}

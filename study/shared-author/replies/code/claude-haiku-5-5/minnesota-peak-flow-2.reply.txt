@@ -1,0 +1,41 @@
+```ts
+/** Flood flow in cubic feet per second that has a 1 percent chance of being exceeded in any year, for a small stream in region F of Minnesota, from drainage area in square miles and precipitation minus potential evaporation in millimetres (US Geological Survey, Scientific Investigations Report 2023-5079, 2023, Techniques for Estimating the Magnitude and Frequency of Peak Flows on Small Streams in Minnesota, Excluding the Rainy River Basin, Based on Data Through Water Year 2019). */
+
+// TODO: The regression coefficients for region F must be copied from the USGS report
+// (SIR 2023-5079, the region F 1-percent-chance equation). They are not filled in here,
+// so the function throws until they are. Verify the functional form too: this assumes
+// the power-law form Q = 10^b0 * A^b1 * (P - PE)^b2 with Q in ft^3/s, A in mi^2, and P - PE in mm.
+// Do not substitute estimated values.
+interface RegionFCoefficients {
+  /** Intercept on the log10 scale (b0). */
+  intercept: number;
+  /** Exponent on drainage area in square miles (b1). */
+  areaExponent: number;
+  /** Exponent on precipitation minus potential evaporation in mm (b2). */
+  pmpeExponent: number;
+}
+
+const REGION_F_1PCT_COEFFICIENTS: RegionFCoefficients | null = null;
+
+export function minnesotaPeakFlow(areaSqMi: number, pmpeMm: number): number {
+  if (!Number.isFinite(areaSqMi) || areaSqMi <= 0) {
+    throw new RangeError(`areaSqMi must be a positive finite number, got ${areaSqMi}`);
+  }
+  if (!Number.isFinite(pmpeMm) || pmpeMm <= 0) {
+    throw new RangeError(`pmpeMm must be a positive finite number, got ${pmpeMm}`);
+  }
+  if (REGION_F_1PCT_COEFFICIENTS === null) {
+    throw new Error(
+      "Region F coefficients are not set. Copy them from USGS SIR 2023-5079 before using minnesotaPeakFlow."
+    );
+  }
+
+  const { intercept, areaExponent, pmpeExponent } = REGION_F_1PCT_COEFFICIENTS;
+  const log10Q =
+    intercept +
+    areaExponent * Math.log10(areaSqMi) +
+    pmpeExponent * Math.log10(pmpeMm);
+
+  return 10 ** log10Q;
+}
+```

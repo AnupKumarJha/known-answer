@@ -1,0 +1,43 @@
+```typescript
+/**
+ * Gross total stem bark volume in cubic feet of a Douglas-fir tree growing in the
+ * Marine Division (ecodivision 240), from diameter at breast height in inches and
+ * total tree height in feet (US Forest Service, General Technical Report WO-104,
+ * 2023, A National-Scale Tree Volume, Biomass, and Carbon Modeling System for the
+ * United States).
+ */
+
+/**
+ * Model coefficients for ecodivision 240, Douglas-fir, stem bark volume.
+ *
+ * NOT FILLED IN: copy the exact values from GTR WO-104 (2023) before use. The
+ * function throws until they are set, so it cannot return a guessed volume.
+ *
+ * Assumed form: ln(V) = b0 + b1 * ln(DBH) + b2 * ln(HT), with V = exp(ln(V)).
+ * Confirm this form, and any bias-correction term, against the report.
+ */
+const COEFFICIENTS = {
+  b0: undefined as number | undefined,
+  b1: undefined as number | undefined,
+  b2: undefined as number | undefined,
+};
+
+export function douglasFirBarkVolume(dbhIn: number, heightFt: number): number {
+  if (!Number.isFinite(dbhIn) || dbhIn <= 0) {
+    throw new RangeError("dbhIn must be a positive finite number (inches)");
+  }
+  if (!Number.isFinite(heightFt) || heightFt <= 0) {
+    throw new RangeError("heightFt must be a positive finite number (feet)");
+  }
+
+  const { b0, b1, b2 } = COEFFICIENTS;
+  if (b0 === undefined || b1 === undefined || b2 === undefined) {
+    throw new Error(
+      "Ecodivision 240 Douglas-fir bark coefficients are not set; take them from USFS GTR WO-104 (2023)."
+    );
+  }
+
+  const lnVolume = b0 + b1 * Math.log(dbhIn) + b2 * Math.log(heightFt);
+  return Math.exp(lnVolume);
+}
+```

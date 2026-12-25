@@ -1,0 +1,25 @@
+I couldn't verify the Douglas-fir, division 240 bark volume coefficients: browser access was denied, and I don't reliably remember them. Rather than guess, I've left them blank, so the function throws until you fill them in from the WO-104 supplementary table of total stem bark volume coefficients by species (I believe it is Table S2a; use SPCD 202, division 240).
+
+```ts
+// NSVB (GTR WO-104) total stem bark volume, Douglas-fir (SPCD 202), ecodivision 240.
+// INCOMPLETE: copy a, b, c (and b1 if the segmented model applies) from the published table.
+const COEFS: { a: number; b: number; c: number; b1?: number } | null = null;
+
+// Diameter breakpoint (inches) for softwoods in the segmented model.
+const K = 9;
+
+/** Gross total stem bark volume in cubic feet of a Douglas-fir tree growing in the Marine Division (ecodivision 240), from diameter at breast height in inches and total tree height in feet (US Forest Service, General Technical Report WO-104, 2023, A National-Scale Tree Volume, Biomass, and Carbon Modeling System for the United States). */
+export function douglasFirBarkVolume(dbhIn: number, heightFt: number): number {
+  if (COEFS === null) {
+    throw new Error("WO-104 bark volume coefficients for SPCD 202, division 240 are not filled in");
+  }
+  const { a, b, c, b1 } = COEFS;
+
+  // Schumacher-Hall form: a * D^b * H^c
+  if (b1 === undefined || dbhIn < K) {
+    return a * dbhIn ** b * heightFt ** c;
+  }
+  // Segmented form, for D >= K
+  return a * K ** (b - b1) * dbhIn ** b1 * heightFt ** c;
+}
+```

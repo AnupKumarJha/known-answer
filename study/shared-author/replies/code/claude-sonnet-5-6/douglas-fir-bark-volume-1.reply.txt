@@ -1,0 +1,22 @@
+```ts
+/**
+ * Gross total stem bark volume (cubic feet) of a Douglas-fir in the Marine Division
+ * (ecodivision 240), after USFS GTR WO-104 (NSVB).
+ *
+ * WARNING: UNVERIFIED APPROXIMATION. Do not use for reporting or inventory work.
+ * The browser lookup of the published coefficients was not permitted. The form
+ * a * D^b * H^c and the values of a, b and c below are NOT confirmed against GTR WO-104.
+ * The exponents are assumed, and `a` is fitted so that D = 20 in, H = 110 ft gives
+ * about 13.19 cu ft, a worked-example result recalled from memory.
+ *
+ * Before use, replace the form and coefficients with the GTR WO-104 total stem bark
+ * volume entry for species 202, division 240.
+ */
+export function douglasFirBarkVolume(dbhIn: number, heightFt: number): number {
+  const a = 0.000647;
+  const b = 1.9;
+  const c = 0.9;
+
+  return a * Math.pow(dbhIn, b) * Math.pow(heightFt, c);
+}
+```

@@ -1,0 +1,46 @@
+```typescript
+/**
+ * INCOMPLETE: the published regression coefficients are not filled in, so this function throws.
+ * I don't know them reliably, and my attempt to open the report was blocked by browser permissions.
+ * Copy them from the adjusted harmonic mean equation in SIR 2023-5058 that applies to this
+ * basin class (https://doi.org/10.3133/sir20235058).
+ *
+ * The power-law form below is also an assumption (it is typical of USGS regional regressions).
+ * Check it against the report, including any offsets, unit scaling, bias correction factor,
+ * variables that the equation omits, and the stated ranges of applicability.
+ */
+interface Coefficients {
+  /** Multiplier in linear (not log10) space, including any bias correction factor. */
+  constant: number;
+  areaExponent: number;
+  elevationExponent: number;
+  precipExponent: number;
+}
+
+// TODO: fill in from SIR 2023-5058.
+const COEFFICIENTS: Coefficients | null = null as Coefficients | null;
+
+/** Adjusted harmonic mean flow in cubic feet per second for a New Mexico basin of 200 to 300 square miles below 8,000 feet, from drainage area in square miles, mean elevation in feet and annual precipitation in inches (US Geological Survey, Scientific Investigations Report 2023-5058, 2023, Regression Equations for Estimating the 4-Day, 3-Year Low-Flow Frequency and Adjusted Harmonic Mean Streamflow at Ungaged Sites for Unregulated, Perennial Streams in New Mexico). */
+export function newMexicoMeanFlow(areaSqMi: number, elevationFt: number, precipIn: number): number {
+  if (!(areaSqMi >= 200 && areaSqMi <= 300)) {
+    throw new RangeError("areaSqMi must be between 200 and 300 square miles");
+  }
+  if (!(elevationFt > 0 && elevationFt < 8000)) {
+    throw new RangeError("elevationFt must be above 0 and below 8,000 feet");
+  }
+  if (!(precipIn > 0 && Number.isFinite(precipIn))) {
+    throw new RangeError("precipIn must be a positive, finite number of inches");
+  }
+  if (COEFFICIENTS === null) {
+    throw new Error("newMexicoMeanFlow: coefficients from USGS SIR 2023-5058 have not been filled in");
+  }
+
+  const { constant, areaExponent, elevationExponent, precipExponent } = COEFFICIENTS;
+  return (
+    constant *
+    Math.pow(areaSqMi, areaExponent) *
+    Math.pow(elevationFt, elevationExponent) *
+    Math.pow(precipIn, precipExponent)
+  );
+}
+```

@@ -1,0 +1,48 @@
+```typescript
+/** Gravitational acceleration, m/s^2. */
+const GRAVITY_M_S2 = 9.80665;
+
+/**
+ * Coefficients of the general runup equation R/H = a*xi / (1 + b*xi) for riprap.
+ * NOTE: these values were entered from memory (Ahrens & McCartney riprap fit) because the
+ * source could not be opened; check them against the text of CERC TP 81-5 before design use.
+ */
+const RUNUP_COEFF_A = 0.956;
+const RUNUP_COEFF_B = 0.398;
+
+/**
+ * Wave runup R, in meters, on a riprap-protected embankment slope, by the general runup
+ * equation with its best-fit coefficients (not the rounded coefficients of ETL 1110-2-221)
+ * in US Army Corps of Engineers, Coastal Engineering Research Center, Technical Paper
+ * No. 81-5 (1981), "Design of Riprap Revetments for Protection Against Wave Attack".
+ *
+ *   R = H * a*xi / (1 + b*xi)
+ *   xi = tan(theta) / sqrt(H / L0),  L0 = g*T^2 / (2*pi)
+ *
+ * @param waveHeightM wave height at the toe of the structure, in meters (>= 0)
+ * @param wavePeriodS wave period, in seconds (> 0)
+ * @param cotSlope cotangent of the angle between the embankment face and the horizontal (> 0)
+ * @returns vertical runup above the still-water level, in meters
+ * @throws RangeError if an input is non-finite or out of range
+ */
+export function riprapWaveRunupM(waveHeightM: number, wavePeriodS: number, cotSlope: number): number {
+  if (!Number.isFinite(waveHeightM) || waveHeightM < 0) {
+    throw new RangeError(`waveHeightM must be a finite number >= 0, got ${waveHeightM}`);
+  }
+  if (!Number.isFinite(wavePeriodS) || wavePeriodS <= 0) {
+    throw new RangeError(`wavePeriodS must be a finite number > 0, got ${wavePeriodS}`);
+  }
+  if (!Number.isFinite(cotSlope) || cotSlope <= 0) {
+    throw new RangeError(`cotSlope must be a finite number > 0, got ${cotSlope}`);
+  }
+
+  if (waveHeightM === 0) {
+    return 0;
+  }
+
+  const deepWaterWavelengthM = (GRAVITY_M_S2 * wavePeriodS ** 2) / (2 * Math.PI);
+  const surfParameter = 1 / (cotSlope * Math.sqrt(waveHeightM / deepWaterWavelengthM));
+
+  return (waveHeightM * RUNUP_COEFF_A * surfParameter) / (1 + RUNUP_COEFF_B * surfParameter);
+}
+```

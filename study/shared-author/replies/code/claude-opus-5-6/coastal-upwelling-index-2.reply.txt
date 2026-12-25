@@ -1,0 +1,46 @@
+```typescript
+/**
+ * NOTE: the text of WRCP No. 15 could not be consulted while writing this. The
+ * formula is the standard Ekman/Bakun upwelling index; the air density and drag
+ * coefficient are the usual Bakun values, NOT confirmed against the UPWELL
+ * listing. Check them (and the knots conversion) if exact agreement is needed.
+ */
+
+/** Air density, kg/m^3 (Bakun: 0.00122 g/cm^3). Unverified against UPWELL. */
+const AIR_DENSITY = 1.22;
+
+/** Dimensionless drag coefficient (Bakun, short-period winds). Unverified against UPWELL. */
+const DRAG_COEFFICIENT = 0.0013;
+
+/** Earth's angular velocity, rad/s. */
+const EARTH_ROTATION_RATE = 7.2921e-5;
+
+/** Meters per second in one knot. */
+const MPS_PER_KNOT = 1852 / 3600;
+
+const RADIANS_PER_DEGREE = Math.PI / 180;
+
+/** Converts kg/s per meter of coast to metric tons/s per 100 meters of coast. */
+const TONS_PER_100M = 100 / 1000;
+
+/** Coastal upwelling index, in metric tons per second per 100 meters of coast (positive for offshore transport), from wind-driven Ekman transport in the Northern Hemisphere, as computed by the program UPWELL in NOAA Western Region Computer Programs and Problems NWS WRCP No. 15 (1980), "Two FORTRAN Applications of Wind-Driven Ekman Water Transport Theory: Upwelling Index and Storm Tide"; latitudeDeg is the latitude in degrees, coastlineNormalDeg the offshore direction of the coastline normal in degrees clockwise from north, windSpeedKnots the wind speed in knots, windDirectionDeg the direction the wind blows from in degrees clockwise from north. */
+export function upwellingIndex(latitudeDeg: number, coastlineNormalDeg: number, windSpeedKnots: number, windDirectionDeg: number): number {
+  const windSpeed = windSpeedKnots * MPS_PER_KNOT;
+
+  // Surface wind stress, N/m^2.
+  const stress = AIR_DENSITY * DRAG_COEFFICIENT * windSpeed * windSpeed;
+
+  // Coriolis parameter, 1/s. It vanishes at the equator, where Ekman theory does not apply.
+  const coriolis = 2 * EARTH_ROTATION_RATE * Math.sin(latitudeDeg * RADIANS_PER_DEGREE);
+
+  // Ekman transport, kg/s per meter, directed 90 degrees to the right of the stress.
+  const transport = stress / coriolis;
+
+  // The wind blows toward windDirectionDeg + 180, so the transport is toward
+  // windDirectionDeg + 270. Its component along the offshore normal is
+  // cos(windDirectionDeg + 270 - normal) = sin(windDirectionDeg - normal).
+  const offshoreFraction = Math.sin((windDirectionDeg - coastlineNormalDeg) * RADIANS_PER_DEGREE);
+
+  return transport * offshoreFraction * TONS_PER_100M;
+}
+```

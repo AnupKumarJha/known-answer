@@ -1,0 +1,14 @@
+```typescript
+/** Dew point temperature in degrees Fahrenheit, for computing reference crop evapotranspiration from weather station data, from the actual vapor pressure of the air in millibars (USDA Soil Conservation Service, National Engineering Handbook, Part 623, Chapter 2, Irrigation Water Requirements, 1993, equation 2-13). */
+export function dewPointTemperature(vaporPressureMb: number): number {
+  if (!Number.isFinite(vaporPressureMb) || vaporPressureMb <= 0) {
+    throw new RangeError(
+      `vaporPressureMb must be a positive, finite number; received ${vaporPressureMb}`,
+    );
+  }
+
+  // Inverse of the handbook's saturation vapor pressure relation,
+  // e = ((164.8 + T) / 157)^8, with e in millibars and T in degrees Fahrenheit.
+  return 157 * Math.pow(vaporPressureMb, 1 / 8) - 164.8;
+}
+```

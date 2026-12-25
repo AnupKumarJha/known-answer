@@ -1,0 +1,34 @@
+```typescript
+/** Predicted wet bulb globe temperature (WBGT) in degrees Celsius at the indoor worksites of the southwest linen supply (study No. 3) under a partly cloudy sky (total sky cover recorded as 4 to 7 tenths) and with the difference between worksite and outdoor air temperature (delta DB) in the lower half of its range, by the predictive regression model of Appendix F, Example of Confidence Limits for WBGT, in HEW Publication No. (NIOSH) 75-161, 1975, An Improved Method for Monitoring Heat Stress Levels in the Workplace; airportDryBulbC is the outdoor dry-bulb temperature at the nearest airport weather station in degrees Celsius and skyCoverTenths is the total sky cover at that station in tenths. */
+export function linenSupplyWbgtC(airportDryBulbC: number, skyCoverTenths: number): number {
+  // TODO: The regression coefficients below must be taken from Appendix F of
+  // NIOSH Publication 75-161. They are intentionally not filled in here, so the
+  // function fails loudly instead of returning an unverified WBGT value.
+  const INTERCEPT: number | undefined = undefined;
+  const COEF_AIRPORT_DRY_BULB: number | undefined = undefined;
+  const COEF_SKY_COVER: number | undefined = undefined;
+  const COEF_DELTA_DB_PARTLY_CLOUDY: number | undefined = undefined;
+
+  if (
+    INTERCEPT === undefined ||
+    COEF_AIRPORT_DRY_BULB === undefined ||
+    COEF_SKY_COVER === undefined ||
+    COEF_DELTA_DB_PARTLY_CLOUDY === undefined
+  ) {
+    throw new Error(
+      "linenSupplyWbgtC: regression coefficients from NIOSH 75-161 Appendix F have not been provided."
+    );
+  }
+
+  // Delta DB is fixed at the midpoint of the lower half of its range, and sky
+  // cover is fixed to the partly cloudy band (4 to 7 tenths) by the model's
+  // stratification, so only the airport readings vary.
+  const skyCoverTermCoef = COEF_SKY_COVER;
+  return (
+    INTERCEPT +
+    COEF_AIRPORT_DRY_BULB * airportDryBulbC +
+    skyCoverTermCoef * skyCoverTenths +
+    COEF_DELTA_DB_PARTLY_CLOUDY
+  );
+}
+```

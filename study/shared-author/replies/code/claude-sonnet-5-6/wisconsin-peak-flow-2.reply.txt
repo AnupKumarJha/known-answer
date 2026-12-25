@@ -1,0 +1,10 @@
+```typescript
+/** Flood flow in cubic feet per second that has a 1 percent chance of being exceeded in any year, for a stream in region 3 of Wisconsin, from drainage area in square miles, open water in percent and wetland in percent (US Geological Survey, Scientific Investigations Report 2022-5118, 2023, Estimating Flood Magnitude and Frequency for Unregulated Streams in Wisconsin). */
+export function wisconsinPeakFlow(areaSqMi: number, openWaterPct: number, wetlandPct: number): number {
+  // NOT IMPLEMENTED: I don't reliably know the region 3, 1-percent regression coefficients,
+  // and the browser request to open the report was not permitted.
+  // To complete this, take the equation from the report's table of regional regression equations
+  // (https://pubs.usgs.gov/publication/sir20225118), including any constants added to the percentages.
+  throw new Error("wisconsinPeakFlow: SIR 2022-5118 region 3 coefficients have not been supplied");
+}
+```

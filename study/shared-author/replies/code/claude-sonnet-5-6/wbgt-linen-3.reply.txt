@@ -1,0 +1,19 @@
+```typescript
+/**
+ * NOT IMPLEMENTED: the regression coefficients are missing.
+ *
+ * I don't reliably know the Appendix F model for the southwest linen supply
+ * (study No. 3) in HEW Publication No. (NIOSH) 75-161, and the browser lookup
+ * was not permitted. Any numbers filled in from memory would be guesses.
+ *
+ * To complete this function, take these from Appendix F for study No. 3:
+ *   - the regression equation and its coefficients, including its temperature units
+ *   - how sky cover and delta DB are coded
+ *   - the delta DB range, whose lower half fixes the delta DB condition
+ */
+export function linenSupplyWbgtC(airportDryBulbC: number, skyCoverTenths: number): number {
+  throw new Error(
+    "linenSupplyWbgtC: NIOSH 75-161 Appendix F coefficients have not been supplied",
+  );
+}
+```

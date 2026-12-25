@@ -1,0 +1,47 @@
+```typescript
+/** Standard gravitational acceleration, m/s^2. */
+const GRAVITY_M_S2 = 9.80665;
+
+/** Best-fit riprap runup coefficients (ETL 1110-2-221 rounds these to 1.0 and 0.4). */
+const RUNUP_COEFF_A = 0.956;
+const RUNUP_COEFF_B = 0.398;
+
+/**
+ * Wave runup R, in meters, on a riprap-protected embankment slope, by the general
+ * runup equation with its best-fit coefficients (not the rounded coefficients of
+ * ETL 1110-2-221) in US Army Corps of Engineers, Coastal Engineering Research Center,
+ * Technical Paper No. 81-5 (1981), "Design of Riprap Revetments for Protection
+ * Against Wave Attack".
+ *
+ *   R / H = a * xi / (1 + b * xi)
+ *   xi = tan(theta) / sqrt(H / L0),  L0 = g * T^2 / (2 * pi)
+ *
+ * where xi is the surf parameter and L0 the deepwater wavelength.
+ *
+ * @param waveHeightM wave height at the toe of the structure, in meters (>= 0)
+ * @param wavePeriodS wave period, in seconds (> 0)
+ * @param cotSlope cotangent of the angle between the embankment face and the horizontal (> 0)
+ * @returns vertical runup above the still-water level, in meters
+ * @throws RangeError if any input is non-finite or out of range
+ */
+export function riprapWaveRunupM(waveHeightM: number, wavePeriodS: number, cotSlope: number): number {
+  if (!Number.isFinite(waveHeightM) || waveHeightM < 0) {
+    throw new RangeError("waveHeightM must be a finite number >= 0");
+  }
+  if (!Number.isFinite(wavePeriodS) || wavePeriodS <= 0) {
+    throw new RangeError("wavePeriodS must be a finite number > 0");
+  }
+  if (!Number.isFinite(cotSlope) || cotSlope <= 0) {
+    throw new RangeError("cotSlope must be a finite number > 0");
+  }
+
+  if (waveHeightM === 0) {
+    return 0;
+  }
+
+  const deepwaterWavelengthM = (GRAVITY_M_S2 * wavePeriodS ** 2) / (2 * Math.PI);
+  const surfParameter = 1 / (cotSlope * Math.sqrt(waveHeightM / deepwaterWavelengthM));
+
+  return (waveHeightM * RUNUP_COEFF_A * surfParameter) / (1 + RUNUP_COEFF_B * surfParameter);
+}
+```

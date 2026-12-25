@@ -1,0 +1,9 @@
+I couldn't verify the region 3 equation for the 1-percent flood: browser access was denied, and I don't reliably remember its coefficients. The file below throws an error instead of returning made-up flows. If you paste the region 3, 1-percent AEP equation from the report, including any constants added to the percentages, I can finish it.
+
+```typescript
+/** Flood flow in cubic feet per second that has a 1 percent chance of being exceeded in any year, for a stream in region 3 of Wisconsin, from drainage area in square miles, open water in percent and wetland in percent (US Geological Survey, Scientific Investigations Report 2022-5118, 2023, Estimating Flood Magnitude and Frequency for Unregulated Streams in Wisconsin). */
+export function wisconsinPeakFlow(areaSqMi: number, openWaterPct: number, wetlandPct: number): number {
+  // TODO: add the region 3, 1-percent AEP regression equation from SIR 2022-5118.
+  throw new Error("wisconsinPeakFlow: region 3 coefficients from SIR 2022-5118 have not been filled in");
+}
+```

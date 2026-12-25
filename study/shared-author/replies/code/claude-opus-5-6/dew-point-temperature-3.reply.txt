@@ -1,0 +1,23 @@
+/**
+ * Dew point temperature in degrees Fahrenheit, for computing reference crop
+ * evapotranspiration from weather station data, from the actual vapor pressure
+ * of the air in millibars (USDA Soil Conservation Service, National Engineering
+ * Handbook, Part 623, Chapter 2, Irrigation Water Requirements, 1993,
+ * equation 2-13).
+ *
+ * This is the inverse of the handbook's saturation vapor pressure relation,
+ * e = ((164.8 + T) / 157)^8, with T in degrees Fahrenheit and e in millibars.
+ *
+ * @param vaporPressureMb Actual vapor pressure of the air, in millibars (> 0).
+ * @returns Dew point temperature, in degrees Fahrenheit.
+ * @throws {RangeError} If the vapor pressure is not a positive finite number.
+ */
+export function dewPointTemperature(vaporPressureMb: number): number {
+  if (!Number.isFinite(vaporPressureMb) || vaporPressureMb <= 0) {
+    throw new RangeError(
+      `vaporPressureMb must be a positive finite number, got ${vaporPressureMb}`,
+    );
+  }
+
+  return 157 * Math.pow(vaporPressureMb, 0.125) - 164.8;
+}

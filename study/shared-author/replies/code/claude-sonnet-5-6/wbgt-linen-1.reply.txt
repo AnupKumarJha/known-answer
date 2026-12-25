@@ -1,0 +1,22 @@
+```typescript
+/**
+ * NOT IMPLEMENTED: the regression coefficients could not be verified.
+ *
+ * Source needed: HEW Publication No. (NIOSH) 75-161 (1975), Appendix F,
+ * "Example of Confidence Limits for WBGT": southwest linen supply (study No. 3),
+ * indoor worksites, partly cloudy sky (4 to 7 tenths), lower half of delta DB.
+ *
+ * I don't know this equation from memory, and browser access to look it up was
+ * not permitted. Invented coefficients would give plausible but false
+ * heat-stress values, so this function throws instead.
+ *
+ * To complete it, copy the matching regression equation from Appendix F,
+ * checking the temperature units it uses (convert to and from Fahrenheit
+ * if required).
+ */
+export function linenSupplyWbgtC(airportDryBulbC: number, skyCoverTenths: number): number {
+  throw new Error(
+    "linenSupplyWbgtC is not implemented: NIOSH 75-161 Appendix F coefficients are required",
+  );
+}
+```

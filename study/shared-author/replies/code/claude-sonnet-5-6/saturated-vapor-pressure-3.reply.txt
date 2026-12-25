@@ -1,0 +1,11 @@
+export function saturatedVaporPressure(airTempF: number): number {
+  // Bosen (1960) approximation, which is defined for degrees Celsius and yields millibars.
+  const airTempC = (airTempF - 32) / 1.8;
+
+  return (
+    33.8639 *
+    (Math.pow(0.00738 * airTempC + 0.8072, 8) -
+      0.000019 * Math.abs(1.8 * airTempC + 48) +
+      0.001316)
+  );
+}

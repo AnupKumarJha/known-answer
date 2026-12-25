@@ -1,0 +1,43 @@
+```typescript
+/** Coastal upwelling index, in metric tons per second per 100 meters of coast (positive for offshore transport), from wind-driven Ekman transport in the Northern Hemisphere, as computed by the program UPWELL in NOAA Western Region Computer Programs and Problems NWS WRCP No. 15 (1980), "Two FORTRAN Applications of Wind-Driven Ekman Water Transport Theory: Upwelling Index and Storm Tide"; latitudeDeg is the latitude in degrees, coastlineNormalDeg the offshore direction of the coastline normal in degrees clockwise from north, windSpeedKnots the wind speed in knots, windDirectionDeg the direction the wind blows from in degrees clockwise from north. */
+export function upwellingIndex(latitudeDeg: number, coastlineNormalDeg: number, windSpeedKnots: number, windDirectionDeg: number): number {
+  const AIR_DENSITY = 1.226;          // kg/m^3
+  const DRAG_COEFFICIENT = 1.3e-3;    // dimensionless wind stress coefficient
+  const KNOT_TO_MS = 0.514444;        // m/s per knot
+  const EARTH_OMEGA = 7.2921e-5;      // rad/s
+  const deg2rad = (d: number): number => (d * Math.PI) / 180;
+
+  // Coriolis parameter (s^-1); Northern Hemisphere convention
+  const f = 2 * EARTH_OMEGA * Math.sin(deg2rad(latitudeDeg));
+  if (f === 0) {
+    throw new RangeError("Coriolis parameter is zero; upwelling index is undefined at the equator");
+  }
+
+  // Wind speed in m/s
+  const speed = windSpeedKnots * KNOT_TO_MS;
+
+  // Wind stress components (east, north), using the direction the wind blows toward
+  const towardRad = deg2rad(windDirectionDeg + 180);
+  const windEast = speed * Math.sin(towardRad);
+  const windNorth = speed * Math.cos(towardRad);
+  const stressFactor = AIR_DENSITY * DRAG_COEFFICIENT * speed;
+  const tauX = stressFactor * windEast;
+  const tauY = stressFactor * windNorth;
+
+  // Ekman mass transport per unit coastline length (kg/m/s).
+  // Northern Hemisphere: transport is 90 degrees to the right of the stress, i.e. (tauY, -tauX) / f.
+  const transportEast = tauY / f;
+  const transportNorth = -tauX / f;
+
+  // Offshore unit vector from the coastline normal (east, north)
+  const normalRad = deg2rad(coastlineNormalDeg);
+  const offshoreEast = Math.sin(normalRad);
+  const offshoreNorth = Math.cos(normalRad);
+
+  // Offshore mass transport (kg/m/s), positive offshore
+  const offshoreTransport = transportEast * offshoreEast + transportNorth * offshoreNorth;
+
+  // Convert kg/m/s to metric tons/s per 100 m of coast: (x kg/m/s) * 100 m / 1000 kg per tonne
+  return (offshoreTransport * 100) / 1000;
+}
+```

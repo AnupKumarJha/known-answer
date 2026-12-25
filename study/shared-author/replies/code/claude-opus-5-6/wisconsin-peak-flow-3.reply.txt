@@ -1,0 +1,56 @@
+```ts
+/**
+ * INCOMPLETE: the region 3 regression coefficients are not filled in, so this function throws.
+ * I tried to open the report to read them, but browser access was not permitted, and I
+ * don't know the values reliably enough to write them from memory.
+ *
+ * To finish: copy the 1-percent annual exceedance probability (100-year) equation for
+ * region 3 from SIR 2022-5118 into REGION_3_Q1PCT. The form below,
+ *   Q = 10^intercept * A^a * (openWater + offset)^b * (wetland + offset)^c
+ * is the usual USGS form and is ALSO an assumption. Check it against the report,
+ * including the offsets and whether any term is an exponential (10^(c * pct)) instead.
+ */
+interface PeakFlowCoefficients {
+  /** Base-10 log of the leading constant. */
+  log10Intercept: number;
+  areaExponent: number;
+  openWaterExponent: number;
+  /** Constant added to open water percent before raising it to a power. */
+  openWaterOffset: number;
+  wetlandExponent: number;
+  /** Constant added to wetland percent before raising it to a power. */
+  wetlandOffset: number;
+}
+
+// TODO: fill in from SIR 2022-5118, region 3, 1-percent AEP.
+const REGION_3_Q1PCT: PeakFlowCoefficients | null = null as PeakFlowCoefficients | null;
+
+function assertPercent(name: string, value: number): void {
+  if (!Number.isFinite(value) || value < 0 || value > 100) {
+    throw new RangeError(`${name} must be between 0 and 100, got ${value}`);
+  }
+}
+
+/** Flood flow in cubic feet per second that has a 1 percent chance of being exceeded in any year, for a stream in region 3 of Wisconsin, from drainage area in square miles, open water in percent and wetland in percent (US Geological Survey, Scientific Investigations Report 2022-5118, 2023, Estimating Flood Magnitude and Frequency for Unregulated Streams in Wisconsin). */
+export function wisconsinPeakFlow(areaSqMi: number, openWaterPct: number, wetlandPct: number): number {
+  if (!Number.isFinite(areaSqMi) || areaSqMi <= 0) {
+    throw new RangeError(`areaSqMi must be a positive number, got ${areaSqMi}`);
+  }
+  assertPercent("openWaterPct", openWaterPct);
+  assertPercent("wetlandPct", wetlandPct);
+
+  const c = REGION_3_Q1PCT;
+  if (c === null) {
+    throw new Error(
+      "wisconsinPeakFlow: region 3 coefficients from USGS SIR 2022-5118 have not been filled in",
+    );
+  }
+
+  return (
+    10 ** c.log10Intercept *
+    areaSqMi ** c.areaExponent *
+    (openWaterPct + c.openWaterOffset) ** c.openWaterExponent *
+    (wetlandPct + c.wetlandOffset) ** c.wetlandExponent
+  );
+}
+```

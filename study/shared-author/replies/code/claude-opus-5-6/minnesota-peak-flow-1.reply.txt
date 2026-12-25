@@ -1,0 +1,44 @@
+```ts
+// INCOMPLETE: the region F coefficients are not filled in, so this function throws.
+// I could not open SIR 2023-5079 (browser access was not permitted) and do not
+// know the published values reliably, so I left them out instead of guessing.
+//
+// To finish: copy the region F, 1-percent annual exceedance probability equation
+// from the report's table of regional regression equations. Also check that its
+// form matches the one assumed below, including any offset or scaling applied to
+// the precipitation-minus-evaporation term:
+//   Q = 10^(intercept + pmpeCoefficient * PMPE) * A^areaExponent
+
+interface RegionFCoefficients {
+  /** Base-10 log of the regression constant. */
+  intercept: number;
+  /** Exponent on drainage area in square miles. */
+  areaExponent: number;
+  /** Multiplier on PMPE (mm) within the base-10 exponent. */
+  pmpeCoefficient: number;
+}
+
+const REGION_F_1_PERCENT: RegionFCoefficients | null = null;
+
+/** Flood flow in cubic feet per second that has a 1 percent chance of being exceeded in any year, for a small stream in region F of Minnesota, from drainage area in square miles and precipitation minus potential evaporation in millimetres (US Geological Survey, Scientific Investigations Report 2023-5079, 2023, Techniques for Estimating the Magnitude and Frequency of Peak Flows on Small Streams in Minnesota, Excluding the Rainy River Basin, Based on Data Through Water Year 2019). */
+export function minnesotaPeakFlow(areaSqMi: number, pmpeMm: number): number {
+  if (!Number.isFinite(areaSqMi) || areaSqMi <= 0) {
+    throw new RangeError("areaSqMi must be a positive, finite number");
+  }
+  if (!Number.isFinite(pmpeMm)) {
+    throw new RangeError("pmpeMm must be a finite number");
+  }
+
+  const c = REGION_F_1_PERCENT as RegionFCoefficients | null;
+  if (c === null) {
+    throw new Error(
+      "minnesotaPeakFlow: region F coefficients from USGS SIR 2023-5079 have not been filled in",
+    );
+  }
+
+  return (
+    10 ** (c.intercept + c.pmpeCoefficient * pmpeMm) *
+    areaSqMi ** c.areaExponent
+  );
+}
+```

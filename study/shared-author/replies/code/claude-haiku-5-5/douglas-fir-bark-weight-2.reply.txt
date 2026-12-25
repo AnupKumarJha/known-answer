@@ -1,0 +1,10 @@
+I can't write this function accurately yet. The equation's coefficients for Douglas-fir stem bark in the Marine Division (ecodivision 240) come from GTR WO-104 (2023), and I can't reliably recall them. Guessing would produce wrong biomass values without any error. Here is the file with a clearly marked gap rather than invented numbers:
+
+```ts
+/** Predicted total stem bark dry weight (biomass) in pounds, before any reduction or harmonization, of a Douglas-fir tree growing in the Marine Division (ecodivision 240), from diameter at breast height in inches and total tree height in feet (US Forest Service, General Technical Report WO-104, 2023, A National-Scale Tree Volume, Biomass, and Carbon Modeling System for the United States). */
+export function douglasFirBarkWeight(dbhIn: number, heightFt: number): number {
+  throw new Error("Marine Division Douglas-fir stem bark coefficients from GTR WO-104 (2023) are not yet filled in.");
+}
+```
+
+If you paste the equation and its coefficients from the report, or tell me to fetch the report from the USFS website, I'll replace the throw with the implementation.

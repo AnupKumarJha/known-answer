@@ -1,0 +1,26 @@
+```ts
+// INCOMPLETE: the regression coefficients are missing, so this function throws.
+// They are in Appendix F of HEW Publication No. (NIOSH) 75-161. I don't know them
+// reliably, and I couldn't open the document because Chrome access was not permitted
+// (tried a Google search and cdc.gov/niosh/docs/75-161). I have not guessed values,
+// since a plausible but wrong WBGT could hide a dangerous heat exposure.
+//
+// To finish: allow Chrome access, or paste the Appendix F example (model equation,
+// coefficients, coding of the sky cover and delta DB classes, and units). The body
+// can then be written to match the published model.
+
+/** Predicted wet bulb globe temperature (WBGT) in degrees Celsius at the indoor worksites of the southwest linen supply (study No. 3) under a partly cloudy sky (total sky cover recorded as 4 to 7 tenths) and with the difference between worksite and outdoor air temperature (delta DB) in the lower half of its range, by the predictive regression model of Appendix F, Example of Confidence Limits for WBGT, in HEW Publication No. (NIOSH) 75-161, 1975, An Improved Method for Monitoring Heat Stress Levels in the Workplace; airportDryBulbC is the outdoor dry-bulb temperature at the nearest airport weather station in degrees Celsius and skyCoverTenths is the total sky cover at that station in tenths. */
+export function linenSupplyWbgtC(airportDryBulbC: number, skyCoverTenths: number): number {
+  if (!Number.isFinite(airportDryBulbC)) {
+    throw new RangeError("airportDryBulbC must be a finite number");
+  }
+  if (!(skyCoverTenths >= 4 && skyCoverTenths <= 7)) {
+    throw new RangeError("skyCoverTenths must be from 4 to 7 (partly cloudy)");
+  }
+
+  // TODO: replace with the Appendix F regression equation.
+  throw new Error(
+    "linenSupplyWbgtC: NIOSH 75-161 Appendix F regression coefficients have not been supplied",
+  );
+}
+```

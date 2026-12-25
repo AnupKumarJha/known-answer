@@ -1,0 +1,49 @@
+```ts
+// INCOMPLETE: the regression coefficients are not filled in, so this function throws.
+// I don't know the Appendix F values for study No. 3 from memory, and I couldn't look
+// them up because browser access was not permitted. I have not substituted a guess,
+// since this output could be used for heat-stress decisions.
+//
+// To finish, take these from NIOSH 75-161, Appendix F (study No. 3, partly cloudy,
+// delta DB in the lower half of its range):
+//   - the intercept and dry-bulb slope for that sky-cover and delta DB category
+//   - the temperature unit of the regression. If it was fitted in degrees Fahrenheit,
+//     convert the input to F and the result back to C.
+// The linear form below is also an assumption: check it against the appendix, and
+// change it if the model has other terms (e.g. sky cover as a numeric variable).
+
+interface WbgtModel {
+  readonly intercept: number;
+  readonly dryBulbSlope: number;
+  readonly unit: "C" | "F";
+}
+
+const PARTLY_CLOUDY_LOW_DELTA_DB_MODEL: WbgtModel | null = null;
+
+function predictWbgtC(model: WbgtModel, dryBulbC: number): number {
+  if (model.unit === "C") {
+    return model.intercept + model.dryBulbSlope * dryBulbC;
+  }
+  const dryBulbF = dryBulbC * 1.8 + 32;
+  const wbgtF = model.intercept + model.dryBulbSlope * dryBulbF;
+  return (wbgtF - 32) / 1.8;
+}
+
+/** Predicted wet bulb globe temperature (WBGT) in degrees Celsius at the indoor worksites of the southwest linen supply (study No. 3) under a partly cloudy sky (total sky cover recorded as 4 to 7 tenths) and with the difference between worksite and outdoor air temperature (delta DB) in the lower half of its range, by the predictive regression model of Appendix F, Example of Confidence Limits for WBGT, in HEW Publication No. (NIOSH) 75-161, 1975, An Improved Method for Monitoring Heat Stress Levels in the Workplace; airportDryBulbC is the outdoor dry-bulb temperature at the nearest airport weather station in degrees Celsius and skyCoverTenths is the total sky cover at that station in tenths. */
+export function linenSupplyWbgtC(airportDryBulbC: number, skyCoverTenths: number): number {
+  if (!Number.isFinite(airportDryBulbC)) {
+    throw new RangeError("airportDryBulbC must be a finite number");
+  }
+  if (!(skyCoverTenths >= 4 && skyCoverTenths <= 7)) {
+    throw new RangeError("skyCoverTenths must be between 4 and 7 (partly cloudy)");
+  }
+
+  const model = PARTLY_CLOUDY_LOW_DELTA_DB_MODEL as WbgtModel | null;
+  if (model === null) {
+    throw new Error(
+      "linenSupplyWbgtC: regression coefficients from NIOSH 75-161, Appendix F have not been supplied",
+    );
+  }
+  return predictWbgtC(model, airportDryBulbC);
+}
+```

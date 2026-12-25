@@ -1,0 +1,47 @@
+```ts
+/**
+ * Adjusted harmonic mean flow in cubic feet per second for a New Mexico basin of 200 to 300 square miles below 8,000 feet, from drainage area in square miles, mean elevation in feet and annual precipitation in inches (US Geological Survey, Scientific Investigations Report 2023-5058, 2023, Regression Equations for Estimating the 4-Day, 3-Year Low-Flow Frequency and Adjusted Harmonic Mean Streamflow at Ungaged Sites for Unregulated, Perennial Streams in New Mexico).
+ */
+
+/**
+ * Regression coefficients for the log10-linear form:
+ *   log10(Q) = intercept + areaCoef * log10(A) + elevCoef * log10(E) + precipCoef * log10(P)
+ *
+ * The values below are NOT filled in. They must be copied from the coefficient
+ * table in USGS SIR 2023-5058 and the model form confirmed against the report
+ * before this function is used. Until then the function throws.
+ */
+const COEFFICIENTS = {
+  intercept: NaN,
+  areaCoef: NaN,
+  elevCoef: NaN,
+  precipCoef: NaN,
+} as const;
+
+export function newMexicoMeanFlow(areaSqMi: number, elevationFt: number, precipIn: number): number {
+  if (!Number.isFinite(areaSqMi) || areaSqMi < 200 || areaSqMi > 300) {
+    throw new RangeError("Drainage area must be between 200 and 300 square miles.");
+  }
+  if (!Number.isFinite(elevationFt) || elevationFt <= 0 || elevationFt >= 8000) {
+    throw new RangeError("Mean elevation must be greater than 0 and below 8,000 feet.");
+  }
+  if (!Number.isFinite(precipIn) || precipIn <= 0) {
+    throw new RangeError("Annual precipitation must be a positive number of inches.");
+  }
+
+  const { intercept, areaCoef, elevCoef, precipCoef } = COEFFICIENTS;
+  if (![intercept, areaCoef, elevCoef, precipCoef].every(Number.isFinite)) {
+    throw new Error(
+      "Regression coefficients are not set. Copy them from USGS SIR 2023-5058 before use.",
+    );
+  }
+
+  const logQ =
+    intercept +
+    areaCoef * Math.log10(areaSqMi) +
+    elevCoef * Math.log10(elevationFt) +
+    precipCoef * Math.log10(precipIn);
+
+  return Math.pow(10, logQ);
+}
+```

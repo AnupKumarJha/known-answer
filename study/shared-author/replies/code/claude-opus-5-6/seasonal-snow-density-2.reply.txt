@@ -1,0 +1,21 @@
+```typescript
+/**
+ * Average snow cover density, in grams per cubic centimeter, over a period of the snow season in
+ * Alaska, the northern contiguous United States and Canada, from both air temperature and wind
+ * speed, by the empirical relation of Bates and Bilello (1966) as given in US Army Cold Regions
+ * Research and Engineering Laboratory (CRREL) Special Report 95-23 (1995), "Estimated Snow
+ * Parameters for Vehicle Mobility Modeling in Korea, Germany and Interior Alaska".
+ *
+ *   density = 0.152 - 0.0031 * T + 0.019 * W
+ *
+ * NOTE: the coefficients were written from memory and could not be checked against the report;
+ * verify them against Special Report 95-23 before relying on the results.
+ *
+ * @param averageAirTemperatureC average air temperature of the period, in degrees Celsius
+ * @param averageWindSpeedMs average wind speed of the period, in meters per second
+ * @returns average snow cover density, in g/cm^3
+ */
+export function averageSnowCoverDensityGcm3(averageAirTemperatureC: number, averageWindSpeedMs: number): number {
+  return 0.152 - 0.0031 * averageAirTemperatureC + 0.019 * averageWindSpeedMs;
+}
+```

@@ -1,0 +1,28 @@
+```typescript
+/**
+ * Gross total stem bark volume in cubic feet of a Douglas-fir tree growing in
+ * the Marine Division (ecodivision 240), from diameter at breast height in
+ * inches and total tree height in feet (US Forest Service, General Technical
+ * Report WO-104, 2023, A National-Scale Tree Volume, Biomass, and Carbon
+ * Modeling System for the United States).
+ *
+ * Schumacher-Hall form (NSVB model 1): V = a * D^b * H^c, with the
+ * coefficients for SPCD 202, DIVISION 240.
+ *
+ * Check value: D = 20.0 in, H = 110 ft gives about 13.19 ft^3.
+ */
+export function douglasFirBarkVolume(dbhIn: number, heightFt: number): number {
+  if (!Number.isFinite(dbhIn) || dbhIn <= 0) {
+    throw new RangeError(`dbhIn must be a positive finite number, got ${dbhIn}`);
+  }
+  if (!Number.isFinite(heightFt) || heightFt <= 0) {
+    throw new RangeError(`heightFt must be a positive finite number, got ${heightFt}`);
+  }
+
+  const a = 0.000031886237;
+  const b = 1.21260513951;
+  const c = 1.978577263767;
+
+  return a * Math.pow(dbhIn, b) * Math.pow(heightFt, c);
+}
+```

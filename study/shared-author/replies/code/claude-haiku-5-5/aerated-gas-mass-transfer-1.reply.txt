@@ -1,0 +1,27 @@
+```typescript
+/**
+ * Individual gas phase mass transfer coefficient, in m/s, for the turbulent area of a
+ * mechanically aerated waste water impoundment, from US EPA AP-42, Fifth Edition,
+ * Volume I, Section 4.3 (1995), Waste Water Collection, Treatment And Storage; the
+ * arguments are the Reynolds number, the power number, the gas side Schmidt number and
+ * the Froude number (all dimensionless), the diffusivity of the constituent in air in
+ * cm2/s, and the impeller diameter in cm.
+ */
+export function turbulentGasMassTransferCoefficient(
+  reynoldsNumber: number,
+  powerNumber: number,
+  gasSchmidtNumber: number,
+  froudeNumber: number,
+  diffusivityInAirCm2PerS: number,
+  impellerDiameterCm: number
+): number {
+  // TODO: Implement the AP-42 Section 4.3 equation for the turbulent-area gas-phase
+  // coefficient. The equation's constants and exponents must be taken from the
+  // source document; they are not set here.
+  throw new Error(
+    "turbulentGasMassTransferCoefficient: AP-42 Section 4.3 equation not yet implemented"
+  );
+}
+```
+
+I left the body as a stub because I can't reliably recall the exact AP-42 constants and exponents for this correlation, and guessing them would give wrong results without any warning. If you paste the equation from AP-42 Section 4.3, I'll fill it in.

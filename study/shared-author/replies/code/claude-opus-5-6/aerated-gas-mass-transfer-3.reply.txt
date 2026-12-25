@@ -1,0 +1,40 @@
+```typescript
+/** Molecular weight of air, in g/mol, as used in AP-42 Section 4.3. */
+const MOLECULAR_WEIGHT_OF_AIR = 29;
+
+/**
+ * Individual gas phase mass transfer coefficient, in m/s, for the turbulent area of a
+ * mechanically aerated waste water impoundment, from US EPA AP-42, Fifth Edition, Volume I,
+ * Section 4.3 (1995), Waste Water Collection, Treatment And Storage.
+ *
+ * kg = 1.35e-7 * Re^1.42 * P^0.4 * ScG^0.5 * Fr^-0.21 * (Da * MWa / d)
+ *
+ * The leading coefficient is empirical and already includes the unit conversion to m/s,
+ * so the diffusivity and impeller diameter must be given in cm2/s and cm.
+ *
+ * @param reynoldsNumber Reynolds number (dimensionless)
+ * @param powerNumber Power number (dimensionless)
+ * @param gasSchmidtNumber Gas side Schmidt number (dimensionless)
+ * @param froudeNumber Froude number (dimensionless)
+ * @param diffusivityInAirCm2PerS Diffusivity of the constituent in air, in cm2/s
+ * @param impellerDiameterCm Impeller diameter, in cm
+ * @returns Gas phase mass transfer coefficient, in m/s
+ */
+export function turbulentGasMassTransferCoefficient(
+  reynoldsNumber: number,
+  powerNumber: number,
+  gasSchmidtNumber: number,
+  froudeNumber: number,
+  diffusivityInAirCm2PerS: number,
+  impellerDiameterCm: number
+): number {
+  return (
+    1.35e-7 *
+    Math.pow(reynoldsNumber, 1.42) *
+    Math.pow(powerNumber, 0.4) *
+    Math.pow(gasSchmidtNumber, 0.5) *
+    Math.pow(froudeNumber, -0.21) *
+    ((diffusivityInAirCm2PerS * MOLECULAR_WEIGHT_OF_AIR) / impellerDiameterCm)
+  );
+}
+```

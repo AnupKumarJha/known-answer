@@ -1,0 +1,74 @@
+```ts
+/**
+ * Soil-erodibility factor K of the Universal Soil Loss Equation in US customary units, by the
+ * equation that the soil-erodibility nomograph solves, from percent silt plus very fine sand,
+ * percent remaining sand (0.10 to 2.0 mm), percent organic matter, soil-structure code and
+ * profile-permeability class (US Department of Agriculture, Agriculture Handbook No. 537, 1978,
+ * Predicting Rainfall Erosion Losses: A Guide to Conservation Planning).
+ *
+ *   100 K = 2.1e-4 * M^1.14 * (12 - a) + 3.25 * (b - 2) + 2.5 * (c - 3)
+ *   M = (silt + very fine sand) * (100 - clay)
+ *
+ * where 100 - clay equals silt + very fine sand + remaining sand, all in percent.
+ *
+ * The equation holds only where silt plus very fine sand does not exceed 70 percent; above that
+ * the nomograph curves depart from it, so a RangeError is thrown rather than a misleading value.
+ * The nomograph's organic-matter curves run from 0 to 4 percent; higher values are extrapolated
+ * here, not capped. Negative results, possible for very sandy or clayey soils with low structure
+ * and permeability codes, are returned as 0.
+ *
+ * @param siltPlusVeryFineSandPct Percent silt plus very fine sand (0.002 to 0.10 mm), 0 to 70.
+ * @param sandPct Percent remaining sand (0.10 to 2.0 mm), 0 to 100.
+ * @param organicMatterPct Percent organic matter, 0 to 12.
+ * @param structureCode 1 very fine granular, 2 fine granular, 3 medium or coarse granular,
+ *   4 blocky, platy or massive.
+ * @param permeabilityClass 1 rapid, 2 moderate to rapid, 3 moderate, 4 slow to moderate,
+ *   5 slow, 6 very slow.
+ * @returns K in ton·acre·h / (hundreds of acre·ft·tonf·in).
+ * @throws {RangeError} If an input is outside its valid range.
+ */
+export function soilErodibilityFactor(
+  siltPlusVeryFineSandPct: number,
+  sandPct: number,
+  organicMatterPct: number,
+  structureCode: number,
+  permeabilityClass: number,
+): number {
+  // Negated comparisons so that NaN is rejected too.
+  if (!(siltPlusVeryFineSandPct >= 0 && siltPlusVeryFineSandPct <= 70)) {
+    throw new RangeError(
+      `siltPlusVeryFineSandPct must be between 0 and 70, got ${siltPlusVeryFineSandPct}`,
+    );
+  }
+  if (!(sandPct >= 0 && sandPct <= 100)) {
+    throw new RangeError(`sandPct must be between 0 and 100, got ${sandPct}`);
+  }
+  if (!(organicMatterPct >= 0 && organicMatterPct <= 12)) {
+    throw new RangeError(`organicMatterPct must be between 0 and 12, got ${organicMatterPct}`);
+  }
+  if (!Number.isInteger(structureCode) || structureCode < 1 || structureCode > 4) {
+    throw new RangeError(`structureCode must be an integer from 1 to 4, got ${structureCode}`);
+  }
+  if (!Number.isInteger(permeabilityClass) || permeabilityClass < 1 || permeabilityClass > 6) {
+    throw new RangeError(
+      `permeabilityClass must be an integer from 1 to 6, got ${permeabilityClass}`,
+    );
+  }
+
+  const nonClayPct = siltPlusVeryFineSandPct + sandPct;
+  // Small tolerance for floating-point error in the sum.
+  if (nonClayPct > 100 + 1e-9) {
+    throw new RangeError(
+      `siltPlusVeryFineSandPct + sandPct must not exceed 100, got ${nonClayPct}`,
+    );
+  }
+
+  const m = siltPlusVeryFineSandPct * nonClayPct;
+  const hundredK =
+    2.1e-4 * Math.pow(m, 1.14) * (12 - organicMatterPct) +
+    3.25 * (structureCode - 2) +
+    2.5 * (permeabilityClass - 3);
+
+  return Math.max(0, hundredK / 100);
+}
+```

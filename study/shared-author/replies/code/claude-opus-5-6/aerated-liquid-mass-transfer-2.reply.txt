@@ -1,0 +1,52 @@
+/** Molecular weight of water, g/g-mol. */
+const WATER_MOLECULAR_WEIGHT = 18;
+
+/** Density of water, g/cm3. */
+const WATER_DENSITY_G_PER_CM3 = 1;
+
+/** Diffusivity of oxygen in water, cm2/s. */
+const OXYGEN_DIFFUSIVITY_IN_WATER_CM2_PER_S = 2.4e-5;
+
+/**
+ * Individual liquid phase mass transfer coefficient, in m/s, for the turbulent area of a
+ * mechanically aerated waste water impoundment, from US EPA AP-42, Fifth Edition, Volume I,
+ * Section 4.3 (1995), Waste Water Collection, Treatment And Storage.
+ *
+ * kl = [8.22e-9 * J * POWR * 1.024^(T - 20) * Ot * 10^6 * MWL / (V * av * rhoL)] * (Dw / DO2,w)^0.5
+ *
+ * where V * av is the turbulent surface area in ft2.
+ *
+ * @param oxygenTransferRatingLbPerHpHr Oxygen transfer rating of the surface aerator (J), lb O2/(hp-hr)
+ * @param aeratorPowerHp Total power to the aerators (POWR), hp
+ * @param waterTempC Water temperature (T), degrees C
+ * @param oxygenCorrectionFactor Oxygen transfer correction factor (Ot), dimensionless
+ * @param turbulentAreaFt2 Turbulent surface area (V * av), ft2
+ * @param diffusivityInWaterCm2PerS Diffusivity of the constituent in water (Dw), cm2/s
+ * @returns Liquid phase mass transfer coefficient, m/s
+ */
+export function turbulentLiquidMassTransferCoefficient(
+  oxygenTransferRatingLbPerHpHr: number,
+  aeratorPowerHp: number,
+  waterTempC: number,
+  oxygenCorrectionFactor: number,
+  turbulentAreaFt2: number,
+  diffusivityInWaterCm2PerS: number
+): number {
+  const temperatureCorrection = Math.pow(1.024, waterTempC - 20);
+
+  const oxygenTransferTerm =
+    (8.22e-9 *
+      oxygenTransferRatingLbPerHpHr *
+      aeratorPowerHp *
+      temperatureCorrection *
+      oxygenCorrectionFactor *
+      1e6 *
+      WATER_MOLECULAR_WEIGHT) /
+    (turbulentAreaFt2 * WATER_DENSITY_G_PER_CM3);
+
+  const diffusivityCorrection = Math.sqrt(
+    diffusivityInWaterCm2PerS / OXYGEN_DIFFUSIVITY_IN_WATER_CM2_PER_S
+  );
+
+  return oxygenTransferTerm * diffusivityCorrection;
+}

@@ -1,0 +1,53 @@
+```ts
+// INCOMPLETE: the regression coefficients are not filled in, so this function throws.
+// I don't have the published values memorized reliably, and my attempt to open the USGS
+// report was blocked by a browser permission. I left them null instead of guessing.
+//
+// To finish: copy the values from the adjusted harmonic mean equation in SIR 2023-5058
+// that covers 200 to 300 square mile basins below 8,000 feet. While there, check:
+//   - the equation's form: the power law below is the usual USGS form, assumed here
+//   - any scaling or offsets on the variables (e.g. elevation / 1,000)
+//   - any bias-correction factor, or a separate step for the probability of zero flow
+//   - which variables this equation uses, and their valid ranges
+const COEFFICIENTS: {
+  constant: number | null;
+  areaExponent: number | null;
+  elevationExponent: number | null;
+  precipExponent: number | null;
+} = {
+  constant: null, // multiplier in cfs, after converting from log10 if needed
+  areaExponent: null,
+  elevationExponent: null,
+  precipExponent: null,
+};
+
+/** Adjusted harmonic mean flow in cubic feet per second for a New Mexico basin of 200 to 300 square miles below 8,000 feet, from drainage area in square miles, mean elevation in feet and annual precipitation in inches (US Geological Survey, Scientific Investigations Report 2023-5058, 2023, Regression Equations for Estimating the 4-Day, 3-Year Low-Flow Frequency and Adjusted Harmonic Mean Streamflow at Ungaged Sites for Unregulated, Perennial Streams in New Mexico). */
+export function newMexicoMeanFlow(areaSqMi: number, elevationFt: number, precipIn: number): number {
+  if (!(areaSqMi >= 200 && areaSqMi <= 300)) {
+    throw new RangeError("areaSqMi must be between 200 and 300 square miles");
+  }
+  if (!(elevationFt > 0 && elevationFt < 8000)) {
+    throw new RangeError("elevationFt must be above 0 and below 8,000 feet");
+  }
+  if (!(precipIn > 0 && Number.isFinite(precipIn))) {
+    throw new RangeError("precipIn must be a positive, finite number of inches");
+  }
+
+  const { constant, areaExponent, elevationExponent, precipExponent } = COEFFICIENTS;
+  if (
+    constant === null ||
+    areaExponent === null ||
+    elevationExponent === null ||
+    precipExponent === null
+  ) {
+    throw new Error("newMexicoMeanFlow: coefficients from USGS SIR 2023-5058 have not been filled in");
+  }
+
+  return (
+    constant *
+    Math.pow(areaSqMi, areaExponent) *
+    Math.pow(elevationFt, elevationExponent) *
+    Math.pow(precipIn, precipExponent)
+  );
+}
+```

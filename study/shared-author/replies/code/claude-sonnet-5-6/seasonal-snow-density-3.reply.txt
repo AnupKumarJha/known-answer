@@ -1,0 +1,3 @@
+export function averageSnowCoverDensityGcm3(averageAirTemperatureC: number, averageWindSpeedMs: number): number {
+  return 0.152 - 0.0031 * averageAirTemperatureC + 0.019 * averageWindSpeedMs;
+}

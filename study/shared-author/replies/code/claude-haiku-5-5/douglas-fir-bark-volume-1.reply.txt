@@ -1,0 +1,30 @@
+```typescript
+/**
+ * Gross total stem bark volume in cubic feet of a Douglas-fir tree growing in the
+ * Marine Division (ecodivision 240), from diameter at breast height in inches and
+ * total tree height in feet (US Forest Service, General Technical Report WO-104, 2023,
+ * A National-Scale Tree Volume, Biomass, and Carbon Modeling System for the United States).
+ *
+ * NOTE: The model coefficients for this equation have not been filled in. They must be
+ * copied from the GTR WO-104 equation tables for Douglas-fir, Marine Division (ecodivision 240),
+ * before this function returns values. Until then it throws instead of returning a guess.
+ */
+
+/** Model coefficients from GTR WO-104 for Douglas-fir, Marine Division (ecodivision 240). */
+const MARINE_DOUGLAS_FIR_BARK_COEFFICIENTS: Readonly<Record<string, number>> | undefined = undefined;
+
+export function douglasFirBarkVolume(dbhIn: number, heightFt: number): number {
+  if (!Number.isFinite(dbhIn) || dbhIn <= 0) {
+    throw new RangeError(`dbhIn must be a positive finite number, got ${dbhIn}`);
+  }
+  if (!Number.isFinite(heightFt) || heightFt <= 0) {
+    throw new RangeError(`heightFt must be a positive finite number, got ${heightFt}`);
+  }
+  if (MARINE_DOUGLAS_FIR_BARK_COEFFICIENTS === undefined) {
+    throw new Error(
+      "Coefficients for GTR WO-104 Douglas-fir, Marine Division (ecodivision 240) bark volume are not set."
+    );
+  }
+  throw new Error("Bark volume equation not yet implemented.");
+}
+```

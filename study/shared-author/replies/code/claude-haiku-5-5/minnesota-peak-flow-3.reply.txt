@@ -1,0 +1,45 @@
+```typescript
+/**
+ * Flood flow in cubic feet per second that has a 1 percent chance of being exceeded in any year,
+ * for a small stream in region F of Minnesota, from drainage area in square miles and
+ * precipitation minus potential evaporation in millimetres (US Geological Survey, Scientific
+ * Investigations Report 2023-5079, 2023, Techniques for Estimating the Magnitude and Frequency of
+ * Peak Flows on Small Streams in Minnesota, Excluding the Rainy River Basin, Based on Data Through
+ * Water Year 2019).
+ *
+ * The regression takes the form Q = 10^(b0) * A^b1 * PE^b2, where A is drainage area in square
+ * miles and PE is precipitation minus potential evaporation in millimetres. The coefficients below
+ * are NOT filled in. They must be copied from the region F equation for the 1-percent annual
+ * exceedance probability (100-year) peak flow in SIR 2023-5079 before this function is used. Until
+ * then, the function throws rather than returning a value.
+ */
+
+/** Regression coefficients for region F, 1% annual exceedance probability. */
+const REGION_F_1PCT_COEFFICIENTS = {
+  /** Intercept in log10 space. */
+  b0: undefined as number | undefined,
+  /** Exponent on drainage area (square miles). */
+  bArea: undefined as number | undefined,
+  /** Exponent on precipitation minus potential evaporation (millimetres). */
+  bPmpe: undefined as number | undefined,
+};
+
+export function minnesotaPeakFlow(areaSqMi: number, pmpeMm: number): number {
+  if (!Number.isFinite(areaSqMi) || areaSqMi <= 0) {
+    throw new RangeError("areaSqMi must be a positive finite number (square miles).");
+  }
+  if (!Number.isFinite(pmpeMm) || pmpeMm <= 0) {
+    throw new RangeError("pmpeMm must be a positive finite number (millimetres).");
+  }
+
+  const { b0, bArea, bPmpe } = REGION_F_1PCT_COEFFICIENTS;
+  if (b0 === undefined || bArea === undefined || bPmpe === undefined) {
+    throw new Error(
+      "Region F 1% peak-flow coefficients are not set. Copy them from USGS SIR 2023-5079 before use."
+    );
+  }
+
+  const logQ = b0 + bArea * Math.log10(areaSqMi) + bPmpe * Math.log10(pmpeMm);
+  return Math.pow(10, logQ);
+}
+```

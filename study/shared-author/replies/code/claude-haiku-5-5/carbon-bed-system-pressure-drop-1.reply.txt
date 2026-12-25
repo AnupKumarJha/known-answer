@@ -1,0 +1,36 @@
+```typescript
+/**
+ * Total system pressure drop, in inches of water, of a fixed-bed carbon adsorber filled with Calgon "PCB" 4 x 10 mesh carbon, the pressure drop through the bed plus the allowance for miscellaneous losses, from US EPA, EPA Air Pollution Control Cost Manual, Seventh Edition, Section 3.1, Chapter 1, Carbon Adsorbers (October 2018); the arguments are the carbon bed thickness in ft and the superficial bed velocity in ft/min.
+ *
+ * NOTE: The empirical coefficients for the bed pressure-drop equation and the
+ * miscellaneous-loss allowance must be transcribed from the cited manual section
+ * before this function is used. They are not set here, so the function throws
+ * rather than returning an unverified estimate.
+ */
+
+/** Coefficients for the bed pressure-drop correlation (to be filled in from the manual). */
+const BED_DP_COEFFICIENTS: { readonly a: number; readonly b: number } | null = null;
+
+/** Allowance for miscellaneous system losses, in inches of water (to be filled in from the manual). */
+const MISCELLANEOUS_LOSS_IN_WC: number | null = null;
+
+export function carbonAdsorberSystemPressureDrop(bedThicknessFt: number, superficialBedVelocityFtPerMin: number): number {
+  if (!Number.isFinite(bedThicknessFt) || bedThicknessFt <= 0) {
+    throw new RangeError("bedThicknessFt must be a positive finite number (ft).");
+  }
+  if (!Number.isFinite(superficialBedVelocityFtPerMin) || superficialBedVelocityFtPerMin <= 0) {
+    throw new RangeError("superficialBedVelocityFtPerMin must be a positive finite number (ft/min).");
+  }
+  if (BED_DP_COEFFICIENTS === null || MISCELLANEOUS_LOSS_IN_WC === null) {
+    throw new Error(
+      "Calgon PCB 4 x 10 mesh pressure-drop coefficients are not yet transcribed from EPA Air Pollution Control Cost Manual, Section 3.1, Chapter 1 (October 2018)."
+    );
+  }
+
+  // Bed pressure drop (in. w.c.) = bed thickness (ft) × a × velocity^b, per the manual's correlation (form to be confirmed).
+  const bedPressureDrop =
+    bedThicknessFt * BED_DP_COEFFICIENTS.a * Math.pow(superficialBedVelocityFtPerMin, BED_DP_COEFFICIENTS.b);
+
+  return bedPressureDrop + MISCELLANEOUS_LOSS_IN_WC;
+}
+```

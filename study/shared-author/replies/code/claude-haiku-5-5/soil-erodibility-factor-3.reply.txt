@@ -1,0 +1,37 @@
+```typescript
+/** Soil-erodibility factor K of the Universal Soil Loss Equation in US customary units, by the equation that the soil-erodibility nomograph solves, from percent silt plus very fine sand, percent remaining sand (0.10 to 2.0 mm), percent organic matter, soil-structure code and profile-permeability class (US Department of Agriculture, Agriculture Handbook No. 537, 1978, Predicting Rainfall Erosion Losses: A Guide to Conservation Planning). */
+export function soilErodibilityFactor(siltPlusVeryFineSandPct: number, sandPct: number, organicMatterPct: number, structureCode: number, permeabilityClass: number): number {
+  const isPct = (x: number) => Number.isFinite(x) && x >= 0 && x <= 100;
+
+  if (!isPct(siltPlusVeryFineSandPct)) {
+    throw new RangeError(`siltPlusVeryFineSandPct must be between 0 and 100, got ${siltPlusVeryFineSandPct}`);
+  }
+  if (!isPct(sandPct)) {
+    throw new RangeError(`sandPct must be between 0 and 100, got ${sandPct}`);
+  }
+  if (siltPlusVeryFineSandPct + sandPct > 100) {
+    throw new RangeError("siltPlusVeryFineSandPct + sandPct must not exceed 100");
+  }
+  if (!isPct(organicMatterPct)) {
+    throw new RangeError(`organicMatterPct must be between 0 and 100, got ${organicMatterPct}`);
+  }
+  if (!Number.isInteger(structureCode) || structureCode < 1 || structureCode > 4) {
+    throw new RangeError(`structureCode must be an integer from 1 to 4, got ${structureCode}`);
+  }
+  if (!Number.isInteger(permeabilityClass) || permeabilityClass < 1 || permeabilityClass > 6) {
+    throw new RangeError(`permeabilityClass must be an integer from 1 to 6, got ${permeabilityClass}`);
+  }
+
+  // Particle-size parameter M = (% silt + very fine sand) × (100 − % clay).
+  // Since clay = 100 − (silt + very fine sand) − sand, 100 − clay = silt + very fine sand + sand.
+  const m = siltPlusVeryFineSandPct * (siltPlusVeryFineSandPct + sandPct);
+
+  const k =
+    (2.1e-4 * Math.pow(12 - organicMatterPct, 1) * Math.pow(m, 1.14) +
+      3.25 * (structureCode - 2) +
+      2.5 * (permeabilityClass - 3)) /
+    100;
+
+  return k;
+}
+```

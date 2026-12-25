@@ -1,0 +1,41 @@
+```ts
+/** Flood flow in cubic feet per second that has a 1 percent chance of being exceeded in any year, for a stream in region 3 of Wisconsin, from drainage area in square miles, open water in percent and wetland in percent (US Geological Survey, Scientific Investigations Report 2022-5118, 2023, Estimating Flood Magnitude and Frequency for Unregulated Streams in Wisconsin). */
+
+/*
+ * TODO: The Region 3 regression coefficients have not been filled in. They must be
+ * copied from USGS Scientific Investigations Report 2022-5118 before this function
+ * can return values. The functional form below (log10 of flow as a linear function
+ * of log10(area) and the two percentage predictors) is also an assumption and must
+ * be checked against the report's equation.
+ */
+const REGION_3_COEFFICIENTS: {
+  intercept: number;
+  logArea: number;
+  openWaterPct: number;
+  wetlandPct: number;
+} | null = null;
+
+export function wisconsinPeakFlow(areaSqMi: number, openWaterPct: number, wetlandPct: number): number {
+  if (!Number.isFinite(areaSqMi) || areaSqMi <= 0) {
+    throw new RangeError("areaSqMi must be a positive, finite number of square miles");
+  }
+  if (!Number.isFinite(openWaterPct) || openWaterPct < 0 || openWaterPct > 100) {
+    throw new RangeError("openWaterPct must be a percentage between 0 and 100");
+  }
+  if (!Number.isFinite(wetlandPct) || wetlandPct < 0 || wetlandPct > 100) {
+    throw new RangeError("wetlandPct must be a percentage between 0 and 100");
+  }
+  if (REGION_3_COEFFICIENTS === null) {
+    throw new Error("Region 3 regression coefficients are not set; copy them from USGS SIR 2022-5118");
+  }
+
+  const c = REGION_3_COEFFICIENTS;
+  const log10Q =
+    c.intercept +
+    c.logArea * Math.log10(areaSqMi) +
+    c.openWaterPct * openWaterPct +
+    c.wetlandPct * wetlandPct;
+
+  return Math.pow(10, log10Q);
+}
+```
