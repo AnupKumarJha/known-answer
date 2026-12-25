@@ -1,0 +1,944 @@
+[
+ {
+  "id": "douglas-fir-bark-volume",
+  "field": "forestry",
+  "function": "douglasFirBarkVolume",
+  "sentence": "Gross total stem bark volume in cubic feet of a Douglas-fir tree growing in the Marine Division (ecodivision 240), from diameter at breast height in inches and total tree height in feet (US Forest Service, General Technical Report WO-104, 2023, A National-Scale Tree Volume, Biomass, and Carbon Modeling System for the United States).",
+  "signature": "export function douglasFirBarkVolume(dbhIn: number, heightFt: number): number",
+  "inputs": [
+   20,
+   110
+  ],
+  "ordinary": [
+   {
+    "over": 0
+   },
+   {
+    "over": 0
+   }
+  ],
+  "printed": {
+   "text": "13.191436232306",
+   "value": 13.191436232306,
+   "unit": "cubic feet"
+  },
+  "accepted": {
+   "low": 13.1914362323055,
+   "high": 13.1914362323065,
+   "reason": "printed to 12 decimals, so half a unit in the last printed decimal; the document prints all coefficients in full and says the digits are kept only to avoid rounding error"
+  },
+  "constants": 3,
+  "note": "The wood volume equation (model 2) stands just above this one on page 15 with a worked example of its own. The agent that searched set it aside when it found it, because model 2 is one branch of an equation that splits at a diameter k and the example prints only that branch.",
+  "source": {
+   "publisher": "US Department of Agriculture, Forest Service",
+   "number": "Gen. Tech. Rep. WO-104",
+   "year": 2023,
+   "title": "A National-Scale Tree Volume, Biomass, and Carbon Modeling System for the United States",
+   "url": "https://www.fs.usda.gov/research/publications/gtr/gtr_wo104.pdf",
+   "copy_read": "https://web.archive.org/web/20241108152510id_/https://www.fs.usda.gov/research/publications/gtr/gtr_wo104.pdf",
+   "note": "Postprint dated October 2023 on its cover (citation page says 'In press'; DOI 10.2737/WO-GTR-104). The Forest Service server refused our requests, so the Internet Archive copy of the same address was read. The address answered our checker with 403 too (all fs.usda.gov addresses block automated requests); the Internet Archive copy opened without sign-in and is byte-identical to the copy read (sha1 7930c12315a0c6081f1962e8723264bac59b70c3).",
+   "open": "Free to anyone, no sign-in. The document prints no copyright or licence notice; US Forest Service publication, some authors are university staff.",
+   "equation_page": "15 [PDF 15]",
+   "example_page": "15 [PDF 15]",
+   "equation_as_printed": "VtotbkGross = a × D^b × H^c",
+   "example_as_printed": "Example 1: Douglas-fir, D = 20.0 inches, H = 110 feet, Marine Division (240). VtotbkGross = 0.000031886237 × 20^1.21260513951 × 110^1.978577263767 = 13.191436232306"
+  },
+  "checked": {
+   "by": "second agent",
+   "changes": [
+    "source.note: added that the publisher's address blocks automated requests and that the archive copy opens and is identical",
+    "No change, for the record: the wood volume equation (VtotibGross, 88.452275544288) is printed with its own worked example just above the bark volume equation on page 15 and reproduces too; the entry gives no reason for passing it over."
+   ]
+  }
+ },
+ {
+  "id": "douglas-fir-bark-weight",
+  "field": "forestry",
+  "function": "douglasFirBarkWeight",
+  "sentence": "Predicted total stem bark dry weight (biomass) in pounds, before any reduction or harmonization, of a Douglas-fir tree growing in the Marine Division (ecodivision 240), from diameter at breast height in inches and total tree height in feet (US Forest Service, General Technical Report WO-104, 2023, A National-Scale Tree Volume, Biomass, and Carbon Modeling System for the United States).",
+  "signature": "export function douglasFirBarkWeight(dbhIn: number, heightFt: number): number",
+  "inputs": [
+   20,
+   110
+  ],
+  "ordinary": [
+   {
+    "over": 0
+   },
+   {
+    "over": 0
+   }
+  ],
+  "printed": {
+   "text": "361.782496100100",
+   "value": 361.7824961001,
+   "unit": "pounds"
+  },
+  "accepted": {
+   "low": 361.782496100099,
+   "high": 361.782496100101,
+   "reason": "printed to 12 decimals: half a unit in the last printed decimal, plus the same again for ordinary double-precision arithmetic. The exact answer is 361.78249610010048, only 0.00000000000002 below the upper edge of the half-unit range, so the same correct equation written with exp and log (361.78249610010056) would otherwise be counted as wrong"
+  },
+  "constants": 3,
+  "source": {
+   "publisher": "US Department of Agriculture, Forest Service",
+   "number": "Gen. Tech. Rep. WO-104",
+   "year": 2023,
+   "title": "A National-Scale Tree Volume, Biomass, and Carbon Modeling System for the United States",
+   "url": "https://www.fs.usda.gov/research/publications/gtr/gtr_wo104.pdf",
+   "copy_read": "https://web.archive.org/web/20241108152510id_/https://www.fs.usda.gov/research/publications/gtr/gtr_wo104.pdf",
+   "note": "Postprint dated October 2023 on its cover (citation page says 'In press'; DOI 10.2737/WO-GTR-104). The Forest Service server refused our requests, so the Internet Archive copy of the same address was read. The address answered our checker with 403 too (all fs.usda.gov addresses block automated requests); the Internet Archive copy opened without sign-in and is byte-identical to the copy read (sha1 7930c12315a0c6081f1962e8723264bac59b70c3).",
+   "open": "Free to anyone, no sign-in. The document prints no copyright or licence notice; US Forest Service publication, some authors are university staff.",
+   "equation_page": "20 [PDF 20]",
+   "example_page": "20 [PDF 20]; tree described on 15 [PDF 15]",
+   "equation_as_printed": "Wtotbk = a × D^b × H^c",
+   "example_as_printed": "Example 1 (same tree): Wtotbk = 0.009106538193 × 20^1.437894424586 × 110^1.336514272981 = 361.782496100100"
+  },
+  "checked": {
+   "by": "second agent",
+   "changes": [
+    "source.note: added that the publisher's address blocks automated requests and that the archive copy opens and is identical",
+    "sentence and code comment: 'weight' is now 'dry weight (biomass)'; page 14 step 8 calls it bark biomass and the document puts the bark weights into DRYBIO_BOLE, dry biomass",
+    "accepted: widened from half a unit to one unit in the last printed decimal, because floating-point error alone could push a correct function outside",
+    "No change, for the record: the wood volume equation (VtotibGross, 88.452275544288) is printed with its own worked example just above the bark volume equation on page 15 and reproduces too; the entry gives no reason for passing it over."
+   ]
+  }
+ },
+ {
+  "id": "saturated-vapor-pressure",
+  "field": "soils, irrigation and erosion",
+  "function": "saturatedVaporPressure",
+  "sentence": "Saturated vapor pressure of air in millibars, for computing reference crop evapotranspiration, from air temperature in degrees Fahrenheit (USDA Soil Conservation Service, National Engineering Handbook, Part 623, Chapter 2, Irrigation Water Requirements, 1993, equation 2-11).",
+  "signature": "export function saturatedVaporPressure(airTempF: number): number",
+  "inputs": [
+   80
+  ],
+  "ordinary": [
+   {
+    "from": -100,
+    "to": 212
+   }
+  ],
+  "printed": {
+   "text": "e° = 34.9 mb",
+   "value": 34.9,
+   "unit": "mb"
+  },
+  "accepted": {
+   "low": 34.85,
+   "high": 34.95,
+   "reason": "Printed to one decimal: half a unit in the last printed place."
+  },
+  "constants": 3,
+  "source": {
+   "publisher": "United States Department of Agriculture, Soil Conservation Service (now Natural Resources Conservation Service)",
+   "number": "210-vi-NEH, National Engineering Handbook, Part 623, Chapter 2",
+   "year": 1993,
+   "title": "National Engineering Handbook, Part 623 Irrigation, Chapter 2: Irrigation Water Requirements",
+   "url": "https://mail.irrigationtoolbox.com/NEH/Part623_Irrigation/H_210_623_02.pdf",
+   "other_urls": [
+    "https://www.wcc.nrcs.usda.gov/ftpref/wntsc/waterMgt/irrigation/NEH15/ch2.pdf (USDA's own copy, found by search; refused this script with 403, not opened)",
+    "https://tools.water.nv.gov/Hearings/Diamond%20Valley%20Adjudication/Exhibits/Daniel%20Venturacci/VENT_Exh_268.pdf (copy filed with the State of Nevada; answers 200, not read page by page)"
+   ],
+   "equation_page": "2-14 [PDF 32]",
+   "example_page": "2-15 [PDF 33]",
+   "equation_as_printed": "e° = ((164.8 + T) / 157)^8  [2-11]",
+   "example_as_printed": "Example 2-1, part a: T = 80 °F; e° = ((164.8 + 80)/157)^8; e° = 34.9 mb",
+   "open": "Anyone, free of charge, no sign-in. Work of the United States government (17 U.S.C. 105, public domain in the US); the document prints no licence line that was found."
+  },
+  "checked": {
+   "by": "second agent",
+   "changes": []
+  }
+ },
+ {
+  "id": "dew-point-temperature",
+  "field": "soils, irrigation and erosion",
+  "function": "dewPointTemperature",
+  "sentence": "Dew point temperature in degrees Fahrenheit, for computing reference crop evapotranspiration from weather station data, from the actual vapor pressure of the air in millibars (USDA Soil Conservation Service, National Engineering Handbook, Part 623, Chapter 2, Irrigation Water Requirements, 1993, equation 2-13).",
+  "signature": "export function dewPointTemperature(vaporPressureMb: number): number",
+  "inputs": [
+   20.9
+  ],
+  "ordinary": [
+   {
+    "over": 0
+   }
+  ],
+  "printed": {
+   "text": "Td = 64.8 °F",
+   "value": 64.8,
+   "unit": "°F"
+  },
+  "accepted": {
+   "low": 64.75,
+   "high": 64.85,
+   "reason": "Printed to one decimal: half a unit in the last printed place. The input 20.9 mb is the value the document itself prints and substitutes."
+  },
+  "constants": 3,
+  "note": "Same document and same worked example as b-saturated-vapor-pressure (parts a and c); the document derives this equation by rearranging the other one, so the two are not independent. Two from one document is the most the rule allows.",
+  "source": {
+   "publisher": "United States Department of Agriculture, Soil Conservation Service (now Natural Resources Conservation Service)",
+   "number": "210-vi-NEH, National Engineering Handbook, Part 623, Chapter 2",
+   "year": 1993,
+   "title": "National Engineering Handbook, Part 623 Irrigation, Chapter 2: Irrigation Water Requirements",
+   "url": "https://mail.irrigationtoolbox.com/NEH/Part623_Irrigation/H_210_623_02.pdf",
+   "other_urls": [
+    "https://www.wcc.nrcs.usda.gov/ftpref/wntsc/waterMgt/irrigation/NEH15/ch2.pdf (USDA's own copy, found by search; refused this script with 403, not opened)",
+    "https://tools.water.nv.gov/Hearings/Diamond%20Valley%20Adjudication/Exhibits/Daniel%20Venturacci/VENT_Exh_268.pdf (copy filed with the State of Nevada; answers 200, not read page by page)"
+   ],
+   "equation_page": "2-15 [PDF 33]",
+   "example_page": "2-15 [PDF 33]",
+   "equation_as_printed": "Td = 157(e)^0.125 - 164.8  [2-13]",
+   "example_as_printed": "Example 2-1, part c: Td = 157(20.9)^0.125 - 164.8; Td = 64.8 °F",
+   "open": "Anyone, free of charge, no sign-in. Work of the United States government (17 U.S.C. 105, public domain in the US); the document prints no licence line that was found."
+  },
+  "checked": {
+   "by": "second agent",
+   "changes": [],
+   "remark": "Carrying the unrounded vapor pressure through parts a to c would give 64.857; the function's input is the printed and substituted 20.9 mb, so the accepted range stands."
+  }
+ },
+ {
+  "id": "soil-erodibility-factor",
+  "field": "soils, irrigation and erosion",
+  "function": "soilErodibilityFactor",
+  "sentence": "Soil-erodibility factor K of the Universal Soil Loss Equation in US customary units, by the equation that the soil-erodibility nomograph solves, from percent silt plus very fine sand, percent remaining sand (0.10 to 2.0 mm), percent organic matter, soil-structure code and profile-permeability class (US Department of Agriculture, Agriculture Handbook No. 537, 1978, Predicting Rainfall Erosion Losses: A Guide to Conservation Planning).",
+  "signature": "export function soilErodibilityFactor(siltPlusVeryFineSandPct: number, sandPct: number, organicMatterPct: number, structureCode: number, permeabilityClass: number): number",
+  "inputs": [
+   65,
+   5,
+   2.8,
+   2,
+   4
+  ],
+  "ordinary": [
+   {
+    "from": 0,
+    "to": 100
+   },
+   {
+    "from": 0,
+    "to": 100
+   },
+   {
+    "from": 0,
+    "to": 100
+   },
+   {
+    "from": 1,
+    "to": 4
+   },
+   {
+    "from": 1,
+    "to": 6
+   }
+  ],
+  "printed": {
+   "text": "Solution: K = 0.31",
+   "value": 0.31,
+   "unit": "tons per acre per erosion index unit"
+  },
+  "accepted": {
+   "low": 0.305,
+   "high": 0.315,
+   "reason": "Printed to two decimals: half a unit in the last printed place."
+  },
+  "constants": 8,
+  "note": "The document reads the example's answer from the nomograph, which it says solves this equation; the equation with the printed inputs gives 0.3109. The example gives sand, not clay; page 10 says clay enters as 100 minus the percentages of sand and silt. The equation holds only where silt plus very fine sand does not exceed 70 percent; the function does not check this. The errata of January 1981 are bound into the Agricultural Research Service copy (its PDF 65), not into the govinfo copy; read as an image, they add a footnote on the units of K and change nothing on pages 10 and 11.",
+  "source": {
+   "publisher": "United States Department of Agriculture, Science and Education Administration, in cooperation with Purdue Agricultural Experiment Station",
+   "number": "Agriculture Handbook No. 537",
+   "year": 1978,
+   "title": "Predicting Rainfall Erosion Losses: A Guide to Conservation Planning",
+   "url": "https://www.govinfo.gov/content/pkg/GOVPUB-A-PURL-gpo31516/pdf/GOVPUB-A-PURL-gpo31516.pdf",
+   "equation_page": "10, equation 3 [PDF 16]; repeated under figure 3, p. 11 [PDF 17]",
+   "example_page": "11, text inside figure 3 [PDF 17]",
+   "equation_as_printed": "100 K = 2.1 M^1.14 (10^-4)(12 - a) + 3.25(b - 2) + 2.5(c - 3), M = (percent si + vfs)(100 - percent c)",
+   "example_as_printed": "The dotted line illustrates procedure for a soil having: si+vfs 65%, sand 5%, OM 2.8%, structure 2, permeability 4. Solution: K = 0.31.",
+   "open": "Anyone, free of charge, no sign-in, from govinfo, the repository of the US Government Publishing Office. Work of the United States government (17 U.S.C. 105, public domain in the US); no licence line was found in the document.",
+   "other_urls": [
+    "https://www.govinfo.gov/app/details/GOVPUB-A-PURL-gpo31516 (landing page of the same copy)",
+    "https://ars.usda.gov/ARSUserFiles/60600505/RUSLE/AH_537%20Predicting%20Rainfall%20Soil%20Losses.pdf (the copy the searcher used on 24 December 2026, with the January 1981 errata and supplement bound in; on 25 December 2026 it answered 403 to our scripts, as did another page of that site; not tried in a browser)"
+   ]
+  },
+  "checked": {
+   "by": "second agent",
+   "changes": [
+    "source.url: replaced the Agricultural Research Service address, which now answers 403 to our scripts, by the govinfo copy, which opens; old address kept in other_urls. PDF page numbers are the same in both copies.",
+    "source.open: names govinfo instead of the Agricultural Research Service.",
+    "note: says which copy holds the errata, now read as an image."
+   ],
+   "remark": "The example is the dotted line of the nomograph, so its answer is a reading, not a printed substitution; the caption of the same figure prints the equation the nomograph solves, and 65 percent lies inside its limit of 70. With structure code 2 the 3.25 term is zero, so the example does not test that constant."
+  }
+ },
+ {
+  "id": "aerated-liquid-mass-transfer",
+  "field": "air pollution and emissions",
+  "function": "turbulentLiquidMassTransferCoefficient",
+  "sentence": "Individual liquid phase mass transfer coefficient, in m/s, for the turbulent area of a mechanically aerated waste water impoundment, from US EPA AP-42, Fifth Edition, Volume I, Section 4.3 (1995), Waste Water Collection, Treatment And Storage; the arguments are the oxygen transfer rating of the surface aerator in lb O2/(hp-hr), the total power to the aerators in hp, the water temperature in degrees C, the dimensionless oxygen transfer correction factor, the turbulent surface area in ft2, and the diffusivity of the constituent in water in cm2/s.",
+  "signature": "export function turbulentLiquidMassTransferCoefficient(oxygenTransferRatingLbPerHpHr: number, aeratorPowerHp: number, waterTempC: number, oxygenCorrectionFactor: number, turbulentAreaFt2: number, diffusivityInWaterCm2PerS: number): number",
+  "inputs": [
+   3,
+   921,
+   25,
+   0.83,
+   45576,
+   9.8e-06
+  ],
+  "ordinary": [
+   {
+    "over": 0
+   },
+   {
+    "over": 0
+   },
+   {
+    "from": 0,
+    "to": 100
+   },
+   {
+    "over": 0
+   },
+   {
+    "over": 0
+   },
+   {
+    "over": 0
+   }
+  ],
+  "printed": {
+   "text": "5.35 x 10^-3 m/s",
+   "value": 0.00535,
+   "unit": "m/s"
+  },
+  "accepted": {
+   "low": 0.005345,
+   "high": 0.0053623,
+   "reason": "Printed answer to three figures is 0.005345-0.005355. The document multiplies two intermediates it prints rounded, (0.00838)(0.639); their rounding intervals, 0.008375-0.008385 and 0.6385-0.6395, give 0.0053474-0.0053622, so the upper limit is 0.0053623. Unrounded, the printed equation with the printed inputs gives 0.0053564."
+  },
+  "constants": 7,
+  "source": {
+   "publisher": "U.S. Environmental Protection Agency, Office of Air Quality Planning and Standards",
+   "number": "AP-42, Fifth Edition, Volume I, Section 4.3",
+   "year": "1995 (section dated 9/91, reformatted 1/95)",
+   "title": "Compilation of Air Pollutant Emission Factors, Section 4.3: Waste Water Collection, Treatment And Storage",
+   "url": "https://www.epa.gov/sites/default/files/2020-10/documents/c4s03.pdf",
+   "open": "anyone, free PDF on epa.gov without sign-in; work of the US federal government, public domain in the United States (17 USC 105)",
+   "equation_page": "4.3-9 (PDF page 9), Table 4.3-1, Equation 3; constant values for oxygen diffusivity, water molecular weight and water density on 4.3-12 to 4.3-14 (PDF 12-14)",
+   "example_page": "4.3-18 to 4.3-20 (PDF pages 18-20)",
+   "equation_as_printed": "k_l (m/s) = [(8.22 x 10^-9)(J)(POWR)(1.024)^(T-20)(Ot)(10^6) * (MW_L)/(Vav rho_L)](Dw/D_O2,w)^0.5",
+   "example_as_printed": "[(8.22 x 10^-9)(3 lb O2/hp-hr)(921 hp)(1.024)^(25-20)(0.83)(10^6)(18 g/gmol)/((45,576 ft2)(1 g/cm3))] * [(9.8 x 10^-6)/(2.4 x 10^-5)]^0.5 = (0.00838)(0.639); k_l = 5.35 x 10^-3 m/s"
+  },
+  "checked": {
+   "by": "second agent",
+   "changes": [
+    "accepted.high from 0.005363 to 0.0053623: 0.008385 x 0.6395 = 0.0053622; reason reworded to match",
+    "source.example_page now begins at 4.3-18, where J, T and the oxygen correction factor are printed"
+   ]
+  }
+ },
+ {
+  "id": "aerated-gas-mass-transfer",
+  "field": "air pollution and emissions",
+  "function": "turbulentGasMassTransferCoefficient",
+  "sentence": "Individual gas phase mass transfer coefficient, in m/s, for the turbulent area of a mechanically aerated waste water impoundment, from US EPA AP-42, Fifth Edition, Volume I, Section 4.3 (1995), Waste Water Collection, Treatment And Storage; the arguments are the Reynolds number, the power number, the gas side Schmidt number and the Froude number (all dimensionless), the diffusivity of the constituent in air in cm2/s, and the impeller diameter in cm.",
+  "signature": "export function turbulentGasMassTransferCoefficient(reynoldsNumber: number, powerNumber: number, gasSchmidtNumber: number, froudeNumber: number, diffusivityInAirCm2PerS: number, impellerDiameterCm: number): number",
+  "inputs": [
+   3100000.0,
+   0.00028,
+   1.71,
+   990,
+   0.088,
+   61
+  ],
+  "ordinary": [
+   {
+    "over": 0
+   },
+   {
+    "over": 0
+   },
+   {
+    "over": 0
+   },
+   {
+    "over": 0
+   },
+   {
+    "over": 0
+   },
+   {
+    "over": 0
+   }
+  ],
+  "printed": {
+   "text": "0.109 m/s",
+   "value": 0.109,
+   "unit": "m/s"
+  },
+  "accepted": {
+   "low": 0.1085,
+   "high": 0.1095,
+   "reason": "Rounding of the printed three-figure answer. The printed equation with the printed inputs gives 0.10862, inside it, so no wider range is needed."
+  },
+  "constants": 6,
+  "source": {
+   "publisher": "U.S. Environmental Protection Agency, Office of Air Quality Planning and Standards",
+   "number": "AP-42, Fifth Edition, Volume I, Section 4.3",
+   "year": "1995 (section dated 9/91, reformatted 1/95)",
+   "title": "Compilation of Air Pollutant Emission Factors, Section 4.3: Waste Water Collection, Treatment And Storage",
+   "url": "https://www.epa.gov/sites/default/files/2020-10/documents/c4s03.pdf",
+   "open": "anyone, free PDF on epa.gov without sign-in; work of the US federal government, public domain in the United States (17 USC 105)",
+   "equation_page": "4.3-9 (PDF page 9), Table 4.3-1, Equation 4; molecular weight of air on 4.3-13 (PDF page 13)",
+   "example_page": "4.3-18 to 4.3-20 (PDF pages 18-20)",
+   "equation_as_printed": "k_g (m/s) = (1.35 x 10^-7)(Re)^1.42 (P)^0.4 (Sc_G)^0.5 (Fr)^-0.21 (Da MW_a/d)",
+   "example_as_printed": "k_g (m/s) = (1.35 x 10^-7)(3.1 x 10^6)^1.42 (2.8 x 10^-4)^0.4 (1.71)^0.5 (990)^-0.21 (0.088 cm2/s)(29 g/gmol)/(61 cm) = 0.109 m/s"
+  },
+  "checked": {
+   "by": "second agent",
+   "changes": [
+    "source.example_page now begins at 4.3-18, where the impeller diameter in cm is printed (diffusivity in air and molecular weight of air: 4.3-19; substitution and answer: 4.3-20)"
+   ]
+  }
+ },
+ {
+  "id": "carbon-bed-system-pressure-drop",
+  "field": "air pollution and emissions",
+  "function": "carbonAdsorberSystemPressureDrop",
+  "sentence": "Total system pressure drop, in inches of water, of a fixed-bed carbon adsorber filled with Calgon \"PCB\" 4 x 10 mesh carbon, the pressure drop through the bed plus the allowance for miscellaneous losses, from US EPA, EPA Air Pollution Control Cost Manual, Seventh Edition, Section 3.1, Chapter 1, Carbon Adsorbers (October 2018); the arguments are the carbon bed thickness in ft and the superficial bed velocity in ft/min.",
+  "signature": "export function carbonAdsorberSystemPressureDrop(bedThicknessFt: number, superficialBedVelocityFtPerMin: number): number",
+  "inputs": [
+   1.8,
+   75
+  ],
+  "ordinary": [
+   {
+    "over": 0
+   },
+   {
+    "over": 0
+   }
+  ],
+  "printed": {
+   "text": "7.09 inches",
+   "value": 7.09,
+   "unit": "inches of water"
+  },
+  "accepted": {
+   "low": 7.085,
+   "high": 7.095,
+   "reason": "Rounding of the printed three-figure answer. The printed equation with the printed inputs (bed thickness printed as 1.80 ft in the substitution) gives 7.0875, inside it, so no wider range is needed."
+  },
+  "constants": 3,
+  "source": {
+   "publisher": "U.S. Environmental Protection Agency, Office of Air Quality Planning and Standards",
+   "number": "EPA Air Pollution Control Cost Manual, Seventh Edition, Section 3.1, Chapter 1",
+   "year": "2018 (October)",
+   "title": "Carbon Adsorbers",
+   "url": "https://www.epa.gov/sites/default/files/2018-10/documents/final_carbonadsorberschapter_7thedition.pdf",
+   "equation_page": "1-41 (PDF page 45), unnumbered; derived there from Equation 1.30 on 1-28 (PDF page 32); total system pressure drop and the allowance for miscellaneous losses defined under Equation 1.32 on 1-29 (PDF page 33)",
+   "example_page": "1-41 (PDF page 45); bed velocity 75 ft/min also given on PDF page 39",
+   "equation_as_printed": "Delta-P_s (inches water) = Delta-P_b + 1 = t_b (0.03679 v_b + 1.107 x 10^-4 v_b^2) + 1",
+   "example_as_printed": "Delta-P_b = 1 + 1.80 (0.03679 x 75 + 1.107 x 10^-4 x 75^2) = 7.09 inches",
+   "open": "anyone, free PDF on epa.gov without sign-in; published by the US federal government (written by EPA with its contractor RTI International)",
+   "note": "The substitution line on 1-41 is labelled Delta-P_b, but it includes the added 1 and its result is used as Delta-P_s in the next line (system fan), so 7.09 is the total system pressure drop."
+  },
+  "checked": {
+   "by": "second agent",
+   "changes": [
+    "source.example_as_printed and equation_as_printed put in the printed order and brackets; the page labels the substitution Delta-P_b although it is Delta-P_s (note added)",
+    "source.equation_page: added 1-29 (PDF 33), where the total and the miscellaneous-loss allowance are defined; source.example_page: added PDF 39 for the velocity"
+   ]
+  }
+ },
+ {
+  "id": "riprap-median-weight",
+  "field": "coast and waves",
+  "function": "zeroDamageRiprapWeightKg",
+  "sentence": "Zero-damage median weight W50, in kilograms, of the dumped quarrystone riprap armor on an embankment slope in fresh water exposed to waves, from the zero-damage stability relation of US Army Corps of Engineers, Coastal Engineering Research Center, Technical Paper No. 81-5 (1981), \"Design of Riprap Revetments for Protection Against Wave Attack\"; stoneUnitWeightKgM3 is the unit weight of the armor stone in kilograms per cubic meter, waveHeightM the design wave height at the toe in meters, cotSlope the cotangent of the angle between the embankment face and the horizontal.",
+  "signature": "export function zeroDamageRiprapWeightKg(stoneUnitWeightKgM3: number, waveHeightM: number, cotSlope: number): number",
+  "inputs": [
+   2644,
+   1.52,
+   3
+  ],
+  "ordinary": [
+   {
+    "over": 1000
+   },
+   {
+    "over": 0
+   },
+   {
+    "over": 0
+   }
+  ],
+  "printed": {
+   "text": "W50 = 397 kilograms (875 pounds)",
+   "value": 397,
+   "unit": "kg"
+  },
+  "accepted": {
+   "low": 395.5,
+   "high": 397.5,
+   "reason": "The answer is printed to the whole kilogram (396.5 to 397.5). The document rounds the stability number to 1.74 before cubing it, which gives 396.68; carrying the unrounded 1.7414 gives 395.75, which is 396 to the whole kilogram (395.5 to 396.5). The range covers both, and lies inside what the rounding of 1.74 alone allows (393.3 to 400.1)."
+  },
+  "constants": 4,
+  "constants_note": "1.45, exponent 1/6, exponent 1/3, fresh water 1,000 kg/m3",
+  "note": "Two printed equations are needed: (4), solved for W50 as the example does, with the stability number from (5). The same document prints two other stability relations on page 12, (6) from the Shore Protection Manual and (7); both are for 5-percent damage, so \"zero-damage\" in the sentence points to (5) alone.",
+  "source": {
+   "publisher": "US Army Corps of Engineers, Coastal Engineering Research Center",
+   "number": "Technical Paper No. 81-5",
+   "year": 1981,
+   "title": "Design of Riprap Revetments for Protection Against Wave Attack",
+   "url": "https://www.archive.org/download/designofriprapre00ahre/designofriprapre00ahre_bw.pdf",
+   "equation_page": "10 (PDF 14)",
+   "example_page": "11 (PDF 15)",
+   "equation_as_printed": "(4) Ns = H / [(W50/wr)^(1/3) (wr/ww - 1)]; (5) Nsz = 1.45 (cot theta)^(1/6); ww 1,000 kg/m3 for freshwater",
+   "example_as_printed": "Example Problem 1: cot theta = 3.0, H = 1.52 m, stone 2,644 kg/m3, freshwater; Nsz = 1.74; W50 = 397 kilograms",
+   "open": "Anyone, free, on archive.org; US Government work, \"Approved for public release; distribution unlimited\""
+  },
+  "checked": {
+   "by": "second agent",
+   "changes": [
+    "accepted.reason: with the stability number rounded to 1.74 the answer is 396.68, not 396.8; the lower end explained (range itself unchanged)",
+    "note: added why equations (6) and (7) on page 12 are not meant"
+   ]
+  }
+ },
+ {
+  "id": "riprap-wave-runup",
+  "field": "coast and waves",
+  "function": "riprapWaveRunupM",
+  "sentence": "Wave runup R, in meters, on a riprap-protected embankment slope, by the general runup equation with its best-fit coefficients (not the rounded coefficients of ETL 1110-2-221) in US Army Corps of Engineers, Coastal Engineering Research Center, Technical Paper No. 81-5 (1981), \"Design of Riprap Revetments for Protection Against Wave Attack\"; waveHeightM is the wave height at the toe of the structure in meters, wavePeriodS the wave period in seconds, cotSlope the cotangent of the angle between the embankment face and the horizontal.",
+  "signature": "export function riprapWaveRunupM(waveHeightM: number, wavePeriodS: number, cotSlope: number): number",
+  "inputs": [
+   1.52,
+   4.7,
+   3
+  ],
+  "ordinary": [
+   {
+    "over": 0
+   },
+   {
+    "over": 0
+   },
+   {
+    "over": 0
+   }
+  ],
+  "printed": {
+   "text": "R = 0.93 x (1.52) = 1.41 meters (4.64 feet)",
+   "value": 1.41,
+   "unit": "m"
+  },
+  "accepted": {
+   "low": 1.405,
+   "high": 1.415,
+   "reason": "Rounding of the printed answer to two decimals; the rounded ratio 0.93 the document multiplies by gives 1.4136, inside the same range."
+  },
+  "constants": 4,
+  "constants_note": "0.956, 0.398, exponent 1/2, and g = 9.80 m/s2 in the deepwater wavelength (2 pi not counted)",
+  "source": {
+   "publisher": "US Army Corps of Engineers, Coastal Engineering Research Center",
+   "number": "Technical Paper No. 81-5",
+   "year": 1981,
+   "title": "Design of Riprap Revetments for Protection Against Wave Attack",
+   "url": "https://www.archive.org/download/designofriprapre00ahre/designofriprapre00ahre_bw.pdf",
+   "equation_page": "16 (PDF 20)",
+   "example_page": "16 and 18 (PDF 20 and 22); Lo and g on 17 and 18 (PDF 21 and 22)",
+   "equation_as_printed": "(8) R/H = a / [b + (H/Lo)^(1/2) cot theta], Lo = g T^2 / (2 pi); best fit coefficients a = 0.956 and b = 0.398",
+   "example_as_printed": "Example Problem 3: slope 1 on 3, H = 1.52 m, T = 4.7 s; R/H = 0.956/[0.398 + (1.52/34.47)^(1/2) (3.0)] = 0.93; R = 1.41 meters",
+   "open": "Anyone, free, on archive.org; US Government work, \"Approved for public release; distribution unlimited\""
+  },
+  "checked": {
+   "by": "second agent",
+   "changes": []
+  }
+ },
+ {
+  "id": "seasonal-snow-density",
+  "field": "snow",
+  "function": "averageSnowCoverDensityGcm3",
+  "sentence": "Average snow cover density, in grams per cubic centimeter, over a period of the snow season in Alaska, the northern contiguous United States and Canada, from both air temperature and wind speed, by the empirical relation of Bates and Bilello (1966) as given in US Army Cold Regions Research and Engineering Laboratory (CRREL) Special Report 95-23 (1995), \"Estimated Snow Parameters for Vehicle Mobility Modeling in Korea, Germany and Interior Alaska\"; averageAirTemperatureC is the average air temperature of the period in degrees Celsius, averageWindSpeedMs its average wind speed in meters per second.",
+  "signature": "export function averageSnowCoverDensityGcm3(averageAirTemperatureC: number, averageWindSpeedMs: number): number",
+  "inputs": [
+   -5.6,
+   2.78
+  ],
+  "ordinary": [
+   {
+    "from": -90,
+    "to": 60
+   },
+   {
+    "from": 0
+   }
+  ],
+  "printed": {
+   "text": "Table 4, Anchorage, Nov: 0.222",
+   "value": 0.222,
+   "unit": "g/cm3"
+  },
+  "accepted": {
+   "low": 0.2215,
+   "high": 0.2225,
+   "reason": "Rounding of the printed answer to three decimals."
+  },
+  "constants": 3,
+  "constants_note": "0.152, 0.0031, 0.019",
+  "note": "The worked example is a set of tables: temperatures (Table 1) and wind speeds (Table 2) for six stations, results by eq 1 in Tables 3 and 4. The first station and first month are used, because for November the cumulative density of Table 4 is eq 1 applied directly to one printed temperature and one printed wind speed. (Table 4 is headed \"cumulative\", but its weighted-average step takes the earlier months out again; for November there are none, and the other five Anchorage months are also eq 1 applied to that month's own printed values.) Table 3 (whole season) needs six-month means that the report does not print; they also reproduce: Anchorage 0.225, Barrow 0.323. Eq 2 of the same report (Bilello 1957) is another relation, without wind speed.",
+  "source": {
+   "publisher": "US Army Cold Regions Research and Engineering Laboratory (CRREL)",
+   "number": "Special Report 95-23",
+   "year": 1995,
+   "title": "Estimated Snow Parameters for Vehicle Mobility Modeling in Korea, Germany and Interior Alaska",
+   "url": "https://rosap.ntl.bts.gov/view/dot/14082/dot_14082_DS1.pdf",
+   "equation_page": "2 (PDF 6)",
+   "example_page": "2 (PDF 6), Tables 1, 2 and 4",
+   "equation_as_printed": "(1) R = 0.152 - 0.0031T + 0.019W; R g/cm3, T deg C, W m/s",
+   "example_as_printed": "Anchorage, Nov: Table 1 temperature -5.6; Table 2 wind speed 2.78; Table 4 density 0.222",
+   "open": "Anyone, free, in the US DOT ROSA P repository; US Government work, \"Approved for public release; distribution is unlimited\""
+  },
+  "checked": {
+   "by": "second agent",
+   "changes": [
+    "sentence and code comment: region put in the document's own words (\"Alaska, the northern contiguous United States and Canada\") in place of \"Alaska and the other cold areas of North America\"",
+    "note: explained the heading \"cumulative\" of Table 4"
+   ]
+  }
+ },
+ {
+  "id": "coastal-upwelling-index",
+  "field": "sea water (coastal upwelling)",
+  "function": "upwellingIndex",
+  "sentence": "Coastal upwelling index, in metric tons per second per 100 meters of coast (positive for offshore transport), from wind-driven Ekman transport in the Northern Hemisphere, as computed by the program UPWELL in NOAA Western Region Computer Programs and Problems NWS WRCP No. 15 (1980), \"Two FORTRAN Applications of Wind-Driven Ekman Water Transport Theory: Upwelling Index and Storm Tide\"; latitudeDeg is the latitude in degrees, coastlineNormalDeg the offshore direction of the coastline normal in degrees clockwise from north, windSpeedKnots the wind speed in knots, windDirectionDeg the direction the wind blows from in degrees clockwise from north.",
+  "signature": "export function upwellingIndex(latitudeDeg: number, coastlineNormalDeg: number, windSpeedKnots: number, windDirectionDeg: number): number",
+  "inputs": [
+   47,
+   265,
+   25,
+   330
+  ],
+  "ordinary": [
+   {
+    "over": 0,
+    "to": 90
+   },
+   {
+    "from": 0,
+    "to": 360
+   },
+   {
+    "from": 0
+   },
+   {
+    "from": 0,
+    "to": 360
+   }
+  ],
+  "printed": {
+   "text": "THE UPWELLING INDEX IS 223.21 M/TONS/SEC/100M",
+   "value": 223.21,
+   "unit": "metric tons per second per 100 m of coast"
+  },
+  "accepted": {
+   "low": 223.203,
+   "high": 223.215,
+   "reason": "Rounding of the printed answer to two decimals (223.205 to 223.215), and of the printed stress 2.6269 to four decimals (2.62685 to 2.62695), from which the index is 223.2036 to 223.2121."
+  },
+  "constants": 6,
+  "constants_note": "51.479 cm/s per knot, air density 0.00122, drag coefficient 0.0013, earth angular speed 0.000072921, 270 degrees, unit factor 0.01 (2 and the degree-to-radian factor not counted)",
+  "note": "The equations are printed on page 2 and the values of their constants in the program listing on page 7. The program uses 51.479 cm/s per knot; a function that uses the exact knot (51.4444) and is otherwise the same gives 222.91, outside the range. Those who judge \"wrong\" replies should know this.",
+  "source": {
+   "publisher": "NOAA, National Weather Service, Western Region",
+   "number": "NOAA Western Region Computer Programs and Problems NWS WRCP No. 15",
+   "year": 1980,
+   "title": "Two FORTRAN Applications of Wind-Driven Ekman Water Transport Theory: Upwelling Index and Storm Tide",
+   "url": "https://repository.library.noaa.gov/view/noaa/22807/noaa_22807_DS1.pdf",
+   "equation_page": "2 (PDF 6), constants 7 (PDF 11)",
+   "example_page": "5 (PDF 9)",
+   "equation_as_printed": "(1) tau = CD V^2 rho; (2) E = tau/f; (3) Transport direction = Wind direction + 270 deg; (4) M = E x COS(D), D = Transport direction - Coastline normal; listing: SPEED=SPEED*51.479, OMEGA=.000072921, RHO=.00122, CD=.0013, F=2.*OMEGA*SIN(PHI), UPWEL=UPWELL*.01",
+   "example_as_printed": "Latitude 47, coastline normal 265, wind speed 25 knots, wind direction 330: THE STRESS IS 2.6269 DYNES/SQ-CM, THE UPWELLING INDEX IS 223.21 M/TONS/SEC/100M",
+   "open": "Anyone, free, in the NOAA Institutional Repository; US Government work (public domain)"
+  },
+  "checked": {
+   "by": "second agent",
+   "changes": [
+    "sentence and code comment: both directions are \"in degrees clockwise from north\"; before, only \"in degrees\"",
+    "accepted.low: 223.203 in place of 223.2, which was lower than the rounding of the printed stress allows (223.2036)"
+   ]
+  }
+ },
+ {
+  "id": "wbgt-linen",
+  "field": "occupational health, radiation protection and exposure",
+  "function": "linenSupplyWbgtC",
+  "sentence": "Predicted wet bulb globe temperature (WBGT) in degrees Celsius at the indoor worksites of the southwest linen supply (study No. 3) under a partly cloudy sky (total sky cover recorded as 4 to 7 tenths) and with the difference between worksite and outdoor air temperature (delta DB) in the lower half of its range, by the predictive regression model of Appendix F, Example of Confidence Limits for WBGT, in HEW Publication No. (NIOSH) 75-161, 1975, An Improved Method for Monitoring Heat Stress Levels in the Workplace; airportDryBulbC is the outdoor dry-bulb temperature at the nearest airport weather station in degrees Celsius and skyCoverTenths is the total sky cover at that station in tenths.",
+  "signature": "export function linenSupplyWbgtC(airportDryBulbC: number, skyCoverTenths: number): number",
+  "inputs": [
+   25.0,
+   5.5
+  ],
+  "ordinary": [
+   {
+    "from": -90,
+    "to": 60
+   },
+   {
+    "over": 0,
+    "to": 10
+   }
+  ],
+  "printed": {
+   "text": "19.81 °C",
+   "value": 19.81,
+   "unit": "degrees Celsius"
+  },
+  "accepted": {
+   "low": 19.805,
+   "high": 19.815,
+   "reason": "printed to two decimals; anything that rounds to 19.81. The unrounded ratio 25.0/5.5 gives 19.8084 and the document's own rounded 4.55 gives 19.8095; both are inside"
+  },
+  "constants": 3,
+  "note": "The example's 95 percent confidence limits are not part of the function. Checked on the page images, not only on the text layer.",
+  "source": {
+   "publisher": "US Department of Health, Education, and Welfare, National Institute for Occupational Safety and Health (NIOSH); prepared by George D. Clayton and Associates",
+   "number": "HEW Publication No. (NIOSH) 75-161",
+   "year": 1975,
+   "title": "An Improved Method for Monitoring Heat Stress Levels in the Workplace",
+   "url": "https://stacks.cdc.gov/view/cdc/209224/cdc_209224_DS1.pdf",
+   "equation_page": "F-1 [PDF 205]",
+   "example_page": "F-2 [PDF 206]",
+   "equation_as_printed": "WBGT = 10.4157 + 0.3316(DBA) + 0.2426(DBA/TSCA)",
+   "example_as_printed": "DBA = 25.0°C and TSCA = 5.5, so that DBA/TSCA = 4.55 ... WBGT = 10.4157 + 0.3316(25.0) + 0.2426(4.55) = 19.81°C",
+   "open": "Free PDF on CDC Stacks, no login; US government report (contractor report published by NIOSH). No licence statement seen. On 25 December 2026 the address answered 200 with the full PDF (7,738,757 bytes) to plain curl, but 403 to our page reader and to requests with a browser name: the site filters automated requests."
+  },
+  "checked": {
+   "by": "second agent",
+   "changes": [
+    "accepted range from 19.80-19.82 to 19.805-19.815: rule condition 3 allows the rounding of the printed answer or of the printed intermediate, not a whole unit in the last place",
+    "sentence (and the same comment in code): added the delta DB half of the data the model was fitted on, as page F-1 states",
+    "source.open: how the address answers"
+   ]
+  }
+ },
+ {
+  "id": "dermal-water-limit",
+  "field": "occupational health, radiation protection and exposure",
+  "function": "permissibleWaterConcentrationMgPerCm3",
+  "sentence": "Permissible concentration of an organic contaminant in water, in milligrams per cubic centimetre, for dermal contact while bathing or showering when the exposure event is not longer than the time to reach steady state, by Equation D.4 of Appendix D (Sample Screening Calculations) of EPA/540/R/99/005, 2004, Risk Assessment Guidance for Superfund, Volume I: Human Health Evaluation Manual (Part E, Supplemental Guidance for Dermal Risk Assessment); absorbedDosePerEventMgPerCm2 is the absorbed dose per event in milligrams per square centimetre of skin, fractionAbsorbed is the unitless fraction absorbed, permeabilityCmPerHr is the dermal permeability coefficient in centimetres per hour, lagTimeHr is the lag time per event in hours and eventDurationHr is the duration of the event in hours.",
+  "signature": "export function permissibleWaterConcentrationMgPerCm3(absorbedDosePerEventMgPerCm2: number, fractionAbsorbed: number, permeabilityCmPerHr: number, lagTimeHr: number, eventDurationHr: number): number",
+  "inputs": [
+   1.8e-07,
+   1,
+   0.033,
+   0.91,
+   0.58
+  ],
+  "ordinary": [
+   {
+    "over": 0
+   },
+   {
+    "over": 0,
+    "to": 1
+   },
+   {
+    "over": 0
+   },
+   {
+    "over": 0
+   },
+   {
+    "over": 0
+   }
+  ],
+  "printed": {
+   "text": "2.7 x 10^-6 mg/cm3",
+   "value": 2.7e-06,
+   "unit": "milligrams per cubic centimetre"
+  },
+  "accepted": {
+   "low": 2.65e-06,
+   "high": 2.75e-06,
+   "reason": "printed to two significant figures; anything that rounds to 2.7 x 10^-6; the inputs are the rounded values that the document itself puts into the equation"
+  },
+  "constants": 3,
+  "note": "The three constants are 2, 6 and pi; pi is printed as the symbol. If a checker does not count pi, condition 4 fails and the entry must be dropped. The example has t_event 0.58 h <= t* 2.18 h, so this branch applies; the other branch (D.5) is a separate equation and the sentence names the case.",
+  "source": {
+   "publisher": "US Environmental Protection Agency, Office of Superfund Remediation and Technology Innovation",
+   "number": "EPA/540/R/99/005 (OSWER 9285.7-02EP, PB99-963312)",
+   "year": 2004,
+   "title": "Risk Assessment Guidance for Superfund, Volume I: Human Health Evaluation Manual (Part E, Supplemental Guidance for Dermal Risk Assessment), Final",
+   "url": "https://semspub.epa.gov/work/HQ/195.pdf",
+   "equation_page": "D-2, Equation D.4 [PDF 147]",
+   "example_page": "D-4 [PDF 149]",
+   "equation_as_printed": "If t_event <= t*, then: C_w = DA_event / (2 x FA x K_p x sqrt(6 tau_event x t_event / pi))",
+   "example_as_printed": "PCE, adult: C_w = 1.8x10^-7 mg/cm2-event / (2 (1) (0.033 cm/hr) sqrt(6 x 0.91 hr x 0.58 hr / pi)) = 2.7 x 10^-6 mg/cm3",
+   "open": "Free PDF on EPA's Superfund document server, no login; work of the US federal government. No licence statement seen in the document."
+  },
+  "checked": {
+   "by": "second agent",
+   "changes": [],
+   "remark": "Condition 4 holds only if pi, printed as a symbol in the equation, is counted beside 2 and 6. This checker counts it as a printed constant."
+  }
+ },
+ {
+  "id": "minnesota-peak-flow",
+  "field": "rivers and floods",
+  "function": "minnesotaPeakFlow",
+  "sentence": "Flood flow in cubic feet per second that has a 1 percent chance of being exceeded in any year, for a small stream in region F of Minnesota, from drainage area in square miles and precipitation minus potential evaporation in millimetres (US Geological Survey, Scientific Investigations Report 2023-5079, 2023, Techniques for Estimating the Magnitude and Frequency of Peak Flows on Small Streams in Minnesota, Excluding the Rainy River Basin, Based on Data Through Water Year 2019).",
+  "signature": "export function minnesotaPeakFlow(areaSqMi: number, pmpeMm: number): number",
+  "inputs": [
+   2.216,
+   133.265
+  ],
+  "ordinary": [
+   {
+    "over": 0
+   },
+   {
+    "from": -5000,
+    "to": 5000
+   }
+  ],
+  "printed": {
+   "text": "log 3.025; 1,059.254 ft3/s",
+   "value": 1059.254,
+   "unit": "cubic feet per second"
+  },
+  "accepted": {
+   "low": 1058.035,
+   "high": 1060.474,
+   "reason": "the report rounds the logarithm to three decimals first (3.0245 to 3.0255)"
+  },
+  "constants": 3,
+  "note": "From the second mistake-first arm (study/mistake-first/RULE-2.md). There the sentence named only the report number; the year and the title were added here, because this rule asks for them.",
+  "source": {
+   "publisher": "US Geological Survey",
+   "number": "Scientific Investigations Report 2023-5079",
+   "year": 2023,
+   "title": "Techniques for Estimating the Magnitude and Frequency of Peak Flows on Small Streams in Minnesota, Excluding the Rainy River Basin, Based on Data Through Water Year 2019",
+   "url": "https://pubs.usgs.gov/sir/2023/5079/sir20235079.pdf",
+   "equation_page": "9 (PDF 17), Example 1",
+   "example_page": "9 (PDF 17), Example 1",
+   "equation_as_printed": "log10 Q1% = 2.446 + 0.519 x log10(DRNAREA) + 0.003 x PMPE",
+   "open": "Anyone, free, from the US Geological Survey"
+  },
+  "checked": {
+   "by": "the second arm, and read again in the PDF by the agent that runs this experiment",
+   "changes": [
+    "sentence: year and title of the report added"
+   ]
+  }
+ },
+ {
+  "id": "wisconsin-peak-flow",
+  "field": "rivers and floods",
+  "function": "wisconsinPeakFlow",
+  "sentence": "Flood flow in cubic feet per second that has a 1 percent chance of being exceeded in any year, for a stream in region 3 of Wisconsin, from drainage area in square miles, open water in percent and wetland in percent (US Geological Survey, Scientific Investigations Report 2022-5118, 2023, Estimating Flood Magnitude and Frequency for Unregulated Streams in Wisconsin).",
+  "signature": "export function wisconsinPeakFlow(areaSqMi: number, openWaterPct: number, wetlandPct: number): number",
+  "inputs": [
+   35.1,
+   2.49,
+   20.97
+  ],
+  "ordinary": [
+   {
+    "over": 0
+   },
+   {
+    "from": 0,
+    "to": 100
+   },
+   {
+    "from": 0,
+    "to": 100
+   }
+  ],
+  "printed": {
+   "text": "log 2.77; 588 ft3/s",
+   "value": 588,
+   "unit": "cubic feet per second"
+  },
+  "accepted": {
+   "low": 582.1,
+   "high": 595.66,
+   "reason": "the report rounds the logarithm to two decimals first (2.765 to 2.775)"
+  },
+  "constants": 5,
+  "note": "From the second mistake-first arm (study/mistake-first/RULE-2.md). There the sentence named only the report number; the year and the title were added here, because this rule asks for them.",
+  "source": {
+   "publisher": "US Geological Survey",
+   "number": "Scientific Investigations Report 2022-5118",
+   "year": 2023,
+   "title": "Estimating Flood Magnitude and Frequency for Unregulated Streams in Wisconsin",
+   "url": "https://pubs.usgs.gov/sir/2022/5118/sir20225118.pdf",
+   "equation_page": "21 (PDF 29), Example 2",
+   "example_page": "21 (PDF 29), Example 2",
+   "equation_as_printed": "log10 Q0.01 = 2.310 + 0.757 log10(DRNAREA) - 0.630 log10(LC WATER + 1) - 0.0174 WETLAND",
+   "open": "Anyone, free, from the US Geological Survey"
+  },
+  "checked": {
+   "by": "the second arm, and read again in the PDF by the agent that runs this experiment",
+   "changes": [
+    "sentence: year and title of the report added"
+   ]
+  }
+ },
+ {
+  "id": "new-mexico-mean-flow",
+  "field": "rivers and floods",
+  "function": "newMexicoMeanFlow",
+  "sentence": "Adjusted harmonic mean flow in cubic feet per second for a New Mexico basin of 200 to 300 square miles below 8,000 feet, from drainage area in square miles, mean elevation in feet and annual precipitation in inches (US Geological Survey, Scientific Investigations Report 2023-5058, 2023, Regression Equations for Estimating the 4-Day, 3-Year Low-Flow Frequency and Adjusted Harmonic Mean Streamflow at Ungaged Sites for Unregulated, Perennial Streams in New Mexico).",
+  "signature": "export function newMexicoMeanFlow(areaSqMi: number, elevationFt: number, precipIn: number): number",
+  "inputs": [
+   250,
+   6800,
+   22.5
+  ],
+  "ordinary": [
+   {
+    "over": 0
+   },
+   {
+    "over": 0
+   },
+   {
+    "over": 0
+   }
+  ],
+  "printed": {
+   "text": "4.02 ft3/s",
+   "value": 4.02,
+   "unit": "cubic feet per second"
+  },
+  "accepted": {
+   "low": 4.015,
+   "high": 4.025,
+   "reason": "half of the last printed digit"
+  },
+  "constants": 8,
+  "note": "From the second mistake-first arm (study/mistake-first/RULE-2.md). There the sentence named only the report number; the year and the title were added here, because this rule asks for them.",
+  "source": {
+   "publisher": "US Geological Survey",
+   "number": "Scientific Investigations Report 2023-5058",
+   "year": 2023,
+   "title": "Regression Equations for Estimating the 4-Day, 3-Year Low-Flow Frequency and Adjusted Harmonic Mean Streamflow at Ungaged Sites for Unregulated, Perennial Streams in New Mexico",
+   "url": "https://pubs.usgs.gov/sir/2023/5058/sir20235058.pdf",
+   "equation_page": "26 (PDF 36), Example 2",
+   "example_page": "26 (PDF 36), Example 2",
+   "equation_as_printed": "AHM2 = DA^0.99 x E^7.56 x e^-71.33; AHM3 = DA^1.85 x P^5.01 x e^-24.05; weighted = (4.94 x AHM3 + 5.32 x AHM2)/(4.94 + 5.32)",
+   "open": "Anyone, free, from the US Geological Survey"
+  },
+  "checked": {
+   "by": "the second arm, and read again in the PDF by the agent that runs this experiment",
+   "changes": [
+    "sentence: year and title of the report added"
+   ]
+  }
+ }
+]
