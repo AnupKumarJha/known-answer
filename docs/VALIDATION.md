@@ -140,8 +140,9 @@ start other programs. Some of the 129 that neither list noticed can never change
 ### Nothing planted: one model writes the code and the tests
 
 Three models wrote 17 published formulas from the name of the formula and its report, three times each. Every function that gave a wrong number went back to the same
-model, in a fresh conversation, for a test file. The rule, the formulas and all 231 replies were time-stamped outside this project before the step that used them
-([TIMESTAMPS.md](../study/TIMESTAMPS.md)); [REPORT.md](../study/shared-author/REPORT.md) has the method, the intervals and everything that went wrong.
+model, in a fresh conversation, for a test file. An outside service time-stamped the rule before the 14 new formulas were chosen (the other three came from the
+set below), the formulas before any model was asked, and all 231 replies before the tests were scored ([TIMESTAMPS.md](../study/TIMESTAMPS.md)).
+[REPORT.md](../study/shared-author/REPORT.md) has the method, the intervals and everything that went wrong.
 
 | | functions | right | no number given | wrong | noticed by its own tests | every test passed |
 |---|--:|--:|--:|--:|--:|--:|
@@ -150,7 +151,7 @@ model, in a fresh conversation, for a test file. The rule, the formulas and all 
 | claude-haiku-5-5 | 51 | 9 | 23 | 19, from 9 formulas | 1 | 12 |
 
 We had written down beforehand that most functions would be wrong. For claude-opus-5-6 they were not. Its 5 wrong ones are too few to say how often its tests miss a
-mistake of its own: 4 are less than 0.2% off, and the one large mistake is the one that was noticed. The result is that a complete set of passing tests can stand
+mistake of its own: 4 are less than 0.2% off, and the one large mistake is the one that was noticed. Tests that merely miss small slips would give the same picture. The result is that a complete set of passing tests can stand
 on a wrong function when one model wrote both. It is not a rate.
 
 Two faults of ours: a browser tool stayed on offer while the functions were written, though the rule says no tools (35 of 147 replies tried it, 32 of them were refused
@@ -219,5 +220,7 @@ Others asked before us whether a language model's tests notice wrong code. We re
   Of three tools given students' wrong programs, two kept tests that accept the mistake and threw out tests that would have shown it.
 - Just and others 2014, *Are mutants a valid substitute for real faults in software testing?*, FSE 2014. In five Java projects the share of planted mistakes that a test suite notices
   went along with the share of real faults. Whether that holds when one model writes code and tests, we do not know.
+- Papadakis, Shin, Yoo and Bae 2018, *Are mutation scores correlated with real fault detection?*, ICSE 2018, [10.1145/3180155.3180183](https://doi.org/10.1145/3180155.3180183).
+  They dispute how strong that link is: with the size of the test suite held equal it was weak, though a higher score still went with finding more faults.
 
-The abstracts were read in full, the long papers only in part.
+The abstracts were read in full, the long papers only in part. Of the last one we have seen only the main sentences of the abstract.

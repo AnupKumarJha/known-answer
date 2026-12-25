@@ -52,7 +52,7 @@ function SharedAuthor() {
         So far the mistakes were ours. In the third part nothing is planted: the model writes a published
         formula from its name alone, and where that comes out wrong, the same model writes the tests for its
         own code. The rule was fixed, and its fingerprint signed by an outside time-stamping authority, before
-        any formula was chosen. The result will stand at the top of this page, whatever it is.
+        the new formulas were chosen. The result will stand at the top of this page, whatever it is.
       </p>
       <details>
         <summary>Read the rule</summary>
@@ -76,7 +76,7 @@ mount(
           gap as a question.
         </>
       )}{' '}
-      Every reply is here to read.
+      Every reply that was scored is here to read.
     </p>
     <aside class="margin">
       <p>
@@ -159,8 +159,9 @@ mount(
         {own.wrong > 0 && (
           <li>
             The planted mistakes and the models’ own are not in the same formulas, not from the same models
-            and not of the same size: many of the models’ own are tiny. Whether a model is blinder to its own
-            mistakes can only be seen with both kinds in the same formulas. We have not done that yet.
+            and not of the same size: many of the models’ own are tiny. Tests that merely miss small slips
+            would show a gap like this one, with no blindness to their own. Only pairs can tell: a model’s
+            mistake beside a planted one, equally large and in the same formula. We have not done that yet.
           </li>
         )}
         <li>
@@ -230,6 +231,11 @@ mount(
           </a>
           : in five Java projects, tests that notice more planted mistakes also find more real faults. Whether
           that holds when one model writes both the code and the tests is the open question here.
+        </li>
+        <li>
+          <a href="https://doi.org/10.1145/3180155.3180183">Papadakis and others, 2018</a>: dispute how strong
+          that link is. With the size of the test suite held equal it was weak, though a higher score still
+          went with finding more faults.
         </li>
       </ul>
     </section>

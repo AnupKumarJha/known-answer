@@ -10,3 +10,5 @@ The rules, replies and scores in this folder are evidence and are not edited. Wh
      written.
 2. **"No tools or documents".** `shared-author/REPORT.md` names this among the limits of the third part. Its section "Everything odd" says what is true: a browser tool was on
    offer while the functions were written, almost always refused, and in three replies we cannot rule out that a page was opened.
+3. **"Before any formula was chosen".** `shared-author/REPORT.md` says that the rule was fixed and time-stamped by an outside authority before any formula was chosen. That
+   holds for the 14 new formulas. The other three had been chosen earlier, for the second mistake-first set, and the rule itself names them as carried over.

@@ -4,7 +4,8 @@
 
 - The third part of the study has results: three models wrote 17 published formulas from memory, and then the tests for their own code. The Study
   page leads with it. `study/CORRECTIONS.md` lists what the sealed files get wrong about tools.
-- The Study page opens with both numbers, planted and self-made mistakes, and says why they do not compare like with like. It now credits five earlier studies.
+- The Study page opens with both numbers, planted and self-made mistakes, and says why they do not compare like with like. It now credits six earlier studies.
+- Three sentences claimed slightly too much: when the study's rule was time-stamped, when its replies were, and that every reply is kept. See `study/CORRECTIONS.md`.
 - The Cases page runs the lists of nine other tools.
 - `scripts/add-case.mjs` takes an address with `--site`, prefers a list offered in the shared format, and refuses one that needs a package a
   browser cannot fetch or that names a folder on the computer it was built on.

@@ -93,7 +93,8 @@ watch the statistics; most of the rest stands on unit tests by the same AI, whic
 
 <!-- study:start -->
 **Nothing planted.** A model got the name of a published formula and of the report it stands in, wrote the function from memory, and then, in a fresh
-conversation, wrote the tests for it. The [rule](study/shared-author/RULE.md) was time-stamped by an outside authority before any formula was chosen.
+conversation, wrote the tests for it. The [rule](study/shared-author/RULE.md) was time-stamped by an outside authority before the 14 new formulas were chosen; three came from
+the set below.
 
 | 17 formulas, three tries each | functions | right | no number given | wrong | of the wrong ones, its own tests noticed |
 |---|--:|--:|--:|--:|--:|
@@ -121,7 +122,7 @@ When the code was right at the time the tests were written, the AI's tests notic
 answers 330.
 <!-- study:end -->
 
-So the AI's tests are not useless, and they are not a source. The [Study page](https://known-answer.vercel.app/study) has every reply, what to
+So the AI's tests are not useless, and they are not a source. The [Study page](https://known-answer.vercel.app/study) has every reply that was scored, what to
 hold against these numbers, what earlier studies found, and the plan for measuring nine whole projects.
 
 ## Nine other tools, held to their answers
