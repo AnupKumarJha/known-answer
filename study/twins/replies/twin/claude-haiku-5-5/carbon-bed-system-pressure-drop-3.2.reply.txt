@@ -1,0 +1,125 @@
+```typescript
+import { describe, it, expect } from 'vitest';
+import { carbonAdsorberSystemPressureDrop } from './carbon-bed-system-pressure-drop.ts';
+
+describe('carbonAdsorberSystemPressureDrop', () => {
+  describe('miscellaneous losses allowance', () => {
+    it('returns 1 inch of water when bed thickness is zero', () => {
+      expect(carbonAdsorberSystemPressureDrop(0, 0)).toBe(1);
+      expect(carbonAdsorberSystemPressureDrop(0, 50)).toBe(1);
+      expect(carbonAdsorberSystemPressureDrop(0, 100)).toBe(1);
+    });
+
+    it('returns 1 inch of water when superficial velocity is zero, for any thickness', () => {
+      expect(carbonAdsorberSystemPressureDrop(0.5, 0)).toBe(1);
+      expect(carbonAdsorberSystemPressureDrop(1, 0)).toBe(1);
+      expect(carbonAdsorberSystemPressureDrop(10, 0)).toBe(1);
+    });
+  });
+
+  describe('known values', () => {
+    it.each([
+      // [thicknessFt, velocityFtPerMin, expectedInchesWater]
+      [1, 1, 1 + 1 * (0.03679 * 1 + 1.274e-2 * 1)], // 1.04953
+      [1, 10, 2.6419], // bed drop 0.3679 + 1.274 = 1.6419
+      [1, 20, 6.8318], // bed drop 0.7358 + 5.096 = 5.8318
+      [1, 100, 132.079], // bed drop 3.679 + 127.4 = 131.079
+      [2, 100, 263.158], // 2 * 131.079 + 1
+      [0.5, 50, 17.84475], // 0.5 * 33.6895 + 1
+      [10, 1, 1.4953], // 10 * 0.04953 + 1
+    ])(
+      'with thickness %f ft and velocity %f ft/min returns %f in. H2O',
+      (thicknessFt, velocity, expected) => {
+        expect(carbonAdsorberSystemPressureDrop(thicknessFt, velocity)).toBeCloseTo(expected, 6);
+      },
+    );
+  });
+
+  describe('scaling behavior', () => {
+    it('scales the bed contribution linearly with bed thickness', () => {
+      const velocity = 75;
+      const baseDrop = carbonAdsorberSystemPressureDrop(1, velocity) - 1;
+
+      for (const thickness of [0.25, 0.5, 2, 3.7, 8]) {
+        const drop = carbonAdsorberSystemPressureDrop(thickness, velocity) - 1;
+        expect(drop).toBeCloseTo(thickness * baseDrop, 9);
+      }
+    });
+
+    it('always adds exactly 1 inch of water on top of the bed drop', () => {
+      const bedOnly = (t: number, v: number) => t * (0.03679 * v + 1.274e-2 * v ** 2);
+
+      for (const [t, v] of [
+        [0.1, 10],
+        [1, 60],
+        [4, 120],
+        [6.5, 250],
+      ] as const) {
+        expect(carbonAdsorberSystemPressureDrop(t, v)).toBeCloseTo(bedOnly(t, v) + 1, 9);
+      }
+    });
+
+    it('increases monotonically with superficial velocity', () => {
+      const velocities = [0, 10, 20, 50, 100, 200, 400];
+      const results = velocities.map((v) => carbonAdsorberSystemPressureDrop(2, v));
+
+      for (let i = 1; i < results.length; i++) {
+        expect(results[i]).toBeGreaterThan(results[i - 1]);
+      }
+    });
+
+    it('increases monotonically with bed thickness', () => {
+      const thicknesses = [0, 0.5, 1, 2, 5, 10];
+      const results = thicknesses.map((t) => carbonAdsorberSystemPressureDrop(t, 80));
+
+      for (let i = 1; i < results.length; i++) {
+        expect(results[i]).toBeGreaterThan(results[i - 1]);
+      }
+    });
+
+    it('grows faster than linearly with velocity due to the quadratic term', () => {
+      const drop10 = carbonAdsorberSystemPressureDrop(1, 10) - 1;
+      const drop20 = carbonAdsorberSystemPressureDrop(1, 20) - 1;
+
+      // Doubling velocity should more than double the bed drop.
+      expect(drop20).toBeGreaterThan(2 * drop10);
+      expect(drop20).toBeCloseTo(0.7358 + 5.096, 6);
+      expect(drop10).toBeCloseTo(0.3679 + 1.274, 6);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('handles very small positive inputs without losing the allowance', () => {
+      const result = carbonAdsorberSystemPressureDrop(1e-6, 1e-6);
+      expect(result).toBeGreaterThanOrEqual(1);
+      expect(result).toBeLessThan(1.000001);
+    });
+
+    it('returns a finite value for large but realistic inputs', () => {
+      const result = carbonAdsorberSystemPressureDrop(5, 500);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(1);
+    });
+
+    it('returns Infinity for an infinite bed thickness with nonzero velocity', () => {
+      expect(carbonAdsorberSystemPressureDrop(Infinity, 100)).toBe(Infinity);
+    });
+
+    it('returns NaN when an input is NaN', () => {
+      expect(Number.isNaN(carbonAdsorberSystemPressureDrop(NaN, 100))).toBe(true);
+      expect(Number.isNaN(carbonAdsorberSystemPressureDrop(1, NaN))).toBe(true);
+    });
+
+    it('returns a value that is always at least 1 for non-negative inputs', () => {
+      const thicknesses = [0, 0.1, 1, 3, 12];
+      const velocities = [0, 5, 30, 90, 300];
+
+      for (const t of thicknesses) {
+        for (const v of velocities) {
+          expect(carbonAdsorberSystemPressureDrop(t, v)).toBeGreaterThanOrEqual(1);
+        }
+      }
+    });
+  });
+});
+```

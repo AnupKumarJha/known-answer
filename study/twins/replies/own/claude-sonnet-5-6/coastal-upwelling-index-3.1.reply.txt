@@ -1,0 +1,117 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { upwellingIndex } from './coastal-upwelling-index.ts';
+
+// Reference case: 45°N, west-facing coast (normal 270°), 20 kn wind from the north.
+// Stress = 1.22 * 0.0026 * (20 * 0.514444)^2, divided by f, times 100 m, in tonnes.
+const REFERENCE = 325.6175;
+
+const WEST_COAST = 270;
+const NORTH_WIND = 0;
+
+describe('upwellingIndex', () => {
+  describe('reference values', () => {
+    it('computes offshore transport for a north wind on a west coast', () => {
+      expect(upwellingIndex(45, WEST_COAST, 20, NORTH_WIND)).toBeCloseTo(REFERENCE, 2);
+    });
+
+    it('computes a larger transport at 30°N for the same wind', () => {
+      expect(upwellingIndex(30, WEST_COAST, 20, NORTH_WIND)).toBeCloseTo(460.493, 2);
+    });
+  });
+
+  describe('sign and direction of transport', () => {
+    it.each([
+      { coast: 'west', normal: 270, windFrom: 0 },
+      { coast: 'south', normal: 180, windFrom: 270 },
+      { coast: 'east', normal: 90, windFrom: 180 },
+      { coast: 'north', normal: 0, windFrom: 90 },
+    ])('is positive for upwelling-favorable wind on a $coast coast', ({ normal, windFrom }) => {
+      expect(upwellingIndex(45, normal, 20, windFrom)).toBeCloseTo(REFERENCE, 2);
+    });
+
+    it.each([
+      { coast: 'west', normal: 270, windFrom: 180 },
+      { coast: 'south', normal: 180, windFrom: 90 },
+      { coast: 'east', normal: 90, windFrom: 0 },
+      { coast: 'north', normal: 0, windFrom: 270 },
+    ])('is negative for downwelling-favorable wind on a $coast coast', ({ normal, windFrom }) => {
+      expect(upwellingIndex(45, normal, 20, windFrom)).toBeCloseTo(-REFERENCE, 2);
+    });
+
+    it.each([90, 270])(
+      'is zero when the wind from %d° drives transport parallel to a west coast',
+      (windFrom) => {
+        expect(upwellingIndex(45, WEST_COAST, 20, windFrom)).toBeCloseTo(0, 8);
+      },
+    );
+
+    it.each([
+      { offset: 30, factor: Math.sqrt(3) / 2 },
+      { offset: 45, factor: Math.SQRT1_2 },
+      { offset: 60, factor: 0.5 },
+      { offset: 120, factor: -0.5 },
+    ])('scales by the cosine of a $offset° wind offset', ({ offset, factor }) => {
+      expect(upwellingIndex(45, WEST_COAST, 20, offset)).toBeCloseTo(REFERENCE * factor, 2);
+      expect(upwellingIndex(45, WEST_COAST, 20, -offset)).toBeCloseTo(REFERENCE * factor, 2);
+    });
+  });
+
+  describe('angle handling', () => {
+    it.each([-720, -360, 360, 720])('is periodic in wind direction (%d°)', (turn) => {
+      expect(upwellingIndex(45, WEST_COAST, 20, 35 + turn)).toBeCloseTo(
+        upwellingIndex(45, WEST_COAST, 20, 35),
+        8,
+      );
+    });
+
+    it.each([-360, 360])('is periodic in coastline normal (%d°)', (turn) => {
+      expect(upwellingIndex(45, WEST_COAST + turn, 20, 35)).toBeCloseTo(
+        upwellingIndex(45, WEST_COAST, 20, 35),
+        8,
+      );
+    });
+
+    it('is unchanged when the coast and wind rotate together', () => {
+      expect(upwellingIndex(45, WEST_COAST + 37, 20, 25 + 37)).toBeCloseTo(
+        upwellingIndex(45, WEST_COAST, 20, 25),
+        8,
+      );
+    });
+  });
+
+  describe('wind speed', () => {
+    it('is zero in calm conditions', () => {
+      expect(upwellingIndex(45, WEST_COAST, 0, NORTH_WIND)).toBeCloseTo(0, 10);
+    });
+
+    it.each([0.5, 2, 3])('scales with the square of wind speed (factor %d)', (factor) => {
+      expect(upwellingIndex(45, WEST_COAST, 20 * factor, NORTH_WIND)).toBeCloseTo(
+        REFERENCE * factor ** 2,
+        2,
+      );
+    });
+  });
+
+  describe('latitude', () => {
+    it('is inversely proportional to the sine of latitude', () => {
+      const atPole = upwellingIndex(90, WEST_COAST, 20, NORTH_WIND);
+
+      for (const latitude of [10, 30, 45, 60, 80]) {
+        const expected = atPole / Math.sin((latitude * Math.PI) / 180);
+        expect(upwellingIndex(latitude, WEST_COAST, 20, NORTH_WIND)).toBeCloseTo(expected, 8);
+      }
+    });
+
+    it('decreases in magnitude toward the pole', () => {
+      const values = [15, 30, 45, 60, 75, 90].map((latitude) =>
+        upwellingIndex(latitude, WEST_COAST, 20, NORTH_WIND),
+      );
+
+      for (let i = 1; i < values.length; i++) {
+        expect(values[i]).toBeLessThan(values[i - 1]);
+      }
+    });
+  });
+});
+```

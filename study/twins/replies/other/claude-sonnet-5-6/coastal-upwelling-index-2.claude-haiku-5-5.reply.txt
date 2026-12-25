@@ -1,0 +1,131 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { upwellingIndex } from './coastal-upwelling-index.ts';
+
+describe('upwellingIndex', () => {
+  describe('reference values', () => {
+    it('returns the hand-computed index for a 10-knot wind blowing directly offshore at the pole', () => {
+      // Wind speed 10 kn = 5.14444 m/s, stress = 1.22 * 0.0013 * v^2 ≈ 0.0419739 Pa.
+      // Coriolis at 90° = 2 * 7.292115e-5 ≈ 1.458423e-4 s^-1.
+      // Ekman transport ≈ 287.8034, index = Ekman * 100 / 1000 ≈ 28.7803.
+      const result = upwellingIndex(90, 0, 10, 90);
+      expect(result).toBeCloseTo(28.78, 2);
+    });
+
+    it('returns approximately 40.70 at 45° latitude with the same wind', () => {
+      // Same stress as above, coriolis scaled by sin(45°) ≈ 0.7071.
+      const result = upwellingIndex(45, 0, 10, 90);
+      expect(result).toBeCloseTo(40.70, 1);
+    });
+  });
+
+  describe('direction geometry', () => {
+    it('gives maximum positive (offshore) transport when wind is 90° clockwise from the coast normal', () => {
+      // offshoreAngle = windDir - 90 - coastNormal = 0 -> cos = 1
+      const result = upwellingIndex(45, 0, 10, 90);
+      expect(result).toBeGreaterThan(0);
+    });
+
+    it('gives maximum negative (onshore) transport when wind is 270° from the coast normal', () => {
+      // offshoreAngle = 180° -> cos = -1
+      const max = upwellingIndex(45, 0, 10, 90);
+      const opposite = upwellingIndex(45, 0, 10, 270);
+      expect(opposite).toBeCloseTo(-max, 9);
+    });
+
+    it('gives approximately zero transport when wind is parallel to the coast', () => {
+      // offshoreAngle = ±90° -> cos ≈ 0
+      expect(upwellingIndex(45, 0, 10, 0)).toBeCloseTo(0, 10);
+      expect(upwellingIndex(45, 0, 10, 180)).toBeCloseTo(0, 10);
+    });
+
+    it('scales with the cosine of the angle between wind and offshore direction', () => {
+      const max = upwellingIndex(45, 0, 10, 90);
+      // offshoreAngle = 60° -> cos = 0.5
+      const at60 = upwellingIndex(45, 0, 10, 150);
+      expect(at60).toBeCloseTo(0.5 * max, 9);
+    });
+
+    it('is invariant under rotating both the coastline normal and wind direction by the same angle', () => {
+      const base = upwellingIndex(40, 0, 15, 90);
+      expect(upwellingIndex(40, 30, 15, 120)).toBeCloseTo(base, 9);
+      expect(upwellingIndex(40, 200, 15, 290)).toBeCloseTo(base, 9);
+      expect(upwellingIndex(40, -45, 15, 45)).toBeCloseTo(base, 9);
+    });
+
+    it('treats directions that differ by 360° as equivalent', () => {
+      const a = upwellingIndex(35, 10, 12, 100);
+      expect(upwellingIndex(35, 10, 12, 460)).toBeCloseTo(a, 9);
+      expect(upwellingIndex(35, 10 + 360, 12, 100)).toBeCloseTo(a, 9);
+      expect(upwellingIndex(35, 10, 12, -260)).toBeCloseTo(a, 9);
+    });
+  });
+
+  describe('latitude dependence', () => {
+    it('reverses sign in the Southern Hemisphere for the same wind', () => {
+      const north = upwellingIndex(45, 0, 10, 90);
+      const south = upwellingIndex(-45, 0, 10, 90);
+      expect(south).toBeCloseTo(-north, 9);
+    });
+
+    it('is inversely proportional to sin(latitude)', () => {
+      // f(30°) / f(60°) = sin(60°) / sin(30°) = sqrt(3)
+      const at30 = upwellingIndex(30, 0, 10, 90);
+      const at60 = upwellingIndex(60, 0, 10, 90);
+      expect(at30 / at60).toBeCloseTo(Math.sqrt(3), 9);
+    });
+
+    it('is larger at high latitudes than low latitudes for the same wind', () => {
+      const low = upwellingIndex(10, 0, 10, 90);
+      const high = upwellingIndex(60, 0, 10, 90);
+      expect(Math.abs(low)).toBeGreaterThan(Math.abs(high));
+    });
+
+    it('returns Infinity at the equator for a nonzero wind (Coriolis parameter is zero)', () => {
+      expect(upwellingIndex(0, 0, 10, 90)).toBe(Infinity);
+    });
+  });
+
+  describe('wind speed dependence', () => {
+    it('returns zero for zero wind speed', () => {
+      expect(upwellingIndex(45, 0, 0, 90)).toBeCloseTo(0, 10);
+      expect(upwellingIndex(45, 0, 0, 270)).toBeCloseTo(0, 10);
+    });
+
+    it('scales with the square of wind speed', () => {
+      const v1 = upwellingIndex(45, 0, 5, 90);
+      const v2 = upwellingIndex(45, 0, 10, 90);
+      const v3 = upwellingIndex(45, 0, 15, 90);
+      expect(v2).toBeCloseTo(4 * v1, 9);
+      expect(v3).toBeCloseTo(9 * v1, 9);
+    });
+
+    it('is unchanged by the sign of wind speed squared (i.e., doubling and halving are exact inverses in stress)', () => {
+      const v = upwellingIndex(45, 0, 8, 90);
+      const half = upwellingIndex(45, 0, 4, 90);
+      expect(half).toBeCloseTo(v / 4, 9);
+    });
+  });
+
+  describe('edge and special inputs', () => {
+    it('propagates NaN from any NaN input', () => {
+      expect(upwellingIndex(NaN, 0, 10, 90)).toBeNaN();
+      expect(upwellingIndex(45, NaN, 10, 90)).toBeNaN();
+      expect(upwellingIndex(45, 0, NaN, 90)).toBeNaN();
+      expect(upwellingIndex(45, 0, 10, NaN)).toBeNaN();
+    });
+
+    it('returns NaN for zero wind at the equator (0 / 0)', () => {
+      expect(upwellingIndex(0, 0, 0, 90)).toBeNaN();
+    });
+
+    it('returns finite results for small fractional wind speeds', () => {
+      expect(Number.isFinite(upwellingIndex(45, 0, 0.001, 90))).toBe(true);
+    });
+
+    it('returns a finite result for very large wind speeds', () => {
+      expect(Number.isFinite(upwellingIndex(45, 0, 1e6, 90))).toBe(true);
+    });
+  });
+});
+```

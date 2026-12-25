@@ -1,0 +1,147 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { turbulentLiquidMassTransferCoefficient } from './aerated-liquid-mass-transfer.ts';
+
+type Args = Parameters<typeof turbulentLiquidMassTransferCoefficient>;
+
+interface Inputs {
+  rating: number;
+  power: number;
+  temp: number;
+  correction: number;
+  area: number;
+  diffusivity: number;
+}
+
+// All multipliers are 1, the temperature is the 20 °C reference,
+// and the diffusivity equals that of oxygen in water.
+const unit: Inputs = {
+  rating: 1,
+  power: 1,
+  temp: 20,
+  correction: 1,
+  area: 1,
+  diffusivity: 2.5e-5,
+};
+
+const typical: Inputs = {
+  rating: 3,
+  power: 75,
+  temp: 20,
+  correction: 0.83,
+  area: 5000,
+  diffusivity: 2.5e-5,
+};
+
+function kL(overrides: Partial<Inputs> = {}, base: Inputs = typical): number {
+  const i = { ...base, ...overrides };
+  const args: Args = [i.rating, i.power, i.temp, i.correction, i.area, i.diffusivity];
+  return turbulentLiquidMassTransferCoefficient(...args);
+}
+
+// The results are very small, so compare by relative error.
+// toBeCloseTo uses an absolute tolerance, which would be too lenient here.
+function expectRelClose(actual: number, expected: number, tolerance = 1e-12): void {
+  expect(Number.isFinite(actual)).toBe(true);
+  expect(Math.abs(actual - expected)).toBeLessThanOrEqual(Math.abs(expected) * tolerance);
+}
+
+describe('turbulentLiquidMassTransferCoefficient', () => {
+  describe('reference values', () => {
+    it('reduces to the combined constants for unit inputs', () => {
+      // 8.22e-9 * 1e6 * 18 / 62.4
+      expectRelClose(kL({}, unit), 0.002371153846153846);
+    });
+
+    it('computes a typical aerated impoundment at 20 °C', () => {
+      expectRelClose(kL(), 0.00008856259615384615);
+    });
+
+    it('applies temperature and diffusivity corrections together', () => {
+      expectRelClose(
+        kL({ temp: 25, diffusivity: 1e-4 }),
+        0.00008856259615384615 * 1.125899906842624 * 2,
+      );
+    });
+  });
+
+  describe('proportionality', () => {
+    it.each(['rating', 'power', 'correction'] as const)('is directly proportional to %s', (key) => {
+      expectRelClose(kL({ [key]: typical[key] * 3 }), kL() * 3);
+    });
+
+    it('is inversely proportional to turbulent area', () => {
+      expectRelClose(kL({ area: typical.area * 4 }), kL() / 4);
+    });
+
+    it('depends on rating and power through their product', () => {
+      expectRelClose(kL({ rating: 5, power: 40 }), kL({ rating: 2, power: 100 }));
+    });
+
+    it('is unchanged when power and area scale together', () => {
+      expectRelClose(kL({ power: typical.power * 7, area: typical.area * 7 }), kL());
+    });
+  });
+
+  describe('temperature correction', () => {
+    it.each([
+      [0, 1 / 1.024 ** 20],
+      [10, 1 / 1.024 ** 10],
+      [20, 1],
+      [21, 1.024],
+      [25, 1.125899906842624],
+      [40, 1.024 ** 20],
+    ])('at %d °C applies the expected factor', (temp, factor) => {
+      expectRelClose(kL({ temp }), kL({ temp: 20 }) * factor);
+    });
+
+    it('accepts fractional temperatures', () => {
+      expectRelClose(kL({ temp: 20.5 }), kL() * Math.sqrt(1.024));
+    });
+
+    it('increases with temperature', () => {
+      expect(kL({ temp: 30 })).toBeGreaterThan(kL({ temp: 15 }));
+    });
+  });
+
+  describe('diffusivity correction', () => {
+    it.each([
+      [1e-4, 2],
+      [2.25e-4, 3],
+      [2.5e-5, 1],
+      [6.25e-6, 0.5],
+      [2.5e-7, 0.1],
+    ])('for diffusivity %d cm²/s scales by %d', (diffusivity, factor) => {
+      expectRelClose(kL({ diffusivity }), kL() * factor);
+    });
+  });
+
+  describe('boundary and invalid inputs', () => {
+    it.each(['rating', 'power', 'correction', 'diffusivity'] as const)(
+      'returns zero when %s is zero',
+      (key) => {
+        expect(kL({ [key]: 0 })).toBe(0);
+      },
+    );
+
+    it('returns Infinity for zero area with nonzero oxygen transfer', () => {
+      expect(kL({ area: 0 })).toBe(Infinity);
+    });
+
+    it('returns NaN for zero area and zero power', () => {
+      expect(kL({ area: 0, power: 0 })).toBeNaN();
+    });
+
+    it('returns NaN for negative diffusivity', () => {
+      expect(kL({ diffusivity: -1e-5 })).toBeNaN();
+    });
+
+    it.each(['rating', 'power', 'temp', 'correction', 'area', 'diffusivity'] as const)(
+      'propagates NaN from %s',
+      (key) => {
+        expect(kL({ [key]: NaN })).toBeNaN();
+      },
+    );
+  });
+});
+```

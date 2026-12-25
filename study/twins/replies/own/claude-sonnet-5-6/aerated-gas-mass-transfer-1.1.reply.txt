@@ -1,0 +1,123 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+type Args = Parameters<typeof turbulentGasMassTransferCoefficient>;
+
+interface Inputs {
+  re: number;
+  p: number;
+  sc: number;
+  fr: number;
+  da: number;
+  d: number;
+}
+
+const baseline: Inputs = {
+  re: 3e6,
+  p: 2.8,
+  sc: 1.6,
+  fr: 0.19,
+  da: 0.088,
+  d: 61,
+};
+
+const toArgs = ({ re, p, sc, fr, da, d }: Inputs): Args => [re, p, sc, fr, da, d];
+
+const kG = (overrides: Partial<Inputs> = {}): number =>
+  turbulentGasMassTransferCoefficient(...toArgs({ ...baseline, ...overrides }));
+
+/** Compares by relative error, since results span many orders of magnitude. */
+const expectRelative = (actual: number, expected: number): void => {
+  expect(Math.abs(actual / expected - 1)).toBeLessThan(1e-12);
+};
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('reference values', () => {
+    it('returns the leading constant when every term is unity', () => {
+      expectRelative(turbulentGasMassTransferCoefficient(1, 1, 1, 1, 1, 1), 1.35e-7);
+    });
+
+    it('matches a worked value with several non-unity terms', () => {
+      // 1.35e-7 * 10^7.1 * 32^0.4 (= 4) * 4^0.5 (= 2) * 1 * (0.1 / 100)
+      expectRelative(
+        turbulentGasMassTransferCoefficient(1e5, 32, 4, 1, 0.1, 100),
+        0.013596394447377006,
+      );
+    });
+
+    it('matches a worked value at a high Reynolds number', () => {
+      // 1.35e-7 * 10^8.52
+      expectRelative(
+        turbulentGasMassTransferCoefficient(1e6, 1, 1, 1, 1, 1),
+        44.7027014001498,
+      );
+    });
+
+    it('applies the negative Froude number exponent', () => {
+      // 1.35e-7 * 100^-0.21
+      expectRelative(
+        turbulentGasMassTransferCoefficient(1, 1, 1, 100, 1, 1),
+        1.35e-7 * 0.38018939632056115,
+      );
+    });
+
+    it('returns a positive finite value for typical impoundment inputs', () => {
+      const result = kG();
+
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+  });
+
+  describe('scaling with each argument', () => {
+    it.each([
+      { name: 'Reynolds number', key: 're', exponent: 1.42 },
+      { name: 'power number', key: 'p', exponent: 0.4 },
+      { name: 'gas Schmidt number', key: 'sc', exponent: 0.5 },
+      { name: 'Froude number', key: 'fr', exponent: -0.21 },
+      { name: 'diffusivity in air', key: 'da', exponent: 1 },
+      { name: 'impeller diameter', key: 'd', exponent: -1 },
+    ] as const)('scales with $name to the power $exponent', ({ key, exponent }) => {
+      for (const factor of [0.1, 2, 10]) {
+        const scaled = kG({ [key]: baseline[key] * factor });
+
+        expectRelative(scaled / kG(), factor ** exponent);
+      }
+    });
+
+    it('depends on diffusivity and diameter only through their ratio', () => {
+      expectRelative(kG({ da: baseline.da * 7, d: baseline.d * 7 }), kG());
+    });
+  });
+
+  describe('boundary values', () => {
+    it.each(['re', 'p', 'sc', 'da'] as const)('returns zero when %s is zero', (key) => {
+      expect(kG({ [key]: 0 })).toBe(0);
+    });
+
+    it.each(['fr', 'd'] as const)('returns Infinity when %s is zero', (key) => {
+      expect(kG({ [key]: 0 })).toBe(Infinity);
+    });
+
+    it('returns zero for an infinitely large impeller diameter', () => {
+      expect(kG({ d: Infinity })).toBe(0);
+    });
+  });
+
+  describe('invalid values', () => {
+    // The function does not validate inputs; these document how bad values propagate.
+    it.each(['re', 'p', 'sc', 'fr'] as const)('returns NaN when %s is negative', (key) => {
+      expect(kG({ [key]: -2 })).toBeNaN();
+    });
+
+    it.each(['da', 'd'] as const)('returns a negative value when %s is negative', (key) => {
+      expectRelative(kG({ [key]: -baseline[key] }), -kG());
+    });
+
+    it.each(['re', 'p', 'sc', 'fr', 'da', 'd'] as const)('returns NaN when %s is NaN', (key) => {
+      expect(kG({ [key]: NaN })).toBeNaN();
+    });
+  });
+});
+```

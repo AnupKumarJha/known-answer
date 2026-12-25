@@ -1,0 +1,137 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { turbulentLiquidMassTransferCoefficient } from './aerated-liquid-mass-transfer.ts';
+
+// Saturation concentration polynomial (g/m^3), as used by the implementation.
+const cSat = (t: number): number =>
+  14.652 - 0.41022 * t + 0.007991 * t * t - 0.000077774 * t * t * t;
+
+const BASE = {
+  rating: 2,
+  power: 10,
+  temp: 20,
+  correction: 1,
+  area: 1000,
+  diff: 2.1e-5, // same as D_O2 in the implementation, so the sqrt term is 1
+};
+
+function call(overrides: Partial<typeof BASE> = {}): number {
+  const p = { ...BASE, ...overrides };
+  return turbulentLiquidMassTransferCoefficient(
+    p.rating,
+    p.power,
+    p.temp,
+    p.correction,
+    p.area,
+    p.diff
+  );
+}
+
+describe('turbulentLiquidMassTransferCoefficient', () => {
+  describe('known values', () => {
+    it('matches a hand-calculated value at 20 °C with unit diffusivity ratio', () => {
+      // OTR = 2 * 10 * 1 * 1.024^0 = 20 lb/hr = 2.519956 g/s
+      // Area = 1000 ft^2 = 92.90304 m^2, C_sat(20) = 9.021808 g/m^3
+      // kL = 2.519956 / (92.90304 * 9.021808) ≈ 0.0030066 m/s
+      expect(call()).toBeCloseTo(0.0030066, 5);
+    });
+
+    it('matches the formula at 0 °C', () => {
+      const t = 0;
+      const otrGPerS = ((2 * 10 * 1 * Math.pow(1.024, t - 20)) * 453.592) / 3600;
+      const areaM2 = 1000 * 0.09290304;
+      const expected = otrGPerS / (areaM2 * cSat(t));
+      expect(call({ temp: 0 })).toBeCloseTo(expected, 12);
+    });
+  });
+
+  describe('proportionality', () => {
+    const base = call();
+
+    it('is linear in the oxygen transfer rating', () => {
+      expect(call({ rating: 4 })).toBeCloseTo(2 * base, 12);
+      expect(call({ rating: 1 })).toBeCloseTo(base / 2, 12);
+    });
+
+    it('is linear in aerator power', () => {
+      expect(call({ power: 20 })).toBeCloseTo(2 * base, 12);
+      expect(call({ power: 2.5 })).toBeCloseTo(base / 4, 12);
+    });
+
+    it('is linear in the oxygen correction factor', () => {
+      expect(call({ correction: 0.85 })).toBeCloseTo(0.85 * base, 12);
+      expect(call({ correction: 3 })).toBeCloseTo(3 * base, 12);
+    });
+
+    it('is inversely proportional to turbulent area', () => {
+      expect(call({ area: 2000 })).toBeCloseTo(base / 2, 12);
+      expect(call({ area: 250 })).toBeCloseTo(4 * base, 12);
+    });
+  });
+
+  describe('diffusivity dependence', () => {
+    const base = call();
+
+    it('scales with the square root of the diffusivity', () => {
+      // 4x diffusivity -> 2x coefficient
+      expect(call({ diff: 4 * BASE.diff })).toBeCloseTo(2 * base, 12);
+      // 1/4 diffusivity -> 1/2 coefficient
+      expect(call({ diff: BASE.diff / 4 })).toBeCloseTo(base / 2, 12);
+    });
+
+    it('is 1x the base result when diffusivity equals the O2 reference', () => {
+      expect(call({ diff: 2.1e-5 })).toBeCloseTo(base, 12);
+    });
+
+    it('returns 0 when diffusivity is 0', () => {
+      expect(call({ diff: 0 })).toBe(0);
+    });
+  });
+
+  describe('temperature dependence', () => {
+    it('reflects both the theta temperature correction and the saturation concentration', () => {
+      // Ratio of results at 30 °C vs 20 °C should be
+      // (1.024^10) * C_sat(20) / C_sat(30), since area and other inputs are fixed.
+      const r20 = call({ temp: 20 });
+      const r30 = call({ temp: 30 });
+      const expectedRatio = Math.pow(1.024, 10) * (cSat(20) / cSat(30));
+      expect(r30 / r20).toBeCloseTo(expectedRatio, 12);
+    });
+
+    it('produces a finite positive value across a typical temperature range', () => {
+      for (const t of [5, 10, 15, 20, 25, 30, 35]) {
+        const v = call({ temp: t });
+        expect(Number.isFinite(v)).toBe(true);
+        expect(v).toBeGreaterThan(0);
+      }
+    });
+  });
+
+  describe('zero and edge inputs', () => {
+    it('returns 0 when the oxygen transfer rating is 0', () => {
+      expect(call({ rating: 0 })).toBe(0);
+    });
+
+    it('returns 0 when aerator power is 0', () => {
+      expect(call({ power: 0 })).toBe(0);
+    });
+
+    it('returns 0 when the correction factor is 0', () => {
+      expect(call({ correction: 0 })).toBe(0);
+    });
+
+    it('returns Infinity when the turbulent area is 0 and OTR is positive', () => {
+      // Division by zero area; documents current behavior.
+      expect(call({ area: 0 })).toBe(Infinity);
+    });
+  });
+
+  describe('determinism', () => {
+    it('returns the same value for repeated calls with identical inputs', () => {
+      const a = call({ temp: 17.5, rating: 1.8, power: 42, correction: 0.9, area: 3500, diff: 1.7e-5 });
+      const b = call({ temp: 17.5, rating: 1.8, power: 42, correction: 0.9, area: 3500, diff: 1.7e-5 });
+      expect(a).toBe(b);
+    });
+  });
+});
+```

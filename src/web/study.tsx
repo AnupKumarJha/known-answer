@@ -29,6 +29,29 @@ const own = {
 };
 const planted = { all: cases.length, noticed: cases.length - missedCases.length };
 
+/** The matched pairs: test files that noticed a mistake of the model's own, and a planted one in the same formula. */
+type Half = { files: number; yes: number };
+const twins = papers.twins;
+const pairs = (twins?.results as { main_result?: { own: Half; twin: Half } } | undefined)?.main_result;
+
+function Twins() {
+  if (!twins) return null;
+  return (
+    <section class="group">
+      <h2>The two side by side</h2>
+      <p>
+        The first parts left this open: what happens to a model’s own mistake beside a planted one, in the
+        same formula, with the answer moved about as far? We wrote down what we expected before the first run,
+        and it was wrong.
+      </p>
+      <Paper html={twins.report.html} />
+      <p>
+        <a href={inRepository('study/twins/RESULTS.json')}>Every count, as data</a>
+      </p>
+    </section>
+  );
+}
+
 function SharedAuthor() {
   if (third)
     return (
@@ -72,13 +95,21 @@ mount(
   <div class="page with-margin">
     <h1 class="page-title">Do an AI’s own tests notice its mistakes?</h1>
     <p class="lead">
-      Mostly, when we planted the mistake in a correct formula: {planted.noticed} of {planted.all}.
+      Mostly, when we planted a slip in a correct formula and asked the largest model: {planted.noticed} of{' '}
+      {planted.all}.
       {own.wrong > 0 && (
         <>
           {' '}
-          Hardly ever, so far, when the model had made it itself: {own.noticed} of {own.wrong}, and on{' '}
-          {own.green} of those every test passed. The two numbers do not compare like with like, so take the
-          gap as a question.
+          Hardly ever when the model had made the mistake itself: {own.noticed} of {own.wrong}, and on{' '}
+          {own.green} of those every test passed.
+        </>
+      )}
+      {pairs && (
+        <>
+          {' '}
+          Set side by side in the same formulas, most of that gap went away: {pairs.own.yes} of{' '}
+          {pairs.own.files} test files noticed a model’s own mistake, {pairs.twin.yes} of {pairs.twin.files} a
+          planted one. What seems to count is whether the model knows the formula.
         </>
       )}{' '}
       Every reply that was scored is here to read.
@@ -93,6 +124,8 @@ mount(
         page is one small answer.
       </p>
     </aside>
+
+    <Twins />
 
     {third && <SharedAuthor />}
 
@@ -163,10 +196,9 @@ mount(
       <ol class="plain-list">
         {own.wrong > 0 && (
           <li>
-            The planted mistakes and the models’ own are not in the same formulas, not from the same models
-            and not of the same size: many of the models’ own are tiny. Tests that merely miss small slips
-            would show a gap like this one, with no blindness to their own. Only pairs can tell: a model’s
-            mistake beside a planted one, equally large and in the same formula. We have not done that yet.
+            The first planted mistakes and the models’ own are not in the same formulas, not from the same
+            models and not of the same size. The pairs at the top of this page were made for that reason, and
+            they take most of the gap away. They come from ten formulas and one family of models.
           </li>
         )}
         <li>
@@ -223,7 +255,8 @@ mount(
         <li>
           <a href="https://arxiv.org/abs/2409.09464">Huang and others, 2024</a>: models that are shown wrong
           code write worse tests than models that are shown correct code. They also found models “less likely
-          to be misguided by the code they generate by themselves”, which speaks against our gap.
+          to be misguided by the code they generate by themselves”, which spoke against our first gap, and our
+          own pairs now shrink it.
         </li>
         <li>
           <a href="https://arxiv.org/abs/2412.14137">Mathews and Nagappan, 2024</a>: of three test-writing

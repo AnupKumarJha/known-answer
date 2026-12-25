@@ -1,0 +1,108 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+const G = 9.81;
+
+/**
+ * Independent closed-form reference: R = H * sqrt(tanθ / sqrt(H / L0)),
+ * where L0 = g T^2 / (2π) and tanθ = 1 / cotθ.
+ */
+function referenceRunupM(waveHeightM: number, wavePeriodS: number, cotSlope: number): number {
+  const L0 = (G * wavePeriodS * wavePeriodS) / (2 * Math.PI);
+  const tanSlope = 1 / cotSlope;
+  const surfSimilarity = tanSlope / Math.sqrt(waveHeightM / L0);
+  return waveHeightM * Math.sqrt(surfSimilarity);
+}
+
+describe('riprapWaveRunupM', () => {
+  describe('known values', () => {
+    it('matches a hand-computed value for H = 1 m, T = 10 s, cot = 2', () => {
+      // L0 ≈ 156.131 m, H/L0 ≈ 0.0064049, S ≈ 6.24762, R ≈ 2.4995
+      expect(riprapWaveRunupM(1, 10, 2)).toBeCloseTo(2.5, 2);
+    });
+
+    it('matches the reference closed form for a range of inputs', () => {
+      const cases: Array<[number, number, number]> = [
+        [0.5, 4, 1.5],
+        [1, 6, 2],
+        [1.5, 8, 2.5],
+        [2, 10, 3],
+        [0.25, 3, 1],
+        [3, 12, 4],
+        [0.1, 2, 2],
+      ];
+      for (const [h, t, cot] of cases) {
+        expect(riprapWaveRunupM(h, t, cot)).toBeCloseTo(referenceRunupM(h, t, cot), 10);
+      }
+    });
+  });
+
+  describe('power-law scaling', () => {
+    it('scales as H^(3/4) at fixed period and slope', () => {
+      const base = riprapWaveRunupM(1, 8, 2);
+      const doubled = riprapWaveRunupM(2, 8, 2);
+      expect(doubled / base).toBeCloseTo(Math.pow(2, 0.75), 10);
+    });
+
+    it('scales as T^(1/2) at fixed height and slope', () => {
+      const base = riprapWaveRunupM(1, 4, 2);
+      const quadrupled = riprapWaveRunupM(1, 16, 2);
+      expect(quadrupled / base).toBeCloseTo(2, 10);
+    });
+
+    it('scales as cot^(-1/2) at fixed height and period', () => {
+      const base = riprapWaveRunupM(1, 8, 1);
+      const steeperByFour = riprapWaveRunupM(1, 8, 4);
+      expect(steeperByFour / base).toBeCloseTo(0.5, 10);
+    });
+  });
+
+  describe('monotonicity', () => {
+    it('increases with wave height', () => {
+      const heights = [0.2, 0.5, 1, 1.5, 2, 3];
+      const runups = heights.map((h) => riprapWaveRunupM(h, 8, 2));
+      for (let i = 1; i < runups.length; i++) {
+        expect(runups[i]).toBeGreaterThan(runups[i - 1]);
+      }
+    });
+
+    it('increases with wave period', () => {
+      const periods = [2, 4, 6, 8, 10, 12];
+      const runups = periods.map((t) => riprapWaveRunupM(1, t, 2));
+      for (let i = 1; i < runups.length; i++) {
+        expect(runups[i]).toBeGreaterThan(runups[i - 1]);
+      }
+    });
+
+    it('decreases as the slope becomes gentler (larger cotangent)', () => {
+      const cots = [1, 1.5, 2, 3, 4, 6];
+      const runups = cots.map((c) => riprapWaveRunupM(1, 8, c));
+      for (let i = 1; i < runups.length; i++) {
+        expect(runups[i]).toBeLessThan(runups[i - 1]);
+      }
+    });
+  });
+
+  describe('physical behavior', () => {
+    it('returns a finite, positive runup for typical inputs', () => {
+      const result = riprapWaveRunupM(1.2, 7, 2.5);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+
+    it('returns zero runup for a vertical wall (infinite cotangent)', () => {
+      expect(riprapWaveRunupM(1, 8, Infinity)).toBe(0);
+    });
+
+    it('is invariant to units when expressed consistently in SI', () => {
+      // Runup in metres depends only on metre/second inputs; doubling
+      // every length-like quantity is not a symmetry, so instead check
+      // that repeated calls are deterministic.
+      const a = riprapWaveRunupM(1.3, 9, 2.2);
+      const b = riprapWaveRunupM(1.3, 9, 2.2);
+      expect(a).toBe(b);
+    });
+  });
+});
+```

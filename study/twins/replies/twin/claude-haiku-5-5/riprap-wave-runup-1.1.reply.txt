@@ -1,0 +1,99 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+describe('riprapWaveRunupM', () => {
+  describe('known values', () => {
+    it('matches the closed-form value for zero cotangent (flat-independent case)', () => {
+      // With cotSlope = 0 the denominator is the constant 0.398, so R = 16.5 * H / 0.398.
+      expect(riprapWaveRunupM(1, 10, 0)).toBeCloseTo(16.5 / 0.398, 10);
+      expect(riprapWaveRunupM(2.5, 6, 0)).toBeCloseTo((2.5 * 16.5) / 0.398, 10);
+    });
+
+    it('matches a hand-computed value for H = 2 m, T = 10 s, cot = 2', () => {
+      // L0 = 9.8 * 10^2 / (2π) ≈ 155.9718 m
+      // sqrt(H / L0) * cot ≈ 0.226485
+      // R ≈ 33 / 0.624485 ≈ 52.843
+      expect(riprapWaveRunupM(2, 10, 2)).toBeCloseTo(52.84, 1);
+    });
+
+    it('matches a hand-computed value for H = 1 m, T = 8 s, cot = 1.5', () => {
+      // L0 ≈ 99.822 m, R ≈ 16.5 / 0.548134 ≈ 30.102
+      expect(riprapWaveRunupM(1, 8, 1.5)).toBeCloseTo(30.10, 1);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns 0 for zero wave height', () => {
+      expect(riprapWaveRunupM(0, 10, 2)).toBe(0);
+      expect(riprapWaveRunupM(0, 5, 0)).toBe(0);
+    });
+
+    it('returns a finite, positive value for positive inputs', () => {
+      const r = riprapWaveRunupM(0.5, 4, 3);
+      expect(Number.isFinite(r)).toBe(true);
+      expect(r).toBeGreaterThan(0);
+    });
+
+    it('handles very small wave periods without producing NaN or Infinity', () => {
+      const r = riprapWaveRunupM(1, 0.01, 2);
+      expect(Number.isFinite(r)).toBe(true);
+      expect(r).toBeGreaterThan(0);
+    });
+
+    it('handles very large wave periods without producing NaN or Infinity', () => {
+      const r = riprapWaveRunupM(1, 1000, 2);
+      expect(Number.isFinite(r)).toBe(true);
+      expect(r).toBeGreaterThan(0);
+    });
+  });
+
+  describe('dependence on inputs', () => {
+    it('is independent of wave period when cotSlope is 0', () => {
+      const a = riprapWaveRunupM(1.2, 3, 0);
+      const b = riprapWaveRunupM(1.2, 15, 0);
+      expect(a).toBeCloseTo(b, 12);
+    });
+
+    it('increases with wave height', () => {
+      const heights = [0.25, 0.5, 1, 1.5, 2, 3, 4];
+      const runups = heights.map((h) => riprapWaveRunupM(h, 8, 2));
+      for (let i = 1; i < runups.length; i++) {
+        expect(runups[i]).toBeGreaterThan(runups[i - 1]);
+      }
+    });
+
+    it('increases with wave period (for nonzero cotSlope)', () => {
+      const periods = [2, 4, 6, 8, 10, 12];
+      const runups = periods.map((t) => riprapWaveRunupM(1.5, t, 2));
+      for (let i = 1; i < runups.length; i++) {
+        expect(runups[i]).toBeGreaterThan(runups[i - 1]);
+      }
+    });
+
+    it('decreases as the embankment becomes steeper (larger cotangent gives smaller slope factor)', () => {
+      // Larger cotSlope increases the denominator, reducing runup.
+      const cots = [0, 0.5, 1, 1.5, 2, 3, 5];
+      const runups = cots.map((c) => riprapWaveRunupM(1, 8, c));
+      for (let i = 1; i < runups.length; i++) {
+        expect(runups[i]).toBeLessThan(runups[i - 1]);
+      }
+    });
+
+    it('scales with wave height in the same direction as the denominator term', () => {
+      // R(H) = 16.5H / (0.398 + sqrt(H/L0)*cot). Doubling H doubles the numerator
+      // but only multiplies the sqrt term by √2, so R(2H) is less than 2R(H) when cot > 0.
+      const single = riprapWaveRunupM(1, 10, 2);
+      const double = riprapWaveRunupM(2, 10, 2);
+      expect(double).toBeLessThan(2 * single);
+      expect(double).toBeGreaterThan(single);
+    });
+
+    it('is less than the flat-slope value at the same height and period for any positive cotangent', () => {
+      const flat = riprapWaveRunupM(1, 8, 0);
+      expect(riprapWaveRunupM(1, 8, 0.5)).toBeLessThan(flat);
+      expect(riprapWaveRunupM(1, 8, 4)).toBeLessThan(flat);
+    });
+  });
+});
+```

@@ -1,0 +1,140 @@
+```typescript
+import { describe, it, expect } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+const BASE = {
+  reynoldsNumber: 10_000,
+  powerNumber: 1,
+  gasSchmidtNumber: 1,
+  froudeNumber: 1,
+  diffusivityInAirCm2PerS: 1,
+  impellerDiameterCm: 1,
+};
+
+function kWith(overrides: Partial<typeof BASE> = {}): number {
+  const p = { ...BASE, ...overrides };
+  return turbulentGasMassTransferCoefficient(
+    p.reynoldsNumber,
+    p.powerNumber,
+    p.gasSchmidtNumber,
+    p.froudeNumber,
+    p.diffusivityInAirCm2PerS,
+    p.impellerDiameterCm,
+  );
+}
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('reference values', () => {
+    it('matches the hand-calculated value for unit inputs', () => {
+      // flow = 6.69e-7 * 10000^1.42 * 1^0.4 ≈ 0.32020
+      // result = flow * 1 * 1 * 29 / 1 ≈ 9.2859
+      expect(kWith()).toBeCloseTo(9.2859, 2);
+    });
+
+    it('isolates the air molecular weight constant (29) when other inputs are unity', () => {
+      const value = turbulentGasMassTransferCoefficient(1, 1, 1, 1, 1, 1);
+      expect(value).toBeCloseTo(6.69e-7 * 29, 12);
+    });
+  });
+
+  describe('power law dependencies', () => {
+    it('scales with Reynolds number to the 1.42 power', () => {
+      const ratio = kWith({ reynoldsNumber: 20_000 }) / kWith({ reynoldsNumber: 10_000 });
+      expect(ratio).toBeCloseTo(2 ** 1.42, 10);
+    });
+
+    it('scales with power number to the 0.4 power', () => {
+      const ratio = kWith({ powerNumber: 4 }) / kWith({ powerNumber: 1 });
+      expect(ratio).toBeCloseTo(4 ** 0.4, 10);
+    });
+
+    it('scales with gas Schmidt number to the 0.5 power', () => {
+      const ratio = kWith({ gasSchmidtNumber: 4 }) / kWith({ gasSchmidtNumber: 1 });
+      expect(ratio).toBeCloseTo(2, 10);
+    });
+
+    it('scales with Froude number to the -0.21 power', () => {
+      const ratio = kWith({ froudeNumber: 16 }) / kWith({ froudeNumber: 1 });
+      expect(ratio).toBeCloseTo(16 ** -0.21, 10);
+    });
+  });
+
+  describe('linear and inverse dependencies', () => {
+    it('is directly proportional to diffusivity in air', () => {
+      const ratio = kWith({ diffusivityInAirCm2PerS: 3 }) / kWith({ diffusivityInAirCm2PerS: 1 });
+      expect(ratio).toBeCloseTo(3, 10);
+    });
+
+    it('is inversely proportional to impeller diameter', () => {
+      const ratio = kWith({ impellerDiameterCm: 2 }) / kWith({ impellerDiameterCm: 1 });
+      expect(ratio).toBeCloseTo(0.5, 10);
+    });
+
+    it('is monotonically increasing in Reynolds number', () => {
+      const values = [1e2, 1e3, 1e4, 1e5].map((re) => kWith({ reynoldsNumber: re }));
+      for (let i = 1; i < values.length; i++) {
+        expect(values[i]).toBeGreaterThan(values[i - 1]);
+      }
+    });
+
+    it('is monotonically decreasing in Froude number', () => {
+      const values = [0.1, 1, 10, 100].map((fr) => kWith({ froudeNumber: fr }));
+      for (let i = 1; i < values.length; i++) {
+        expect(values[i]).toBeLessThan(values[i - 1]);
+      }
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns zero when Reynolds number is zero', () => {
+      expect(kWith({ reynoldsNumber: 0 })).toBe(0);
+    });
+
+    it('returns zero when power number is zero', () => {
+      expect(kWith({ powerNumber: 0 })).toBe(0);
+    });
+
+    it('returns zero when gas Schmidt number is zero', () => {
+      expect(kWith({ gasSchmidtNumber: 0 })).toBe(0);
+    });
+
+    it('returns zero when diffusivity is zero', () => {
+      expect(kWith({ diffusivityInAirCm2PerS: 0 })).toBe(0);
+    });
+
+    it('returns Infinity when impeller diameter is zero', () => {
+      expect(kWith({ impellerDiameterCm: 0 })).toBe(Infinity);
+    });
+
+    it('returns Infinity when Froude number is zero', () => {
+      expect(kWith({ froudeNumber: 0 })).toBe(Infinity);
+    });
+
+    it('flips sign when impeller diameter is negative', () => {
+      expect(kWith({ impellerDiameterCm: -1 })).toBeCloseTo(-kWith(), 10);
+    });
+
+    it('returns NaN when any input is NaN', () => {
+      expect(Number.isNaN(kWith({ reynoldsNumber: NaN }))).toBe(true);
+      expect(Number.isNaN(kWith({ powerNumber: NaN }))).toBe(true);
+      expect(Number.isNaN(kWith({ gasSchmidtNumber: NaN }))).toBe(true);
+      expect(Number.isNaN(kWith({ froudeNumber: NaN }))).toBe(true);
+      expect(Number.isNaN(kWith({ diffusivityInAirCm2PerS: NaN }))).toBe(true);
+      expect(Number.isNaN(kWith({ impellerDiameterCm: NaN }))).toBe(true);
+    });
+
+    it('returns a finite positive value for typical aerator inputs', () => {
+      const value = turbulentGasMassTransferCoefficient(
+        5e4, // Reynolds number
+        1.5, // power number
+        0.6, // gas Schmidt number
+        0.8, // Froude number
+        0.2, // diffusivity in air, cm2/s
+        30, // impeller diameter, cm
+      );
+      expect(Number.isFinite(value)).toBe(true);
+      expect(value).toBeGreaterThan(0);
+    });
+  });
+});
+```

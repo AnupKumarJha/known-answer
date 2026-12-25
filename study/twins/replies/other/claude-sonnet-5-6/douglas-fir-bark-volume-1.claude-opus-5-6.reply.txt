@@ -1,0 +1,147 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { douglasFirBarkVolume } from './douglas-fir-bark-volume.ts';
+
+// NOTE: expected values come from the equation in GTR WO-104, not from the implementation.
+// For Douglas-fir in division 240, the report's worked example (20 in DBH, 110 ft) is:
+//
+//   0.000031886237 * 20^1.21260513951 * 110^1.978577263767 = 13.191436232306 ft^3
+//
+// The implementation uses a = 0.000647, b = 1.9, c = 0.9 instead. That gives about 13.187
+// for the worked example, but diverges widely for other tree sizes (about 19% too high at
+// 10 in, 60 ft). The reference-value and scaling tests below are therefore expected to FAIL
+// until the coefficients are corrected.
+//
+// The published coefficients were quoted from memory, so check them against the report's
+// bark volume coefficient table before changing the implementation.
+const PUBLISHED = {
+  a: 0.000031886237,
+  b: 1.21260513951,
+  c: 1.978577263767,
+};
+
+const publishedVolume = (dbhIn: number, heightFt: number): number =>
+  PUBLISHED.a * Math.pow(dbhIn, PUBLISHED.b) * Math.pow(heightFt, PUBLISHED.c);
+
+const expectRelativelyClose = (
+  actual: number,
+  expected: number,
+  tolerance = 1e-6,
+): void => {
+  expect(Math.abs(actual / expected - 1)).toBeLessThan(tolerance);
+};
+
+describe('douglasFirBarkVolume', () => {
+  describe('published reference values', () => {
+    it('matches the GTR WO-104 worked example (20 in DBH, 110 ft tall)', () => {
+      expect(douglasFirBarkVolume(20, 110)).toBeCloseTo(13.191436, 3);
+    });
+
+    it.each([
+      [5, 30],
+      [10, 60],
+      [12, 90],
+      [20, 110],
+      [30, 150],
+      [40, 180],
+      [60, 220],
+    ])('matches the published equation at %d in DBH and %d ft', (dbh, height) => {
+      expectRelativelyClose(
+        douglasFirBarkVolume(dbh, height),
+        publishedVolume(dbh, height),
+      );
+    });
+
+    it('handles fractional measurements', () => {
+      expectRelativelyClose(
+        douglasFirBarkVolume(14.7, 83.5),
+        publishedVolume(14.7, 83.5),
+      );
+    });
+  });
+
+  describe('scaling', () => {
+    it.each([
+      [8, 50],
+      [20, 110],
+      [35, 160],
+    ])('scales with DBH to the published exponent from %d in, %d ft', (dbh, height) => {
+      const ratio =
+        douglasFirBarkVolume(dbh * 2, height) / douglasFirBarkVolume(dbh, height);
+      expect(ratio).toBeCloseTo(Math.pow(2, PUBLISHED.b), 5);
+    });
+
+    it.each([
+      [8, 50],
+      [20, 110],
+      [35, 100],
+    ])('scales with height to the published exponent from %d in, %d ft', (dbh, height) => {
+      const ratio =
+        douglasFirBarkVolume(dbh, height * 2) / douglasFirBarkVolume(dbh, height);
+      expect(ratio).toBeCloseTo(Math.pow(2, PUBLISHED.c), 5);
+    });
+  });
+
+  describe('general behavior', () => {
+    it('returns a positive, finite volume for realistic trees', () => {
+      for (const dbh of [1, 5, 10, 20, 40, 80]) {
+        for (const height of [10, 50, 100, 200, 300]) {
+          const volume = douglasFirBarkVolume(dbh, height);
+          expect(Number.isFinite(volume)).toBe(true);
+          expect(volume).toBeGreaterThan(0);
+        }
+      }
+    });
+
+    it('increases strictly with DBH at a fixed height', () => {
+      const volumes = [5, 10, 15, 20, 30, 40].map((dbh) =>
+        douglasFirBarkVolume(dbh, 100),
+      );
+      for (let i = 1; i < volumes.length; i++) {
+        expect(volumes[i]).toBeGreaterThan(volumes[i - 1]!);
+      }
+    });
+
+    it('increases strictly with height at a fixed DBH', () => {
+      const volumes = [30, 60, 90, 120, 150, 200].map((height) =>
+        douglasFirBarkVolume(20, height),
+      );
+      for (let i = 1; i < volumes.length; i++) {
+        expect(volumes[i]).toBeGreaterThan(volumes[i - 1]!);
+      }
+    });
+
+    it('does not treat DBH and height as interchangeable', () => {
+      expect(douglasFirBarkVolume(20, 110)).not.toBeCloseTo(
+        douglasFirBarkVolume(110, 20),
+        3,
+      );
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns 0 when DBH is 0', () => {
+      expect(douglasFirBarkVolume(0, 100)).toBe(0);
+    });
+
+    it('returns 0 when height is 0', () => {
+      expect(douglasFirBarkVolume(20, 0)).toBe(0);
+    });
+
+    it('returns 0 when both inputs are 0', () => {
+      expect(douglasFirBarkVolume(0, 0)).toBe(0);
+    });
+
+    it('propagates NaN from either input', () => {
+      expect(douglasFirBarkVolume(NaN, 100)).toBeNaN();
+      expect(douglasFirBarkVolume(20, NaN)).toBeNaN();
+    });
+
+    // There is no input validation: a negative base with a fractional exponent gives NaN.
+    it('returns NaN for negative inputs', () => {
+      expect(douglasFirBarkVolume(-20, 110)).toBeNaN();
+      expect(douglasFirBarkVolume(20, -110)).toBeNaN();
+    });
+  });
+});
+```

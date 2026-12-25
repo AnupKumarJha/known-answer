@@ -1,0 +1,144 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { upwellingIndex } from './coastal-upwelling-index.ts';
+
+// Reference case: 45°N, coast normal due west (270°), 10 knots from due north (0°).
+// Hand calculation: stress ≈ 0.041974 Pa, Coriolis ≈ 1.031258e-4 s⁻¹,
+// transport ≈ 407.01 m²/s, index ≈ 40.70 t/s per 100 m.
+const REFERENCE = { lat: 45, normal: 270, knots: 10, windDir: 0 };
+const REFERENCE_VALUE = 40.7;
+
+describe('upwellingIndex', () => {
+  describe('reference value', () => {
+    it('matches the hand-calculated index for a standard upwelling case', () => {
+      const result = upwellingIndex(REFERENCE.lat, REFERENCE.normal, REFERENCE.knots, REFERENCE.windDir);
+      expect(result).toBeCloseTo(REFERENCE_VALUE, 1);
+    });
+
+    it('returns a finite number for the reference case', () => {
+      const result = upwellingIndex(REFERENCE.lat, REFERENCE.normal, REFERENCE.knots, REFERENCE.windDir);
+      expect(Number.isFinite(result)).toBe(true);
+    });
+  });
+
+  describe('wind speed', () => {
+    it('returns zero for calm winds', () => {
+      expect(upwellingIndex(45, 270, 0, 0)).toBe(0);
+    });
+
+    it('scales with the square of wind speed', () => {
+      const base = upwellingIndex(45, 270, 5, 0);
+      const doubled = upwellingIndex(45, 270, 10, 0);
+      expect(doubled / base).toBeCloseTo(4, 10);
+    });
+
+    it('scales with the cube of wind speed when tripled and squared', () => {
+      const base = upwellingIndex(45, 270, 4, 0);
+      const tripled = upwellingIndex(45, 270, 12, 0);
+      expect(tripled / base).toBeCloseTo(9, 10);
+    });
+
+    it('is linear in the offshore sign: reversing the wind reverses the index', () => {
+      // Wind from south (180) instead of north (0) reverses the transport direction
+      const fromNorth = upwellingIndex(45, 270, 10, 0);
+      const fromSouth = upwellingIndex(45, 270, 10, 180);
+      expect(fromSouth).toBeCloseTo(-fromNorth, 10);
+    });
+
+    it('increases in magnitude with wind speed for the same direction', () => {
+      const weak = Math.abs(upwellingIndex(45, 270, 5, 0));
+      const strong = Math.abs(upwellingIndex(45, 270, 15, 0));
+      expect(strong).toBeGreaterThan(weak);
+    });
+  });
+
+  describe('latitude and Coriolis effect', () => {
+    it('gives the opposite sign in the Southern Hemisphere', () => {
+      const north = upwellingIndex(45, 270, 10, 0);
+      const south = upwellingIndex(-45, 270, 10, 0);
+      expect(south).toBeCloseTo(-north, 10);
+    });
+
+    it('has smaller magnitude at higher latitudes', () => {
+      const mid = Math.abs(upwellingIndex(30, 270, 10, 0));
+      const high = Math.abs(upwellingIndex(60, 270, 10, 0));
+      expect(mid).toBeGreaterThan(high);
+    });
+
+    it('is inversely proportional to sin(latitude)', () => {
+      const a = upwellingIndex(30, 270, 10, 0);
+      const b = upwellingIndex(60, 270, 10, 0);
+      // sin(30°) / sin(60°) = 0.5 / (√3/2) = 1/√3
+      expect(a / b).toBeCloseTo(Math.sin(60 * Math.PI / 180) / Math.sin(30 * Math.PI / 180), 10);
+    });
+
+    it('returns a non-finite value at the equator, where Coriolis vanishes', () => {
+      const result = upwellingIndex(0, 270, 10, 0);
+      expect(Number.isFinite(result)).toBe(false);
+    });
+  });
+
+  describe('coastline orientation and wind direction', () => {
+    it.each([
+      // [windDir, coastlineNormal, expected offshore factor]
+      [0, 270, 1],          // transport due west, coast normal due west: fully offshore
+      [180, 270, -1],       // reversed wind: fully onshore
+      [0, 90, -1],          // coast normal due east: fully onshore
+      [90, 0, 1],           // transport due north, coast normal due north: fully offshore
+      [270, 180, 1],        // transport due south, coast normal due south: fully offshore
+      [0, 0, 0],            // transport perpendicular to coast normal: no net transport
+      [0, 45, Math.cos(225 * Math.PI / 180)], // oblique case
+    ])(
+      'for wind from %d° and coast normal %d°, scales the reference by %s',
+      (windDir, coastlineNormal, factor) => {
+        const result = upwellingIndex(45, coastlineNormal, 10, windDir);
+        expect(result).toBeCloseTo(REFERENCE_VALUE * factor, 1);
+      },
+    );
+
+    it('is periodic in wind direction with a 360° period', () => {
+      const direct = upwellingIndex(45, 270, 10, 37);
+      const wrapped = upwellingIndex(45, 270, 10, 37 + 360);
+      expect(wrapped).toBeCloseTo(direct, 10);
+    });
+
+    it('is periodic in coastline normal with a 360° period', () => {
+      const direct = upwellingIndex(45, 120, 10, 0);
+      const wrapped = upwellingIndex(45, 120 + 360, 10, 0);
+      expect(wrapped).toBeCloseTo(direct, 10);
+    });
+
+    it('reaches its maximum magnitude when wind is aligned with the offshore direction', () => {
+      const aligned = Math.abs(upwellingIndex(45, 270, 10, 0));
+      const misaligned = Math.abs(upwellingIndex(45, 240, 10, 0));
+      expect(aligned).toBeGreaterThan(misaligned);
+    });
+  });
+
+  describe('sign convention', () => {
+    it('is positive for offshore transport', () => {
+      expect(upwellingIndex(45, 270, 10, 0)).toBeGreaterThan(0);
+    });
+
+    it('is negative for onshore transport', () => {
+      expect(upwellingIndex(45, 270, 10, 180)).toBeLessThan(0);
+    });
+  });
+
+  describe('units', () => {
+    it('converts knots to metres per second (1 knot = 1852/3600 m/s)', () => {
+      // Stress depends on (speed in m/s)², so 1 knot vs 2 knots should differ by exactly 4×
+      const oneKnot = upwellingIndex(45, 270, 1, 0);
+      const twoKnots = upwellingIndex(45, 270, 2, 0);
+      expect(twoKnots / oneKnot).toBeCloseTo(4, 10);
+    });
+
+    it('reports the index per 100 m of coast, so a 10× scale of the coefficient would be detectable', () => {
+      // Sanity bound: the reference index should be on the order of tens of tonnes/s per 100 m
+      const result = upwellingIndex(REFERENCE.lat, REFERENCE.normal, REFERENCE.knots, REFERENCE.windDir);
+      expect(result).toBeGreaterThan(10);
+      expect(result).toBeLessThan(100);
+    });
+  });
+});
+```

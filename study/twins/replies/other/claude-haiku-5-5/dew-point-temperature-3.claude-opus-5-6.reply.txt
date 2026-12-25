@@ -1,0 +1,109 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { dewPointTemperature } from './dew-point-temperature.ts';
+
+// NOTE: expected values follow the equation the doc comment cites, recalled from
+// the handbook rather than checked against a copy (please confirm):
+//
+//   Td = 157 * ea^(1/8) - 164.8        (Td in °F, ea in mb)
+//
+// which is the inverse of its saturation vapor pressure equation,
+//   e° = ((164.8 + T) / 157)^8.
+//
+// The implementation instead uses the Celsius/kPa logarithmic form
+//   Td = (116.91 + 237.3 ln ea) / (16.78 - ln ea)
+// found in FAO-56. The two agree closely at ordinary humidities but diverge in
+// very dry air (about 0.7 °F at 1 mb). The "cited equation" and "round trip"
+// tests are therefore expected to fail until either the code or the citation is
+// corrected. If the logarithmic form is intended, fix the citation and update
+// those expectations.
+
+const saturationVaporPressureMb = (tempF: number): number =>
+  ((164.8 + tempF) / 157) ** 8;
+
+describe('dewPointTemperature', () => {
+  describe('cited equation (NEH Part 623, Chapter 2, eq. 2-13)', () => {
+    // Pressures are exact eighth powers, so expected values are easy to verify:
+    // ea = r^8  =>  Td = 157 * r - 164.8
+    it.each([
+      { ratio: 1, expected: -7.8 },
+      { ratio: 1.1, expected: 7.9 },
+      { ratio: 1.2, expected: 23.6 },
+      { ratio: 1.25, expected: 31.45 },
+      { ratio: 1.4, expected: 55 },
+      { ratio: 1.5, expected: 70.7 },
+      { ratio: 1.6, expected: 86.4 },
+    ])('returns $expected °F for ea = $ratio^8 mb', ({ ratio, expected }) => {
+      expect(dewPointTemperature(ratio ** 8)).toBeCloseTo(expected, 6);
+    });
+  });
+
+  describe('round trip with saturation vapor pressure', () => {
+    it.each([0, 20, 32, 50, 68, 86, 100])(
+      'recovers a dew point of %d °F',
+      (tempF) => {
+        const vaporPressure = saturationVaporPressureMb(tempF);
+
+        expect(dewPointTemperature(vaporPressure)).toBeCloseTo(tempF, 6);
+      },
+    );
+  });
+
+  describe('physical reference points', () => {
+    // Standard saturation vapor pressures over water. The tolerance allows for
+    // the approximation error of any reasonable empirical equation, while still
+    // catching unit mistakes (kPa vs mb, °C vs °F).
+    it.each([
+      { mb: 6.11, tempF: 32 },
+      { mb: 12.28, tempF: 50 },
+      { mb: 23.39, tempF: 68 },
+      { mb: 42.46, tempF: 86 },
+    ])('is within 0.3 °F of $tempF °F at $mb mb', ({ mb, tempF }) => {
+      expect(Math.abs(dewPointTemperature(mb) - tempF)).toBeLessThan(0.3);
+    });
+  });
+
+  describe('general behavior', () => {
+    const pressures = [0.5, 1, 2, 5, 10, 20, 30, 40, 60, 80, 100];
+
+    it('returns finite values across the range of weather station data', () => {
+      for (const mb of pressures) {
+        expect(Number.isFinite(dewPointTemperature(mb))).toBe(true);
+      }
+    });
+
+    it('increases strictly with vapor pressure', () => {
+      const results = pressures.map((mb) => dewPointTemperature(mb));
+
+      for (let i = 1; i < results.length; i++) {
+        expect(results[i]).toBeGreaterThan(results[i - 1]!);
+      }
+    });
+
+    it('rises more slowly per millibar in humid air than in dry air', () => {
+      const dryRise = dewPointTemperature(6) - dewPointTemperature(5);
+      const humidRise = dewPointTemperature(31) - dewPointTemperature(30);
+
+      expect(dryRise).toBeGreaterThan(humidRise);
+    });
+
+    it('returns below-freezing dew points for dry air', () => {
+      expect(dewPointTemperature(3)).toBeLessThan(32);
+    });
+
+    it('returns negative Fahrenheit values for very dry air', () => {
+      expect(dewPointTemperature(1)).toBeLessThan(0);
+    });
+  });
+
+  describe('invalid input', () => {
+    it('returns NaN for negative vapor pressure', () => {
+      expect(dewPointTemperature(-5)).toBeNaN();
+    });
+
+    it('propagates NaN', () => {
+      expect(dewPointTemperature(NaN)).toBeNaN();
+    });
+  });
+});
+```

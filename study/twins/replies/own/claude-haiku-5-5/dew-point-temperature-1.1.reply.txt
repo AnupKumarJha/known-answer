@@ -1,0 +1,81 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { dewPointTemperature } from './dew-point-temperature.ts';
+
+describe('dewPointTemperature', () => {
+  describe('reference values', () => {
+    // At 10 mb (1 kPa), ln(e) = 0, so the result is 116.91 / 16.78 in Celsius.
+    it('returns about 44.54°F at 10 mb', () => {
+      expect(dewPointTemperature(10)).toBeCloseTo(44.54, 1);
+    });
+
+    // At 20 mb (2 kPa), the dew point is about 17.49°C, or 63.49°F.
+    it('returns about 63.49°F at 20 mb', () => {
+      expect(dewPointTemperature(20)).toBeCloseTo(63.49, 1);
+    });
+
+    // At 1 mb (0.1 kPa), the dew point is about -22.51°C, or -8.51°F.
+    it('returns about -8.51°F at 1 mb', () => {
+      expect(dewPointTemperature(1)).toBeCloseTo(-8.51, 1);
+    });
+  });
+
+  describe('consistency with the formula', () => {
+    // Recomputes the equation directly in Celsius and converts to Fahrenheit.
+    const expected = (mb: number): number => {
+      const lnE = Math.log(mb / 10);
+      const celsius = (116.91 + 237.3 * lnE) / (16.78 - lnE);
+      return (celsius * 9) / 5 + 32;
+    };
+
+    it.each([1, 2.5, 5, 10, 15, 20, 25, 30, 40, 50])(
+      'matches the direct formula at %s mb',
+      (mb) => {
+        expect(dewPointTemperature(mb)).toBeCloseTo(expected(mb), 10);
+      },
+    );
+  });
+
+  describe('behavior', () => {
+    it('increases monotonically with vapor pressure', () => {
+      const pressures = [1, 2, 5, 10, 15, 20, 30, 40, 50];
+      const results = pressures.map(dewPointTemperature);
+
+      for (let i = 1; i < results.length; i++) {
+        expect(results[i]).toBeGreaterThan(results[i - 1]);
+      }
+    });
+
+    it('returns a finite number for typical positive inputs', () => {
+      for (const mb of [1, 5, 10, 20, 30]) {
+        expect(Number.isFinite(dewPointTemperature(mb))).toBe(true);
+      }
+    });
+
+    it('is the same for repeated calls with the same input', () => {
+      expect(dewPointTemperature(15)).toBe(dewPointTemperature(15));
+    });
+
+    it('returns a value at or below 32°F for very small vapor pressures', () => {
+      // Frost-point range: vapor pressures well below saturation at freezing.
+      expect(dewPointTemperature(1)).toBeLessThan(32);
+    });
+
+    it('returns a value above 32°F at 10 mb and higher', () => {
+      expect(dewPointTemperature(10)).toBeGreaterThan(32);
+    });
+  });
+
+  describe('invalid input', () => {
+    // The function does not validate input. ln(0) is -Infinity, which
+    // produces NaN in the ratio. Negative inputs give NaN from ln().
+    it('returns NaN for zero vapor pressure', () => {
+      expect(dewPointTemperature(0)).toBeNaN();
+    });
+
+    it('returns NaN for negative vapor pressure', () => {
+      expect(dewPointTemperature(-5)).toBeNaN();
+    });
+  });
+});
+```

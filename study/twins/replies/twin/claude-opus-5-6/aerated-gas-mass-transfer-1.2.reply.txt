@@ -1,0 +1,119 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+// NOTE: these tests follow the published AP-42 Section 4.3 equation, as I recall it
+// (not looked up here; please confirm against the source table):
+//
+//   kG = 1.35e-7 * Re^1.42 * P^0.4 * ScG^0.5 * Fr^-0.21 * (Da * MWa / d),  MWa = 29
+//
+// The implementation supplied uses a Froude exponent of -0.7 instead of -0.21, so the
+// tests marked [Froude exponent] are expected to FAIL until that is corrected.
+
+type Inputs = {
+  re: number;
+  p: number;
+  sc: number;
+  fr: number;
+  da: number;
+  d: number;
+};
+
+const unit: Inputs = { re: 1, p: 1, sc: 1, fr: 1, da: 1, d: 1 };
+const typical: Inputs = { re: 1e6, p: 1e-5, sc: 2.25, fr: 0.01, da: 0.1, d: 50 };
+
+const kg = (overrides: Partial<Inputs> = {}, base: Inputs = unit): number => {
+  const { re, p, sc, fr, da, d } = { ...base, ...overrides };
+  return turbulentGasMassTransferCoefficient(re, p, sc, fr, da, d);
+};
+
+const expectRelativelyClose = (actual: number, expected: number, tolerance = 1e-6): void => {
+  expect(Math.abs(actual / expected - 1)).toBeLessThan(tolerance);
+};
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('reference values', () => {
+    it('reduces to 1.35e-7 * 29 when every input is 1', () => {
+      expectRelativelyClose(kg(), 3.915e-6);
+    });
+
+    it('matches a hand-calculated value with a Froude number of 1', () => {
+      // 1.35e-7 * (1e6)^1.42 * 1 * 1 * 1 * (1 * 29 / 29)
+      expectRelativelyClose(kg({ re: 1e6, d: 29 }), 44.7027014);
+    });
+
+    it('matches a hand-calculated value with all factors in play [Froude exponent]', () => {
+      // Re^1.42 = 3.311311e8, P^0.4 = 0.01, Sc^0.5 = 1.5,
+      // Fr^-0.21 = 2.630268, Da * 29 / d = 0.058
+      expectRelativelyClose(kg({}, typical), 0.10229467);
+    });
+  });
+
+  describe('power-law exponents', () => {
+    it.each([
+      { name: 'Reynolds number (1.42)', change: { re: 1e6 }, ratio: 3.311311215e8 },
+      { name: 'power number (0.4)', change: { p: 32 }, ratio: 4 },
+      { name: 'Schmidt number (0.5)', change: { sc: 4 }, ratio: 2 },
+      { name: 'Froude number (-0.21) [Froude exponent]', change: { fr: 1024 }, ratio: 0.2332582479 },
+      { name: 'diffusivity (1)', change: { da: 3 }, ratio: 3 },
+      { name: 'impeller diameter (-1)', change: { d: 4 }, ratio: 0.25 },
+    ])('scales correctly with $name', ({ change, ratio }) => {
+      expectRelativelyClose(kg(change) / kg(), ratio);
+    });
+
+    it.each([
+      { name: 'Reynolds number', key: 're', exponent: 1.42 },
+      { name: 'power number', key: 'p', exponent: 0.4 },
+      { name: 'Schmidt number', key: 'sc', exponent: 0.5 },
+      { name: 'Froude number [Froude exponent]', key: 'fr', exponent: -0.21 },
+      { name: 'diffusivity', key: 'da', exponent: 1 },
+      { name: 'impeller diameter', key: 'd', exponent: -1 },
+    ] as const)('has the right log-log slope for $name away from unity', ({ key, exponent }) => {
+      const factor = 10;
+      const changed = kg({ [key]: typical[key] * factor }, typical);
+      const slope = Math.log(changed / kg({}, typical)) / Math.log(factor);
+      expect(slope).toBeCloseTo(exponent, 8);
+    });
+  });
+
+  describe('direction of change', () => {
+    it.each(['re', 'p', 'sc', 'da'] as const)('increases as %s increases', (key) => {
+      expect(kg({ [key]: typical[key] * 1.5 }, typical)).toBeGreaterThan(kg({}, typical));
+    });
+
+    it.each(['fr', 'd'] as const)('decreases as %s increases', (key) => {
+      expect(kg({ [key]: typical[key] * 1.5 }, typical)).toBeLessThan(kg({}, typical));
+    });
+  });
+
+  it('is unchanged when diffusivity and impeller diameter scale together', () => {
+    expectRelativelyClose(
+      kg({ da: typical.da * 7, d: typical.d * 7 }, typical),
+      kg({}, typical),
+      1e-12,
+    );
+  });
+
+  describe('boundary behaviour', () => {
+    it.each(['re', 'p', 'sc', 'da'] as const)('returns 0 when %s is 0', (key) => {
+      expect(kg({ [key]: 0 }, typical)).toBe(0);
+    });
+
+    // The function does no input validation; these document the resulting arithmetic.
+    it.each(['fr', 'd'] as const)('returns Infinity when %s is 0', (key) => {
+      expect(kg({ [key]: 0 }, typical)).toBe(Infinity);
+    });
+
+    it.each(['re', 'p', 'sc', 'fr'] as const)(
+      'returns NaN when %s is negative (fractional power)',
+      (key) => {
+        expect(kg({ [key]: -1 }, typical)).toBeNaN();
+      },
+    );
+
+    it.each(['re', 'p', 'sc', 'fr', 'da', 'd'] as const)('propagates NaN from %s', (key) => {
+      expect(kg({ [key]: NaN }, typical)).toBeNaN();
+    });
+  });
+});
+```

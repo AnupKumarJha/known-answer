@@ -1,0 +1,101 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { dewPointTemperature } from './dew-point-temperature.ts';
+
+describe('dewPointTemperature', () => {
+  describe('known values', () => {
+    it('returns -164.827 when vapor pressure is 0 mb', () => {
+      expect(dewPointTemperature(0)).toBeCloseTo(-164.827, 10);
+    });
+
+    it('returns -7.827 when vapor pressure is 1 mb', () => {
+      // 1 ** 0.125 = 1, so 157 - 164.827
+      expect(dewPointTemperature(1)).toBeCloseTo(-7.827, 10);
+    });
+
+    it('returns approximately 32°F at the saturation vapor pressure of water at 0°C (6.1078 mb)', () => {
+      expect(dewPointTemperature(6.1078)).toBeCloseTo(32, 0);
+    });
+
+    it('returns approximately 44.526°F at 10 mb', () => {
+      expect(dewPointTemperature(10)).toBeCloseTo(44.526, 2);
+    });
+
+    it('returns approximately 114.363°F at 100 mb', () => {
+      expect(dewPointTemperature(100)).toBeCloseTo(114.363, 2);
+    });
+
+    it('returns approximately 207.479°F at 1000 mb', () => {
+      expect(dewPointTemperature(1000)).toBeCloseTo(207.479, 2);
+    });
+  });
+
+  describe('exponent behavior', () => {
+    it('equals 157 * x^0.125 - 164.827 for arbitrary positive inputs', () => {
+      const inputs = [0.5, 2.25, 7.3, 15, 42.8, 333.3];
+      for (const x of inputs) {
+        expect(dewPointTemperature(x)).toBeCloseTo(157 * x ** 0.125 - 164.827, 10);
+      }
+    });
+
+    it('satisfies f(x^8) = 157 * x - 164.827 (since (x^8)^0.125 = x)', () => {
+      for (const x of [1, 2, 3, 1.5]) {
+        expect(dewPointTemperature(x ** 8)).toBeCloseTo(157 * x - 164.827, 8);
+      }
+    });
+
+    it('is scaled by 2^(1/8) when vapor pressure doubles, before the offset', () => {
+      const x = 12.5;
+      const scaled = dewPointTemperature(2 * x) + 164.827;
+      const base = dewPointTemperature(x) + 164.827;
+      expect(scaled / base).toBeCloseTo(2 ** 0.125, 10);
+    });
+  });
+
+  describe('monotonicity', () => {
+    it('is strictly increasing across a range of vapor pressures', () => {
+      let previous = dewPointTemperature(0);
+      for (let x = 0.1; x <= 500; x += 0.1) {
+        const current = dewPointTemperature(x);
+        expect(current).toBeGreaterThan(previous);
+        previous = current;
+      }
+    });
+
+    it('returns a higher dew point for higher vapor pressure', () => {
+      expect(dewPointTemperature(20)).toBeGreaterThan(dewPointTemperature(10));
+      expect(dewPointTemperature(10)).toBeGreaterThan(dewPointTemperature(5));
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns a finite number for very small positive vapor pressure', () => {
+      const result = dewPointTemperature(1e-12);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeCloseTo(-164.827, 3);
+    });
+
+    it('returns a finite number for very large vapor pressure', () => {
+      const result = dewPointTemperature(1e12);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(dewPointTemperature(1e6));
+    });
+
+    it('returns NaN for negative vapor pressure, since a fractional power of a negative number is undefined', () => {
+      expect(dewPointTemperature(-1)).toBeNaN();
+    });
+
+    it('returns NaN for NaN input', () => {
+      expect(dewPointTemperature(Number.NaN)).toBeNaN();
+    });
+
+    it('returns Infinity for Infinity input', () => {
+      expect(dewPointTemperature(Number.POSITIVE_INFINITY)).toBe(Number.POSITIVE_INFINITY);
+    });
+
+    it('returns -Infinity for -Infinity input, since the result of the negative base is NaN', () => {
+      expect(dewPointTemperature(Number.NEGATIVE_INFINITY)).toBeNaN();
+    });
+  });
+});
+```

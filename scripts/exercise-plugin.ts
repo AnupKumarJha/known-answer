@@ -176,6 +176,8 @@ export function studyPapers(folder = 'study') {
   };
   const results = readIf(`${folder}/shared-author/RESULTS.json`);
   const report = paper('shared-author/REPORT.md');
+  const pairs = readIf(`${folder}/twins/RESULTS.json`);
+  const pairsReport = paper('twins/REPORT.md');
   return {
     plan: paper('PLAN.md'),
     outcome: paper('results/summary.md'),
@@ -183,6 +185,8 @@ export function studyPapers(folder = 'study') {
     // The third arm is shown only when both its numbers and its report are there.
     sharedAuthor: results && report ? { report, results: JSON.parse(results) as unknown } : undefined,
     sharedRule: paper('shared-author/RULE.md'),
+    // The same for the matched pairs.
+    twins: pairs && pairsReport ? { report: pairsReport, results: JSON.parse(pairs) as unknown } : undefined,
   };
 }
 

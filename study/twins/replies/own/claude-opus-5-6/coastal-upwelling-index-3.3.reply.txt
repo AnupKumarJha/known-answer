@@ -1,0 +1,158 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { upwellingIndex } from './coastal-upwelling-index.ts';
+
+/** 10 m/s expressed in knots. */
+const TEN_MPS_IN_KNOTS = 36000 / 1852;
+
+/**
+ * Hand-calculated maximum index at 30°N for a 10 m/s wind:
+ *   stress    = 1.22 * 0.0013 * 10^2             = 0.1586 N/m^2
+ *   coriolis  = 2 * 7.2921e-5 * sin(30°)         = 7.2921e-5 1/s
+ *   transport = 0.1586 / 7.2921e-5               = 2174.9565 kg/s per meter
+ *   index     = 2174.9565 * 100 m / 1000 kg/t    = 217.49565 t/s per 100 m
+ */
+const MAX_INDEX_30N_10MPS = 217.49565;
+
+const NORTH = 0;
+const EAST = 90;
+const SOUTH = 180;
+const WEST = 270;
+
+describe('upwellingIndex', () => {
+  describe('reference values', () => {
+    it('matches the hand-calculated value at 30°N with a 10 m/s alongshore wind', () => {
+      expect(upwellingIndex(30, WEST, TEN_MPS_IN_KNOTS, NORTH)).toBeCloseTo(MAX_INDEX_30N_10MPS, 3);
+    });
+
+    it('matches the hand-calculated value at 45°N with a 20 knot alongshore wind', () => {
+      expect(upwellingIndex(45, WEST, 20, NORTH)).toBeCloseTo(162.807, 2);
+    });
+
+    it('matches the hand-calculated value at the North Pole, where sin(latitude) is 1', () => {
+      expect(upwellingIndex(90, WEST, TEN_MPS_IN_KNOTS, NORTH)).toBeCloseTo(108.74782, 3);
+    });
+  });
+
+  describe('wind direction relative to the coast', () => {
+    it.each([
+      { coast: 'west-facing', normal: WEST, wind: 'north', from: NORTH },
+      { coast: 'east-facing', normal: EAST, wind: 'south', from: SOUTH },
+      { coast: 'south-facing', normal: SOUTH, wind: 'west', from: WEST },
+      { coast: 'north-facing', normal: NORTH, wind: 'east', from: EAST },
+    ])('gives maximum upwelling on a $coast coast with wind from the $wind', ({ normal, from }) => {
+      expect(upwellingIndex(30, normal, TEN_MPS_IN_KNOTS, from)).toBeCloseTo(MAX_INDEX_30N_10MPS, 3);
+    });
+
+    it.each([
+      { coast: 'west-facing', normal: WEST, wind: 'south', from: SOUTH },
+      { coast: 'east-facing', normal: EAST, wind: 'north', from: NORTH },
+      { coast: 'south-facing', normal: SOUTH, wind: 'east', from: EAST },
+      { coast: 'north-facing', normal: NORTH, wind: 'west', from: WEST },
+    ])('gives maximum downwelling on a $coast coast with wind from the $wind', ({ normal, from }) => {
+      expect(upwellingIndex(30, normal, TEN_MPS_IN_KNOTS, from)).toBeCloseTo(-MAX_INDEX_30N_10MPS, 3);
+    });
+
+    it.each([
+      { description: 'onshore', from: WEST },
+      { description: 'offshore', from: EAST },
+    ])('gives essentially zero for a directly $description wind', ({ from }) => {
+      expect(upwellingIndex(30, WEST, TEN_MPS_IN_KNOTS, from)).toBeCloseTo(0, 8);
+    });
+
+    it.each([
+      { from: 30, fraction: Math.sqrt(3) / 2 },
+      { from: 45, fraction: Math.SQRT1_2 },
+      { from: 60, fraction: 0.5 },
+      { from: 120, fraction: -0.5 },
+      { from: 135, fraction: -Math.SQRT1_2 },
+      { from: 240, fraction: -0.5 },
+      { from: 300, fraction: 0.5 },
+      { from: 330, fraction: Math.sqrt(3) / 2 },
+    ])('projects transport onto the offshore normal for wind from $from°', ({ from, fraction }) => {
+      expect(upwellingIndex(30, WEST, TEN_MPS_IN_KNOTS, from)).toBeCloseTo(
+        MAX_INDEX_30N_10MPS * fraction,
+        3,
+      );
+    });
+
+    it('reverses sign when the wind reverses', () => {
+      const index = upwellingIndex(38, 235, 17, 320);
+      expect(upwellingIndex(38, 235, 17, 140)).toBeCloseTo(-index, 8);
+    });
+
+    it('reverses sign when the coastline normal reverses', () => {
+      const index = upwellingIndex(38, 235, 17, 320);
+      expect(upwellingIndex(38, 55, 17, 320)).toBeCloseTo(-index, 8);
+    });
+
+    it('depends only on the angle between the wind and the coastline normal', () => {
+      const index = upwellingIndex(38, 235, 17, 320);
+      for (const rotation of [15, 90, 200]) {
+        expect(upwellingIndex(38, 235 + rotation, 17, 320 + rotation)).toBeCloseTo(index, 8);
+      }
+    });
+
+    it('is symmetric for winds equally far either side of the optimal direction', () => {
+      // For a normal of 235°, the optimal wind is from 325°.
+      expect(upwellingIndex(38, 235, 17, 325 - 25)).toBeCloseTo(
+        upwellingIndex(38, 235, 17, 325 + 25),
+        8,
+      );
+    });
+  });
+
+  describe('angle periodicity', () => {
+    it.each([-360, 360, 720])('is unchanged when the wind direction shifts by %i°', (shift) => {
+      expect(upwellingIndex(40, 250, 15, 340 + shift)).toBeCloseTo(upwellingIndex(40, 250, 15, 340), 8);
+    });
+
+    it.each([-360, 360, 720])('is unchanged when the coastline normal shifts by %i°', (shift) => {
+      expect(upwellingIndex(40, 250 + shift, 15, 340)).toBeCloseTo(upwellingIndex(40, 250, 15, 340), 8);
+    });
+  });
+
+  describe('wind speed', () => {
+    it.each([NORTH, EAST, SOUTH, WEST, 37])('is zero in calm conditions with direction %i°', (from) => {
+      expect(upwellingIndex(40, WEST, 0, from)).toBeCloseTo(0, 12);
+    });
+
+    it.each([0.5, 2, 3, 10])('scales with the square of wind speed (factor %f)', (factor) => {
+      const base = upwellingIndex(40, WEST, 8, 20);
+      expect(upwellingIndex(40, WEST, 8 * factor, 20) / base).toBeCloseTo(factor ** 2, 8);
+    });
+
+    it('strengthens downwelling as wind speed increases', () => {
+      const light = upwellingIndex(40, WEST, 10, SOUTH);
+      const strong = upwellingIndex(40, WEST, 20, SOUTH);
+      expect(light).toBeLessThan(0);
+      expect(strong).toBeLessThan(light);
+    });
+  });
+
+  describe('latitude', () => {
+    it('decreases in magnitude toward the pole', () => {
+      const indices = [10, 25, 40, 55, 70, 90].map((latitude) =>
+        upwellingIndex(latitude, WEST, 15, NORTH),
+      );
+      for (let i = 1; i < indices.length; i++) {
+        expect(indices[i]).toBeGreaterThan(0);
+        expect(indices[i]).toBeLessThan(indices[i - 1]!);
+      }
+    });
+
+    it('is inversely proportional to the sine of latitude', () => {
+      const at30 = upwellingIndex(30, WEST, 15, NORTH);
+      expect(at30 / upwellingIndex(90, WEST, 15, NORTH)).toBeCloseTo(2, 8);
+      expect(at30 / upwellingIndex(45, WEST, 15, NORTH)).toBeCloseTo(Math.SQRT2, 8);
+      expect(at30 / upwellingIndex(60, WEST, 15, NORTH)).toBeCloseTo(Math.sqrt(3), 8);
+    });
+
+    it('stays finite at low, non-equatorial latitudes', () => {
+      const index = upwellingIndex(1, WEST, 15, NORTH);
+      expect(Number.isFinite(index)).toBe(true);
+      expect(index).toBeGreaterThan(upwellingIndex(10, WEST, 15, NORTH));
+    });
+  });
+});
+```

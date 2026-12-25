@@ -1,0 +1,120 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { averageSnowCoverDensityGcm3 } from './seasonal-snow-density.ts';
+
+// NOTE: the implementation supplied with this request has all three coefficients
+// set to 0, which look like unfilled placeholders: it returns 0 for every finite
+// input. Most tests below are therefore expected to FAIL until they are filled in.
+//
+// The expected coefficients here are recalled from memory of the published relation,
+//   density = 0.152 - 0.0031 * T + 0.019 * V   (g/cm^3, T in deg C, V in m/s)
+// and were not checked against the source. Verify them, including the sign of the
+// temperature term, against CRREL Special Report 95-23 before relying on them.
+const EXPECTED_INTERCEPT_GCM3 = 0.152;
+const EXPECTED_PER_DEG_C_GCM3 = -0.0031;
+const EXPECTED_PER_MS_GCM3 = 0.019;
+
+const PRECISION = 10;
+
+describe('averageSnowCoverDensityGcm3', () => {
+  describe('published coefficients', () => {
+    it('returns the intercept at 0 deg C with no wind', () => {
+      expect(averageSnowCoverDensityGcm3(0, 0)).toBeCloseTo(
+        EXPECTED_INTERCEPT_GCM3,
+        PRECISION,
+      );
+    });
+
+    it('applies the temperature coefficient per degree Celsius', () => {
+      const change =
+        averageSnowCoverDensityGcm3(-9, 4) - averageSnowCoverDensityGcm3(-10, 4);
+      expect(change).toBeCloseTo(EXPECTED_PER_DEG_C_GCM3, PRECISION);
+    });
+
+    it('applies the wind coefficient per meter per second', () => {
+      const change =
+        averageSnowCoverDensityGcm3(-10, 5) - averageSnowCoverDensityGcm3(-10, 4);
+      expect(change).toBeCloseTo(EXPECTED_PER_MS_GCM3, PRECISION);
+    });
+  });
+
+  describe('worked examples', () => {
+    it.each([
+      { temperature: -10, wind: 0, expected: 0.183 },
+      { temperature: 0, wind: 5, expected: 0.247 },
+      { temperature: -5, wind: 2.5, expected: 0.215 },
+      { temperature: -10, wind: 5, expected: 0.278 },
+      { temperature: -20, wind: 3, expected: 0.271 },
+      { temperature: -30, wind: 1, expected: 0.264 },
+      { temperature: 2, wind: 4, expected: 0.2218 },
+    ])(
+      'gives $expected g/cm^3 at $temperature deg C and $wind m/s',
+      ({ temperature, wind, expected }) => {
+        expect(averageSnowCoverDensityGcm3(temperature, wind)).toBeCloseTo(
+          expected,
+          PRECISION,
+        );
+      },
+    );
+  });
+
+  describe('physical behavior', () => {
+    it('increases with wind speed at a fixed temperature', () => {
+      const densities = [0, 2, 4, 6, 8].map((wind) =>
+        averageSnowCoverDensityGcm3(-15, wind),
+      );
+      for (let i = 1; i < densities.length; i++) {
+        expect(densities[i]).toBeGreaterThan(densities[i - 1]!);
+      }
+    });
+
+    it('increases as temperature falls at a fixed wind speed', () => {
+      const densities = [0, -10, -20, -30].map((temperature) =>
+        averageSnowCoverDensityGcm3(temperature, 3),
+      );
+      for (let i = 1; i < densities.length; i++) {
+        expect(densities[i]).toBeGreaterThan(densities[i - 1]!);
+      }
+    });
+
+    it('stays between 0.1 and 0.5 g/cm^3 for typical seasonal conditions', () => {
+      for (const temperature of [-30, -20, -10, 0]) {
+        for (const wind of [0, 2, 4, 6, 8]) {
+          const density = averageSnowCoverDensityGcm3(temperature, wind);
+          expect(density).toBeGreaterThan(0.1);
+          expect(density).toBeLessThan(0.5);
+        }
+      }
+    });
+  });
+
+  describe('linear form', () => {
+    it('gives the midpoint density at the midpoint of two conditions', () => {
+      const a = averageSnowCoverDensityGcm3(-24, 2);
+      const b = averageSnowCoverDensityGcm3(-6, 8);
+      expect(averageSnowCoverDensityGcm3(-15, 5)).toBeCloseTo(
+        (a + b) / 2,
+        PRECISION,
+      );
+    });
+
+    it('has no interaction between temperature and wind speed', () => {
+      const windEffectWhenCold =
+        averageSnowCoverDensityGcm3(-30, 6) - averageSnowCoverDensityGcm3(-30, 1);
+      const windEffectWhenMild =
+        averageSnowCoverDensityGcm3(-2, 6) - averageSnowCoverDensityGcm3(-2, 1);
+      expect(windEffectWhenCold).toBeCloseTo(windEffectWhenMild, PRECISION);
+    });
+  });
+
+  describe('NaN inputs', () => {
+    it('propagates a NaN temperature', () => {
+      expect(averageSnowCoverDensityGcm3(Number.NaN, 3)).toBeNaN();
+    });
+
+    it('propagates a NaN wind speed', () => {
+      expect(averageSnowCoverDensityGcm3(-10, Number.NaN)).toBeNaN();
+    });
+  });
+});
+```

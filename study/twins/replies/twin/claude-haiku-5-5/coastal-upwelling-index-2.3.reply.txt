@@ -1,0 +1,107 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { upwellingIndex } from './coastal-upwelling-index.ts';
+
+describe('upwellingIndex', () => {
+  describe('reference value', () => {
+    it('matches the hand-computed value for 45°N, 10 kt, wind from due east, normal due north', () => {
+      // coastline normal 0°, wind from 90° gives offshore = cos(360°) = 1
+      expect(upwellingIndex(45, 0, 10, 90)).toBeCloseTo(40.913, 2);
+    });
+
+    it('is negated when the wind comes from the opposite direction', () => {
+      // wind from 270° gives offshore = cos(540°) = -1
+      expect(upwellingIndex(45, 0, 10, 270)).toBeCloseTo(-40.913, 2);
+    });
+  });
+
+  describe('wind direction', () => {
+    it('is approximately zero for wind parallel to the coastline', () => {
+      // wind from 180° with normal 0° gives offshore = cos(90°) ≈ 0
+      expect(upwellingIndex(45, 0, 10, 180)).toBeCloseTo(0, 6);
+      expect(upwellingIndex(45, 0, 10, 0)).toBeCloseTo(0, 6);
+    });
+
+    it('is maximal in magnitude when the wind is perpendicular to the coastline', () => {
+      const max = Math.abs(upwellingIndex(45, 0, 10, 90));
+      for (let wd = 0; wd < 360; wd += 15) {
+        expect(Math.abs(upwellingIndex(45, 0, 10, wd))).toBeLessThanOrEqual(max + 1e-9);
+      }
+    });
+
+    it('depends only on the angle between wind and coastline normal', () => {
+      const base = upwellingIndex(40, 20, 15, 110);
+      // rotating both the coastline normal and the wind direction by the same angle
+      expect(upwellingIndex(40, 50, 15, 140)).toBeCloseTo(base, 10);
+      expect(upwellingIndex(40, 200, 15, 290)).toBeCloseTo(base, 10);
+    });
+
+    it('handles wind directions beyond 360 degrees as equivalent to their modulo', () => {
+      expect(upwellingIndex(45, 0, 10, 90 + 360)).toBeCloseTo(upwellingIndex(45, 0, 10, 90), 10);
+      expect(upwellingIndex(45, 0, 10, 90 - 360)).toBeCloseTo(upwellingIndex(45, 0, 10, 90), 10);
+    });
+  });
+
+  describe('wind speed', () => {
+    it('returns zero for calm wind', () => {
+      expect(upwellingIndex(45, 0, 0, 90)).toBeCloseTo(0, 12);
+    });
+
+    it('scales with the square of wind speed', () => {
+      const v1 = upwellingIndex(45, 0, 5, 90);
+      const v2 = upwellingIndex(45, 0, 10, 90);
+      const v3 = upwellingIndex(45, 0, 20, 90);
+      expect(v2 / v1).toBeCloseTo(4, 10);
+      expect(v3 / v2).toBeCloseTo(4, 10);
+    });
+
+    it('is unaffected by the sign of the wind speed', () => {
+      expect(upwellingIndex(45, 0, -10, 90)).toBeCloseTo(upwellingIndex(45, 0, 10, 90), 10);
+    });
+
+    it('is linear in the offshore component of the wind direction', () => {
+      // offshore = cos(θ); at θ = 60° (wind from 150°) the result should be half of the max
+      const max = upwellingIndex(45, 0, 10, 90);
+      expect(upwellingIndex(45, 0, 10, 150)).toBeCloseTo(max * Math.cos(Math.PI / 3), 8);
+    });
+  });
+
+  describe('latitude', () => {
+    it('is proportional to 1 / sin(latitude)', () => {
+      const at30 = upwellingIndex(30, 0, 10, 90);
+      const at60 = upwellingIndex(60, 0, 10, 90);
+      // sin(60°) / sin(30°) = sqrt(3)
+      expect(at30 / at60).toBeCloseTo(Math.sqrt(3), 10);
+    });
+
+    it('changes sign across the equator', () => {
+      const north = upwellingIndex(25, 0, 10, 90);
+      const south = upwellingIndex(-25, 0, 10, 90);
+      expect(south).toBeCloseTo(-north, 10);
+    });
+
+    it('is unbounded in magnitude at the equator where the Coriolis parameter vanishes', () => {
+      expect(Math.abs(upwellingIndex(0, 0, 10, 90))).toBe(Infinity);
+    });
+
+    it('produces a larger magnitude at lower latitudes for the same wind', () => {
+      expect(Math.abs(upwellingIndex(15, 0, 10, 90))).toBeGreaterThan(
+        Math.abs(upwellingIndex(45, 0, 10, 90)),
+      );
+    });
+  });
+
+  describe('special and invalid inputs', () => {
+    it('returns NaN when any input is NaN', () => {
+      expect(upwellingIndex(NaN, 0, 10, 90)).toBeNaN();
+      expect(upwellingIndex(45, NaN, 10, 90)).toBeNaN();
+      expect(upwellingIndex(45, 0, NaN, 90)).toBeNaN();
+      expect(upwellingIndex(45, 0, 10, NaN)).toBeNaN();
+    });
+
+    it('returns a finite number for typical coastal inputs', () => {
+      expect(Number.isFinite(upwellingIndex(37.5, 270, 12, 330))).toBe(true);
+    });
+  });
+});
+```

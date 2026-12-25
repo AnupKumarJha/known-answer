@@ -1,0 +1,139 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { upwellingIndex } from './coastal-upwelling-index.ts';
+
+// Reference value: 10 knots from due south at 45°N gives an Ekman transport of
+// about 0.399 m²/s toward the east. Multiplied by 100 m of coast and the water
+// density (1025 kg/m³), this is about 40.90 metric tons/s.
+const REF_LAT = 45;
+const REF_SPEED = 10;
+const REF_MAGNITUDE = 40.9;
+
+describe('upwellingIndex', () => {
+  describe('reference values', () => {
+    it('returns the expected magnitude for a wind from due south with an eastward-facing offshore normal', () => {
+      expect(upwellingIndex(REF_LAT, 90, REF_SPEED, 180)).toBeCloseTo(REF_MAGNITUDE, 1);
+    });
+
+    it('returns the expected magnitude for a wind from due west with a north-facing offshore normal', () => {
+      expect(upwellingIndex(REF_LAT, 0, REF_SPEED, 270)).toBeCloseTo(-REF_MAGNITUDE, 1);
+    });
+
+    it('projects the Ekman transport onto the coastline normal', () => {
+      // Normal at 45° clockwise from north: sin(45°) = cos(45°) = 1/√2.
+      const expected = REF_MAGNITUDE * Math.SQRT1_2;
+      expect(upwellingIndex(REF_LAT, 45, REF_SPEED, 180)).toBeCloseTo(expected, 1);
+    });
+  });
+
+  describe('sign convention (positive = offshore transport)', () => {
+    it('is positive for an onshore-to-offshore wind-driven transport', () => {
+      // Wind from the west (blowing east) at 45°N drives southward Ekman transport.
+      // Offshore is south (normal 180°), so the index is positive.
+      expect(upwellingIndex(REF_LAT, 180, REF_SPEED, 270)).toBeCloseTo(REF_MAGNITUDE, 1);
+    });
+
+    it('is negative when the Ekman transport is directed onshore', () => {
+      // Same wind, but offshore is north: transport is onshore.
+      expect(upwellingIndex(REF_LAT, 0, REF_SPEED, 270)).toBeCloseTo(-REF_MAGNITUDE, 1);
+    });
+
+    it('is positive for a wind from due east with a north-facing normal', () => {
+      expect(upwellingIndex(REF_LAT, 0, REF_SPEED, 90)).toBeCloseTo(REF_MAGNITUDE, 1);
+    });
+
+    it('is negative for a wind from due north with an eastward-facing normal', () => {
+      expect(upwellingIndex(REF_LAT, 90, REF_SPEED, 0)).toBeCloseTo(-REF_MAGNITUDE, 1);
+    });
+  });
+
+  describe('wind geometry', () => {
+    it('gives zero for a wind blowing parallel to the coastline normal axis', () => {
+      // Wind from due south blows due north; with a north-facing offshore normal
+      // the Ekman transport is purely eastward, i.e. along the coast.
+      expect(upwellingIndex(REF_LAT, 0, REF_SPEED, 180)).toBeCloseTo(0, 10);
+    });
+
+    it('flips sign when the wind direction is reversed by 180 degrees', () => {
+      const directions = [0, 30, 45, 90, 135, 200, 275, 350];
+      for (const dir of directions) {
+        const forward = upwellingIndex(REF_LAT, 60, REF_SPEED, dir);
+        const reversed = upwellingIndex(REF_LAT, 60, REF_SPEED, (dir + 180) % 360);
+        expect(reversed).toBeCloseTo(-forward, 9);
+      }
+    });
+
+    it('is unchanged when the wind and coastline normal are rotated together', () => {
+      const baseline = upwellingIndex(REF_LAT, 20, 15, 250);
+      for (const rotation of [30, 100, 250, 359]) {
+        const rotated = upwellingIndex(
+          REF_LAT,
+          (20 + rotation) % 360,
+          15,
+          (250 + rotation) % 360,
+        );
+        expect(rotated).toBeCloseTo(baseline, 8);
+      }
+    });
+  });
+
+  describe('wind speed', () => {
+    it('returns zero for zero wind speed', () => {
+      expect(upwellingIndex(REF_LAT, 90, 0, 180)).toBeCloseTo(0, 10);
+    });
+
+    it('scales with the square of the wind speed', () => {
+      const base = upwellingIndex(REF_LAT, 90, REF_SPEED, 180);
+      expect(upwellingIndex(REF_LAT, 90, 2 * REF_SPEED, 180)).toBeCloseTo(4 * base, 9);
+      expect(upwellingIndex(REF_LAT, 90, 3 * REF_SPEED, 180)).toBeCloseTo(9 * base, 9);
+    });
+
+    it('is linear in the sign-preserving speed scale when speed is halved', () => {
+      const base = upwellingIndex(REF_LAT, 90, REF_SPEED, 180);
+      expect(upwellingIndex(REF_LAT, 90, REF_SPEED / 2, 180)).toBeCloseTo(base / 4, 9);
+    });
+  });
+
+  describe('latitude (Coriolis parameter)', () => {
+    it('is inversely proportional to sin(latitude)', () => {
+      const at30 = upwellingIndex(30, 90, REF_SPEED, 180);
+      const at60 = upwellingIndex(60, 90, REF_SPEED, 180);
+      const expectedRatio = Math.sin((60 * Math.PI) / 180) / Math.sin((30 * Math.PI) / 180);
+      expect(at30 / at60).toBeCloseTo(expectedRatio, 10);
+    });
+
+    it('increases in magnitude toward the pole with the same forcing', () => {
+      const at20 = Math.abs(upwellingIndex(20, 90, REF_SPEED, 180));
+      const at45 = Math.abs(upwellingIndex(45, 90, REF_SPEED, 180));
+      const at80 = Math.abs(upwellingIndex(80, 90, REF_SPEED, 180));
+      expect(at20).toBeGreaterThan(at45);
+      expect(at45).toBeGreaterThan(0);
+      // Ordering by sin(lat): 20° has the largest index among these
+      // (f is smaller near the equator), but 80° should be smaller than 45°.
+      expect(at80).toBeLessThan(at45);
+    });
+
+    it('is not finite at the equator, where the Coriolis parameter vanishes', () => {
+      // The Ekman formulation is undefined when f = 0.
+      expect(Number.isFinite(upwellingIndex(0, 90, REF_SPEED, 180))).toBe(false);
+    });
+  });
+
+  describe('numerical behavior', () => {
+    it('returns finite values for typical inputs across a range of directions', () => {
+      for (let dir = 0; dir < 360; dir += 15) {
+        for (let normal = 0; normal < 360; normal += 45) {
+          const value = upwellingIndex(40, normal, 12, dir);
+          expect(Number.isFinite(value)).toBe(true);
+        }
+      }
+    });
+
+    it('is deterministic for identical inputs', () => {
+      const a = upwellingIndex(36.5, 275, 18.3, 215);
+      const b = upwellingIndex(36.5, 275, 18.3, 215);
+      expect(a).toBe(b);
+    });
+  });
+});
+```

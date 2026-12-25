@@ -1,0 +1,135 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+type Args = Parameters<typeof turbulentGasMassTransferCoefficient>;
+
+interface Inputs {
+  re: number;
+  power: number;
+  sc: number;
+  fr: number;
+  diffusivity: number;
+  diameter: number;
+}
+
+const unit: Inputs = { re: 1, power: 1, sc: 1, fr: 1, diffusivity: 1, diameter: 1 };
+
+const typical: Inputs = {
+  re: 5e7,
+  power: 2.8e-4,
+  sc: 1.7,
+  fr: 990,
+  diffusivity: 0.088,
+  diameter: 61,
+};
+
+const toArgs = (i: Inputs): Args => [i.re, i.power, i.sc, i.fr, i.diffusivity, i.diameter];
+
+const k = (overrides: Partial<Inputs> = {}, base: Inputs = unit): number =>
+  turbulentGasMassTransferCoefficient(...toArgs({ ...base, ...overrides }));
+
+/** Relative comparison, since results span many orders of magnitude. */
+const expectRelativelyClose = (actual: number, expected: number, tolerance = 1e-12): void => {
+  expect(Math.abs(actual - expected)).toBeLessThanOrEqual(Math.abs(expected) * tolerance);
+};
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('reference values', () => {
+    it('returns the leading constant when every argument is 1', () => {
+      expectRelativelyClose(k(), 1.35e-7);
+    });
+
+    it('matches a worked example in m/s', () => {
+      // 1.35e-7 * (1e5)^1.42 * 32^0.4 * 4^0.5 * 1^-0.21 * (0.1 / 50)
+      const result = turbulentGasMassTransferCoefficient(1e5, 32, 4, 1, 0.1, 50);
+
+      expectRelativelyClose(result, 0.027192788894754016);
+    });
+
+    it('applies the Reynolds number exponent of 1.42', () => {
+      expectRelativelyClose(k({ re: 1e6 }), 44.70270140014981);
+    });
+
+    it('applies the Froude number exponent of -0.21', () => {
+      expectRelativelyClose(k({ fr: 100 }), 5.132556850327576e-8);
+    });
+  });
+
+  describe('scaling with each argument', () => {
+    it.each<{ name: string; key: keyof Inputs; exponent: number }>([
+      { name: 'Reynolds number', key: 're', exponent: 1.42 },
+      { name: 'power number', key: 'power', exponent: 0.4 },
+      { name: 'gas Schmidt number', key: 'sc', exponent: 0.5 },
+      { name: 'Froude number', key: 'fr', exponent: -0.21 },
+      { name: 'diffusivity in air', key: 'diffusivity', exponent: 1 },
+      { name: 'impeller diameter', key: 'diameter', exponent: -1 },
+    ])('scales as $name to the power $exponent', ({ key, exponent }) => {
+      for (const factor of [0.1, 0.5, 2, 10]) {
+        const scaled = k({ [key]: typical[key] * factor }, typical);
+
+        expectRelativelyClose(scaled / k({}, typical), factor ** exponent);
+      }
+    });
+
+    it('depends on diffusivity and diameter only through their ratio', () => {
+      const scaled = k(
+        { diffusivity: typical.diffusivity * 7, diameter: typical.diameter * 7 },
+        typical,
+      );
+
+      expectRelativelyClose(scaled, k({}, typical));
+    });
+  });
+
+  describe('typical operating conditions', () => {
+    it('returns a positive, finite coefficient', () => {
+      const result = k({}, typical);
+
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+
+    it('does not depend on previous calls', () => {
+      const first = k({}, typical);
+      k({ re: 1 }, typical);
+
+      expect(k({}, typical)).toBe(first);
+    });
+  });
+
+  // The function does no input validation. These tests pin down its IEEE 754 behavior.
+  describe('boundary and invalid inputs', () => {
+    it.each<keyof Inputs>(['re', 'power', 'sc', 'diffusivity'])('returns 0 when %s is 0', (key) => {
+      expect(k({ [key]: 0 }, typical)).toBe(0);
+    });
+
+    it.each<keyof Inputs>(['fr', 'diameter'])('returns Infinity when %s is 0', (key) => {
+      expect(k({ [key]: 0 }, typical)).toBe(Infinity);
+    });
+
+    it.each<keyof Inputs>(['re', 'power', 'sc', 'fr'])(
+      'returns NaN when %s is negative',
+      (key) => {
+        expect(k({ [key]: -2 }, typical)).toBeNaN();
+      },
+    );
+
+    it.each<keyof Inputs>(['diffusivity', 'diameter'])(
+      'returns a negative value when %s is negative',
+      (key) => {
+        const result = k({ [key]: -typical[key] }, typical);
+
+        expectRelativelyClose(result, -k({}, typical));
+      },
+    );
+
+    it.each<keyof Inputs>(['re', 'power', 'sc', 'fr', 'diffusivity', 'diameter'])(
+      'propagates NaN from %s',
+      (key) => {
+        expect(k({ [key]: NaN }, typical)).toBeNaN();
+      },
+    );
+  });
+});
+```

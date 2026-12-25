@@ -1,0 +1,72 @@
+```typescript
+import { describe, it, expect } from 'vitest';
+import { dewPointTemperature } from './dew-point-temperature.ts';
+
+describe('dewPointTemperature', () => {
+  describe('known reference values', () => {
+    it('returns about 44.54°F for 10 mb (1 kPa)', () => {
+      expect(dewPointTemperature(10)).toBeCloseTo(44.54, 1);
+    });
+
+    it('returns about 63.49°F for 20 mb (2 kPa)', () => {
+      expect(dewPointTemperature(20)).toBeCloseTo(63.49, 1);
+    });
+
+    it('returns about 68°F (20°C) for the saturation vapor pressure at 20°C', () => {
+      // e_s(20°C) ≈ 2.339 kPa, so the dew point should be ≈ 20°C = 68°F
+      expect(dewPointTemperature(23.388)).toBeCloseTo(67.99, 1);
+    });
+
+    it('returns about 32°F (0°C) for the saturation vapor pressure at 0°C', () => {
+      // e_s(0°C) ≈ 0.6108 kPa, so the dew point should be ≈ 0°C = 32°F
+      expect(dewPointTemperature(6.108)).toBeCloseTo(32, 1);
+    });
+  });
+
+  describe('monotonicity', () => {
+    it('increases as vapor pressure increases', () => {
+      const pressures = [1, 2, 5, 10, 15, 20, 25, 30, 40, 50, 75, 100];
+      const results = pressures.map(dewPointTemperature);
+
+      for (let i = 1; i < results.length; i++) {
+        expect(results[i]).toBeGreaterThan(results[i - 1]);
+      }
+    });
+
+    it('produces finite values across a typical range of vapor pressures', () => {
+      for (let mb = 1; mb <= 100; mb += 0.5) {
+        expect(Number.isFinite(dewPointTemperature(mb))).toBe(true);
+      }
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns -Infinity for zero vapor pressure', () => {
+      // ln(0) = -Infinity, which propagates through the formula
+      expect(dewPointTemperature(0)).toBe(-Infinity);
+    });
+
+    it('returns NaN for negative vapor pressure', () => {
+      // ln of a negative number is NaN
+      expect(dewPointTemperature(-1)).toBeNaN();
+      expect(dewPointTemperature(-10)).toBeNaN();
+    });
+
+    it('returns NaN for NaN input', () => {
+      expect(dewPointTemperature(NaN)).toBeNaN();
+    });
+
+    it('handles very small positive vapor pressures without throwing', () => {
+      const result = dewPointTemperature(1e-6);
+      expect(typeof result).toBe('number');
+      expect(result).toBeLessThan(dewPointTemperature(1));
+    });
+  });
+
+  describe('return type', () => {
+    it('returns a number', () => {
+      expect(typeof dewPointTemperature(15)).toBe('number');
+    });
+  });
+});
+```

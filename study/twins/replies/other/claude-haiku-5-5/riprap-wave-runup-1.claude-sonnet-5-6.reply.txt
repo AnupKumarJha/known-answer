@@ -1,0 +1,94 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+/*
+ * WARNING: some of these tests are expected to FAIL against the current code.
+ *
+ * The implementation computes R = 1.12 * cot(slope) * sqrt(H * L0), so runup
+ * grows as the embankment gets flatter. That is physically backwards. For
+ * H = 1 m, T = 6 s and a 1V:3H slope it gives about 25 m of runup.
+ *
+ * It also lacks the form of the general runup equation,
+ *   R / H = a * xi / (1 + b * xi),   xi = (1 / cotSlope) / sqrt(H / L0)
+ *
+ * These tests check behavior that follows from that equation, whatever the
+ * values of a and b. No exact reference values are asserted: take the best-fit
+ * a and b from TP 81-5 itself and add them before relying on this function.
+ */
+
+type Case = [waveHeightM: number, wavePeriodS: number, cotSlope: number];
+
+const CASES: Case[] = [
+  [0.3, 2, 2],
+  [1, 4, 2.5],
+  [1, 6, 3],
+  [2, 8, 4],
+  [3, 10, 6],
+];
+
+describe('riprapWaveRunupM', () => {
+  describe('basic output', () => {
+    it.each(CASES)('is finite and positive for H=%s, T=%s, cot=%s', (h, t, cot) => {
+      const runup = riprapWaveRunupM(h, t, cot);
+
+      expect(Number.isFinite(runup)).toBe(true);
+      expect(runup).toBeGreaterThan(0);
+    });
+
+    it('returns zero for zero wave height', () => {
+      expect(riprapWaveRunupM(0, 6, 3)).toBe(0);
+    });
+
+    it('returns zero for zero wave period', () => {
+      expect(riprapWaveRunupM(1, 0, 3)).toBe(0);
+    });
+
+    it('gives a plausible runup for a 1 m, 6 s wave on a 1V:3H slope', () => {
+      expect(riprapWaveRunupM(1, 6, 3)).toBeLessThan(5);
+    });
+  });
+
+  describe('trends', () => {
+    it.each(CASES)('increases with wave height from H=%s, T=%s, cot=%s', (h, t, cot) => {
+      expect(riprapWaveRunupM(1.5 * h, t, cot)).toBeGreaterThan(riprapWaveRunupM(h, t, cot));
+    });
+
+    it.each(CASES)('increases with wave period from H=%s, T=%s, cot=%s', (h, t, cot) => {
+      expect(riprapWaveRunupM(h, 1.5 * t, cot)).toBeGreaterThan(riprapWaveRunupM(h, t, cot));
+    });
+
+    it.each(CASES)('decreases on a flatter slope than H=%s, T=%s, cot=%s', (h, t, cot) => {
+      expect(riprapWaveRunupM(h, t, 1.5 * cot)).toBeLessThan(riprapWaveRunupM(h, t, cot));
+    });
+  });
+
+  describe('similarity relationships', () => {
+    it.each(CASES)('follows Froude scaling for H=%s, T=%s, cot=%s', (h, t, cot) => {
+      const scale = 4;
+
+      expect(riprapWaveRunupM(scale * h, Math.sqrt(scale) * t, cot)).toBeCloseTo(
+        scale * riprapWaveRunupM(h, t, cot),
+        8,
+      );
+    });
+
+    it.each(CASES)(
+      'is unchanged when the surf similarity parameter is unchanged (H=%s, T=%s, cot=%s)',
+      (h, t, cot) => {
+        // Doubling both T and cotSlope leaves xi, and therefore R, unchanged.
+        expect(riprapWaveRunupM(h, 2 * t, 2 * cot)).toBeCloseTo(riprapWaveRunupM(h, t, cot), 8);
+      },
+    );
+
+    it.each(CASES)('grows less than in proportion to period (H=%s, T=%s, cot=%s)', (h, t, cot) => {
+      // a * xi / (1 + b * xi) levels off as xi increases.
+      expect(riprapWaveRunupM(h, 10 * t, cot)).toBeLessThan(10 * riprapWaveRunupM(h, t, cot));
+    });
+  });
+
+  describe('reference values', () => {
+    it.todo('matches values calculated with the best-fit coefficients from TP 81-5');
+  });
+});
+```

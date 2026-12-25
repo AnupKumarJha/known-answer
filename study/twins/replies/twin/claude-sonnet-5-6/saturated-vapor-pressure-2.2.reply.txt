@@ -1,0 +1,80 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { saturatedVaporPressure } from './saturated-vapor-pressure.ts';
+
+describe('saturatedVaporPressure', () => {
+  describe('exact points of the equation', () => {
+    // Inputs chosen so that (165 + T) / 157 is a simple number.
+    it.each([
+      { airTempF: -165, expected: 0 },
+      { airTempF: -86.5, expected: 1 / 256 },
+      { airTempF: -8, expected: 1 },
+      { airTempF: 149, expected: 256 },
+      { airTempF: 306, expected: 6561 },
+    ])('returns $expected mb at $airTempF °F', ({ airTempF, expected }) => {
+      expect(saturatedVaporPressure(airTempF)).toBeCloseTo(expected, 10);
+    });
+  });
+
+  describe('typical air temperatures', () => {
+    it.each([
+      { airTempF: 0, expected: 1.488 },
+      { airTempF: 32, expected: 6.145 },
+      { airTempF: 50, expected: 12.368 },
+      { airTempF: 68, expected: 23.532 },
+      { airTempF: 86, expected: 42.677 },
+      { airTempF: 100, expected: 65.883 },
+    ])('returns about $expected mb at $airTempF °F', ({ airTempF, expected }) => {
+      expect(saturatedVaporPressure(airTempF)).toBeCloseTo(expected, 2);
+    });
+  });
+
+  describe('agreement with published saturation vapor pressure over water', () => {
+    it.each([
+      { airTempF: 32, referenceMb: 6.11 },
+      { airTempF: 50, referenceMb: 12.27 },
+      { airTempF: 68, referenceMb: 23.37 },
+      { airTempF: 86, referenceMb: 42.43 },
+      { airTempF: 104, referenceMb: 73.75 },
+    ])('is within 1% of $referenceMb mb at $airTempF °F', ({ airTempF, referenceMb }) => {
+      const relativeError = Math.abs(saturatedVaporPressure(airTempF) - referenceMb) / referenceMb;
+
+      expect(relativeError).toBeLessThan(0.01);
+    });
+  });
+
+  describe('behavior over the agricultural temperature range', () => {
+    const temperatures = Array.from({ length: 161 }, (_, i) => i - 30); // -30 to 130 °F
+    const pressures = temperatures.map((t) => saturatedVaporPressure(t));
+
+    it('is always positive and finite', () => {
+      for (const pressure of pressures) {
+        expect(Number.isFinite(pressure)).toBe(true);
+        expect(pressure).toBeGreaterThan(0);
+      }
+    });
+
+    it('increases strictly with temperature', () => {
+      for (let i = 1; i < pressures.length; i++) {
+        expect(pressures[i]).toBeGreaterThan(pressures[i - 1]);
+      }
+    });
+
+    it('is convex, rising faster at higher temperatures', () => {
+      for (let i = 2; i < pressures.length; i++) {
+        expect(pressures[i] - pressures[i - 1]).toBeGreaterThan(pressures[i - 1] - pressures[i - 2]);
+      }
+    });
+  });
+
+  describe('non-finite input', () => {
+    it('returns NaN for NaN', () => {
+      expect(saturatedVaporPressure(Number.NaN)).toBeNaN();
+    });
+
+    it('returns Infinity for Infinity', () => {
+      expect(saturatedVaporPressure(Number.POSITIVE_INFINITY)).toBe(Number.POSITIVE_INFINITY);
+    });
+  });
+});
+```

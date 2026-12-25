@@ -1,0 +1,97 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { saturatedVaporPressure } from './saturated-vapor-pressure.ts';
+
+describe('saturatedVaporPressure', () => {
+  describe('equation 2-11 values', () => {
+    // Expected values are worked by hand from the published polynomial.
+    it.each([
+      { airTempF: -40, expected: -26.4879 },
+      { airTempF: 0, expected: -0.6959 },
+      { airTempF: 1, expected: -0.406406 },
+      { airTempF: 32, expected: 6.327972 },
+      { airTempF: 50, expected: 12.1716 },
+      { airTempF: 68, expected: 23.299668 },
+      { airTempF: 86, expected: 42.826464 },
+      { airTempF: 100, expected: 65.8141 },
+      { airTempF: 212, expected: 676.278612 },
+    ])('returns $expected mb at $airTempF °F', ({ airTempF, expected }) => {
+      expect(saturatedVaporPressure(airTempF)).toBeCloseTo(expected, 6);
+    });
+
+    it('handles fractional temperatures', () => {
+      // -0.6959 + 21.35850 - 27.30621375 + 33.92... evaluated term by term
+      const expected =
+        -0.6959 +
+        0.2946 * 72.5 -
+        0.005195 * 72.5 * 72.5 +
+        0.000089 * 72.5 * 72.5 * 72.5;
+
+      expect(saturatedVaporPressure(72.5)).toBeCloseTo(expected, 10);
+    });
+  });
+
+  describe('agreement with physical reference data', () => {
+    // Standard saturation vapor pressures over water, in millibars.
+    it.each([
+      { airTempF: 50, referenceMb: 12.27 },
+      { airTempF: 68, referenceMb: 23.37 },
+      { airTempF: 86, referenceMb: 42.43 },
+      { airTempF: 100, referenceMb: 65.6 },
+    ])(
+      'is within 1% of $referenceMb mb at $airTempF °F',
+      ({ airTempF, referenceMb }) => {
+        const relativeError =
+          Math.abs(saturatedVaporPressure(airTempF) - referenceMb) /
+          referenceMb;
+
+        expect(relativeError).toBeLessThan(0.01);
+      },
+    );
+
+    it('is within 4% of the reference value at freezing', () => {
+      const relativeError =
+        Math.abs(saturatedVaporPressure(32) - 6.11) / 6.11;
+
+      expect(relativeError).toBeLessThan(0.04);
+    });
+  });
+
+  describe('curve shape', () => {
+    it('increases strictly with temperature', () => {
+      for (let airTempF = -40; airTempF < 130; airTempF += 1) {
+        expect(saturatedVaporPressure(airTempF + 1)).toBeGreaterThan(
+          saturatedVaporPressure(airTempF),
+        );
+      }
+    });
+
+    it('has the constant third difference of the cubic term', () => {
+      const step = 10;
+
+      for (const start of [-20, 0, 32, 70, 100]) {
+        const [y0, y1, y2, y3] = [0, 1, 2, 3].map((i) =>
+          saturatedVaporPressure(start + i * step),
+        );
+
+        expect(y3 - 3 * y2 + 3 * y1 - y0).toBeCloseTo(6 * 0.000089 * step ** 3, 8);
+      }
+    });
+  });
+
+  describe('limits of the approximation', () => {
+    // The polynomial is not clamped, so very cold inputs give negative
+    // pressures, which are not physically meaningful.
+    it('crosses zero between 2 °F and 3 °F', () => {
+      expect(saturatedVaporPressure(2)).toBeLessThan(0);
+      expect(saturatedVaporPressure(3)).toBeGreaterThan(0);
+    });
+  });
+
+  describe('invalid input', () => {
+    it('propagates NaN', () => {
+      expect(saturatedVaporPressure(Number.NaN)).toBeNaN();
+    });
+  });
+});
+```

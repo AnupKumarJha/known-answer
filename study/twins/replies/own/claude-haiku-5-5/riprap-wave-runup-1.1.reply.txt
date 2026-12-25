@@ -1,0 +1,111 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+describe('riprapWaveRunupM', () => {
+  describe('known values', () => {
+    it('matches a hand-computed result for H = 1 m, T = 1 s, cot = 1', () => {
+      // L0 = 9.81 / (2π) ≈ 1.56131 m; R = 1.12 * 1 * sqrt(1 * 1.56131) ≈ 1.39947 m
+      expect(riprapWaveRunupM(1, 1, 1)).toBeCloseTo(1.3995, 3);
+    });
+
+    it('matches a hand-computed result for a realistic case: H = 2 m, T = 8 s, cot = 2', () => {
+      // L0 = 9.81 * 64 / (2π) ≈ 99.9238 m; sqrt(2 * 99.9238) ≈ 14.1367; R = 1.12 * 2 * 14.1367 ≈ 31.663 m
+      expect(riprapWaveRunupM(2, 8, 2)).toBeCloseTo(31.663, 2);
+    });
+  });
+
+  describe('scaling behavior', () => {
+    it('scales with the square root of wave height', () => {
+      const base = riprapWaveRunupM(1, 6, 2);
+      expect(riprapWaveRunupM(4, 6, 2)).toBeCloseTo(2 * base, 10);
+      expect(riprapWaveRunupM(9, 6, 2)).toBeCloseTo(3 * base, 10);
+    });
+
+    it('scales linearly with wave period', () => {
+      // Deep-water wavelength is proportional to T², so its square root is proportional to T.
+      const base = riprapWaveRunupM(1.5, 4, 3);
+      expect(riprapWaveRunupM(1.5, 8, 3)).toBeCloseTo(2 * base, 10);
+      expect(riprapWaveRunupM(1.5, 12, 3)).toBeCloseTo(3 * base, 10);
+    });
+
+    it('scales linearly with the cotangent of the slope angle', () => {
+      const base = riprapWaveRunupM(1.2, 5, 1.5);
+      expect(riprapWaveRunupM(1.2, 5, 3)).toBeCloseTo(2 * base, 10);
+      expect(riprapWaveRunupM(1.2, 5, 4.5)).toBeCloseTo(3 * base, 10);
+    });
+
+    it('scales with the square root of wave height and linearly with period and cotangent together', () => {
+      const base = riprapWaveRunupM(1, 3, 1);
+      // Quadrupling H doubles R; doubling T doubles R; doubling cot doubles R.
+      expect(riprapWaveRunupM(4, 6, 2)).toBeCloseTo(8 * base, 10);
+    });
+
+    it('is homogeneous of the expected combined degree', () => {
+      const base = riprapWaveRunupM(0.8, 7, 2.5);
+      // Doubling H (×√2), T (×2), and cot (×2) together gives ×4√2.
+      expect(riprapWaveRunupM(1.6, 14, 5)).toBeCloseTo(4 * Math.SQRT2 * base, 10);
+    });
+  });
+
+  describe('boundary and degenerate inputs', () => {
+    it('returns 0 when wave height is 0', () => {
+      expect(riprapWaveRunupM(0, 8, 2)).toBe(0);
+    });
+
+    it('returns 0 when wave period is 0', () => {
+      expect(riprapWaveRunupM(2, 0, 2)).toBe(0);
+    });
+
+    it('returns 0 when cotangent of slope is 0', () => {
+      expect(riprapWaveRunupM(2, 8, 0)).toBe(0);
+    });
+
+    it('returns a finite value for very small positive inputs', () => {
+      const result = riprapWaveRunupM(1e-6, 1e-3, 1e-3);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+
+    it('returns a finite value for very large positive inputs', () => {
+      const result = riprapWaveRunupM(1e4, 1e3, 1e2);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+  });
+
+  describe('monotonicity', () => {
+    it('increases with wave height', () => {
+      expect(riprapWaveRunupM(2, 6, 2)).toBeGreaterThan(riprapWaveRunupM(1, 6, 2));
+    });
+
+    it('increases with wave period', () => {
+      expect(riprapWaveRunupM(1, 8, 2)).toBeGreaterThan(riprapWaveRunupM(1, 6, 2));
+    });
+
+    it('increases with the cotangent of the slope angle (flatter slopes give more runup)', () => {
+      expect(riprapWaveRunupM(1, 6, 3)).toBeGreaterThan(riprapWaveRunupM(1, 6, 2));
+    });
+  });
+
+  describe('numerical consistency', () => {
+    it('is deterministic for repeated calls with the same inputs', () => {
+      const first = riprapWaveRunupM(1.7, 9, 2.2);
+      const second = riprapWaveRunupM(1.7, 9, 2.2);
+      expect(second).toBe(first);
+    });
+
+    it('returns a non-negative value for non-negative inputs', () => {
+      const cases: Array<[number, number, number]> = [
+        [0.1, 2, 1],
+        [0.5, 4, 1.5],
+        [1, 6, 2],
+        [3, 10, 4],
+      ];
+      for (const [h, t, cot] of cases) {
+        expect(riprapWaveRunupM(h, t, cot)).toBeGreaterThanOrEqual(0);
+      }
+    });
+  });
+});
+```

@@ -1,0 +1,108 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+// AP-42 Section 4.3 turbulent gas phase correlation:
+//   kG = 1.35e-7 Re^1.42 p^0.4 ScG^0.5 Fr^-0.21 Da MWa / d
+//
+// NOTE: MWa is the molecular weight of air, about 29 g/mol. The implementation
+// currently sets airMolecularWeight = 1, so the absolute value tests below are
+// expected to fail (results are 29 times too small) until that is corrected.
+// The scaling and boundary tests do not depend on MWa.
+const AIR_MOLECULAR_WEIGHT = 29;
+
+type Args = Parameters<typeof turbulentGasMassTransferCoefficient>;
+
+const inputs = {
+  re: 3e6,
+  power: 2.8,
+  sc: 1.6,
+  fr: 1.1,
+  diffusivity: 0.088,
+  diameter: 61,
+};
+
+function kG(overrides: Partial<typeof inputs> = {}): number {
+  const { re, power, sc, fr, diffusivity, diameter } = { ...inputs, ...overrides };
+  const args: Args = [re, power, sc, fr, diffusivity, diameter];
+  return turbulentGasMassTransferCoefficient(...args);
+}
+
+function expectRelative(actual: number, expected: number): void {
+  expect(Math.abs(actual / expected - 1)).toBeLessThan(1e-12);
+}
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('absolute values', () => {
+    it('equals 1.35e-7 times MWa when every argument is 1', () => {
+      expectRelative(
+        turbulentGasMassTransferCoefficient(1, 1, 1, 1, 1, 1),
+        1.35e-7 * AIR_MOLECULAR_WEIGHT,
+      );
+    });
+
+    it('matches a hand calculated reference case', () => {
+      expect(turbulentGasMassTransferCoefficient(1e5, 1, 4, 1, 0.08, 60)).toBeCloseTo(0.131432, 6);
+    });
+
+    it('matches the full correlation for non-trivial inputs', () => {
+      const expected =
+        (1.35e-7 *
+          inputs.re ** 1.42 *
+          inputs.power ** 0.4 *
+          inputs.sc ** 0.5 *
+          inputs.fr ** -0.21 *
+          inputs.diffusivity *
+          AIR_MOLECULAR_WEIGHT) /
+        inputs.diameter;
+
+      expectRelative(kG(), expected);
+    });
+  });
+
+  describe('scaling with each argument', () => {
+    it.each([
+      ['Reynolds number', 're', 1.42],
+      ['power number', 'power', 0.4],
+      ['gas Schmidt number', 'sc', 0.5],
+      ['Froude number', 'fr', -0.21],
+      ['diffusivity in air', 'diffusivity', 1],
+      ['impeller diameter', 'diameter', -1],
+    ] as const)('follows the power law in %s', (_label, key, exponent) => {
+      for (const factor of [0.1, 2, 10]) {
+        const scaled = kG({ [key]: inputs[key] * factor });
+
+        expectRelative(scaled / kG(), factor ** exponent);
+      }
+    });
+  });
+
+  describe('boundary and invalid inputs', () => {
+    it.each(['re', 'power', 'sc', 'diffusivity'] as const)('returns 0 when %s is 0', (key) => {
+      expect(kG({ [key]: 0 })).toBe(0);
+    });
+
+    it.each(['fr', 'diameter'] as const)('returns Infinity when %s is 0', (key) => {
+      expect(kG({ [key]: 0 })).toBe(Infinity);
+    });
+
+    it.each(['re', 'power', 'sc', 'fr'] as const)('returns NaN when %s is negative', (key) => {
+      expect(kG({ [key]: -1 })).toBeNaN();
+    });
+
+    it.each(['re', 'power', 'sc', 'fr', 'diffusivity', 'diameter'] as const)(
+      'propagates NaN from %s',
+      (key) => {
+        expect(kG({ [key]: NaN })).toBeNaN();
+      },
+    );
+
+    it('returns a finite positive value for typical inputs', () => {
+      const result = kG();
+
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+  });
+});
+```

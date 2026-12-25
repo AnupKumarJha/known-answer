@@ -1,0 +1,204 @@
+```typescript
+import { describe, expect, it } from 'vitest';
+import { turbulentLiquidMassTransferCoefficient } from './aerated-liquid-mass-transfer.ts';
+
+/*
+ * Expected values come from the published AP-42 Section 4.3 equation, not from
+ * the implementation's own arithmetic:
+ *
+ *   kL = [8.22e-9 * J * POWR * 1.024^(T-20) * Ot * 1e6 * MWL / (AT * rhoL)]
+ *        * (Dw / DO2,w)^0.5
+ *
+ *   MWL = 18 g/mol, rhoL = 1 g/cm3, DO2,w = 2.4e-5 cm2/s
+ *
+ * NOTE: the implementation appears to differ from AP-42 in two ways, so the
+ * tests marked [AP-42] are expected to fail until it is corrected:
+ *   1. It uses 2.1e-5 cm2/s for the diffusivity of oxygen in water, not 2.4e-5.
+ *   2. It divides by a temperature-dependent oxygen saturation concentration.
+ *      In AP-42, 1.024^(T-20) is the only temperature dependence.
+ * These tests have not been run. The equation and constants were written from
+ * memory of AP-42, so check them against the source document before changing
+ * the implementation.
+ */
+
+type Inputs = {
+  rating: number;
+  powerHp: number;
+  tempC: number;
+  correction: number;
+  areaFt2: number;
+  diffusivity: number;
+};
+
+const D_O2_WATER = 2.4e-5;
+
+const BASE: Inputs = {
+  rating: 3,
+  powerHp: 75,
+  tempC: 20,
+  correction: 0.83,
+  areaFt2: 2000,
+  diffusivity: D_O2_WATER,
+};
+
+function kL(overrides: Partial<Inputs> = {}): number {
+  const i = { ...BASE, ...overrides };
+  return turbulentLiquidMassTransferCoefficient(
+    i.rating,
+    i.powerHp,
+    i.tempC,
+    i.correction,
+    i.areaFt2,
+    i.diffusivity,
+  );
+}
+
+function expectRelative(actual: number, expected: number, tolerance = 1e-9): void {
+  expect(Number.isFinite(actual)).toBe(true);
+  expect(Math.abs(actual / expected - 1)).toBeLessThanOrEqual(tolerance);
+}
+
+// The published coefficient (8.22e-9) has three significant figures.
+const PUBLISHED_TOLERANCE = 0.005;
+
+describe('turbulentLiquidMassTransferCoefficient', () => {
+  describe('published reference values [AP-42]', () => {
+    it('matches at 20 C when the constituent diffuses like oxygen', () => {
+      // 0.14796 * 3 * 75 * 0.83 / 2000
+      expectRelative(kL(), 0.013815765, PUBLISHED_TOLERANCE);
+    });
+
+    it('matches at 25 C for a constituent with Dw = 9.6e-6 cm2/s', () => {
+      // 0.013815765 * 1.024^5 * sqrt(0.4)
+      expectRelative(
+        kL({ tempC: 25, diffusivity: 9.6e-6 }),
+        0.00983795,
+        PUBLISHED_TOLERANCE,
+      );
+    });
+
+    it('matches at 10 C', () => {
+      // 0.013815765 / 1.024^10
+      expectRelative(kL({ tempC: 10 }), 0.01089872, PUBLISHED_TOLERANCE);
+    });
+
+    it('matches for unit inputs at 20 C', () => {
+      // 8.22e-9 * 1e6 * 18
+      expectRelative(
+        kL({ rating: 1, powerHp: 1, correction: 1, areaFt2: 1 }),
+        0.14796,
+        PUBLISHED_TOLERANCE,
+      );
+    });
+  });
+
+  describe('temperature dependence', () => {
+    it.each([
+      [5, 15],
+      [10, 20],
+      [20, 25],
+      [20, 30],
+      [25, 35],
+    ])('[AP-42] scales only by 1.024^(dT) from %d C to %d C', (from, to) => {
+      expectRelative(
+        kL({ tempC: to }) / kL({ tempC: from }),
+        Math.pow(1.024, to - from),
+        1e-6,
+      );
+    });
+
+    it('increases with temperature over the normal operating range', () => {
+      const values = [0, 5, 10, 15, 20, 25, 30, 35, 40].map((tempC) => kL({ tempC }));
+      for (let i = 1; i < values.length; i++) {
+        expect(values[i]).toBeGreaterThan(values[i - 1]);
+      }
+    });
+  });
+
+  describe('proportionality', () => {
+    it.each([0.1, 0.5, 2, 10])('is linear in oxygen transfer rating (x%d)', (factor) => {
+      expectRelative(kL({ rating: BASE.rating * factor }), kL() * factor);
+    });
+
+    it.each([0.1, 0.5, 2, 10])('is linear in aerator power (x%d)', (factor) => {
+      expectRelative(kL({ powerHp: BASE.powerHp * factor }), kL() * factor);
+    });
+
+    it.each([0.25, 0.5, 1.2])('is linear in the correction factor (x%d)', (factor) => {
+      expectRelative(kL({ correction: BASE.correction * factor }), kL() * factor);
+    });
+
+    it.each([0.1, 0.5, 2, 10])('is inversely proportional to area (x%d)', (factor) => {
+      expectRelative(kL({ areaFt2: BASE.areaFt2 * factor }), kL() / factor);
+    });
+
+    it.each([0.25, 0.5, 4, 9])(
+      'varies with the square root of diffusivity (x%d)',
+      (factor) => {
+        expectRelative(
+          kL({ diffusivity: BASE.diffusivity * factor }),
+          kL() * Math.sqrt(factor),
+        );
+      },
+    );
+
+    it('is unchanged when power and area scale together', () => {
+      expectRelative(
+        kL({ powerHp: BASE.powerHp * 3, areaFt2: BASE.areaFt2 * 3 }),
+        kL(),
+      );
+    });
+  });
+
+  describe('boundary inputs', () => {
+    it('returns zero when the oxygen transfer rating is zero', () => {
+      expect(kL({ rating: 0 })).toBe(0);
+    });
+
+    it('returns zero when aerator power is zero', () => {
+      expect(kL({ powerHp: 0 })).toBe(0);
+    });
+
+    it('returns zero when the correction factor is zero', () => {
+      expect(kL({ correction: 0 })).toBe(0);
+    });
+
+    it('returns zero when diffusivity is zero', () => {
+      expect(kL({ diffusivity: 0 })).toBe(0);
+    });
+
+    it('returns a finite positive value at 0 C', () => {
+      const result = kL({ tempC: 0 });
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+  });
+
+  // The function does no input validation. These tests record how it currently
+  // behaves; update them if validation is added.
+  describe('unvalidated inputs (current behaviour)', () => {
+    it('returns Infinity when turbulent area is zero', () => {
+      expect(kL({ areaFt2: 0 })).toBe(Infinity);
+    });
+
+    it('returns NaN when diffusivity is negative', () => {
+      expect(kL({ diffusivity: -1e-5 })).toBeNaN();
+    });
+
+    it.each([
+      'rating',
+      'powerHp',
+      'tempC',
+      'correction',
+      'areaFt2',
+      'diffusivity',
+    ] as const)('propagates NaN from %s', (key) => {
+      expect(kL({ [key]: NaN })).toBeNaN();
+    });
+  });
+
+  it('returns the same result for repeated calls', () => {
+    expect(kL()).toBe(kL());
+  });
+});
+```

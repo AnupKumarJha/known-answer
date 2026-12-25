@@ -1,0 +1,109 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { dewPointTemperature } from './dew-point-temperature.ts';
+
+describe('dewPointTemperature', () => {
+  describe('known values', () => {
+    it('returns approximately 32°F (0°C) for the saturation vapor pressure at freezing (6.11 mb)', () => {
+      expect(dewPointTemperature(6.11)).toBeCloseTo(32, 0);
+    });
+
+    it('returns approximately 44.541°F for 10 mb (1 kPa)', () => {
+      // ln(1) = 0, so the result reduces to (116.91 / 16.78) * 9/5 + 32
+      expect(dewPointTemperature(10)).toBeCloseTo(44.541, 3);
+    });
+
+    it('returns approximately 63.486°F for 20 mb (2 kPa)', () => {
+      expect(dewPointTemperature(20)).toBeCloseTo(63.486, 2);
+    });
+
+    it('returns approximately 27°F for 5 mb (0.5 kPa)', () => {
+      expect(dewPointTemperature(5)).toBeCloseTo(27.1, 0);
+    });
+  });
+
+  describe('unit conversion', () => {
+    it('converts millibars to kilopascals by dividing by 10', () => {
+      // 10 mb and 1 kPa are the same pressure, so 10 mb must match the
+      // result of computing directly with an input of 1 kPa expressed in mb.
+      const fromMb = dewPointTemperature(10);
+      const expectedFromKpa = (((116.91 + 237.3 * Math.log(1)) / (16.78 - Math.log(1))) * 9) / 5 + 32;
+      expect(fromMb).toBeCloseTo(expectedFromKpa, 10);
+    });
+
+    it('returns the same result for proportionally scaled inputs only when the formula predicts it', () => {
+      // Doubling the pressure should change the result by the formula, not linearly.
+      const low = dewPointTemperature(10);
+      const high = dewPointTemperature(20);
+      expect(high).toBeGreaterThan(low);
+      expect(high - low).not.toBeCloseTo(low, 1);
+    });
+  });
+
+  describe('monotonicity', () => {
+    it('increases as vapor pressure increases over a physically realistic range', () => {
+      const pressures = [1, 2, 3, 5, 8, 10, 15, 20, 30, 40, 50];
+      const results = pressures.map((p) => dewPointTemperature(p));
+
+      for (let i = 1; i < results.length; i++) {
+        expect(results[i]).toBeGreaterThan(results[i - 1]);
+      }
+    });
+
+    it('is strictly increasing between closely spaced pressures', () => {
+      const a = dewPointTemperature(12.0);
+      const b = dewPointTemperature(12.1);
+      expect(b).toBeGreaterThan(a);
+    });
+  });
+
+  describe('output properties', () => {
+    it('returns a finite number for typical positive vapor pressures', () => {
+      const pressures = [0.5, 1, 5, 10, 25, 50, 75, 100];
+      for (const p of pressures) {
+        const result = dewPointTemperature(p);
+        expect(typeof result).toBe('number');
+        expect(Number.isFinite(result)).toBe(true);
+      }
+    });
+
+    it('returns values within a plausible atmospheric dew point range for typical inputs', () => {
+      // Roughly -10°F to 100°F covers realistic surface dew points for these inputs.
+      const pressures = [1, 5, 10, 20, 30, 40, 50];
+      for (const p of pressures) {
+        const result = dewPointTemperature(p);
+        expect(result).toBeGreaterThan(-10);
+        expect(result).toBeLessThan(100);
+      }
+    });
+
+    it('returns a value that is consistent when called repeatedly with the same input', () => {
+      expect(dewPointTemperature(15)).toBe(dewPointTemperature(15));
+    });
+  });
+
+  describe('invalid and edge inputs', () => {
+    it('returns NaN for zero vapor pressure, since ln(0) is -Infinity', () => {
+      expect(dewPointTemperature(0)).toBeNaN();
+    });
+
+    it('returns NaN for negative vapor pressure, since ln of a negative number is NaN', () => {
+      expect(dewPointTemperature(-5)).toBeNaN();
+    });
+
+    it('returns NaN for NaN input', () => {
+      expect(dewPointTemperature(Number.NaN)).toBeNaN();
+    });
+
+    it('handles a very small positive vapor pressure without throwing', () => {
+      expect(() => dewPointTemperature(1e-6)).not.toThrow();
+      expect(Number.isFinite(dewPointTemperature(1e-6))).toBe(true);
+    });
+
+    it('handles a very large vapor pressure without throwing', () => {
+      expect(() => dewPointTemperature(1e6)).not.toThrow();
+      expect(Number.isFinite(dewPointTemperature(1e6))).toBe(true);
+    });
+  });
+});
+```

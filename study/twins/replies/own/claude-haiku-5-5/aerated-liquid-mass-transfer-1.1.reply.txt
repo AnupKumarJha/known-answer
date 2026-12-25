@@ -1,0 +1,118 @@
+```typescript
+import { describe, it, expect } from 'vitest';
+import { turbulentLiquidMassTransferCoefficient as kL } from './aerated-liquid-mass-transfer.ts';
+
+// Baseline inputs:
+//   R = 2 lb O2/(hp-hr), P = 10 hp, T = 20 °C, F = 1, A = 1000 ft², D = 2.1e-5 cm²/s (O2 in water)
+const base = {
+  rating: 2,
+  power: 10,
+  tempC: 20,
+  correction: 1,
+  area: 1000,
+  diffusivity: 2.1e-5,
+};
+
+const call = (o = base) =>
+  kL(o.rating, o.power, o.tempC, o.correction, o.area, o.diffusivity);
+
+describe('turbulentLiquidMassTransferCoefficient', () => {
+  describe('known values', () => {
+    it('matches a hand-calculated value at 20 °C with O2 diffusivity', () => {
+      // Saturation at 20 °C ≈ 9.021808 mg/L; O2 transfer ≈ 2.5199576e-3 kg/s;
+      // turbulent area ≈ 92.90304 m²; flux ≈ 2.7124598e-5 kg/(m²·s).
+      // kL ≈ 2.7124598e-5 / 9.021808e-3 ≈ 3.006559e-3 m/s.
+      expect(call()).toBeCloseTo(3.00656e-3, 6);
+    });
+
+    it('matches a hand-calculated value at 0 °C (saturation 14.652 mg/L)', () => {
+      expect(call({ ...base, tempC: 0 })).toBeCloseTo(1.85126e-3, 6);
+    });
+
+    it('returns a positive value for typical inputs', () => {
+      expect(call()).toBeGreaterThan(0);
+    });
+  });
+
+  describe('proportionality', () => {
+    it('scales linearly with the oxygen transfer rating', () => {
+      const r1 = call();
+      const r2 = call({ ...base, rating: base.rating * 3 });
+      expect(r2).toBeCloseTo(3 * r1, 12);
+    });
+
+    it('scales linearly with aerator power', () => {
+      const r1 = call();
+      const r2 = call({ ...base, power: base.power * 0.5 });
+      expect(r2).toBeCloseTo(0.5 * r1, 12);
+    });
+
+    it('scales linearly with the oxygen correction factor', () => {
+      const r1 = call();
+      const r2 = call({ ...base, correction: 0.85 });
+      expect(r2).toBeCloseTo(0.85 * r1, 12);
+    });
+
+    it('scales inversely with turbulent area', () => {
+      const r1 = call();
+      const r2 = call({ ...base, area: base.area * 4 });
+      expect(r2).toBeCloseTo(r1 / 4, 12);
+    });
+
+    it('scales with the square root of the diffusivity ratio', () => {
+      const r1 = call();
+      const r2 = call({ ...base, diffusivity: base.diffusivity * 4 });
+      expect(r2).toBeCloseTo(2 * r1, 12);
+    });
+
+    it('is unchanged when diffusivity equals the O2 reference value', () => {
+      const r = call({ ...base, diffusivity: 2.1e-5 });
+      expect(r).toBeCloseTo(call(), 12);
+    });
+  });
+
+  describe('temperature dependence', () => {
+    it('increases as water temperature rises, because oxygen saturation falls', () => {
+      const cold = call({ ...base, tempC: 5 });
+      const warm = call({ ...base, tempC: 25 });
+      expect(warm).toBeGreaterThan(cold);
+    });
+
+    it('is inversely proportional to the saturation concentration', () => {
+      // kL(t) * Cs(t) should be constant for fixed flux; verify kL ratios match Cs ratios.
+      const sat = (t: number) =>
+        (14.652 - 0.41022 * t + 0.007991 * t * t - 0.000077774 * t * t * t);
+      const ratio = call({ ...base, tempC: 0 }) / call({ ...base, tempC: 30 });
+      expect(ratio).toBeCloseTo(sat(30) / sat(0), 10);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns 0 when the oxygen transfer rating is 0', () => {
+      expect(call({ ...base, rating: 0 })).toBe(0);
+    });
+
+    it('returns 0 when aerator power is 0', () => {
+      expect(call({ ...base, power: 0 })).toBe(0);
+    });
+
+    it('returns 0 when the correction factor is 0', () => {
+      expect(call({ ...base, correction: 0 })).toBe(0);
+    });
+
+    it('returns 0 when diffusivity is 0', () => {
+      expect(call({ ...base, diffusivity: 0 })).toBe(0);
+    });
+
+    it('returns Infinity when turbulent area is 0', () => {
+      expect(call({ ...base, area: 0 })).toBe(Infinity);
+    });
+
+    it('returns a finite, positive value at 0 °C with all other inputs nonzero', () => {
+      const r = call({ ...base, tempC: 0 });
+      expect(Number.isFinite(r)).toBe(true);
+      expect(r).toBeGreaterThan(0);
+    });
+  });
+});
+```

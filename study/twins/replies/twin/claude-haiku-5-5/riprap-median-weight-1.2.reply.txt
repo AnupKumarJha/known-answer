@@ -1,0 +1,108 @@
+```typescript
+import { describe, it, expect } from 'vitest';
+import { zeroDamageRiprapWeightKg } from './riprap-median-weight.ts';
+
+describe('zeroDamageRiprapWeightKg', () => {
+  describe('exact reference values', () => {
+    it('returns γ when the size term is exactly 1 (cot = 1, Δ - 1 = 1, H = 1.45 m)', () => {
+      // SN = 1.45 * 1^(1/6) = 1.45; size = 1.45 / (1.45 * 1) = 1; W = 2000 * 1^2.4 = 2000
+      expect(zeroDamageRiprapWeightKg(2000, 1.45, 1)).toBeCloseTo(2000, 10);
+    });
+
+    it('returns γ when the size term is exactly 1 on a steeper slope (cot = 64)', () => {
+      // 64^(1/6) = 2, so SN = 2.9; H = 2.9 gives size = 1
+      expect(zeroDamageRiprapWeightKg(2000, 2.9, 64)).toBeCloseTo(2000, 10);
+    });
+
+    it('accounts for the (Δ - 1) term (γ = 3000 gives Δ - 1 = 2)', () => {
+      // SN = 1.45; size = 2.9 / (1.45 * 2) = 1; W = 3000
+      expect(zeroDamageRiprapWeightKg(3000, 2.9, 1)).toBeCloseTo(3000, 10);
+    });
+
+    it('applies the 2.4 power to the size term', () => {
+      // size = 2.9 / (1.45 * 1) = 2; W = 2000 * 2^2.4
+      expect(zeroDamageRiprapWeightKg(2000, 2.9, 1)).toBeCloseTo(2000 * Math.pow(2, 2.4), 8);
+    });
+  });
+
+  describe('scaling behaviour', () => {
+    it('scales with wave height as H^2.4', () => {
+      const base = zeroDamageRiprapWeightKg(2650, 1.5, 2);
+      const doubled = zeroDamageRiprapWeightKg(2650, 3.0, 2);
+      expect(doubled / base).toBeCloseTo(Math.pow(2, 2.4), 10);
+    });
+
+    it('scales with wave height by the same factor across different heights', () => {
+      const ratio = Math.pow(3, 2.4);
+      for (const h of [0.5, 1.0, 2.0, 4.0]) {
+        const w1 = zeroDamageRiprapWeightKg(2650, h, 1.5);
+        const w2 = zeroDamageRiprapWeightKg(2650, 3 * h, 1.5);
+        expect(w2 / w1).toBeCloseTo(ratio, 10);
+      }
+    });
+
+    it('scales with cot^(-0.4) because size varies as cot^(-1/6)', () => {
+      // cot multiplied by 64 halves the stability-adjusted size, so W is multiplied by 2^-2.4
+      const base = zeroDamageRiprapWeightKg(2650, 2.0, 1.5);
+      const scaled = zeroDamageRiprapWeightKg(2650, 2.0, 1.5 * 64);
+      expect(scaled / base).toBeCloseTo(Math.pow(2, -2.4), 10);
+    });
+
+    it('scales with cot^(-0.4) across several slope values', () => {
+      for (const cot of [0.5, 1, 2, 3]) {
+        const w1 = zeroDamageRiprapWeightKg(2650, 1.8, cot);
+        const w2 = zeroDamageRiprapWeightKg(2650, 1.8, cot * 64);
+        expect(w2 / w1).toBeCloseTo(Math.pow(2, -2.4), 10);
+      }
+    });
+  });
+
+  describe('monotonicity', () => {
+    it('increases with wave height', () => {
+      const heights = [0.5, 1.0, 1.5, 2.0, 3.0];
+      const weights = heights.map((h) => zeroDamageRiprapWeightKg(2650, h, 2));
+      for (let i = 1; i < weights.length; i++) {
+        expect(weights[i]).toBeGreaterThan(weights[i - 1]);
+      }
+    });
+
+    it('decreases as cot increases (gentler slopes need lighter stone)', () => {
+      const cots = [1, 1.5, 2, 3, 4];
+      const weights = cots.map((c) => zeroDamageRiprapWeightKg(2650, 2.0, c));
+      for (let i = 1; i < weights.length; i++) {
+        expect(weights[i]).toBeLessThan(weights[i - 1]);
+      }
+    });
+  });
+
+  describe('typical inputs', () => {
+    it('returns a finite, positive weight for typical riprap design inputs', () => {
+      const w = zeroDamageRiprapWeightKg(2650, 1.5, 2);
+      expect(Number.isFinite(w)).toBe(true);
+      expect(w).toBeGreaterThan(0);
+    });
+
+    it('returns a finite, positive weight for a light stone', () => {
+      const w = zeroDamageRiprapWeightKg(1600, 1.0, 2.5);
+      expect(Number.isFinite(w)).toBe(true);
+      expect(w).toBeGreaterThan(0);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns 0 for zero wave height', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 0, 2)).toBe(0);
+    });
+
+    it('returns Infinity when the stone is as dense as water (Δ - 1 = 0)', () => {
+      // Division by zero in the size term; documents the behaviour for invalid density input.
+      expect(zeroDamageRiprapWeightKg(1000, 1.5, 2)).toBe(Infinity);
+    });
+
+    it('returns Infinity when cot is zero (SN = 0)', () => {
+      // Documents the behaviour for a degenerate (vertical or invalid) slope input.
+      expect(zeroDamageRiprapWeightKg(2650, 1.5, 0)).toBe(Infinity);
+    });
+  });
+});
+```

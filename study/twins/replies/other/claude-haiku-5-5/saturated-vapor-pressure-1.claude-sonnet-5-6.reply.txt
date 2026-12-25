@@ -1,0 +1,90 @@
+```ts
+// NOTE: The reference-value tests are expected to FAIL against the current code.
+// The signature and doc comment say airTempF is in °F, but the expression is the
+// form of this equation that takes °C (at 68 it returns about 292 mb, while
+// saturation vapor pressure at 68 °F is about 23.4 mb).
+// These tests follow the documented °F contract. A likely fix is to convert first:
+//   const airTempC = (airTempF - 32) / 1.8;
+// and use airTempC in the equation. Check this against the cited handbook.
+
+import { describe, expect, it } from 'vitest';
+import { saturatedVaporPressure } from './saturated-vapor-pressure.ts';
+
+// The equation is an approximation, so allow 0.5% from published values.
+const RELATIVE_TOLERANCE = 0.005;
+
+function expectWithinTolerance(actual: number, expected: number): void {
+  expect(Math.abs(actual / expected - 1)).toBeLessThan(RELATIVE_TOLERANCE);
+}
+
+const range = (start: number, end: number, step: number): number[] =>
+  Array.from(
+    { length: Math.floor((end - start) / step) + 1 },
+    (_, i) => start + i * step,
+  );
+
+describe('saturatedVaporPressure', () => {
+  describe('published saturation vapor pressures over water', () => {
+    it.each([
+      { tempF: -40, expectedMb: 0.189 },
+      { tempF: 14, expectedMb: 2.86 },
+      { tempF: 32, expectedMb: 6.11 },
+      { tempF: 50, expectedMb: 12.27 },
+      { tempF: 68, expectedMb: 23.37 },
+      { tempF: 86, expectedMb: 42.43 },
+      { tempF: 104, expectedMb: 73.75 },
+    ])('is about $expectedMb mb at $tempF °F', ({ tempF, expectedMb }) => {
+      expectWithinTolerance(saturatedVaporPressure(tempF), expectedMb);
+    });
+  });
+
+  describe('physical behavior', () => {
+    const temperatures = range(-40, 130, 1);
+
+    it('is finite and positive across the air temperature range', () => {
+      for (const tempF of temperatures) {
+        const result = saturatedVaporPressure(tempF);
+
+        expect(Number.isFinite(result)).toBe(true);
+        expect(result).toBeGreaterThan(0);
+      }
+    });
+
+    it('increases strictly with temperature', () => {
+      for (const tempF of temperatures) {
+        expect(saturatedVaporPressure(tempF + 1)).toBeGreaterThan(
+          saturatedVaporPressure(tempF),
+        );
+      }
+    });
+
+    it('is convex over ordinary growing-season temperatures', () => {
+      for (const tempF of range(32, 120, 1)) {
+        const lowerRise =
+          saturatedVaporPressure(tempF) - saturatedVaporPressure(tempF - 1);
+        const upperRise =
+          saturatedVaporPressure(tempF + 1) - saturatedVaporPressure(tempF);
+
+        expect(upperRise).toBeGreaterThan(lowerRise);
+      }
+    });
+  });
+
+  describe('input handling', () => {
+    it('accepts fractional temperatures', () => {
+      const result = saturatedVaporPressure(68.5);
+
+      expect(result).toBeGreaterThan(saturatedVaporPressure(68));
+      expect(result).toBeLessThan(saturatedVaporPressure(69));
+    });
+
+    it('returns the same result for repeated calls', () => {
+      expect(saturatedVaporPressure(75)).toBe(saturatedVaporPressure(75));
+    });
+
+    it('propagates NaN', () => {
+      expect(saturatedVaporPressure(Number.NaN)).toBeNaN();
+    });
+  });
+});
+```

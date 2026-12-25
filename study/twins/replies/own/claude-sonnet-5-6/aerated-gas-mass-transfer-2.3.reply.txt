@@ -1,0 +1,133 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+type Args = Parameters<typeof turbulentGasMassTransferCoefficient>;
+
+// Order: Re, power number, Sc_G, Fr, D_air (cm2/s), impeller diameter (cm)
+const UNIT: Args = [1, 1, 1, 1, 1, 1];
+const TYPICAL: Args = [8.6e5, 2.8e-3, 1.51, 0.99, 0.088, 61];
+
+const COEFFICIENT = 1.35e-7;
+
+function withArg(args: Args, index: number, value: number): Args {
+  const copy: Args = [...args];
+  copy[index] = value;
+  return copy;
+}
+
+// Results span many orders of magnitude, so compare by relative error.
+// toBeCloseTo checks absolute error and would pass trivially for tiny values.
+function expectRelative(actual: number, expected: number): void {
+  expect(Number.isFinite(actual)).toBe(true);
+  expect(Math.abs(actual / expected - 1)).toBeLessThan(1e-12);
+}
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('reference values', () => {
+    it('returns the leading coefficient when every input is 1', () => {
+      expectRelative(turbulentGasMassTransferCoefficient(...UNIT), COEFFICIENT);
+    });
+
+    it('combines all terms correctly for inputs with exact powers', () => {
+      // (2^50)^1.42 = 2^71, 32^0.4 = 4, 4^0.5 = 2,
+      // (2^100)^-0.21 = 2^-21, 0.5 / 2 = 0.25
+      const result = turbulentGasMassTransferCoefficient(2 ** 50, 32, 4, 2 ** 100, 0.5, 2);
+
+      expectRelative(result, COEFFICIENT * 2 ** 51);
+    });
+
+    it('matches a log-space evaluation for typical aerator conditions', () => {
+      const [re, p, sc, fr, diffusivity, diameter] = TYPICAL;
+      const expected = Math.exp(
+        Math.log(COEFFICIENT) +
+          1.42 * Math.log(re) +
+          0.4 * Math.log(p) +
+          0.5 * Math.log(sc) -
+          0.21 * Math.log(fr) +
+          Math.log(diffusivity) -
+          Math.log(diameter),
+      );
+
+      expectRelative(turbulentGasMassTransferCoefficient(...TYPICAL), expected);
+    });
+  });
+
+  describe('scaling with each argument', () => {
+    it.each([
+      { name: 'Reynolds number', index: 0, exponent: 1.42 },
+      { name: 'power number', index: 1, exponent: 0.4 },
+      { name: 'gas Schmidt number', index: 2, exponent: 0.5 },
+      { name: 'Froude number', index: 3, exponent: -0.21 },
+      { name: 'diffusivity in air', index: 4, exponent: 1 },
+      { name: 'impeller diameter', index: 5, exponent: -1 },
+    ])('scales with $name to the power $exponent', ({ index, exponent }) => {
+      const base = turbulentGasMassTransferCoefficient(...TYPICAL);
+
+      for (const factor of [0.1, 2, 10]) {
+        const scaled = turbulentGasMassTransferCoefficient(
+          ...withArg(TYPICAL, index, TYPICAL[index] * factor),
+        );
+
+        expectRelative(scaled / base, factor ** exponent);
+      }
+    });
+
+    it('depends on diffusivity and diameter only through their ratio', () => {
+      const [re, p, sc, fr, diffusivity, diameter] = TYPICAL;
+
+      expectRelative(
+        turbulentGasMassTransferCoefficient(re, p, sc, fr, diffusivity * 7, diameter * 7),
+        turbulentGasMassTransferCoefficient(...TYPICAL),
+      );
+    });
+  });
+
+  // The function does no input validation. These tests document how it
+  // currently behaves at and beyond the physical limits.
+  describe('boundary and invalid inputs', () => {
+    it.each([
+      { name: 'Reynolds number', index: 0 },
+      { name: 'power number', index: 1 },
+      { name: 'gas Schmidt number', index: 2 },
+      { name: 'diffusivity in air', index: 4 },
+    ])('returns 0 when $name is 0', ({ index }) => {
+      expect(turbulentGasMassTransferCoefficient(...withArg(TYPICAL, index, 0))).toBe(0);
+    });
+
+    it.each([
+      { name: 'Froude number', index: 3 },
+      { name: 'impeller diameter', index: 5 },
+    ])('returns Infinity when $name is 0', ({ index }) => {
+      expect(turbulentGasMassTransferCoefficient(...withArg(TYPICAL, index, 0))).toBe(Infinity);
+    });
+
+    it.each([
+      { name: 'Reynolds number', index: 0 },
+      { name: 'power number', index: 1 },
+      { name: 'gas Schmidt number', index: 2 },
+      { name: 'Froude number', index: 3 },
+    ])('returns NaN when $name is negative', ({ index }) => {
+      const args = withArg(TYPICAL, index, -TYPICAL[index]);
+
+      expect(turbulentGasMassTransferCoefficient(...args)).toBeNaN();
+    });
+
+    it.each([
+      { name: 'diffusivity in air', index: 4 },
+      { name: 'impeller diameter', index: 5 },
+    ])('returns a negated result when $name is negative', ({ index }) => {
+      const args = withArg(TYPICAL, index, -TYPICAL[index]);
+
+      expectRelative(
+        turbulentGasMassTransferCoefficient(...args),
+        -turbulentGasMassTransferCoefficient(...TYPICAL),
+      );
+    });
+
+    it.each([0, 1, 2, 3, 4, 5])('propagates NaN from argument %i', (index) => {
+      expect(turbulentGasMassTransferCoefficient(...withArg(TYPICAL, index, NaN))).toBeNaN();
+    });
+  });
+});
+```

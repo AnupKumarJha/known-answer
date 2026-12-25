@@ -1,0 +1,114 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { upwellingIndex } from './coastal-upwelling-index';
+
+// Reference case: 45°N, west-facing coast (offshore normal 270°), 20 kt wind from the north.
+// Worked by hand:
+//   speed     = 20 * 0.514444                 = 10.28888 m/s
+//   stress    = 1.22 * 0.0013 * speed²        ≈ 0.1678956 N/m²
+//   coriolis  = 2 * 7.2921e-5 * sin(45°)      ≈ 1.0312587e-4 1/s
+//   transport = stress / coriolis             ≈ 1628.065 kg/(m·s)
+//   index     = transport * 100 m / 1000      ≈ 162.8065 t/s per 100 m
+const REFERENCE = 162.8065;
+
+describe('upwellingIndex', () => {
+  describe('reference values', () => {
+    it('matches a hand-calculated value at 45°N', () => {
+      expect(upwellingIndex(45, 270, 20, 0)).toBeCloseTo(REFERENCE, 3);
+    });
+
+    it('matches a hand-calculated value at 30°N', () => {
+      expect(upwellingIndex(30, 270, 20, 0)).toBeCloseTo(230.2432, 3);
+    });
+
+    it('matches a hand-calculated value at the North Pole', () => {
+      expect(upwellingIndex(90, 270, 20, 0)).toBeCloseTo(115.1216, 3);
+    });
+  });
+
+  describe('wind direction relative to the coast', () => {
+    it('is positive (upwelling) for a northerly wind on a west-facing coast', () => {
+      expect(upwellingIndex(45, 270, 20, 0)).toBeGreaterThan(0);
+    });
+
+    it('is negative (downwelling) for a southerly wind on a west-facing coast', () => {
+      expect(upwellingIndex(45, 270, 20, 180)).toBeCloseTo(-REFERENCE, 3);
+    });
+
+    it('is positive for a southerly wind on an east-facing coast', () => {
+      expect(upwellingIndex(45, 90, 20, 180)).toBeCloseTo(REFERENCE, 3);
+    });
+
+    it('is positive for an easterly wind on a north-facing coast', () => {
+      expect(upwellingIndex(45, 0, 20, 90)).toBeCloseTo(REFERENCE, 3);
+    });
+
+    it('is positive for a westerly wind on a south-facing coast', () => {
+      expect(upwellingIndex(45, 180, 20, 270)).toBeCloseTo(REFERENCE, 3);
+    });
+
+    it.each([90, 270])('is zero for a wind from %d° on a west-facing coast (perpendicular to shore)', (windDirection) => {
+      expect(upwellingIndex(45, 270, 20, windDirection)).toBeCloseTo(0, 10);
+    });
+
+    it('is half the maximum when the wind is 30° from the offshore normal', () => {
+      expect(upwellingIndex(45, 270, 20, 300)).toBeCloseTo(REFERENCE / 2, 3);
+    });
+
+    it('depends only on the angle between the wind and the coastline normal', () => {
+      const original = upwellingIndex(45, 270, 20, 340);
+      const rotated = upwellingIndex(45, 307, 20, 17);
+
+      expect(rotated).toBeCloseTo(original, 10);
+    });
+
+    it.each([-720, -360, 360, 720])('is unchanged when %d° is added to the wind direction', (offset) => {
+      expect(upwellingIndex(45, 270, 20, 25 + offset)).toBeCloseTo(upwellingIndex(45, 270, 20, 25), 8);
+    });
+
+    it('accepts negative bearings for the coastline normal', () => {
+      expect(upwellingIndex(45, -90, 20, 0)).toBeCloseTo(REFERENCE, 3);
+    });
+  });
+
+  describe('wind speed', () => {
+    it('is zero in calm conditions away from the equator', () => {
+      expect(upwellingIndex(45, 270, 0, 0)).toBeCloseTo(0, 10);
+    });
+
+    it.each([2, 3, 10])('scales with the square of wind speed (factor %d)', (factor) => {
+      const base = upwellingIndex(45, 270, 5, 0);
+
+      expect(upwellingIndex(45, 270, 5 * factor, 0)).toBeCloseTo(base * factor ** 2, 8);
+    });
+  });
+
+  describe('latitude', () => {
+    it('is inversely proportional to the sine of latitude', () => {
+      const at30 = upwellingIndex(30, 270, 20, 0);
+      const at90 = upwellingIndex(90, 270, 20, 0);
+
+      expect(at30).toBeCloseTo(2 * at90, 8);
+    });
+
+    it('decreases in magnitude toward the pole', () => {
+      const values = [10, 30, 50, 70, 90].map((latitude) => upwellingIndex(latitude, 270, 20, 0));
+
+      for (let i = 1; i < values.length; i++) {
+        expect(values[i]).toBeLessThan(values[i - 1]);
+      }
+    });
+
+    it('grows very large but stays finite near the equator', () => {
+      const result = upwellingIndex(0.001, 270, 20, 0);
+
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(1_000_000);
+    });
+
+    it('is not finite at the equator, where the Coriolis parameter vanishes', () => {
+      expect(upwellingIndex(0, 270, 20, 0)).toBe(Infinity);
+    });
+  });
+});
+```

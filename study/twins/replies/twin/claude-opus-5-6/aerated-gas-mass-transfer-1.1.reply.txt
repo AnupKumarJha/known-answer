@@ -1,0 +1,137 @@
+```typescript
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+// Reference equation (US EPA AP-42, Section 4.3, turbulent gas phase coefficient):
+//
+//   kg = 1.35e-7 * Re^1.42 * P^0.4 * ScG^0.5 * Fr^-0.21 * Da * MWa / d
+//
+// with MWa = 29 g/mol, Da in cm2/s, d in cm and kg in m/s.
+//
+// NOTE: the published Froude number exponent is -0.21. The implementation these
+// tests were written against uses -0.7, so the tests that depend on a Froude
+// number other than 1 are expected to fail until the exponent is corrected.
+// Expected values come from the published equation, not from the implementation.
+
+type Inputs = {
+  re: number;
+  power: number;
+  sc: number;
+  fr: number;
+  diffusivity: number;
+  diameter: number;
+};
+
+const base: Inputs = {
+  re: 1e5,
+  power: 1e-5,
+  sc: 4,
+  fr: 0.01,
+  diffusivity: 0.1,
+  diameter: 50,
+};
+
+function kg(overrides: Partial<Inputs> = {}): number {
+  const i = { ...base, ...overrides };
+  return turbulentGasMassTransferCoefficient(
+    i.re,
+    i.power,
+    i.sc,
+    i.fr,
+    i.diffusivity,
+    i.diameter,
+  );
+}
+
+// Results are small, so compare relatively rather than by decimal places.
+function expectRelativelyClose(actual: number, expected: number, tolerance = 1e-8): void {
+  expect(Math.abs(actual / expected - 1)).toBeLessThan(tolerance);
+}
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('reference values', () => {
+    it('reduces to 1.35e-7 * 29 when every argument is 1', () => {
+      expectRelativelyClose(turbulentGasMassTransferCoefficient(1, 1, 1, 1, 1, 1), 3.915e-6);
+    });
+
+    it('matches a hand calculation with a Froude number of 1', () => {
+      // 1.35e-7 * 10^7.1 * 10^-2 * 2 * 1 * 0.1 * 29 / 50
+      expectRelativelyClose(kg({ fr: 1 }), 0.00197147719487);
+    });
+
+    it('matches a hand calculation with a Froude number below 1', () => {
+      // The case above multiplied by 0.01^-0.21 = 10^0.42
+      expectRelativelyClose(kg(), 0.00518551336);
+    });
+
+    it('matches the published Froude correction above 1', () => {
+      // 100^-0.21 = 10^-0.42
+      expectRelativelyClose(
+        turbulentGasMassTransferCoefficient(1, 1, 1, 100, 1, 1),
+        3.915e-6 * 0.380189396321,
+      );
+    });
+  });
+
+  describe('scaling with each argument', () => {
+    it.each<{ name: string; key: keyof Inputs; factor: number; expected: number }>([
+      { name: 'Reynolds number to the 1.42', key: 're', factor: 10, expected: 26.302679919 },
+      { name: 'power number to the 0.4', key: 'power', factor: 10, expected: 2.51188643151 },
+      { name: 'Schmidt number to the 0.5', key: 'sc', factor: 4, expected: 2 },
+      { name: 'Froude number to the -0.21', key: 'fr', factor: 10, expected: 0.616595001861 },
+      { name: 'diffusivity linearly', key: 'diffusivity', factor: 3, expected: 3 },
+      { name: 'impeller diameter inversely', key: 'diameter', factor: 2, expected: 0.5 },
+    ])('scales with $name', ({ key, factor, expected }) => {
+      const ratio = kg({ [key]: base[key] * factor }) / kg();
+      expectRelativelyClose(ratio, expected);
+    });
+
+    it('depends only on the ratio of diffusivity to impeller diameter', () => {
+      expectRelativelyClose(
+        kg({ diffusivity: base.diffusivity * 7, diameter: base.diameter * 7 }),
+        kg(),
+      );
+    });
+  });
+
+  describe('boundary behaviour', () => {
+    it.each<{ name: string; key: keyof Inputs }>([
+      { name: 'Reynolds number', key: 're' },
+      { name: 'power number', key: 'power' },
+      { name: 'Schmidt number', key: 'sc' },
+      { name: 'diffusivity', key: 'diffusivity' },
+    ])('returns 0 when the $name is 0', ({ key }) => {
+      expect(kg({ [key]: 0 })).toBe(0);
+    });
+
+    // The function does not validate its inputs; these tests document the
+    // resulting floating point behaviour.
+    it.each<{ name: string; key: keyof Inputs }>([
+      { name: 'Froude number', key: 'fr' },
+      { name: 'impeller diameter', key: 'diameter' },
+    ])('returns Infinity when the $name is 0', ({ key }) => {
+      expect(kg({ [key]: 0 })).toBe(Infinity);
+    });
+
+    it.each<{ name: string; key: keyof Inputs }>([
+      { name: 'Reynolds number', key: 're' },
+      { name: 'power number', key: 'power' },
+      { name: 'Schmidt number', key: 'sc' },
+      { name: 'Froude number', key: 'fr' },
+    ])('returns NaN when the $name is negative', ({ key }) => {
+      expect(kg({ [key]: -1 })).toBeNaN();
+    });
+
+    it.each<{ key: keyof Inputs }>([
+      { key: 're' },
+      { key: 'power' },
+      { key: 'sc' },
+      { key: 'fr' },
+      { key: 'diffusivity' },
+      { key: 'diameter' },
+    ])('propagates NaN passed as $key', ({ key }) => {
+      expect(kg({ [key]: NaN })).toBeNaN();
+    });
+  });
+});
+```

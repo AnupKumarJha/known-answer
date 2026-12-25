@@ -2,6 +2,8 @@
 
 ## Since 0.1.0
 
+- The fourth part of the study has results: each of the models' own mistakes beside a planted one in the same formula. The difference is 9 points where we had expected 20 or more, so
+  the first sentence of the Study page, the README and `docs/VALIDATION.md` now say that most of the earlier gap has other causes.
 - The third part of the study has results: three models wrote 17 published formulas from memory, and then the tests for their own code. The Study
   page leads with it. `study/CORRECTIONS.md` lists what the sealed files get wrong about tools.
 - The Study page opens with both numbers, planted and self-made mistakes, and says why they do not compare like with like. It now credits six earlier studies.

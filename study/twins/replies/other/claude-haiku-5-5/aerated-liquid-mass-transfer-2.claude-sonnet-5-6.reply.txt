@@ -1,0 +1,137 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { turbulentLiquidMassTransferCoefficient } from './aerated-liquid-mass-transfer.ts';
+
+// NOTE: These tests pin the behavior of the current implementation; they do not
+// validate it against AP-42. As I recall AP-42 Section 4.3, the turbulent kL is
+// LINEAR in J * POWR / area (constant 8.22e-9, with water molecular weight and
+// density terms, and O2 diffusivity of 2.4e-5 cm2/s), whereas this function takes
+// a square root, uses 2.78e-6 and uses 2.0e-5. Check the source before relying on it.
+
+type Inputs = Parameters<typeof turbulentLiquidMassTransferCoefficient>;
+
+// Chosen so that the oxygen flux is exactly 1 lb/(hr ft2), the temperature
+// correction is 1 and the diffusivity ratio is 1.
+const base = {
+  rating: 2,
+  power: 50,
+  temp: 20,
+  alpha: 1,
+  area: 100,
+  diffusivity: 2.0e-5,
+};
+
+function kL(overrides: Partial<typeof base> = {}): number {
+  const v = { ...base, ...overrides };
+  const args: Inputs = [v.rating, v.power, v.temp, v.alpha, v.area, v.diffusivity];
+  return turbulentLiquidMassTransferCoefficient(...args);
+}
+
+// Results are around 1e-6, so toBeCloseTo's absolute tolerance is too loose.
+function expectRelative(actual: number, expected: number): void {
+  expect(Number.isFinite(actual)).toBe(true);
+  expect(Math.abs(actual / expected - 1)).toBeLessThan(1e-12);
+}
+
+describe('turbulentLiquidMassTransferCoefficient', () => {
+  describe('reference values', () => {
+    it('returns the film constant at unit flux, 20 C and O2 diffusivity', () => {
+      expectRelative(kL(), 2.78e-6);
+    });
+
+    it('combines all six arguments correctly', () => {
+      // flux = 3 * 75 * 0.8 / 180 = 1; sqrt(5e-6 / 2e-5) = 0.5
+      const result = turbulentLiquidMassTransferCoefficient(3, 75, 20, 0.8, 180, 5e-6);
+      expectRelative(result, 1.39e-6);
+    });
+  });
+
+  describe('scaling with oxygen flux', () => {
+    it.each([
+      ['oxygen transfer rating', { rating: 8 }],
+      ['aerator power', { power: 200 }],
+      ['correction factor', { alpha: 4 }],
+    ])('doubles when the %s is quadrupled', (_name, overrides) => {
+      expectRelative(kL(overrides), 2 * kL());
+    });
+
+    it('halves when the turbulent area is quadrupled', () => {
+      expectRelative(kL({ area: 400 }), kL() / 2);
+    });
+
+    it('is unchanged when power and area scale together', () => {
+      expectRelative(kL({ power: 500, area: 1000 }), kL());
+    });
+  });
+
+  describe('temperature correction', () => {
+    // sqrt(1.024^10) = 1.024^5
+    const tenDegreeFactor = 1.125899906842624;
+
+    it('increases by 1.024^5 at 30 C', () => {
+      expectRelative(kL({ temp: 30 }), 2.78e-6 * tenDegreeFactor);
+    });
+
+    it('decreases by 1.024^5 at 10 C', () => {
+      expectRelative(kL({ temp: 10 }), 2.78e-6 / tenDegreeFactor);
+    });
+
+    it('handles 0 C', () => {
+      expectRelative(kL({ temp: 0 }), 2.78e-6 / tenDegreeFactor ** 2);
+    });
+
+    it('increases monotonically with temperature', () => {
+      const results = [0, 5, 15, 20, 25, 40].map((temp) => kL({ temp }));
+      for (let i = 1; i < results.length; i++) {
+        expect(results[i]).toBeGreaterThan(results[i - 1]);
+      }
+    });
+  });
+
+  describe('diffusivity correction', () => {
+    it('doubles when diffusivity is four times that of oxygen', () => {
+      expectRelative(kL({ diffusivity: 8e-5 }), 5.56e-6);
+    });
+
+    it('halves when diffusivity is a quarter that of oxygen', () => {
+      expectRelative(kL({ diffusivity: 5e-6 }), 1.39e-6);
+    });
+  });
+
+  describe('zero inputs', () => {
+    it.each([
+      ['oxygen transfer rating', { rating: 0 }],
+      ['aerator power', { power: 0 }],
+      ['correction factor', { alpha: 0 }],
+      ['diffusivity', { diffusivity: 0 }],
+    ])('returns 0 for zero %s', (_name, overrides) => {
+      expect(kL(overrides)).toBe(0);
+    });
+
+    it('returns Infinity for zero area with positive oxygen transfer', () => {
+      expect(kL({ area: 0 })).toBe(Infinity);
+    });
+
+    it('returns NaN for zero area and zero power', () => {
+      expect(kL({ area: 0, power: 0 })).toBeNaN();
+    });
+  });
+
+  // The function does no input validation; these document what callers get.
+  describe('invalid inputs', () => {
+    it.each([
+      ['oxygen transfer rating', { rating: -2 }],
+      ['aerator power', { power: -50 }],
+      ['correction factor', { alpha: -1 }],
+      ['area', { area: -100 }],
+      ['diffusivity', { diffusivity: -2e-5 }],
+    ])('returns NaN for negative %s', (_name, overrides) => {
+      expect(kL(overrides)).toBeNaN();
+    });
+
+    it.each(Object.keys(base))('propagates NaN from %s', (key) => {
+      expect(kL({ [key]: NaN })).toBeNaN();
+    });
+  });
+});
+```

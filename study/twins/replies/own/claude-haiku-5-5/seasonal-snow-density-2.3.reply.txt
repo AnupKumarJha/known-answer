@@ -1,0 +1,127 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { averageSnowCoverDensityGcm3 } from './seasonal-snow-density.ts';
+
+// The coefficients in seasonal-snow-density.ts are currently placeholders (all 0),
+// so the function returns 0 for every input. The tests below check the structural
+// properties any linear model must satisfy, so they remain valid once the real
+// Bates and Bilello (1966) coefficients are filled in. Exact-value checks are
+// marked as todo until those coefficients are known.
+
+const PRECISION = 10;
+
+const TEMPERATURES_C = [-40, -20, -10, -5, -1, 0, 1, 5, 10];
+const WIND_SPEEDS_MS = [0, 0.5, 1, 2.5, 5, 10, 20];
+
+const f = averageSnowCoverDensityGcm3;
+
+describe('averageSnowCoverDensityGcm3', () => {
+  describe('return value', () => {
+    it('returns a number', () => {
+      expect(typeof f(-10, 5)).toBe('number');
+    });
+
+    it('returns a finite number for typical winter inputs', () => {
+      for (const t of TEMPERATURES_C) {
+        for (const w of WIND_SPEEDS_MS) {
+          expect(Number.isFinite(f(t, w))).toBe(true);
+        }
+      }
+    });
+
+    it('is deterministic for the same inputs', () => {
+      expect(f(-12.5, 3.2)).toBe(f(-12.5, 3.2));
+    });
+
+    it('does not depend on call history', () => {
+      const first = f(-8, 4);
+      f(-30, 15);
+      f(2, 0);
+      expect(f(-8, 4)).toBe(first);
+    });
+  });
+
+  describe('linear structure', () => {
+    const origin = f(0, 0);
+
+    it('is additive in temperature and wind speed around the origin', () => {
+      for (const t of TEMPERATURES_C) {
+        for (const w of WIND_SPEEDS_MS) {
+          const separate = (f(t, 0) - origin) + (f(0, w) - origin);
+          expect(f(t, w) - origin).toBeCloseTo(separate, PRECISION);
+        }
+      }
+    });
+
+    it('scales proportionally with temperature', () => {
+      for (const t of TEMPERATURES_C) {
+        expect(f(2 * t, 0) - origin).toBeCloseTo(2 * (f(t, 0) - origin), PRECISION);
+        expect(f(3 * t, 0) - origin).toBeCloseTo(3 * (f(t, 0) - origin), PRECISION);
+      }
+    });
+
+    it('scales proportionally with wind speed', () => {
+      for (const w of WIND_SPEEDS_MS) {
+        expect(f(0, 2 * w) - origin).toBeCloseTo(2 * (f(0, w) - origin), PRECISION);
+        expect(f(0, 3 * w) - origin).toBeCloseTo(3 * (f(0, w) - origin), PRECISION);
+      }
+    });
+
+    it('has a temperature effect that is independent of wind speed', () => {
+      for (const w of WIND_SPEEDS_MS) {
+        for (const t1 of TEMPERATURES_C) {
+          for (const t2 of TEMPERATURES_C) {
+            const deltaAtWind = f(t1, w) - f(t2, w);
+            const deltaAtCalm = f(t1, 0) - f(t2, 0);
+            expect(deltaAtWind).toBeCloseTo(deltaAtCalm, PRECISION);
+          }
+        }
+      }
+    });
+
+    it('has a wind effect that is independent of temperature', () => {
+      for (const t of TEMPERATURES_C) {
+        for (const w1 of WIND_SPEEDS_MS) {
+          for (const w2 of WIND_SPEEDS_MS) {
+            const deltaAtTemp = f(t, w1) - f(t, w2);
+            const deltaAtZeroTemp = f(0, w1) - f(0, w2);
+            expect(deltaAtTemp).toBeCloseTo(deltaAtZeroTemp, PRECISION);
+          }
+        }
+      }
+    });
+  });
+
+  describe('edge cases', () => {
+    it('handles zero temperature and zero wind speed', () => {
+      expect(Number.isFinite(f(0, 0))).toBe(true);
+    });
+
+    it('handles negative temperatures with calm wind', () => {
+      expect(Number.isFinite(f(-45, 0))).toBe(true);
+    });
+
+    it('handles positive temperatures with calm wind', () => {
+      expect(Number.isFinite(f(5, 0))).toBe(true);
+    });
+
+    it('handles high wind speeds', () => {
+      expect(Number.isFinite(f(-20, 40))).toBe(true);
+    });
+
+    it('propagates NaN from temperature', () => {
+      expect(f(NaN, 5)).toBeNaN();
+    });
+
+    it('propagates NaN from wind speed', () => {
+      expect(f(-10, NaN)).toBeNaN();
+    });
+  });
+
+  describe('known values (pending Bates and Bilello coefficients)', () => {
+    it.todo('matches the Bates and Bilello (1966) relation at -10 °C and 5 m/s');
+    it.todo('matches the Bates and Bilello (1966) relation at 0 °C and calm wind');
+    it.todo('matches the Bates and Bilello (1966) relation at -30 °C and 10 m/s');
+  });
+});
+```

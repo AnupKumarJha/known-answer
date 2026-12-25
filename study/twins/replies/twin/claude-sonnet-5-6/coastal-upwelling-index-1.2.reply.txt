@@ -1,0 +1,87 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { upwellingIndex } from './coastal-upwelling-index.ts';
+
+// Reference case: 30°N, west-facing coast, 20 kt wind from the north.
+// stress = 0.00122 * 0.0013 * (20 * 51.444)^2 = 1.67893017 dyn/cm^2
+// f      = 2 * 0.000072921 * sin(30°)         = 0.000072921 s^-1
+// index  = stress / f * 0.01                  = 230.2396 t/s per 100 m
+const REFERENCE = 230.2396;
+
+describe('upwellingIndex', () => {
+  describe('magnitude and units', () => {
+    it('matches a hand-calculated reference value', () => {
+      expect(upwellingIndex(30, 270, 20, 0)).toBeCloseTo(REFERENCE, 3);
+    });
+
+    it('returns zero in calm conditions', () => {
+      expect(upwellingIndex(30, 270, 0, 0)).toBeCloseTo(0, 10);
+    });
+
+    it.each([
+      [10, 0.25],
+      [40, 4],
+      [60, 9],
+    ])('scales with the square of wind speed (%d kt)', (speed, factor) => {
+      expect(upwellingIndex(30, 270, speed, 0)).toBeCloseTo(REFERENCE * factor, 2);
+    });
+  });
+
+  describe('latitude dependence', () => {
+    it.each([15, 45, 60, 90])('is inversely proportional to sin(latitude) at %d°N', (latitude) => {
+      const expected = (REFERENCE * 0.5) / Math.sin((latitude * Math.PI) / 180);
+
+      expect(upwellingIndex(latitude, 270, 20, 0)).toBeCloseTo(expected, 3);
+    });
+  });
+
+  describe('wind direction on a west-facing coast', () => {
+    it('is positive (upwelling) for a northerly wind', () => {
+      expect(upwellingIndex(30, 270, 20, 0)).toBeGreaterThan(0);
+    });
+
+    it('is negative (downwelling) for a southerly wind', () => {
+      expect(upwellingIndex(30, 270, 20, 180)).toBeCloseTo(-REFERENCE, 3);
+    });
+
+    it.each([90, 270])('is zero for a wind perpendicular to the coast (from %d°)', (direction) => {
+      expect(upwellingIndex(30, 270, 20, direction)).toBeCloseTo(0, 8);
+    });
+
+    it.each([
+      [60, 0.5],
+      [300, 0.5],
+      [120, -0.5],
+      [240, -0.5],
+    ])('takes the offshore component of an oblique wind from %d°', (direction, factor) => {
+      expect(upwellingIndex(30, 270, 20, direction)).toBeCloseTo(REFERENCE * factor, 3);
+    });
+  });
+
+  describe('coastline orientation', () => {
+    it.each([
+      ['west-facing', 270, 0],
+      ['north-facing', 0, 90],
+      ['east-facing', 90, 180],
+      ['south-facing', 180, 270],
+    ])('gives maximum upwelling on a %s coast with the land to the left of the downwind direction', (_name, normal, direction) => {
+      expect(upwellingIndex(30, normal, 20, direction)).toBeCloseTo(REFERENCE, 3);
+    });
+
+    it('depends only on the wind direction relative to the coast', () => {
+      expect(upwellingIndex(30, 307, 20, 37)).toBeCloseTo(upwellingIndex(30, 270, 20, 0), 8);
+    });
+  });
+
+  describe('angle wrapping', () => {
+    it.each([
+      [270, 360],
+      [270, -360],
+      [-90, 0],
+      [630, 720],
+    ])('treats equivalent angles alike (normal %d°, wind %d°)', (normal, direction) => {
+      expect(upwellingIndex(30, normal, 20, direction)).toBeCloseTo(REFERENCE, 3);
+    });
+  });
+});
+```

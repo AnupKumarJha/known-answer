@@ -1,0 +1,109 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { saturatedVaporPressure } from './saturated-vapor-pressure.ts';
+
+const range = (start: number, end: number, step = 1): number[] =>
+  Array.from(
+    { length: Math.floor((end - start) / step) + 1 },
+    (_, i) => start + i * step,
+  );
+
+describe('saturatedVaporPressure', () => {
+  describe('equation 2-11 values', () => {
+    it.each([
+      [32, 6.327972],
+      [41, 8.783874],
+      [50, 12.1716],
+      [59, 16.880436],
+      [68, 23.299668],
+      [77, 31.818582],
+      [86, 42.826464],
+      [95, 56.7126],
+      [100, 65.8141],
+      [104, 73.866276],
+    ])('returns the expected pressure at %d °F', (airTempF, expected) => {
+      expect(saturatedVaporPressure(airTempF)).toBeCloseTo(expected, 6);
+    });
+  });
+
+  describe('polynomial behavior', () => {
+    it('returns the constant term at 0 °F', () => {
+      expect(saturatedVaporPressure(0)).toBeCloseTo(-0.6959, 10);
+    });
+
+    it('applies every coefficient with the correct sign at 1 °F', () => {
+      expect(saturatedVaporPressure(1)).toBeCloseTo(-0.406406, 10);
+    });
+
+    it('handles fractional temperatures', () => {
+      expect(saturatedVaporPressure(72.5)).toBeCloseTo(
+        -0.6959 + 72.5 * (0.2946 + 72.5 * (-0.005195 + 72.5 * 0.000089)),
+        8,
+      );
+    });
+
+    it('evaluates negative temperatures without clamping', () => {
+      expect(saturatedVaporPressure(-40)).toBeCloseTo(-26.4879, 8);
+    });
+
+    it('extrapolates above the growing-season range without clamping', () => {
+      expect(saturatedVaporPressure(212)).toBeCloseTo(676.278612, 6);
+    });
+
+    it('has a constant third difference matching the cubic coefficient', () => {
+      const h = 10;
+      const [a, b, c, d] = range(40, 70, h).map(saturatedVaporPressure);
+
+      expect(d - 3 * c + 3 * b - a).toBeCloseTo(6 * 0.000089 * h ** 3, 8);
+    });
+  });
+
+  describe('physical plausibility from 32 to 104 °F', () => {
+    it('is positive throughout the range', () => {
+      for (const airTempF of range(32, 104)) {
+        expect(saturatedVaporPressure(airTempF)).toBeGreaterThan(0);
+      }
+    });
+
+    it('increases strictly with temperature', () => {
+      for (const airTempF of range(32, 103)) {
+        expect(saturatedVaporPressure(airTempF + 1)).toBeGreaterThan(
+          saturatedVaporPressure(airTempF),
+        );
+      }
+    });
+
+    it('increases at an accelerating rate', () => {
+      for (const airTempF of range(33, 103)) {
+        const before =
+          saturatedVaporPressure(airTempF) -
+          saturatedVaporPressure(airTempF - 1);
+        const after =
+          saturatedVaporPressure(airTempF + 1) -
+          saturatedVaporPressure(airTempF);
+
+        expect(after).toBeGreaterThan(before);
+      }
+    });
+
+    it.each(range(32, 104, 9))(
+      'is within 0.6 mb of the Tetens approximation at %d °F',
+      (airTempF) => {
+        const airTempC = ((airTempF - 32) * 5) / 9;
+        const tetensMb =
+          6.108 * Math.exp((17.27 * airTempC) / (airTempC + 237.3));
+
+        expect(
+          Math.abs(saturatedVaporPressure(airTempF) - tetensMb),
+        ).toBeLessThan(0.6);
+      },
+    );
+  });
+
+  describe('invalid input', () => {
+    it('propagates NaN', () => {
+      expect(saturatedVaporPressure(Number.NaN)).toBeNaN();
+    });
+  });
+});
+```

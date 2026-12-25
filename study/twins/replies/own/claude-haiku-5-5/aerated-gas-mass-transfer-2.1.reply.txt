@@ -1,0 +1,151 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('known values', () => {
+    it('returns 0.2 * D / d when Re = 1 and Sc = 1 (Sherwood number = 0.2)', () => {
+      // D = 1 cm2/s = 1e-4 m2/s, d = 1 cm = 0.01 m
+      // k = 0.2 * 1e-4 / 0.01 = 0.002 m/s
+      const k = turbulentGasMassTransferCoefficient(1, 1, 1, 1, 1, 1);
+      expect(k).toBeCloseTo(0.002, 10);
+    });
+
+    it('computes a hand-checked case with Re = 1e5 and Sc = 8', () => {
+      // Re^0.8 = 1e4, Sc^(1/3) = 2, so Sh = 0.2 * 1e4 * 2 = 4000
+      // D = 1e-4 m2/s, d = 0.01 m
+      // k = 4000 * 1e-4 / 0.01 = 40 m/s
+      const k = turbulentGasMassTransferCoefficient(1e5, 1, 8, 1, 1, 1);
+      expect(k).toBeCloseTo(40, 10);
+    });
+
+    it('computes a hand-checked case with non-unit diffusivity and diameter', () => {
+      // Re = 1e5, Sc = 8 -> Sh = 4000
+      // D = 2 cm2/s = 2e-4 m2/s, d = 2 cm = 0.02 m
+      // k = 4000 * 2e-4 / 0.02 = 40 m/s
+      const k = turbulentGasMassTransferCoefficient(1e5, 1, 8, 1, 2, 2);
+      expect(k).toBeCloseTo(40, 10);
+    });
+
+    it('matches the explicit AP-42 expression for arbitrary inputs', () => {
+      const Re = 3.7e4;
+      const Sc = 0.61;
+      const D = 0.25; // cm2/s
+      const d = 150; // cm
+      const expected =
+        ((0.2 * Math.pow(Re, 0.8) * Math.pow(Sc, 1 / 3)) * (D * 1e-4)) / (d * 1e-2);
+      const k = turbulentGasMassTransferCoefficient(Re, 5, Sc, 0.9, D, d);
+      expect(k).toBeCloseTo(expected, 12);
+    });
+  });
+
+  describe('unit conversion', () => {
+    it('converts diffusivity from cm2/s to m2/s (factor 1e-4)', () => {
+      const base = turbulentGasMassTransferCoefficient(100, 1, 1, 1, 1, 1);
+      // Expect base to equal 0.2 * 100^0.8 * 1 * 1e-4 / 0.01
+      expect(base).toBeCloseTo((0.2 * Math.pow(100, 0.8) * 1e-4) / 0.01, 12);
+    });
+
+    it('converts impeller diameter from cm to m (factor 1e-2)', () => {
+      const k = turbulentGasMassTransferCoefficient(100, 1, 1, 1, 1, 10);
+      // d = 10 cm = 0.1 m
+      expect(k).toBeCloseTo((0.2 * Math.pow(100, 0.8) * 1e-4) / 0.1, 12);
+    });
+  });
+
+  describe('scaling behavior', () => {
+    const Re = 2.5e4;
+    const Sc = 0.7;
+    const D = 0.2;
+    const d = 100;
+    const base = turbulentGasMassTransferCoefficient(Re, 5, Sc, 1, D, d);
+
+    it('is directly proportional to diffusivity', () => {
+      const doubled = turbulentGasMassTransferCoefficient(Re, 5, Sc, 1, 2 * D, d);
+      expect(doubled / base).toBeCloseTo(2, 10);
+    });
+
+    it('is inversely proportional to impeller diameter', () => {
+      const doubled = turbulentGasMassTransferCoefficient(Re, 5, Sc, 1, D, 2 * d);
+      expect(doubled / base).toBeCloseTo(0.5, 10);
+    });
+
+    it('scales with Reynolds number to the power 0.8', () => {
+      const scaled = turbulentGasMassTransferCoefficient(2 * Re, 5, Sc, 1, D, d);
+      expect(scaled / base).toBeCloseTo(Math.pow(2, 0.8), 10);
+    });
+
+    it('scales with gas Schmidt number to the power 1/3', () => {
+      const scaled = turbulentGasMassTransferCoefficient(Re, 5, 8 * Sc, 1, D, d);
+      expect(scaled / base).toBeCloseTo(2, 10);
+    });
+
+    it('is linear in the common scale factor when D and d both scale', () => {
+      // k depends on D/d, so scaling both by the same factor leaves k unchanged
+      const scaled = turbulentGasMassTransferCoefficient(Re, 5, Sc, 1, 3 * D, 3 * d);
+      expect(scaled).toBeCloseTo(base, 10);
+    });
+  });
+
+  describe('independent parameters', () => {
+    it('does not depend on the power number', () => {
+      const a = turbulentGasMassTransferCoefficient(5e4, 0.3, 0.6, 2, 0.2, 120);
+      const b = turbulentGasMassTransferCoefficient(5e4, 7.5, 0.6, 2, 0.2, 120);
+      expect(a).toBe(b);
+    });
+
+    it('does not depend on the Froude number', () => {
+      const a = turbulentGasMassTransferCoefficient(5e4, 5, 0.6, 0.01, 0.2, 120);
+      const b = turbulentGasMassTransferCoefficient(5e4, 5, 0.6, 10, 0.2, 120);
+      expect(a).toBe(b);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns 0 when the Reynolds number is 0', () => {
+      expect(turbulentGasMassTransferCoefficient(0, 5, 0.6, 1, 0.2, 100)).toBe(0);
+    });
+
+    it('returns 0 when the diffusivity is 0', () => {
+      expect(turbulentGasMassTransferCoefficient(1e4, 5, 0.6, 1, 0, 100)).toBe(0);
+    });
+
+    it('returns 0 when the Schmidt number is 0', () => {
+      expect(turbulentGasMassTransferCoefficient(1e4, 5, 0, 1, 0.2, 100)).toBe(0);
+    });
+
+    it('returns a positive value for small positive inputs', () => {
+      const k = turbulentGasMassTransferCoefficient(1e-3, 5, 1e-3, 1, 1e-6, 1e3);
+      expect(k).toBeGreaterThan(0);
+      expect(Number.isFinite(k)).toBe(true);
+    });
+
+    it('returns Infinity when the impeller diameter is 0', () => {
+      expect(turbulentGasMassTransferCoefficient(1e4, 5, 0.6, 1, 0.2, 0)).toBe(Infinity);
+    });
+
+    it('returns NaN for a negative Reynolds number (fractional power of a negative base)', () => {
+      expect(turbulentGasMassTransferCoefficient(-1e4, 5, 0.6, 1, 0.2, 100)).toBeNaN();
+    });
+
+    it('returns NaN for a negative Schmidt number (fractional power of a negative base)', () => {
+      expect(turbulentGasMassTransferCoefficient(1e4, 5, -0.6, 1, 0.2, 100)).toBeNaN();
+    });
+  });
+
+  describe('output properties', () => {
+    it('returns a finite number for typical aerated lagoon inputs', () => {
+      const k = turbulentGasMassTransferCoefficient(1e5, 1.5, 0.6, 2.5, 0.2, 200);
+      expect(typeof k).toBe('number');
+      expect(Number.isFinite(k)).toBe(true);
+      expect(k).toBeGreaterThan(0);
+    });
+
+    it('is deterministic for repeated identical calls', () => {
+      const a = turbulentGasMassTransferCoefficient(4e4, 4, 0.7, 1.2, 0.25, 90);
+      const b = turbulentGasMassTransferCoefficient(4e4, 4, 0.7, 1.2, 0.25, 90);
+      expect(a).toBe(b);
+    });
+  });
+});
+```

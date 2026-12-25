@@ -1,0 +1,106 @@
+```typescript
+import { describe, it, expect } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+/** Independent restatement of the runup equation, used as a reference for grid checks. */
+function referenceRunup(waveHeightM: number, wavePeriodS: number, cotSlope: number): number {
+  const L = (9.8 * wavePeriodS * wavePeriodS) / (2 * Math.PI);
+  return (1.96 * waveHeightM) / (0.398 + Math.sqrt(waveHeightM / L) * cotSlope);
+}
+
+describe('riprapWaveRunupM', () => {
+  describe('closed-form cases', () => {
+    it('reduces to 1.96 / 0.398 * H when the slope cotangent is zero', () => {
+      const expectedFactor = 1.96 / 0.398;
+      expect(riprapWaveRunupM(1, 10, 0)).toBeCloseTo(expectedFactor, 12);
+      expect(riprapWaveRunupM(2.5, 6, 0)).toBeCloseTo(2.5 * expectedFactor, 12);
+      expect(riprapWaveRunupM(0.3, 15, 0)).toBeCloseTo(0.3 * expectedFactor, 12);
+    });
+
+    it('is independent of wave period when the slope cotangent is zero', () => {
+      const shortPeriod = riprapWaveRunupM(2, 4, 0);
+      const longPeriod = riprapWaveRunupM(2, 20, 0);
+      expect(shortPeriod).toBeCloseTo(longPeriod, 12);
+    });
+
+    it('matches a hand-computed value for H = 1 m, T = 10 s, cot = 2', () => {
+      // Deepwater length L = 9.8 * 100 / (2*pi) ≈ 155.9718 m
+      // R = 1.96 / (0.398 + sqrt(1/155.9718) * 2) ≈ 3.51165
+      expect(riprapWaveRunupM(1, 10, 2)).toBeCloseTo(3.5116, 3);
+    });
+
+    it('returns zero for zero wave height', () => {
+      expect(riprapWaveRunupM(0, 8, 2)).toBe(0);
+      expect(riprapWaveRunupM(0, 8, 0)).toBe(0);
+    });
+  });
+
+  describe('physical behavior', () => {
+    it('increases with wave height', () => {
+      const low = riprapWaveRunupM(0.5, 8, 2);
+      const mid = riprapWaveRunupM(1.0, 8, 2);
+      const high = riprapWaveRunupM(2.0, 8, 2);
+      expect(low).toBeLessThan(mid);
+      expect(mid).toBeLessThan(high);
+    });
+
+    it('increases with wave period', () => {
+      const short = riprapWaveRunupM(1.5, 5, 2);
+      const medium = riprapWaveRunupM(1.5, 10, 2);
+      const long = riprapWaveRunupM(1.5, 15, 2);
+      expect(short).toBeLessThan(medium);
+      expect(medium).toBeLessThan(long);
+    });
+
+    it('decreases as the slope cotangent increases (gentler slope, less runup)', () => {
+      const steep = riprapWaveRunupM(1.5, 8, 1);
+      const moderate = riprapWaveRunupM(1.5, 8, 2);
+      const gentle = riprapWaveRunupM(1.5, 8, 4);
+      expect(steep).toBeGreaterThan(moderate);
+      expect(moderate).toBeGreaterThan(gentle);
+    });
+
+    it('returns a finite, positive value for typical inputs', () => {
+      const result = riprapWaveRunupM(1.2, 7, 2.5);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+  });
+
+  describe('agreement with the reference equation', () => {
+    const heights = [0.1, 0.5, 1, 2, 4];
+    const periods = [3, 6, 9, 12, 18];
+    const cotangents = [0, 0.5, 1, 2, 3, 5];
+
+    for (const H of heights) {
+      for (const T of periods) {
+        for (const cot of cotangents) {
+          it(`matches reference for H=${H}, T=${T}, cot=${cot}`, () => {
+            expect(riprapWaveRunupM(H, T, cot)).toBeCloseTo(referenceRunup(H, T, cot), 10);
+          });
+        }
+      }
+    }
+  });
+
+  describe('edge cases', () => {
+    it('returns zero when the wave period is zero and the slope is finite', () => {
+      // Deepwater length is zero, so H/L is infinite; the denominator diverges and R -> 0.
+      expect(riprapWaveRunupM(1, 0, 2)).toBe(0);
+    });
+
+    it('returns a finite value for a very long period', () => {
+      const result = riprapWaveRunupM(1, 1000, 2);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+
+    it('scales the result proportionally to wave height only through the numerator and sqrt term', () => {
+      // Doubling H at cot = 0 must exactly double the runup.
+      const single = riprapWaveRunupM(1, 9, 0);
+      const doubled = riprapWaveRunupM(2, 9, 0);
+      expect(doubled).toBeCloseTo(2 * single, 12);
+    });
+  });
+});
+```

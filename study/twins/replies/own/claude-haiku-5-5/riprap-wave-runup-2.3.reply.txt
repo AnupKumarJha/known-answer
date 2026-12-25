@@ -1,0 +1,98 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+const G = 9.80665;
+
+/**
+ * Independent closed form of the same equation:
+ * R = 1.2 * tan(theta) * sqrt(H * g * T^2 / (2*pi))
+ * (since xi = tan / sqrt(H / L0) and R = H * 1.2 * xi).
+ */
+function closedFormRunup(h: number, t: number, cot: number): number {
+  return 1.2 * (1 / cot) * Math.sqrt((h * G * t * t) / (2 * Math.PI));
+}
+
+describe('riprapWaveRunupM', () => {
+  describe('input validation', () => {
+    it.each([
+      ['zero wave height', 0, 10, 2],
+      ['negative wave height', -1, 10, 2],
+      ['zero wave period', 1, 0, 2],
+      ['negative wave period', 1, -5, 2],
+      ['zero cotSlope', 1, 10, 0],
+      ['negative cotSlope', 1, 10, -2],
+    ])('throws RangeError for %s', (_label, h, t, cot) => {
+      expect(() => riprapWaveRunupM(h, t, cot)).toThrow(RangeError);
+    });
+
+    it('throws with a descriptive message', () => {
+      expect(() => riprapWaveRunupM(0, 10, 2)).toThrow(
+        'waveHeightM, wavePeriodS and cotSlope must be positive',
+      );
+    });
+
+    it('accepts small positive inputs without throwing', () => {
+      expect(() => riprapWaveRunupM(1e-6, 1e-3, 1e-3)).not.toThrow();
+    });
+  });
+
+  describe('known values', () => {
+    it('matches a hand-computed case (H=1 m, T=10 s, cot=2)', () => {
+      // deep-water length L0 = g*T^2/(2*pi) ~ 156.08 m
+      // xi = 0.5 / sqrt(1/156.08) ~ 6.2466, R = 1.2 * xi ~ 7.496 m
+      expect(riprapWaveRunupM(1, 10, 2)).toBeCloseTo(7.496, 2);
+    });
+
+    it.each([
+      [0.5, 6, 3],
+      [1, 10, 2],
+      [2.5, 8, 1.5],
+      [3, 12, 4],
+      [0.25, 4, 2.75],
+    ])('matches the closed form for H=%s, T=%s, cot=%s', (h, t, cot) => {
+      expect(riprapWaveRunupM(h, t, cot)).toBeCloseTo(closedFormRunup(h, t, cot), 9);
+    });
+  });
+
+  describe('scaling behaviour', () => {
+    it('scales with the square root of wave height', () => {
+      const r1 = riprapWaveRunupM(1, 10, 2);
+      const r4 = riprapWaveRunupM(4, 10, 2);
+      expect(r4).toBeCloseTo(2 * r1, 9);
+    });
+
+    it('scales linearly with wave period', () => {
+      const r1 = riprapWaveRunupM(1, 5, 2);
+      const r2 = riprapWaveRunupM(1, 10, 2);
+      expect(r2).toBeCloseTo(2 * r1, 9);
+    });
+
+    it('scales inversely with cotSlope (proportional to tan of the slope angle)', () => {
+      const steep = riprapWaveRunupM(1, 10, 1);
+      const shallow = riprapWaveRunupM(1, 10, 2);
+      expect(steep).toBeCloseTo(2 * shallow, 9);
+    });
+
+    it('gives larger runup on a steeper slope (smaller cotSlope)', () => {
+      expect(riprapWaveRunupM(1, 8, 1.5)).toBeGreaterThan(riprapWaveRunupM(1, 8, 3));
+    });
+
+    it('gives larger runup for larger waves, all else equal', () => {
+      expect(riprapWaveRunupM(2, 8, 2)).toBeGreaterThan(riprapWaveRunupM(1, 8, 2));
+    });
+  });
+
+  describe('output properties', () => {
+    it('returns a positive finite number for valid inputs', () => {
+      const r = riprapWaveRunupM(1.5, 7, 2.5);
+      expect(Number.isFinite(r)).toBe(true);
+      expect(r).toBeGreaterThan(0);
+    });
+
+    it('is deterministic for repeated calls with the same inputs', () => {
+      expect(riprapWaveRunupM(1.2, 9, 2)).toBe(riprapWaveRunupM(1.2, 9, 2));
+    });
+  });
+});
+```

@@ -1,0 +1,118 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { upwellingIndex } from './coastal-upwelling-index.ts';
+
+// Reference values are hand-calculated from the constants in the implementation
+// (air density 0.00122 g/cm³, drag coefficient 0.0013, 51.444 cm/s per knot).
+// They have not been checked against the NOAA WRCP No. 15 listing of UPWELL.
+
+const WEST_COAST = 270; // offshore normal points west
+const EAST_COAST = 90; // offshore normal points east
+
+describe('upwellingIndex', () => {
+  describe('reference values', () => {
+    it.each([
+      { latitude: 30, expected: 57.56 },
+      { latitude: 45, expected: 40.701 },
+    ])(
+      'gives $expected for a 10 kn upwelling-favorable wind at $latitude°N',
+      ({ latitude, expected }) => {
+        expect(upwellingIndex(latitude, WEST_COAST, 10, 0)).toBeCloseTo(expected, 2);
+      },
+    );
+  });
+
+  describe('wind direction on a west-facing coast', () => {
+    const alongshore = upwellingIndex(45, WEST_COAST, 10, 0);
+
+    it('is positive (offshore transport) for a northerly wind', () => {
+      expect(alongshore).toBeGreaterThan(0);
+    });
+
+    it('is equal and negative (onshore transport) for a southerly wind', () => {
+      expect(upwellingIndex(45, WEST_COAST, 10, 180)).toBeCloseTo(-alongshore, 10);
+    });
+
+    it.each([90, 270])('is zero for a cross-shore wind from %d°', (direction) => {
+      expect(upwellingIndex(45, WEST_COAST, 10, direction)).toBeCloseTo(0, 10);
+    });
+
+    it.each([
+      { direction: 315, factor: Math.SQRT1_2 },
+      { direction: 45, factor: Math.SQRT1_2 },
+      { direction: 60, factor: 0.5 },
+      { direction: 135, factor: -Math.SQRT1_2 },
+      { direction: 225, factor: -Math.SQRT1_2 },
+    ])(
+      'scales by the alongshore component for a wind from $direction°',
+      ({ direction, factor }) => {
+        expect(upwellingIndex(45, WEST_COAST, 10, direction)).toBeCloseTo(
+          alongshore * factor,
+          10,
+        );
+      },
+    );
+  });
+
+  describe('coastline orientation', () => {
+    it('is positive for a southerly wind on an east-facing coast', () => {
+      expect(upwellingIndex(45, EAST_COAST, 10, 180)).toBeCloseTo(40.701, 2);
+    });
+
+    it('is negative for a northerly wind on an east-facing coast', () => {
+      expect(upwellingIndex(45, EAST_COAST, 10, 0)).toBeCloseTo(-40.701, 2);
+    });
+
+    it.each([0, 37, 90, 180, 315])(
+      'depends only on the wind angle relative to a coast with normal %d°',
+      (normal) => {
+        // A wind from 90° clockwise of the offshore normal is fully favorable.
+        const direction = (normal + 90) % 360;
+
+        expect(upwellingIndex(45, normal, 10, direction)).toBeCloseTo(40.701, 2);
+      },
+    );
+
+    it.each([-360, 360, 720])('treats angles offset by %d° as equivalent', (offset) => {
+      const expected = upwellingIndex(45, WEST_COAST, 10, 30);
+
+      expect(upwellingIndex(45, WEST_COAST, 10, 30 + offset)).toBeCloseTo(expected, 10);
+      expect(upwellingIndex(45, WEST_COAST + offset, 10, 30)).toBeCloseTo(expected, 10);
+    });
+  });
+
+  describe('wind speed', () => {
+    it('is zero in calm conditions', () => {
+      expect(upwellingIndex(45, WEST_COAST, 0, 0)).toBe(0);
+    });
+
+    it.each([0.5, 2, 3])('scales with the square of speed (factor %d)', (factor) => {
+      const base = upwellingIndex(45, WEST_COAST, 10, 0);
+
+      expect(upwellingIndex(45, WEST_COAST, 10 * factor, 0)).toBeCloseTo(
+        base * factor ** 2,
+        8,
+      );
+    });
+  });
+
+  describe('latitude', () => {
+    it('is inversely proportional to the sine of latitude', () => {
+      const at30 = upwellingIndex(30, WEST_COAST, 10, 0);
+      const at90 = upwellingIndex(90, WEST_COAST, 10, 0);
+
+      expect(at30).toBeCloseTo(at90 * 2, 10);
+    });
+
+    it('decreases toward the pole for the same wind', () => {
+      const values = [10, 30, 50, 70, 90].map((latitude) =>
+        upwellingIndex(latitude, WEST_COAST, 10, 0),
+      );
+
+      for (let i = 1; i < values.length; i++) {
+        expect(values[i]).toBeLessThan(values[i - 1]);
+      }
+    });
+  });
+});
+```

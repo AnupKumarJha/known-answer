@@ -1,0 +1,77 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { zeroDamageRiprapWeightKg } from './riprap-median-weight.ts';
+
+describe('zeroDamageRiprapWeightKg', () => {
+  describe('known values', () => {
+    it('matches a hand-computed value for typical granite riprap at 1V:2H', () => {
+      // Sr = 2.65, (Sr - 1)^3 = 1.65^3 = 4.492125
+      // W = 2650 * 2^3 / (2.2 * 4.492125 * 2) = 21200 / 19.76535 ≈ 1072.5841
+      expect(zeroDamageRiprapWeightKg(2650, 2, 2)).toBeCloseTo(1072.584, 2);
+    });
+
+    it('matches a hand-computed value at unit wave height and unit cotangent', () => {
+      // W = 2650 / (2.2 * 4.492125) ≈ 268.14602
+      expect(zeroDamageRiprapWeightKg(2650, 1, 1)).toBeCloseTo(268.146, 2);
+    });
+
+    it('matches a value where Sr - 1 is exactly 1', () => {
+      // Sr = 2, (Sr - 1)^3 = 1, W = 2000 / 2.2 ≈ 909.0909
+      expect(zeroDamageRiprapWeightKg(2000, 1, 1)).toBeCloseTo(2000 / 2.2, 3);
+    });
+  });
+
+  describe('scaling behavior', () => {
+    const base = zeroDamageRiprapWeightKg(2650, 2, 2);
+
+    it('scales with the cube of wave height', () => {
+      const doubled = zeroDamageRiprapWeightKg(2650, 4, 2);
+      expect(doubled / base).toBeCloseTo(8, 10);
+    });
+
+    it('scales inversely with the cotangent of the slope', () => {
+      // Steeper slope (smaller cot) needs heavier stone.
+      const halfCot = zeroDamageRiprapWeightKg(2650, 2, 1);
+      expect(halfCot / base).toBeCloseTo(2, 10);
+
+      const doubleCot = zeroDamageRiprapWeightKg(2650, 2, 4);
+      expect(doubleCot / base).toBeCloseTo(0.5, 10);
+    });
+
+    it('produces a steeper slope requirement that is strictly heavier', () => {
+      const shallow = zeroDamageRiprapWeightKg(2650, 1.5, 3);
+      const steep = zeroDamageRiprapWeightKg(2650, 1.5, 1.5);
+      expect(steep).toBeGreaterThan(shallow);
+    });
+
+    it('produces a larger stone requirement for a larger wave', () => {
+      const small = zeroDamageRiprapWeightKg(2650, 1, 2);
+      const large = zeroDamageRiprapWeightKg(2650, 1.5, 2);
+      expect(large).toBeGreaterThan(small);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns zero when the wave height is zero', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 0, 2)).toBe(0);
+    });
+
+    it('returns a finite positive value for physically reasonable inputs', () => {
+      const result = zeroDamageRiprapWeightKg(2650, 0.5, 2.5);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+
+    it('returns Infinity when stone unit weight equals water unit weight (Sr - 1 = 0)', () => {
+      // Denominator becomes zero; positive numerator divided by zero.
+      expect(zeroDamageRiprapWeightKg(1000, 1, 2)).toBe(Infinity);
+    });
+
+    it('propagates NaN when any input is NaN', () => {
+      expect(Number.isNaN(zeroDamageRiprapWeightKg(NaN, 1, 2))).toBe(true);
+      expect(Number.isNaN(zeroDamageRiprapWeightKg(2650, NaN, 2))).toBe(true);
+      expect(Number.isNaN(zeroDamageRiprapWeightKg(2650, 1, NaN))).toBe(true);
+    });
+  });
+});
+```

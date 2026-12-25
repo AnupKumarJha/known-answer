@@ -1,0 +1,102 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentLiquidMassTransferCoefficient } from './aerated-liquid-mass-transfer.ts';
+
+// NOTE: AP-42 Section 4.3 gives the temperature correction as 1.024^(T - 20).
+// The implementation reviewed when writing these tests uses 1.02, so the
+// tests that evaluate temperatures other than 20 °C are expected to fail
+// until it is corrected. Check the base against your copy of AP-42.
+
+type Inputs = Parameters<typeof turbulentLiquidMassTransferCoefficient>;
+
+const base = {
+  rating: 3, // lb O2/(hp-hr)
+  power: 75, // hp
+  temp: 20, // °C
+  correction: 0.83,
+  area: 1000, // ft2
+  diffusivity: 2.4e-5, // cm2/s, equal to that of oxygen in water
+};
+
+// 8.22e-9 * 3 * 75 * 0.83 * 1e6 * 18 / (1000 * 1)
+const BASE_KL = 0.02763153;
+
+function kL(overrides: Partial<typeof base> = {}): number {
+  const v = { ...base, ...overrides };
+  const args: Inputs = [v.rating, v.power, v.temp, v.correction, v.area, v.diffusivity];
+  return turbulentLiquidMassTransferCoefficient(...args);
+}
+
+function expectRelative(actual: number, expected: number): void {
+  expect(Math.abs(actual / expected - 1)).toBeLessThan(1e-12);
+}
+
+describe('turbulentLiquidMassTransferCoefficient', () => {
+  describe('reference values', () => {
+    it('matches a hand-calculated value at 20 °C with the diffusivity of oxygen', () => {
+      expectRelative(kL(), BASE_KL);
+    });
+
+    it('matches a hand-calculated value for a less diffusive constituent', () => {
+      // benzene in water, 9.8e-6 cm2/s
+      expectRelative(kL({ diffusivity: 9.8e-6 }), BASE_KL * Math.sqrt(9.8 / 24));
+    });
+  });
+
+  describe('temperature correction', () => {
+    it.each([
+      [10, 1 / 1.2676506002282295], // 1.024^-10
+      [15, 1 / 1.125899906842624], // 1.024^-5
+      [20, 1],
+      [25, 1.125899906842624], // 1.024^5
+      [30, 1.2676506002282295], // 1.024^10
+    ])('applies the AP-42 factor at %d °C', (temp, factor) => {
+      expectRelative(kL({ temp }), BASE_KL * factor);
+    });
+
+    it('increases with water temperature', () => {
+      expect(kL({ temp: 5 })).toBeLessThan(kL({ temp: 20 }));
+      expect(kL({ temp: 20 })).toBeLessThan(kL({ temp: 35 }));
+    });
+  });
+
+  describe('proportionality', () => {
+    it.each(['rating', 'power', 'correction'] as const)('is directly proportional to %s', (key) => {
+      expectRelative(kL({ [key]: base[key] * 2 }), BASE_KL * 2);
+      expectRelative(kL({ [key]: base[key] / 4 }), BASE_KL / 4);
+    });
+
+    it('is inversely proportional to turbulent area', () => {
+      expectRelative(kL({ area: base.area * 2 }), BASE_KL / 2);
+      expectRelative(kL({ area: base.area / 4 }), BASE_KL * 4);
+    });
+
+    it('scales with the square root of diffusivity', () => {
+      expectRelative(kL({ diffusivity: base.diffusivity * 4 }), BASE_KL * 2);
+      expectRelative(kL({ diffusivity: base.diffusivity / 9 }), BASE_KL / 3);
+    });
+
+    it('is unchanged when power and area are scaled together', () => {
+      expectRelative(kL({ power: base.power * 7, area: base.area * 7 }), BASE_KL);
+    });
+  });
+
+  describe('boundary inputs', () => {
+    it.each(['rating', 'power', 'correction', 'diffusivity'] as const)('returns zero when %s is zero', (key) => {
+      expect(kL({ [key]: 0 })).toBe(0);
+    });
+
+    it('returns Infinity for zero turbulent area', () => {
+      expect(kL({ area: 0 })).toBe(Infinity);
+    });
+
+    it('returns NaN for a negative diffusivity', () => {
+      expect(kL({ diffusivity: -1e-5 })).toBeNaN();
+    });
+
+    it.each(Object.keys(base) as (keyof typeof base)[])('propagates NaN from %s', (key) => {
+      expect(kL({ [key]: NaN })).toBeNaN();
+    });
+  });
+});
+```

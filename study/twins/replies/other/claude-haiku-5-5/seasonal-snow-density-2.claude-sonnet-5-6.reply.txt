@@ -1,0 +1,66 @@
+```ts
+// Expected values use D = 0.152 - 0.0031*T + 0.019*W (g/cm³), the Bates and
+// Bilello (1966) relation as I recall it. I have not checked it against CRREL
+// SR 95-23, so verify the coefficients there.
+// The implementation's three constants are all 0, so it always returns 0 for
+// finite inputs, and the value tests below are expected to fail until they are set.
+import { describe, expect, it } from 'vitest';
+import { averageSnowCoverDensityGcm3 } from './seasonal-snow-density.ts';
+
+describe('averageSnowCoverDensityGcm3', () => {
+  describe('published relation', () => {
+    it.each([
+      { temperature: 0, wind: 0, expected: 0.152 },
+      { temperature: -10, wind: 0, expected: 0.183 },
+      { temperature: 0, wind: 5, expected: 0.247 },
+      { temperature: -10, wind: 5, expected: 0.278 },
+      { temperature: -5, wind: 3, expected: 0.2245 },
+      { temperature: -25, wind: 2, expected: 0.2675 },
+    ])(
+      'returns $expected g/cm³ at $temperature °C and $wind m/s',
+      ({ temperature, wind, expected }) => {
+        expect(averageSnowCoverDensityGcm3(temperature, wind)).toBeCloseTo(expected, 6);
+      },
+    );
+  });
+
+  describe('temperature dependence', () => {
+    it('gives denser snow in a warmer-to-colder change at equal wind speed', () => {
+      expect(averageSnowCoverDensityGcm3(-20, 3)).toBeGreaterThan(
+        averageSnowCoverDensityGcm3(-5, 3),
+      );
+    });
+
+    it('changes by 0.031 g/cm³ per 10 °C of cooling', () => {
+      const difference =
+        averageSnowCoverDensityGcm3(-20, 3) - averageSnowCoverDensityGcm3(-10, 3);
+
+      expect(difference).toBeCloseTo(0.031, 6);
+    });
+  });
+
+  describe('wind dependence', () => {
+    it('gives denser snow at higher wind speed and equal temperature', () => {
+      expect(averageSnowCoverDensityGcm3(-10, 6)).toBeGreaterThan(
+        averageSnowCoverDensityGcm3(-10, 1),
+      );
+    });
+
+    it('changes by 0.019 g/cm³ per 1 m/s of wind', () => {
+      const difference =
+        averageSnowCoverDensityGcm3(-10, 4) - averageSnowCoverDensityGcm3(-10, 3);
+
+      expect(difference).toBeCloseTo(0.019, 6);
+    });
+  });
+
+  describe('non-finite inputs', () => {
+    it.each([
+      { temperature: Number.NaN, wind: 3 },
+      { temperature: -10, wind: Number.NaN },
+    ])('returns NaN for ($temperature, $wind)', ({ temperature, wind }) => {
+      expect(averageSnowCoverDensityGcm3(temperature, wind)).toBeNaN();
+    });
+  });
+});
+```

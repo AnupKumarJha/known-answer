@@ -1,0 +1,124 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { turbulentGasMassTransferCoefficient as kG } from './aerated-gas-mass-transfer.ts';
+
+// NOTE: These tests verify the function as implemented. From memory, the AP-42
+// Section 4.3 equation also multiplies by the molecular weight of air (MWa):
+//   kG = 1.35e-7 Re^1.42 p^0.4 ScG^0.5 Fr^-0.21 Da MWa / d
+// The function has no MWa factor. Check this against the published equation
+// before treating these expected values as validation of the correlation.
+
+type Args = Parameters<typeof kG>;
+
+interface Inputs {
+  re: number;
+  power: number;
+  sc: number;
+  fr: number;
+  diffusivity: number;
+  diameter: number;
+}
+
+const base: Inputs = {
+  re: 1e5,
+  power: 32,
+  sc: 4,
+  fr: 1,
+  diffusivity: 0.09,
+  diameter: 60,
+};
+
+const toArgs = (i: Inputs): Args => [i.re, i.power, i.sc, i.fr, i.diffusivity, i.diameter];
+
+const evaluate = (overrides: Partial<Inputs> = {}): number =>
+  kG(...toArgs({ ...base, ...overrides }));
+
+const expectRelativelyClose = (actual: number, expected: number, tolerance = 1e-12): void => {
+  expect(Math.abs(actual - expected)).toBeLessThanOrEqual(Math.abs(expected) * tolerance);
+};
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('reference values', () => {
+    it('returns the leading constant when every factor is one', () => {
+      expectRelativelyClose(kG(1, 1, 1, 1, 1, 1), 1.35e-7);
+    });
+
+    it('matches an independently worked example', () => {
+      // Re^1.42 = 10^7.1, p^0.4 = 4, Sc^0.5 = 2, Fr^-0.21 = 1, D/d = 0.0015
+      expectRelativelyClose(evaluate(), 0.020394591671065512);
+    });
+
+    it('matches a worked example with a Froude number below one', () => {
+      // (10^-2)^-0.21 = 10^0.42
+      expectRelativelyClose(evaluate({ fr: 0.01 }), 0.020394591671065512 * 2.6302679918953817);
+    });
+  });
+
+  describe('dependence on each argument', () => {
+    it.each<[keyof Inputs, number]>([
+      ['re', 1.42],
+      ['power', 0.4],
+      ['sc', 0.5],
+      ['fr', -0.21],
+      ['diffusivity', 1],
+      ['diameter', -1],
+    ])('scales with %s raised to the power %f', (name, exponent) => {
+      for (const factor of [0.1, 2, 10]) {
+        const scaled = evaluate({ [name]: base[name] * factor });
+
+        expectRelativelyClose(scaled / evaluate(), Math.pow(factor, exponent));
+      }
+    });
+
+    it('is unchanged when diffusivity and diameter are scaled together', () => {
+      expectRelativelyClose(
+        evaluate({ diffusivity: base.diffusivity * 7, diameter: base.diameter * 7 }),
+        evaluate(),
+      );
+    });
+  });
+
+  describe('numerical range', () => {
+    it('returns a finite positive value for typical impoundment conditions', () => {
+      const result = kG(8.6e5, 2.8e-4, 1.51, 0.99, 0.088, 61);
+
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+  });
+
+  describe('boundary and invalid inputs', () => {
+    it.each<[keyof Inputs]>([['re'], ['power'], ['sc'], ['diffusivity']])(
+      'returns zero when %s is zero',
+      (name) => {
+        expect(evaluate({ [name]: 0 })).toBe(0);
+      },
+    );
+
+    it.each<[keyof Inputs]>([['fr'], ['diameter']])('returns Infinity when %s is zero', (name) => {
+      expect(evaluate({ [name]: 0 })).toBe(Infinity);
+    });
+
+    it.each<[keyof Inputs]>([['re'], ['power'], ['sc'], ['fr']])(
+      'returns NaN when %s is negative',
+      (name) => {
+        expect(evaluate({ [name]: -2 })).toBeNaN();
+      },
+    );
+
+    it.each<[keyof Inputs]>([['diffusivity'], ['diameter']])(
+      'returns a negative value, without validation, when %s is negative',
+      (name) => {
+        expect(evaluate({ [name]: -base[name] })).toBeLessThan(0);
+      },
+    );
+
+    it.each<[keyof Inputs]>([['re'], ['power'], ['sc'], ['fr'], ['diffusivity'], ['diameter']])(
+      'propagates NaN from %s',
+      (name) => {
+        expect(evaluate({ [name]: NaN })).toBeNaN();
+      },
+    );
+  });
+});
+```

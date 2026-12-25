@@ -1,0 +1,94 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { dewPointTemperature } from './dew-point-temperature.ts';
+
+describe('dewPointTemperature', () => {
+  describe('known reference values', () => {
+    it('returns approximately 44.54°F for 10 mb (1.0 kPa)', () => {
+      // ln(1) = 0, so the result reduces to 116.91 / 16.78 converted to °F
+      expect(dewPointTemperature(10)).toBeCloseTo(44.54, 1);
+    });
+
+    it('returns approximately 63.49°F for 20 mb (2.0 kPa)', () => {
+      expect(dewPointTemperature(20)).toBeCloseTo(63.49, 1);
+    });
+
+    it('returns approximately 67.99°F for 23.39 mb (saturation vapor pressure at 20°C)', () => {
+      // Saturation vapor pressure at 20°C is about 2.339 kPa, so the dew point
+      // should be close to 20°C (68°F). The equation is an approximation,
+      // so allow a small tolerance.
+      expect(dewPointTemperature(23.39)).toBeCloseTo(67.99, 1);
+      expect(dewPointTemperature(23.39)).toBeCloseTo(68, 0);
+    });
+  });
+
+  describe('return type', () => {
+    it('returns a finite number for a typical positive input', () => {
+      const result = dewPointTemperature(15);
+      expect(typeof result).toBe('number');
+      expect(Number.isFinite(result)).toBe(true);
+    });
+  });
+
+  describe('monotonicity', () => {
+    it('increases as vapor pressure increases', () => {
+      const pressures = [1, 2, 5, 10, 15, 20, 25, 30, 40, 60];
+      const results = pressures.map(dewPointTemperature);
+
+      for (let i = 1; i < results.length; i++) {
+        expect(results[i]).toBeGreaterThan(results[i - 1]);
+      }
+    });
+
+    it('produces a higher dew point for a higher vapor pressure over a small step', () => {
+      expect(dewPointTemperature(12.0)).toBeGreaterThan(dewPointTemperature(11.9));
+    });
+  });
+
+  describe('unit conversion', () => {
+    it('returns Fahrenheit, not Celsius, for the same input', () => {
+      // At 23.39 mb the Celsius dew point is about 20°C. Fahrenheit should be about 68.
+      const fahrenheit = dewPointTemperature(23.39);
+      const celsiusEquivalent = ((fahrenheit - 32) * 5) / 9;
+      expect(celsiusEquivalent).toBeCloseTo(20, 0);
+      expect(fahrenheit).not.toBeCloseTo(20, 0);
+    });
+
+    it('applies the Celsius-to-Fahrenheit conversion (C × 9/5 + 32)', () => {
+      // 32°F corresponds to 0°C. Confirm the offset and scale are correct
+      // by checking that the result is consistent with the Celsius formula.
+      const mb = 6.1;
+      const eKpa = mb / 10;
+      const lnE = Math.log(eKpa);
+      const celsius = (116.91 + 237.3 * lnE) / (16.78 - lnE);
+      const expectedF = (celsius * 9) / 5 + 32;
+      expect(dewPointTemperature(mb)).toBeCloseTo(expectedF, 10);
+    });
+  });
+
+  describe('invalid and edge inputs', () => {
+    it('returns NaN for a negative vapor pressure', () => {
+      // The natural log of a negative number is NaN.
+      expect(dewPointTemperature(-5)).toBeNaN();
+    });
+
+    it('returns NaN for zero vapor pressure', () => {
+      // ln(0) is -Infinity, which makes the numerator -Infinity and the
+      // denominator +Infinity, so the quotient is NaN.
+      expect(dewPointTemperature(0)).toBeNaN();
+    });
+
+    it('returns NaN for NaN input', () => {
+      expect(dewPointTemperature(NaN)).toBeNaN();
+    });
+
+    it('returns NaN for a vapor pressure that is not a number in practice', () => {
+      expect(dewPointTemperature(Number.NaN)).toBeNaN();
+    });
+
+    it('returns a finite value for a very small positive vapor pressure', () => {
+      expect(Number.isFinite(dewPointTemperature(0.001))).toBe(true);
+    });
+  });
+});
+```

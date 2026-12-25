@@ -1,0 +1,141 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+// These tests follow the documented source, CERC Technical Paper 81-5, not the
+// current implementation. The general runup equation is
+//
+//   R / H = a * xi / (1 + b * xi),   xi = tan(theta) / sqrt(H / L0),
+//   L0 = g * T^2 / (2 * pi)
+//
+// with best-fit coefficients a = 0.956 and b = 0.398. (I recalled these from
+// memory; check them against the paper. The rounded ETL 1110-2-221 values are
+// a = 1.0 and b = 0.4.)
+//
+// NOTE: the implementation supplied with this request computes R = 1.2 * H * xi,
+// with no (1 + b * xi) denominator, so the reference-value, coefficient and
+// saturation tests are expected to FAIL until the function is corrected.
+// This file has not been run.
+
+const A = 0.956;
+const B = 0.398;
+const G = 9.80665;
+
+function surfParameter(h: number, t: number, cot: number): number {
+  const deepWaterLength = (G * t * t) / (2 * Math.PI);
+  return 1 / cot / Math.sqrt(h / deepWaterLength);
+}
+
+describe('riprapWaveRunupM', () => {
+  describe('reference values', () => {
+    // Expected values worked out by hand from the equation above.
+    it.each([
+      { h: 1, t: 5, cot: 3, expected: 1.08851 },
+      { h: 2, t: 6, cot: 2, expected: 2.46604 },
+      { h: 0.5, t: 3, cot: 4, expected: 0.41469 },
+    ])('H=$h m, T=$t s, cot=$cot gives R=$expected m', ({ h, t, cot, expected }) => {
+      expect(riprapWaveRunupM(h, t, cot)).toBeCloseTo(expected, 4);
+    });
+  });
+
+  describe('general runup equation', () => {
+    it.each([
+      [0.3, 2, 2],
+      [1, 4, 2.5],
+      [1.5, 8, 3.5],
+      [3, 10, 5],
+      [2, 12, 1.5],
+    ])('matches a*xi / (1 + b*xi) for H=%d, T=%d, cot=%d', (h, t, cot) => {
+      const xi = surfParameter(h, t, cot);
+      expect(riprapWaveRunupM(h, t, cot) / h).toBeCloseTo((A * xi) / (1 + B * xi), 8);
+    });
+
+    it('uses the best-fit coefficients, not the rounded ETL ones', () => {
+      // H/R = (1/a) * (1/xi) + b/a is linear in 1/xi, so two points give a and b.
+      const x1 = 1 / surfParameter(1, 5, 2);
+      const x2 = 1 / surfParameter(1, 5, 4);
+      const y1 = 1 / riprapWaveRunupM(1, 5, 2);
+      const y2 = 1 / riprapWaveRunupM(1, 5, 4);
+
+      const slope = (y2 - y1) / (x2 - x1);
+      const intercept = y1 - slope * x1;
+
+      expect(1 / slope).toBeCloseTo(A, 6);
+      expect(intercept / slope).toBeCloseTo(B, 6);
+    });
+  });
+
+  describe('limiting behaviour', () => {
+    it('approaches a * xi for a very small surf parameter', () => {
+      const xi = surfParameter(1, 1, 1000);
+      expect(riprapWaveRunupM(1, 1, 1000) / xi).toBeCloseTo(A, 2);
+    });
+
+    it('levels off at R/H = a/b for a very large surf parameter', () => {
+      expect(riprapWaveRunupM(1, 1e6, 1)).toBeCloseTo(A / B, 3);
+    });
+
+    it.each([
+      [1, 10, 1.5],
+      [0.5, 15, 2],
+      [2, 20, 1],
+    ])('keeps R/H below a/b for H=%d, T=%d, cot=%d', (h, t, cot) => {
+      expect(riprapWaveRunupM(h, t, cot) / h).toBeLessThan(A / B);
+    });
+  });
+
+  describe('physical trends', () => {
+    function expectStrictlyIncreasing(values: number[]): void {
+      for (let i = 1; i < values.length; i++) {
+        expect(values[i]).toBeGreaterThan(values[i - 1]);
+      }
+    }
+
+    it('increases with wave height', () => {
+      expectStrictlyIncreasing([0.25, 0.5, 1, 2, 4].map((h) => riprapWaveRunupM(h, 6, 3)));
+    });
+
+    it('increases with wave period', () => {
+      expectStrictlyIncreasing([2, 4, 6, 8, 12].map((t) => riprapWaveRunupM(1, t, 3)));
+    });
+
+    it('increases as the slope steepens', () => {
+      expectStrictlyIncreasing([10, 5, 3, 2, 1.5].map((cot) => riprapWaveRunupM(1, 6, cot)));
+    });
+
+    it('obeys Froude scaling', () => {
+      // Scaling H by k and T by sqrt(k) leaves xi unchanged, so R scales by k.
+      const k = 4;
+      const base = riprapWaveRunupM(0.75, 4, 2.5);
+      expect(riprapWaveRunupM(0.75 * k, 4 * Math.sqrt(k), 2.5)).toBeCloseTo(k * base, 8);
+    });
+
+    it('returns a finite, positive runup for very small waves', () => {
+      const runup = riprapWaveRunupM(1e-6, 1, 3);
+      expect(Number.isFinite(runup)).toBe(true);
+      expect(runup).toBeGreaterThan(0);
+    });
+  });
+
+  describe('input validation', () => {
+    it.each([
+      ['zero wave height', 0, 5, 3],
+      ['negative wave height', -1, 5, 3],
+      ['zero wave period', 1, 0, 3],
+      ['negative wave period', 1, -5, 3],
+      ['zero cotSlope', 1, 5, 0],
+      ['negative cotSlope', 1, 5, -3],
+      ['all zero', 0, 0, 0],
+      ['all negative', -1, -5, -3],
+    ])('throws RangeError for %s', (_label, h, t, cot) => {
+      expect(() => riprapWaveRunupM(h, t, cot)).toThrow(RangeError);
+    });
+
+    it('names the parameters in the error message', () => {
+      expect(() => riprapWaveRunupM(0, 5, 3)).toThrow(
+        'waveHeightM, wavePeriodS and cotSlope must be positive',
+      );
+    });
+  });
+});
+```

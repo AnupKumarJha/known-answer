@@ -1,0 +1,146 @@
+```typescript
+import { describe, it, expect } from 'vitest';
+import { carbonAdsorberSystemPressureDrop } from './carbon-bed-system-pressure-drop.ts';
+
+const PRECISION = 6;
+
+describe('carbonAdsorberSystemPressureDrop', () => {
+  describe('known values', () => {
+    it('returns 1 + the bed drop at 100 ft/min for a 1 ft bed', () => {
+      // 0.03679 * 100 + 0.01274 * 100^2 = 3.679 + 127.4 = 131.079
+      expect(carbonAdsorberSystemPressureDrop(1, 100)).toBeCloseTo(132.079, PRECISION);
+    });
+
+    it('returns 1 + the bed drop at 50 ft/min for a 2 ft bed', () => {
+      // per ft: 0.03679 * 50 + 0.01274 * 2500 = 1.8395 + 31.85 = 33.6895
+      // total: 2 * 33.6895 + 1 = 68.379
+      expect(carbonAdsorberSystemPressureDrop(2, 50)).toBeCloseTo(68.379, PRECISION);
+    });
+
+    it('returns 1 + the bed drop at 200 ft/min for a 1 ft bed', () => {
+      // per ft: 0.03679 * 200 + 0.01274 * 40000 = 7.358 + 509.6 = 516.958
+      expect(carbonAdsorberSystemPressureDrop(1, 200)).toBeCloseTo(517.958, PRECISION);
+    });
+
+    it('returns 1 + the bed drop at 10 ft/min for a 3 ft bed', () => {
+      // per ft: 0.3679 + 1.274 = 1.6419
+      // total: 3 * 1.6419 + 1 = 5.9257
+      expect(carbonAdsorberSystemPressureDrop(3, 10)).toBeCloseTo(5.9257, PRECISION);
+    });
+
+    it('returns 1 + the bed drop at 1 ft/min for a 1 ft bed', () => {
+      // per ft: 0.03679 + 0.01274 = 0.04953
+      expect(carbonAdsorberSystemPressureDrop(1, 1)).toBeCloseTo(1.04953, PRECISION);
+    });
+
+    it('handles a fractional bed thickness', () => {
+      // per ft at 100 ft/min: 131.079; 0.5 * 131.079 + 1 = 66.5395
+      expect(carbonAdsorberSystemPressureDrop(0.5, 100)).toBeCloseTo(66.5395, PRECISION);
+    });
+
+    it('handles fractional thickness and velocity together', () => {
+      // per ft at 75 ft/min: 0.03679 * 75 + 0.01274 * 5625 = 2.75925 + 71.6625 = 74.42175
+      // total: 2.5 * 74.42175 + 1 = 187.054375
+      expect(carbonAdsorberSystemPressureDrop(2.5, 75)).toBeCloseTo(187.054375, PRECISION);
+    });
+  });
+
+  describe('zero and boundary inputs', () => {
+    it('returns exactly 1 when bed thickness is zero', () => {
+      expect(carbonAdsorberSystemPressureDrop(0, 100)).toBe(1);
+    });
+
+    it('returns exactly 1 when superficial velocity is zero', () => {
+      expect(carbonAdsorberSystemPressureDrop(5, 0)).toBe(1);
+    });
+
+    it('returns exactly 1 when both inputs are zero', () => {
+      expect(carbonAdsorberSystemPressureDrop(0, 0)).toBe(1);
+    });
+
+    it('returns 1 regardless of velocity when thickness is zero', () => {
+      for (const v of [1, 50, 100, 500]) {
+        expect(carbonAdsorberSystemPressureDrop(0, v)).toBe(1);
+      }
+    });
+
+    it('returns 1 regardless of thickness when velocity is zero', () => {
+      for (const t of [0.5, 1, 4, 10]) {
+        expect(carbonAdsorberSystemPressureDrop(t, 0)).toBe(1);
+      }
+    });
+
+    it('returns a value strictly greater than 1 for positive inputs', () => {
+      expect(carbonAdsorberSystemPressureDrop(0.001, 0.001)).toBeGreaterThan(1);
+    });
+
+    it('returns a finite number for very large inputs', () => {
+      expect(Number.isFinite(carbonAdsorberSystemPressureDrop(1e6, 1e6))).toBe(true);
+    });
+  });
+
+  describe('structural properties', () => {
+    it('adds exactly 1 inch of water as the miscellaneous allowance', () => {
+      const t = 2;
+      const v = 80;
+      const bedDropPerFoot = 0.03679 * v + 1.274e-2 * v ** 2;
+      expect(carbonAdsorberSystemPressureDrop(t, v)).toBeCloseTo(t * bedDropPerFoot + 1, PRECISION);
+    });
+
+    it('scales linearly with bed thickness at fixed velocity', () => {
+      const v = 100;
+      const p1 = carbonAdsorberSystemPressureDrop(1, v) - 1;
+      const p2 = carbonAdsorberSystemPressureDrop(2, v) - 1;
+      const p4 = carbonAdsorberSystemPressureDrop(4, v) - 1;
+      expect(p2).toBeCloseTo(2 * p1, PRECISION);
+      expect(p4).toBeCloseTo(4 * p1, PRECISION);
+    });
+
+    it('is additive in thickness with the miscellaneous allowance counted once', () => {
+      const v = 60;
+      const a = carbonAdsorberSystemPressureDrop(1.5, v);
+      const b = carbonAdsorberSystemPressureDrop(2.5, v);
+      const sumOfBeds = (a - 1) + (b - 1);
+      expect(carbonAdsorberSystemPressureDrop(4, v) - 1).toBeCloseTo(sumOfBeds, PRECISION);
+    });
+
+    it('increases monotonically with bed thickness', () => {
+      const v = 100;
+      let previous = carbonAdsorberSystemPressureDrop(0, v);
+      for (const t of [0.5, 1, 1.5, 2, 5, 10]) {
+        const current = carbonAdsorberSystemPressureDrop(t, v);
+        expect(current).toBeGreaterThan(previous);
+        previous = current;
+      }
+    });
+
+    it('increases monotonically with superficial velocity', () => {
+      const t = 1;
+      let previous = carbonAdsorberSystemPressureDrop(t, 0);
+      for (const v of [1, 10, 50, 100, 200, 400]) {
+        const current = carbonAdsorberSystemPressureDrop(t, v);
+        expect(current).toBeGreaterThan(previous);
+        previous = current;
+      }
+    });
+
+    it('grows faster than linearly with velocity due to the quadratic term', () => {
+      const t = 1;
+      const drop50 = carbonAdsorberSystemPressureDrop(t, 50) - 1;
+      const drop100 = carbonAdsorberSystemPressureDrop(t, 100) - 1;
+      expect(drop100).toBeGreaterThan(2 * drop50);
+    });
+
+    it('matches the quadratic form in velocity at fixed thickness', () => {
+      // drop(v) - 1 = t * (a*v + b*v^2), so dividing by v gives a linear function of v
+      const t = 1;
+      const a = 0.03679;
+      const b = 1.274e-2;
+      for (const v of [5, 25, 90, 150]) {
+        const expected = t * (a * v + b * v * v) + 1;
+        expect(carbonAdsorberSystemPressureDrop(t, v)).toBeCloseTo(expected, PRECISION);
+      }
+    });
+  });
+});
+```

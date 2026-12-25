@@ -1,0 +1,94 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { zeroDamageRiprapWeightKg } from './riprap-median-weight.ts';
+
+/**
+ * Reference values are derived by hand from the CERC (1981) zero-damage relation:
+ *   N_s = 1.45 * cot^0.205
+ *   D   = H / (N_s * (γ/1000 - 1))
+ *   W   = γ * D^3
+ */
+describe('zeroDamageRiprapWeightKg', () => {
+  describe('known values', () => {
+    it('matches the closed form when cotSlope = 1 (N_s = 1.45 exactly)', () => {
+      // γ = 2000 → Δ - 1 = 1, H = 1 → D = 1 / 1.45
+      // W = 2000 / 1.45^3
+      const expected = 2000 / Math.pow(1.45, 3);
+      expect(zeroDamageRiprapWeightKg(2000, 1, 1)).toBeCloseTo(expected, 9);
+    });
+
+    it('gives approximately 656.03 kg for γ = 2000, H = 1, cot = 1', () => {
+      expect(zeroDamageRiprapWeightKg(2000, 1, 1)).toBeCloseTo(656.03, 1);
+    });
+
+    it('gives approximately 426.39 kg for a typical granite armor case (γ = 2650, H = 1.5 m, cot = 2)', () => {
+      // N_s = 1.45 * 2^0.205 ≈ 1.67144, Δ - 1 = 1.65, D ≈ 0.54390 m
+      expect(zeroDamageRiprapWeightKg(2650, 1.5, 2)).toBeCloseTo(426.39, 0);
+    });
+  });
+
+  describe('scaling behavior', () => {
+    it('scales with the cube of wave height', () => {
+      const w1 = zeroDamageRiprapWeightKg(2650, 1, 2);
+      const w2 = zeroDamageRiprapWeightKg(2650, 2, 2);
+      expect(w2 / w1).toBeCloseTo(8, 9);
+    });
+
+    it('is linear in wave height cubed for an arbitrary factor', () => {
+      const base = zeroDamageRiprapWeightKg(2400, 0.75, 1.5);
+      const scaled = zeroDamageRiprapWeightKg(2400, 0.75 * 3, 1.5);
+      expect(scaled / base).toBeCloseTo(27, 9);
+    });
+
+    it('decreases as the slope becomes steeper (larger cotSlope gives larger N_s)', () => {
+      const shallow = zeroDamageRiprapWeightKg(2650, 1.2, 1.5);
+      const medium = zeroDamageRiprapWeightKg(2650, 1.2, 2);
+      const steep = zeroDamageRiprapWeightKg(2650, 1.2, 3);
+      expect(medium).toBeLessThan(shallow);
+      expect(steep).toBeLessThan(medium);
+    });
+
+    it('increases with wave height for fixed stone and slope', () => {
+      const small = zeroDamageRiprapWeightKg(2650, 0.5, 2);
+      const large = zeroDamageRiprapWeightKg(2650, 2.0, 2);
+      expect(large).toBeGreaterThan(small);
+    });
+  });
+
+  describe('stability number dependence on slope', () => {
+    it('uses the 0.205 exponent on cotSlope', () => {
+      // Doubling cotSlope multiplies N_s by 2^0.205 and W by (2^0.205)^-3 = 2^-0.615
+      const w1 = zeroDamageRiprapWeightKg(2650, 1, 1);
+      const w2 = zeroDamageRiprapWeightKg(2650, 1, 2);
+      expect(w2 / w1).toBeCloseTo(Math.pow(2, -0.615), 9);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns 0 when wave height is 0', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 0, 2)).toBe(0);
+    });
+
+    it('returns Infinity when stone density equals water density (Δ - 1 = 0)', () => {
+      expect(zeroDamageRiprapWeightKg(1000, 1, 2)).toBe(Infinity);
+    });
+
+    it('returns a negative value for stone lighter than water (Δ - 1 < 0)', () => {
+      // Physically meaningless input; documents that no guard is applied.
+      expect(zeroDamageRiprapWeightKg(900, 1, 2)).toBeLessThan(0);
+    });
+
+    it('returns NaN when any input is NaN', () => {
+      expect(Number.isNaN(zeroDamageRiprapWeightKg(NaN, 1, 2))).toBe(true);
+      expect(Number.isNaN(zeroDamageRiprapWeightKg(2650, NaN, 2))).toBe(true);
+      expect(Number.isNaN(zeroDamageRiprapWeightKg(2650, 1, NaN))).toBe(true);
+    });
+
+    it('returns a finite positive value for typical inputs', () => {
+      const w = zeroDamageRiprapWeightKg(2650, 1, 2);
+      expect(Number.isFinite(w)).toBe(true);
+      expect(w).toBeGreaterThan(0);
+    });
+  });
+});
+```

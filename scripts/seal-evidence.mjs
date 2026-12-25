@@ -7,6 +7,8 @@ import { join } from 'node:path';
 
 const manifest = 'study/MANIFEST.sha256';
 const OPEN = new Set(['study/TIMESTAMPS.md', 'study/CORRECTIONS.md']); // lists that grow
+// Folders of a run that is still going on: node scripts/seal-evidence.mjs --not study/some-folder
+const later = process.argv[2] === '--not' ? process.argv.slice(3) : [];
 const walk = (dir) =>
   readdirSync(dir).flatMap((name) => {
     const path = join(dir, name);
@@ -23,6 +25,7 @@ const sealed = new Map(
 const now = new Map();
 for (const path of walk('study').sort()) {
   if (path === manifest || OPEN.has(path)) continue;
+  if (!sealed.has(path) && later.some((folder) => path.startsWith(`${folder}/`))) continue;
   now.set(path, createHash('sha256').update(readFileSync(path)).digest('hex'));
 }
 const changed = [...sealed].filter(([path, hash]) => now.get(path) !== hash).map(([path]) => path);

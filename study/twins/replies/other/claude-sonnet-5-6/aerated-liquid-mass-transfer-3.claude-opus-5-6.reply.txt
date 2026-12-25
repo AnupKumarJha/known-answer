@@ -1,0 +1,170 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentLiquidMassTransferCoefficient } from './aerated-liquid-mass-transfer.ts';
+
+// Equation (AP-42 Section 4.3, turbulent liquid phase):
+//   kl = [8.22e-9 * J * POWR * 1.024^(T-20) * Ot * 1e6 * MWL / (A * rhoL)] * (Dw / DO2,w)^0.5
+//
+// NOTE: The absolute-value tests use DO2,w = 2.4e-5 cm2/s, the oxygen diffusivity
+// in water that, to the best of my recollection, AP-42 Section 4.3 specifies. The
+// implementation uses 2.5e-5, so those tests are EXPECTED TO FAIL (results about 2%
+// low) until the constant is corrected. Please confirm against the published
+// section. The expectations were deliberately not adjusted to match the code.
+const OXYGEN_DIFFUSIVITY = 2.4e-5;
+
+interface Inputs {
+  rating: number;
+  power: number;
+  temp: number;
+  correction: number;
+  area: number;
+  diffusivity: number;
+}
+
+const base: Inputs = {
+  rating: 3,
+  power: 75,
+  temp: 20,
+  correction: 0.83,
+  area: 1000,
+  diffusivity: OXYGEN_DIFFUSIVITY,
+};
+
+function kl(overrides: Partial<Inputs> = {}): number {
+  const i = { ...base, ...overrides };
+  return turbulentLiquidMassTransferCoefficient(
+    i.rating,
+    i.power,
+    i.temp,
+    i.correction,
+    i.area,
+    i.diffusivity,
+  );
+}
+
+function expectRelativelyClose(actual: number, expected: number, tolerance = 1e-6): void {
+  expect(Number.isFinite(actual)).toBe(true);
+  expect(Math.abs(actual / expected - 1)).toBeLessThan(tolerance);
+}
+
+describe('turbulentLiquidMassTransferCoefficient', () => {
+  describe('absolute values (hand-calculated with DO2,w = 2.4e-5 cm2/s)', () => {
+    it('reduces to the oxygen transfer term at 20 C when Dw equals DO2,w', () => {
+      // 8.22e-9 * 3 * 75 * 0.83 * 1e6 * 18 / 1000
+      expectRelativelyClose(kl(), 0.02763153);
+    });
+
+    it('halves the oxygen transfer term when Dw is a quarter of DO2,w', () => {
+      expectRelativelyClose(kl({ diffusivity: 6e-6 }), 0.013815765);
+    });
+
+    it('doubles the oxygen transfer term when Dw is four times DO2,w', () => {
+      expectRelativelyClose(kl({ diffusivity: 9.6e-5 }), 0.05526306);
+    });
+
+    it('applies the temperature correction at 25 C', () => {
+      // 0.02763153 * 1.024^5
+      expectRelativelyClose(kl({ temp: 25 }), 0.031110337);
+    });
+  });
+
+  describe('linear dependence', () => {
+    it.each([0.5, 2, 10])('scales with oxygen transfer rating (x%s)', (factor) => {
+      expectRelativelyClose(kl({ rating: base.rating * factor }) / kl(), factor, 1e-12);
+    });
+
+    it.each([0.5, 2, 10])('scales with aerator power (x%s)', (factor) => {
+      expectRelativelyClose(kl({ power: base.power * factor }) / kl(), factor, 1e-12);
+    });
+
+    it.each([0.5, 0.9, 1.2])('scales with oxygen correction factor (x%s)', (factor) => {
+      expectRelativelyClose(kl({ correction: base.correction * factor }) / kl(), factor, 1e-12);
+    });
+  });
+
+  describe('turbulent area', () => {
+    it.each([0.25, 2, 10])('is inversely proportional to area (x%s)', (factor) => {
+      expectRelativelyClose(kl({ area: base.area * factor }) / kl(), 1 / factor, 1e-12);
+    });
+
+    it('is unchanged when power and area scale together', () => {
+      expectRelativelyClose(kl({ power: base.power * 4, area: base.area * 4 }), kl(), 1e-12);
+    });
+  });
+
+  describe('constituent diffusivity', () => {
+    it.each([
+      [0.25, 0.5],
+      [4, 2],
+      [9, 3],
+    ])('scales with the square root of diffusivity (x%s gives x%s)', (factor, expected) => {
+      expectRelativelyClose(
+        kl({ diffusivity: base.diffusivity * factor }) / kl(),
+        expected,
+        1e-12,
+      );
+    });
+  });
+
+  describe('water temperature', () => {
+    it.each([
+      [21, 1.024],
+      [22, 1.048576],
+      [19, 1 / 1.024],
+      [18, 1 / 1.048576],
+    ])('applies 1.024^(T-20) at %s C', (temp, expected) => {
+      expectRelativelyClose(kl({ temp }) / kl({ temp: 20 }), expected, 1e-12);
+    });
+
+    it('handles fractional temperatures', () => {
+      expectRelativelyClose(kl({ temp: 20.5 }) / kl({ temp: 20 }), Math.sqrt(1.024), 1e-12);
+    });
+
+    it('stays positive and finite at and below 0 C', () => {
+      for (const temp of [0, -5]) {
+        const result = kl({ temp });
+        expect(result).toBeGreaterThan(0);
+        expect(Number.isFinite(result)).toBe(true);
+      }
+    });
+
+    it('increases monotonically with temperature', () => {
+      const results = [0, 10, 20, 30, 40].map((temp) => kl({ temp }));
+      for (let i = 1; i < results.length; i++) {
+        expect(results[i]).toBeGreaterThan(results[i - 1]!);
+      }
+    });
+  });
+
+  describe('zero inputs', () => {
+    it.each(['rating', 'power', 'correction', 'diffusivity'] as const)(
+      'returns 0 when %s is 0',
+      (key) => {
+        expect(kl({ [key]: 0 })).toBe(0);
+      },
+    );
+  });
+
+  // The function performs no validation; these document its current behavior.
+  describe('invalid inputs (current unvalidated behavior)', () => {
+    it('returns Infinity for zero area', () => {
+      expect(kl({ area: 0 })).toBe(Infinity);
+    });
+
+    it('returns NaN when both power and area are zero', () => {
+      expect(kl({ power: 0, area: 0 })).toBeNaN();
+    });
+
+    it('returns NaN for negative diffusivity', () => {
+      expect(kl({ diffusivity: -1e-5 })).toBeNaN();
+    });
+
+    it.each(['rating', 'power', 'temp', 'correction', 'area', 'diffusivity'] as const)(
+      'propagates NaN from %s',
+      (key) => {
+        expect(kl({ [key]: NaN })).toBeNaN();
+      },
+    );
+  });
+});
+```

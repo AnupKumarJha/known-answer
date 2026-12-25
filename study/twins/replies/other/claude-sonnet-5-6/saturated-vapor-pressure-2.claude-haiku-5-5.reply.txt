@@ -1,0 +1,107 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { saturatedVaporPressure } from './saturated-vapor-pressure.ts';
+
+describe('saturatedVaporPressure', () => {
+  describe('known reference values', () => {
+    it.each([
+      { tempF: 0, expected: -0.6959 },
+      { tempF: 1, expected: -0.406406 },
+      { tempF: -10, expected: -4.2504 },
+      { tempF: 32, expected: 6.327972 },
+      { tempF: 50, expected: 12.1716 },
+      { tempF: 60, expected: 17.5021 },
+      { tempF: 100, expected: 65.8141 },
+      { tempF: 212, expected: 676.278612 },
+    ])('returns $expected for $tempF °F', ({ tempF, expected }) => {
+      expect(saturatedVaporPressure(tempF)).toBeCloseTo(expected, 6);
+    });
+  });
+
+  describe('polynomial structure', () => {
+    it('equals the constant term at 0 °F', () => {
+      expect(saturatedVaporPressure(0)).toBe(-0.6959);
+    });
+
+    it('matches the cubic formula term by term', () => {
+      for (const t of [-40, -12.5, 0, 7.25, 45, 68, 99.9, 120]) {
+        const expected =
+          -0.6959 + 0.2946 * t - 0.005195 * t ** 2 + 0.000089 * t ** 3;
+        expect(saturatedVaporPressure(t)).toBeCloseTo(expected, 10);
+      }
+    });
+
+    it('has a constant third finite difference equal to 6 × the cubic coefficient', () => {
+      // For a cubic a0 + a1x + a2x² + a3x³, the third difference with step h
+      // is 6 * a3 * h³. With h = 1 this is 6 * 0.000089 = 0.000534 everywhere.
+      for (let x = -40; x <= 117; x += 7) {
+        const d3 =
+          saturatedVaporPressure(x + 3) -
+          3 * saturatedVaporPressure(x + 2) +
+          3 * saturatedVaporPressure(x + 1) -
+          saturatedVaporPressure(x);
+        expect(d3).toBeCloseTo(0.000534, 8);
+      }
+    });
+  });
+
+  describe('monotonicity and continuity', () => {
+    it('is strictly increasing over a wide range of temperatures', () => {
+      let previous = saturatedVaporPressure(-60);
+      for (let t = -59.5; t <= 150; t += 0.5) {
+        const current = saturatedVaporPressure(t);
+        expect(current).toBeGreaterThan(previous);
+        previous = current;
+      }
+    });
+
+    it('changes only slightly for small temperature steps', () => {
+      for (const t of [-20, 0, 32, 70, 110]) {
+        const delta = Math.abs(
+          saturatedVaporPressure(t + 0.001) - saturatedVaporPressure(t),
+        );
+        expect(delta).toBeLessThan(0.01);
+      }
+    });
+
+    it('has a derivative that stays positive (no turning points)', () => {
+      // f'(x) = 0.2946 - 0.01039x + 0.000267x², whose discriminant is negative,
+      // so the function has no local extrema.
+      const derivative = (x: number) =>
+        0.2946 - 2 * 0.005195 * x + 3 * 0.000089 * x ** 2;
+      for (let t = -100; t <= 200; t += 5) {
+        expect(derivative(t)).toBeGreaterThan(0);
+      }
+    });
+  });
+
+  describe('numeric behavior', () => {
+    it('returns a finite number for typical agricultural temperatures', () => {
+      for (let t = -20; t <= 120; t += 5) {
+        expect(Number.isFinite(saturatedVaporPressure(t))).toBe(true);
+      }
+    });
+
+    it('is deterministic for the same input', () => {
+      expect(saturatedVaporPressure(75.3)).toBe(saturatedVaporPressure(75.3));
+    });
+
+    it('returns NaN for NaN input', () => {
+      expect(saturatedVaporPressure(NaN)).toBeNaN();
+    });
+
+    it('returns +Infinity for +Infinity input', () => {
+      expect(saturatedVaporPressure(Infinity)).toBe(Infinity);
+    });
+
+    it('returns -Infinity for -Infinity input', () => {
+      expect(saturatedVaporPressure(-Infinity)).toBe(-Infinity);
+    });
+
+    it('handles very small fractional temperatures without loss of sign', () => {
+      expect(saturatedVaporPressure(-1e-9)).toBeCloseTo(-0.6959, 6);
+      expect(saturatedVaporPressure(1e-9)).toBeCloseTo(-0.6959, 6);
+    });
+  });
+});
+```

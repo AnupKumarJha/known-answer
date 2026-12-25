@@ -1,0 +1,126 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { zeroDamageRiprapWeightKg } from './riprap-median-weight.ts';
+
+/** Reference implementation of the same relation, written independently for cross-checking. */
+function referenceWeight(gamma: number, h: number, cot: number): number {
+  const n = 1.45 * Math.pow(cot, 0.205);
+  const d = h / (n * (gamma / 1000 - 1));
+  return gamma * d ** 3;
+}
+
+describe('zeroDamageRiprapWeightKg', () => {
+  describe('known values', () => {
+    it('matches the closed-form result for cot = 1, γ = 2650 kg/m³, H = 1 m', () => {
+      // N = 1.45, Sr - 1 = 1.65, D = 1 / (1.45 * 1.65)
+      const expected = 2650 * Math.pow(1 / (1.45 * 1.65), 3);
+      expect(zeroDamageRiprapWeightKg(2650, 1, 1)).toBeCloseTo(expected, 10);
+    });
+
+    it('is approximately 193.4 kg for cot = 1, γ = 2650 kg/m³, H = 1 m', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 1, 1)).toBeCloseTo(193.4, 1);
+    });
+
+    it('matches the reference computation for a steeper slope (cot = 2)', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 1.5, 2)).toBeCloseTo(
+        referenceWeight(2650, 1.5, 2),
+        10,
+      );
+    });
+
+    it('matches the reference computation for a flatter slope (cot = 4)', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 2.2, 4)).toBeCloseTo(
+        referenceWeight(2650, 2.2, 4),
+        10,
+      );
+    });
+
+    it('matches the reference computation for a lighter stone (γ = 2400 kg/m³)', () => {
+      expect(zeroDamageRiprapWeightKg(2400, 0.8, 1.5)).toBeCloseTo(
+        referenceWeight(2400, 0.8, 1.5),
+        10,
+      );
+    });
+
+    it('matches the reference computation for a denser stone (γ = 2900 kg/m³)', () => {
+      expect(zeroDamageRiprapWeightKg(2900, 1.2, 2.5)).toBeCloseTo(
+        referenceWeight(2900, 1.2, 2.5),
+        10,
+      );
+    });
+  });
+
+  describe('scaling behavior', () => {
+    it('scales with the cube of wave height', () => {
+      const w1 = zeroDamageRiprapWeightKg(2650, 1, 2);
+      const w2 = zeroDamageRiprapWeightKg(2650, 2, 2);
+      expect(w2 / w1).toBeCloseTo(8, 10);
+    });
+
+    it('scales with the cube of wave height for an arbitrary factor', () => {
+      const w1 = zeroDamageRiprapWeightKg(2650, 0.7, 3);
+      const w2 = zeroDamageRiprapWeightKg(2650, 0.7 * 3, 3);
+      expect(w2 / w1).toBeCloseTo(27, 8);
+    });
+
+    it('increases monotonically with wave height', () => {
+      const heights = [0.25, 0.5, 1, 1.5, 2, 3];
+      const weights = heights.map((h) => zeroDamageRiprapWeightKg(2650, h, 2));
+      for (let i = 1; i < weights.length; i++) {
+        expect(weights[i]).toBeGreaterThan(weights[i - 1]);
+      }
+    });
+
+    it('decreases as the slope gets flatter (larger cotangent)', () => {
+      const cots = [1, 1.5, 2, 3, 4, 6];
+      const weights = cots.map((c) => zeroDamageRiprapWeightKg(2650, 1.5, c));
+      for (let i = 1; i < weights.length; i++) {
+        expect(weights[i]).toBeLessThan(weights[i - 1]);
+      }
+    });
+
+    it('increases with stone unit weight over the physical range', () => {
+      const gammas = [2300, 2450, 2600, 2750, 2900];
+      const weights = gammas.map((g) => zeroDamageRiprapWeightKg(g, 1, 2));
+      for (let i = 1; i < weights.length; i++) {
+        expect(weights[i]).toBeGreaterThan(weights[i - 1]);
+      }
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns 0 for zero wave height', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 0, 2)).toBe(0);
+    });
+
+    it('returns a positive value for a small positive wave height', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 0.01, 2)).toBeGreaterThan(0);
+    });
+
+    it('returns a finite positive value for a very small unit weight above water density', () => {
+      const w = zeroDamageRiprapWeightKg(1100, 1, 2);
+      expect(Number.isFinite(w)).toBe(true);
+      expect(w).toBeGreaterThan(0);
+    });
+
+    it('returns Infinity when stone unit weight equals water density (division by zero)', () => {
+      expect(zeroDamageRiprapWeightKg(1000, 1, 2)).toBe(Number.POSITIVE_INFINITY);
+    });
+
+    it('returns a non-positive value when stone unit weight is below water density', () => {
+      // Physically meaningless input: stone would not sink. Documented here for regression purposes.
+      expect(zeroDamageRiprapWeightKg(900, 1, 2)).toBeLessThanOrEqual(0);
+    });
+
+    it('handles a cotangent of 1 (45° slope) without error', () => {
+      expect(Number.isFinite(zeroDamageRiprapWeightKg(2650, 1, 1))).toBe(true);
+    });
+
+    it('handles a very flat slope (large cotangent) without error', () => {
+      const w = zeroDamageRiprapWeightKg(2650, 1, 10);
+      expect(Number.isFinite(w)).toBe(true);
+      expect(w).toBeGreaterThan(0);
+    });
+  });
+});
+```

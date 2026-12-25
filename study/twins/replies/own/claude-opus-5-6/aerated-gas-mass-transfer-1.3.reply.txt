@@ -1,0 +1,140 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+/*
+ * Reference correlation for the turbulent gas phase coefficient:
+ *
+ *   kg (m/s) = 1.35e-7 * Re^1.42 * P^0.4 * ScG^0.5 * Fr^-0.21 * (Da * MWa / d)
+ *
+ * MWa is the molecular weight of air (29 g/g-mol). The implementation this file
+ * was written against omits MWa, so its results are 29 times too low and the
+ * "absolute values" tests below are expected to FAIL until the factor is added.
+ * The formula is cited from memory of AP-42 Section 4.3, so check it against
+ * the published table. The magnitude supports it: for typical aerators, kg is
+ * of the order of 0.1 m/s with MWa and only a few mm/s without it.
+ * The scaling tests do not depend on this constant.
+ */
+const MOLECULAR_WEIGHT_OF_AIR = 29;
+
+type Inputs = {
+  re: number;
+  p: number;
+  sc: number;
+  fr: number;
+  da: number;
+  d: number;
+};
+
+const base: Inputs = { re: 3.1e6, p: 2.8e-4, sc: 1.7, fr: 990, da: 0.088, d: 61 };
+
+const kg = (overrides: Partial<Inputs> = {}): number => {
+  const { re, p, sc, fr, da, d } = { ...base, ...overrides };
+  return turbulentGasMassTransferCoefficient(re, p, sc, fr, da, d);
+};
+
+const expectRelativelyClose = (
+  actual: number,
+  expected: number,
+  tolerance = 1e-9,
+): void => {
+  expect(Math.abs(actual / expected - 1)).toBeLessThan(tolerance);
+};
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('absolute values', () => {
+    it('reduces to the leading constant times MWa when every input is 1', () => {
+      expectRelativelyClose(
+        turbulentGasMassTransferCoefficient(1, 1, 1, 1, 1, 1),
+        1.35e-7 * MOLECULAR_WEIGHT_OF_AIR,
+      );
+    });
+
+    it('matches a hand-worked example', () => {
+      // Re^1.42 = 10^8.52 = 3.3113112e8
+      // P^0.4 = (1e-5)^0.4 = 0.01
+      // Sc^0.5 = 4^0.5 = 2
+      // Fr^-0.21 = 1024^-0.21 = 2^-2.1 = 0.23325825
+      // Da * MWa / d = 0.1 * 29 / 50 = 0.058
+      expectRelativelyClose(
+        turbulentGasMassTransferCoefficient(1e6, 1e-5, 4, 1024, 0.1, 50),
+        0.0120956376,
+        1e-6,
+      );
+    });
+
+    it('gives a plausible magnitude for a typical mechanical aerator', () => {
+      const result = kg();
+      expect(result).toBeGreaterThan(0.03);
+      expect(result).toBeLessThan(0.5);
+    });
+  });
+
+  describe('scaling with each input', () => {
+    it.each<{ name: string; key: keyof Inputs; exponent: number }>([
+      { name: 'Reynolds number', key: 're', exponent: 1.42 },
+      { name: 'power number', key: 'p', exponent: 0.4 },
+      { name: 'gas Schmidt number', key: 'sc', exponent: 0.5 },
+      { name: 'Froude number', key: 'fr', exponent: -0.21 },
+      { name: 'diffusivity in air', key: 'da', exponent: 1 },
+      { name: 'impeller diameter', key: 'd', exponent: -1 },
+    ])('varies with $name to the power $exponent', ({ key, exponent }) => {
+      for (const factor of [0.1, 0.5, 2, 10]) {
+        const ratio = kg({ [key]: base[key] * factor }) / kg();
+        expectRelativelyClose(ratio, Math.pow(factor, exponent));
+      }
+    });
+
+    it('depends on diffusivity and diameter only through their ratio', () => {
+      expectRelativelyClose(kg({ da: base.da * 3, d: base.d * 3 }), kg());
+    });
+
+    it('combines the effects of separate inputs multiplicatively', () => {
+      const combined = kg({ re: base.re * 2, fr: base.fr * 3 }) / kg();
+      const separate =
+        (kg({ re: base.re * 2 }) / kg()) * (kg({ fr: base.fr * 3 }) / kg());
+      expectRelativelyClose(combined, separate);
+    });
+  });
+
+  describe('boundary and invalid inputs', () => {
+    // These characterize plain floating-point behavior; the function documents
+    // no validation. Update them if explicit validation is introduced.
+    it.each<{ name: string; key: keyof Inputs }>([
+      { name: 'Reynolds number', key: 're' },
+      { name: 'power number', key: 'p' },
+      { name: 'gas Schmidt number', key: 'sc' },
+      { name: 'diffusivity in air', key: 'da' },
+    ])('returns 0 when $name is 0', ({ key }) => {
+      expect(kg({ [key]: 0 })).toBe(0);
+    });
+
+    it.each<{ name: string; key: keyof Inputs }>([
+      { name: 'Froude number', key: 'fr' },
+      { name: 'impeller diameter', key: 'd' },
+    ])('diverges to Infinity when $name is 0', ({ key }) => {
+      expect(kg({ [key]: 0 })).toBe(Infinity);
+    });
+
+    it.each<{ name: string; key: keyof Inputs }>([
+      { name: 'Reynolds number', key: 're' },
+      { name: 'power number', key: 'p' },
+      { name: 'gas Schmidt number', key: 'sc' },
+      { name: 'Froude number', key: 'fr' },
+    ])('returns NaN when $name is negative', ({ key }) => {
+      expect(kg({ [key]: -1 })).toBeNaN();
+    });
+
+    it.each<{ key: keyof Inputs }>([
+      { key: 're' },
+      { key: 'p' },
+      { key: 'sc' },
+      { key: 'fr' },
+      { key: 'da' },
+      { key: 'd' },
+    ])('propagates NaN from $key', ({ key }) => {
+      expect(kg({ [key]: NaN })).toBeNaN();
+    });
+  });
+});
+```

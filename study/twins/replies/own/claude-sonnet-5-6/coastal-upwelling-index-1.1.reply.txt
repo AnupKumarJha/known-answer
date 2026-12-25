@@ -1,0 +1,106 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { upwellingIndex } from './coastal-upwelling-index.ts';
+
+// Reference values worked from the physics:
+//   U   = knots * 0.514444                      (m/s)
+//   tau = 1.22 * 0.0013 * U^2                   (N/m^2)
+//   f   = 2 * 7.2921e-5 * sin(latitude)         (1/s)
+//   CUI = (tau / f) * sin(windFrom - normal) * 100 / 1000
+const LAT45_10KT_FULL = 40.7016; // latitude 45, 10 kt, fully offshore transport
+const LAT30_20KT_FULL = 230.2432; // latitude 30, 20 kt, fully offshore transport
+
+describe('upwellingIndex', () => {
+  describe('reference values', () => {
+    it('computes the index for a northerly wind on a west-facing coast at 45N', () => {
+      expect(upwellingIndex(45, 270, 10, 0)).toBeCloseTo(LAT45_10KT_FULL, 3);
+    });
+
+    it('computes the index for a 20 knot wind at 30N', () => {
+      expect(upwellingIndex(30, 270, 20, 0)).toBeCloseTo(LAT30_20KT_FULL, 3);
+    });
+  });
+
+  describe('wind direction relative to the coast (Northern Hemisphere)', () => {
+    it.each([
+      // coast, offshore normal, wind from, expected sign
+      ['west-facing, northerly wind', 270, 0, 1],
+      ['west-facing, southerly wind', 270, 180, -1],
+      ['east-facing, southerly wind', 90, 180, 1],
+      ['east-facing, northerly wind', 90, 0, -1],
+      ['south-facing, westerly wind', 180, 270, 1],
+      ['south-facing, easterly wind', 180, 90, -1],
+      ['north-facing, easterly wind', 0, 90, 1],
+      ['north-facing, westerly wind', 0, 270, -1],
+    ])('%s', (_label, normal, windFrom, sign) => {
+      expect(upwellingIndex(45, normal, 10, windFrom)).toBeCloseTo(sign * LAT45_10KT_FULL, 3);
+    });
+
+    it.each([
+      ['blowing from offshore', 270],
+      ['blowing from onshore', 90],
+    ])('is zero for a wind perpendicular to the coast, %s', (_label, windFrom) => {
+      expect(upwellingIndex(45, 270, 10, windFrom)).toBeCloseTo(0, 10);
+    });
+
+    it('scales with the sine of the angle between the wind and the coastline normal', () => {
+      // 300 - 270 = 30 degrees, and sin(30) = 0.5
+      expect(upwellingIndex(45, 270, 10, 300)).toBeCloseTo(LAT45_10KT_FULL * 0.5, 3);
+      expect(upwellingIndex(45, 270, 10, 240)).toBeCloseTo(-LAT45_10KT_FULL * 0.5, 3);
+    });
+
+    it('depends only on the relative angle when the coast and wind rotate together', () => {
+      const base = upwellingIndex(45, 270, 10, 330);
+
+      for (const rotation of [15, 90, 137, 180, 275]) {
+        expect(upwellingIndex(45, 270 + rotation, 10, 330 + rotation)).toBeCloseTo(base, 8);
+      }
+    });
+
+    it('treats angles differing by full turns as equivalent', () => {
+      const base = upwellingIndex(45, 270, 10, 330);
+
+      expect(upwellingIndex(45, -90, 10, 330)).toBeCloseTo(base, 8);
+      expect(upwellingIndex(45, 270, 10, -30)).toBeCloseTo(base, 8);
+      expect(upwellingIndex(45, 630, 10, 1050)).toBeCloseTo(base, 8);
+    });
+  });
+
+  describe('wind speed', () => {
+    it('returns zero in calm conditions', () => {
+      expect(upwellingIndex(45, 270, 0, 0)).toBeCloseTo(0, 12);
+    });
+
+    it('scales with the square of wind speed', () => {
+      const base = upwellingIndex(45, 270, 10, 0);
+
+      expect(upwellingIndex(45, 270, 20, 0)).toBeCloseTo(4 * base, 8);
+      expect(upwellingIndex(45, 270, 30, 0)).toBeCloseTo(9 * base, 8);
+      expect(upwellingIndex(45, 270, 5, 0)).toBeCloseTo(base / 4, 8);
+    });
+  });
+
+  describe('latitude', () => {
+    it('is inversely proportional to the sine of latitude', () => {
+      const atPole = upwellingIndex(90, 270, 10, 0);
+
+      expect(upwellingIndex(30, 270, 10, 0)).toBeCloseTo(2 * atPole, 8);
+    });
+
+    it('decreases in magnitude toward the pole', () => {
+      const values = [10, 30, 50, 70, 90].map((lat) => upwellingIndex(lat, 270, 10, 0));
+
+      for (let i = 1; i < values.length; i++) {
+        expect(values[i]).toBeLessThan(values[i - 1]);
+      }
+    });
+
+    it('stays finite and grows large close to the equator', () => {
+      const nearEquator = upwellingIndex(0.1, 270, 10, 0);
+
+      expect(Number.isFinite(nearEquator)).toBe(true);
+      expect(nearEquator).toBeGreaterThan(upwellingIndex(1, 270, 10, 0));
+    });
+  });
+});
+```

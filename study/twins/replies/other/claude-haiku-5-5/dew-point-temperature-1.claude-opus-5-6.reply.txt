@@ -1,0 +1,131 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { dewPointTemperature } from './dew-point-temperature.ts';
+
+/*
+ * NOTE: the implementation does not appear to match the source it cites.
+ *
+ * The SCS handbook (NEH Part 623, Chapter 2) works in millibars and degrees
+ * Fahrenheit, with saturation vapor pressure
+ *
+ *   e = ((164.8 + T) / 157)^8
+ *
+ * whose inverse is the dew point equation
+ *
+ *   Td = 157 * e^(1/8) - 164.8
+ *
+ * The implementation instead uses a kPa/Celsius logarithmic equation,
+ * (116.91 + 237.3 ln e) / (16.78 - ln e), converted to Fahrenheit. The two
+ * agree within about 0.1 °F at ordinary humidities, but differ by about
+ * 0.35 °F at 2 mb and 0.7 °F at 1 mb.
+ *
+ * The "cited handbook equation" tests follow the documented equation, so they
+ * are expected to FAIL against the current implementation. The handbook form
+ * here was written from memory: check it against the printed equation 2-13,
+ * then fix either the code or the citation (and these expected values).
+ * The remaining tests hold for both equations.
+ */
+
+/** Handbook saturation vapor pressure (mb) at a temperature in °F. */
+const handbookVaporPressure = (tempF: number): number =>
+  ((164.8 + tempF) / 157) ** 8;
+
+describe('dewPointTemperature', () => {
+  describe('cited handbook equation', () => {
+    // Pressures that are exact eighth powers give exact expected values.
+    it.each([
+      { root: 1, expected: -7.8 },
+      { root: 1.1, expected: 7.9 },
+      { root: 1.25, expected: 31.45 },
+      { root: 1.5, expected: 70.7 },
+    ])('returns $expected °F for a pressure of $root^8 mb', ({ root, expected }) => {
+      expect(dewPointTemperature(root ** 8)).toBeCloseTo(expected, 2);
+    });
+
+    it('returns about 44.56 °F at 10 mb', () => {
+      expect(dewPointTemperature(10)).toBeCloseTo(44.563, 2);
+    });
+
+    it.each([0, 20, 40, 60, 80, 100])(
+      'inverts the handbook saturation vapor pressure at %d °F',
+      (tempF) => {
+        expect(dewPointTemperature(handbookVaporPressure(tempF))).toBeCloseTo(tempF, 2);
+      },
+    );
+  });
+
+  describe('physical reference points', () => {
+    // Standard saturation vapor pressures over liquid water.
+    it.each([
+      { mb: 6.11, expected: 32, celsius: 0 },
+      { mb: 12.28, expected: 50, celsius: 10 },
+      { mb: 23.39, expected: 68, celsius: 20 },
+      { mb: 42.46, expected: 86, celsius: 30 },
+    ])('is within 0.2 °F of $expected °F ($celsius °C) at $mb mb', ({ mb, expected }) => {
+      expect(Math.abs(dewPointTemperature(mb) - expected)).toBeLessThan(0.2);
+    });
+  });
+
+  describe('units', () => {
+    it('treats the input as millibars, not kilopascals', () => {
+      // 20 mb is a dew point in the mid 60s °F; 20 kPa would be about 140 °F.
+      const result = dewPointTemperature(20);
+      expect(result).toBeGreaterThan(60);
+      expect(result).toBeLessThan(67);
+    });
+
+    it('returns Fahrenheit, not Celsius', () => {
+      // Saturation at the freezing point is about 6.11 mb.
+      expect(dewPointTemperature(6.11)).toBeGreaterThan(31);
+    });
+  });
+
+  describe('general behavior', () => {
+    it('increases strictly with vapor pressure', () => {
+      const pressures = [0.5, 1, 2, 5, 9.9, 10, 10.1, 15, 20, 30, 50, 75, 100];
+      const results = pressures.map(dewPointTemperature);
+
+      for (let i = 1; i < results.length; i++) {
+        expect(results[i]).toBeGreaterThan(results[i - 1]);
+      }
+    });
+
+    it('rises more slowly per millibar as vapor pressure increases', () => {
+      const lowRise = dewPointTemperature(6) - dewPointTemperature(5);
+      const highRise = dewPointTemperature(41) - dewPointTemperature(40);
+      expect(lowRise).toBeGreaterThan(highRise);
+    });
+
+    it('returns sub-freezing dew points for dry air', () => {
+      expect(dewPointTemperature(3)).toBeLessThan(32);
+    });
+
+    it('returns dew points below 0 °F for very dry air', () => {
+      expect(dewPointTemperature(1)).toBeLessThan(0);
+    });
+
+    it('is continuous around 10 mb (1 kPa)', () => {
+      const below = dewPointTemperature(9.9999);
+      const above = dewPointTemperature(10.0001);
+      expect(Math.abs(above - below)).toBeLessThan(0.01);
+    });
+
+    it('returns finite values across the range of weather station data', () => {
+      for (let mb = 0.5; mb <= 80; mb += 0.5) {
+        expect(Number.isFinite(dewPointTemperature(mb))).toBe(true);
+      }
+    });
+  });
+
+  describe('invalid input', () => {
+    // Zero is omitted: its result is not specified by the documentation.
+    it.each([-0.1, -10])('returns NaN for a negative pressure (%d mb)', (mb) => {
+      expect(dewPointTemperature(mb)).toBeNaN();
+    });
+
+    it('returns NaN for NaN', () => {
+      expect(dewPointTemperature(Number.NaN)).toBeNaN();
+    });
+  });
+});
+```

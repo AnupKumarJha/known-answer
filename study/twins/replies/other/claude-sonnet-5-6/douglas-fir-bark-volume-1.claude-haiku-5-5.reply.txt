@@ -1,0 +1,127 @@
+```typescript
+import { describe, it, expect } from 'vitest';
+import { douglasFirBarkVolume } from './douglas-fir-bark-volume.ts';
+
+describe('douglasFirBarkVolume', () => {
+  describe('known values', () => {
+    it('equals the coefficient when DBH and height are both 1', () => {
+      expect(douglasFirBarkVolume(1, 1)).toBeCloseTo(0.000647, 10);
+    });
+
+    it('computes volume for DBH 10 in and height 1 ft', () => {
+      // 0.000647 * 10^1.9 * 1^0.9 = 0.000647 * 79.43282... ≈ 0.051393
+      expect(douglasFirBarkVolume(10, 1)).toBeCloseTo(0.051393, 6);
+    });
+
+    it('computes volume for DBH 1 in and height 10 ft', () => {
+      // 0.000647 * 1^1.9 * 10^0.9 = 0.000647 * 7.943282... ≈ 0.0051393
+      expect(douglasFirBarkVolume(1, 10)).toBeCloseTo(0.0051393, 7);
+    });
+
+    it('computes a realistic tree (DBH 10 in, height 50 ft)', () => {
+      // 0.000647 * 10^1.9 * 50^0.9 ≈ 1.7377
+      expect(douglasFirBarkVolume(10, 50)).toBeCloseTo(1.7377, 3);
+    });
+
+    it('matches the formula directly for an arbitrary input', () => {
+      const dbh = 24;
+      const h = 120;
+      const expected = 0.000647 * Math.pow(dbh, 1.9) * Math.pow(h, 0.9);
+      expect(douglasFirBarkVolume(dbh, h)).toBeCloseTo(expected, 12);
+    });
+  });
+
+  describe('zero and boundary inputs', () => {
+    it('returns 0 when DBH is 0', () => {
+      expect(douglasFirBarkVolume(0, 100)).toBe(0);
+    });
+
+    it('returns 0 when height is 0', () => {
+      expect(douglasFirBarkVolume(20, 0)).toBe(0);
+    });
+
+    it('returns 0 when both DBH and height are 0', () => {
+      expect(douglasFirBarkVolume(0, 0)).toBe(0);
+    });
+  });
+
+  describe('scaling behavior', () => {
+    it('scales by 2^1.9 when DBH doubles', () => {
+      const base = douglasFirBarkVolume(12, 80);
+      const doubled = douglasFirBarkVolume(24, 80);
+      expect(doubled / base).toBeCloseTo(Math.pow(2, 1.9), 10);
+    });
+
+    it('scales by 2^0.9 when height doubles', () => {
+      const base = douglasFirBarkVolume(12, 80);
+      const doubled = douglasFirBarkVolume(12, 160);
+      expect(doubled / base).toBeCloseTo(Math.pow(2, 0.9), 10);
+    });
+
+    it('scales by 3^1.9 * 3^0.9 when both dimensions triple', () => {
+      const base = douglasFirBarkVolume(8, 40);
+      const tripled = douglasFirBarkVolume(24, 120);
+      expect(tripled / base).toBeCloseTo(Math.pow(3, 1.9) * Math.pow(3, 0.9), 9);
+    });
+
+    it('is proportional to the coefficient when inputs are fixed', () => {
+      // Volume at (dbh, h) must be linear in the 0.000647 coefficient,
+      // so doubling both exponent terms' product via dbh^1.9 * h^0.9 is checked
+      // by comparing against an independent computation.
+      const v = douglasFirBarkVolume(15, 60);
+      const independent = 0.000647 * Math.pow(15, 1.9) * Math.pow(60, 0.9);
+      expect(v).toBeCloseTo(independent, 12);
+    });
+  });
+
+  describe('monotonicity', () => {
+    it('increases with DBH for fixed height', () => {
+      const h = 70;
+      const dbhs = [1, 5, 10, 20, 40, 80];
+      const volumes = dbhs.map((d) => douglasFirBarkVolume(d, h));
+      for (let i = 1; i < volumes.length; i++) {
+        expect(volumes[i]).toBeGreaterThan(volumes[i - 1]);
+      }
+    });
+
+    it('increases with height for fixed DBH', () => {
+      const dbh = 18;
+      const heights = [10, 30, 60, 100, 150, 200];
+      const volumes = heights.map((h) => douglasFirBarkVolume(dbh, h));
+      for (let i = 1; i < volumes.length; i++) {
+        expect(volumes[i]).toBeGreaterThan(volumes[i - 1]);
+      }
+    });
+
+    it('grows faster with DBH than with height (exponent 1.9 vs 0.9)', () => {
+      const base = douglasFirBarkVolume(10, 50);
+      const dbhGain = douglasFirBarkVolume(20, 50) / base;
+      const heightGain = douglasFirBarkVolume(10, 100) / base;
+      expect(dbhGain).toBeGreaterThan(heightGain);
+    });
+  });
+
+  describe('numeric properties', () => {
+    it('returns finite numbers for typical inputs', () => {
+      const v = douglasFirBarkVolume(30, 150);
+      expect(Number.isFinite(v)).toBe(true);
+    });
+
+    it('returns a positive value for positive inputs', () => {
+      expect(douglasFirBarkVolume(0.5, 0.5)).toBeGreaterThan(0);
+    });
+
+    it('accepts non-integer DBH and height', () => {
+      const v = douglasFirBarkVolume(12.75, 88.3);
+      const expected = 0.000647 * Math.pow(12.75, 1.9) * Math.pow(88.3, 0.9);
+      expect(v).toBeCloseTo(expected, 12);
+    });
+
+    it('is deterministic for repeated calls', () => {
+      const first = douglasFirBarkVolume(14, 65);
+      const second = douglasFirBarkVolume(14, 65);
+      expect(second).toBe(first);
+    });
+  });
+});
+```

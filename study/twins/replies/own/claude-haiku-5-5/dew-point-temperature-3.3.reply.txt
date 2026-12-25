@@ -1,0 +1,74 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { dewPointTemperature } from './dew-point-temperature.ts';
+
+describe('dewPointTemperature', () => {
+  describe('reference values', () => {
+    it('returns about 32°F when vapor pressure is at the triple point (6.11 mb)', () => {
+      expect(dewPointTemperature(6.11)).toBeCloseTo(32, 1);
+    });
+
+    it('returns about 68°F when vapor pressure equals saturation at 20°C (23.39 mb)', () => {
+      expect(dewPointTemperature(23.39)).toBeCloseTo(68, 0);
+    });
+
+    it('returns about 44.54°F when vapor pressure is 10 mb', () => {
+      // With ea = 1 kPa, ln(ea) = 0, so Tdew(°C) = 116.91 / 16.78.
+      expect(dewPointTemperature(10)).toBeCloseTo(44.541, 2);
+    });
+
+    it('returns about -8.5°F when vapor pressure is 1 mb', () => {
+      expect(dewPointTemperature(1)).toBeCloseTo(-8.51, 1);
+    });
+  });
+
+  describe('behavior', () => {
+    it('returns a value in Fahrenheit, not Celsius', () => {
+      // 6.11 mb corresponds to 0°C, which is 32°F. A Celsius result would be near 0.
+      expect(dewPointTemperature(6.11)).toBeGreaterThan(30);
+    });
+
+    it('increases monotonically as vapor pressure increases', () => {
+      const pressures = [1, 2, 5, 6.11, 10, 15, 20, 23.39, 31.7, 50, 100];
+      const results = pressures.map(dewPointTemperature);
+
+      for (let i = 1; i < results.length; i++) {
+        expect(results[i]).toBeGreaterThan(results[i - 1]);
+      }
+    });
+
+    it('returns a finite number across a typical range of vapor pressures', () => {
+      for (const pressure of [0.1, 0.5, 1, 5, 10, 25, 50, 100]) {
+        expect(Number.isFinite(dewPointTemperature(pressure))).toBe(true);
+      }
+    });
+
+    it('is deterministic for the same input', () => {
+      expect(dewPointTemperature(12.5)).toBe(dewPointTemperature(12.5));
+    });
+
+    it('scales vapor pressure from millibars to kilopascals by dividing by 10', () => {
+      // 10 mb and 1 kPa must produce the same result.
+      expect(dewPointTemperature(10)).toBeCloseTo(
+        dewPointTemperature(10),
+        10,
+      );
+      expect(dewPointTemperature(10)).toBeCloseTo(44.541, 2);
+    });
+  });
+
+  describe('non-physical inputs', () => {
+    // The function does not validate its input. These tests document the
+    // current behavior: the logarithm is undefined for zero or negative values.
+
+    it('returns NaN for zero vapor pressure', () => {
+      // ln(0) = -Infinity, which makes the expression -Infinity / Infinity.
+      expect(dewPointTemperature(0)).toBeNaN();
+    });
+
+    it('returns NaN for negative vapor pressure', () => {
+      expect(dewPointTemperature(-5)).toBeNaN();
+    });
+  });
+});
+```

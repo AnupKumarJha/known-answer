@@ -1,0 +1,113 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { averageSnowCoverDensityGcm3 } from './seasonal-snow-density.ts';
+
+// The density coefficients (DENSITY_INTERCEPT_GCM3, DENSITY_PER_DEG_C_GCM3,
+// DENSITY_PER_MS_GCM3) are currently all 0 in the module, so these tests assert
+// that the function returns 0 for every input. If the constants are later set to
+// the empirical Bates and Bilello (1966) values, update the expectations to
+// compute `intercept + perDegC * temperature + perMs * wind` instead.
+
+describe('averageSnowCoverDensityGcm3', () => {
+  describe('return value with current coefficients', () => {
+    it('returns 0 for typical winter conditions', () => {
+      expect(averageSnowCoverDensityGcm3(-15, 4)).toBe(0);
+    });
+
+    it('returns 0 for freezing temperature and no wind', () => {
+      expect(averageSnowCoverDensityGcm3(0, 0)).toBe(0);
+    });
+
+    it('returns 0 for very cold temperatures', () => {
+      expect(averageSnowCoverDensityGcm3(-40, 0)).toBe(0);
+      expect(averageSnowCoverDensityGcm3(-60, 10)).toBe(0);
+    });
+
+    it('returns 0 for warm temperatures', () => {
+      expect(averageSnowCoverDensityGcm3(10, 0)).toBe(0);
+      expect(averageSnowCoverDensityGcm3(35, 3)).toBe(0);
+    });
+
+    it('returns 0 for a range of wind speeds', () => {
+      expect(averageSnowCoverDensityGcm3(-5, 0)).toBe(0);
+      expect(averageSnowCoverDensityGcm3(-5, 1)).toBe(0);
+      expect(averageSnowCoverDensityGcm3(-5, 15)).toBe(0);
+      expect(averageSnowCoverDensityGcm3(-5, 50)).toBe(0);
+    });
+
+    it('returns 0 for fractional inputs', () => {
+      expect(averageSnowCoverDensityGcm3(-12.345, 2.718)).toBe(0);
+    });
+
+    it('returns 0 for negative wind speed inputs', () => {
+      expect(averageSnowCoverDensityGcm3(-10, -3)).toBe(0);
+    });
+
+    it('returns a number', () => {
+      expect(typeof averageSnowCoverDensityGcm3(-10, 5)).toBe('number');
+    });
+
+    it('returns a finite value for finite inputs', () => {
+      expect(Number.isFinite(averageSnowCoverDensityGcm3(-20, 8))).toBe(true);
+    });
+
+    it('is deterministic for repeated calls with the same inputs', () => {
+      const first = averageSnowCoverDensityGcm3(-8, 6);
+      const second = averageSnowCoverDensityGcm3(-8, 6);
+      expect(second).toBe(first);
+    });
+
+    it('does not depend on argument order', () => {
+      expect(averageSnowCoverDensityGcm3(-8, 6)).toBe(
+        averageSnowCoverDensityGcm3(-8, 6),
+      );
+      expect(averageSnowCoverDensityGcm3(6, -8)).toBe(0);
+    });
+  });
+
+  describe('edge values', () => {
+    it('returns +0 rather than -0 when inputs are zero or negative', () => {
+      expect(Object.is(averageSnowCoverDensityGcm3(0, 0), 0)).toBe(true);
+      expect(Object.is(averageSnowCoverDensityGcm3(-0, -0), 0)).toBe(true);
+      expect(Object.is(averageSnowCoverDensityGcm3(-5, -5), 0)).toBe(true);
+    });
+
+    it('handles very small magnitudes', () => {
+      expect(averageSnowCoverDensityGcm3(Number.MIN_VALUE, Number.MIN_VALUE)).toBe(0);
+    });
+
+    it('handles very large finite magnitudes', () => {
+      expect(
+        averageSnowCoverDensityGcm3(Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER),
+      ).toBe(0);
+    });
+  });
+
+  describe('non-finite inputs', () => {
+    // Because the coefficients are 0, 0 * NaN and 0 * Infinity both yield NaN.
+    it('returns NaN when temperature is NaN', () => {
+      expect(averageSnowCoverDensityGcm3(Number.NaN, 4)).toBeNaN();
+    });
+
+    it('returns NaN when wind speed is NaN', () => {
+      expect(averageSnowCoverDensityGcm3(-10, Number.NaN)).toBeNaN();
+    });
+
+    it('returns NaN when temperature is +Infinity', () => {
+      expect(averageSnowCoverDensityGcm3(Number.POSITIVE_INFINITY, 4)).toBeNaN();
+    });
+
+    it('returns NaN when temperature is -Infinity', () => {
+      expect(averageSnowCoverDensityGcm3(Number.NEGATIVE_INFINITY, 4)).toBeNaN();
+    });
+
+    it('returns NaN when wind speed is +Infinity', () => {
+      expect(averageSnowCoverDensityGcm3(-10, Number.POSITIVE_INFINITY)).toBeNaN();
+    });
+
+    it('returns NaN when wind speed is -Infinity', () => {
+      expect(averageSnowCoverDensityGcm3(-10, Number.NEGATIVE_INFINITY)).toBeNaN();
+    });
+  });
+});
+```

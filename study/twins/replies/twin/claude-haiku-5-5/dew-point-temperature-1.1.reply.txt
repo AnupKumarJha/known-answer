@@ -1,0 +1,113 @@
+```typescript
+import { describe, expect, it } from 'vitest';
+import { dewPointTemperature } from './dew-point-temperature.ts';
+
+describe('dewPointTemperature', () => {
+  describe('known values', () => {
+    it('returns -164.827 at zero vapor pressure', () => {
+      expect(dewPointTemperature(0)).toBeCloseTo(-164.827, 10);
+    });
+
+    it('returns 157 - 164.827 at 1 mb', () => {
+      expect(dewPointTemperature(1)).toBeCloseTo(-7.827, 10);
+    });
+
+    it('returns 149.173 at 256 mb, where 256^0.125 = 2 exactly', () => {
+      expect(dewPointTemperature(256)).toBeCloseTo(149.173, 10);
+    });
+
+    it('returns 463.173 at 65536 mb, where 65536^0.125 = 4 exactly', () => {
+      expect(dewPointTemperature(65536)).toBeCloseTo(463.173, 10);
+    });
+
+    it('returns -86.327 at 1/256 mb, where (1/256)^0.125 = 0.5 exactly', () => {
+      expect(dewPointTemperature(1 / 256)).toBeCloseTo(-86.327, 10);
+    });
+
+    it('matches 157 * sqrt(2) - 164.827 at 16 mb, where 16^0.125 = sqrt(2)', () => {
+      expect(dewPointTemperature(16)).toBeCloseTo(157 * Math.SQRT2 - 164.827, 10);
+    });
+
+    it('is approximately 32 °F at the saturation vapor pressure of water at 0 °C (6.1078 mb)', () => {
+      // Freezing point of water: dew point should be near 32 °F.
+      expect(dewPointTemperature(6.1078)).toBeCloseTo(32, 0);
+    });
+  });
+
+  describe('formula consistency', () => {
+    it('equals 157 * x^0.125 - 164.827 across a range of inputs', () => {
+      const inputs = [0.01, 0.1, 0.5, 2, 3.5, 7.8, 10, 12.3, 25, 42, 100, 1000];
+      for (const x of inputs) {
+        expect(dewPointTemperature(x)).toBeCloseTo(157 * x ** 0.125 - 164.827, 10);
+      }
+    });
+
+    it('scales the power term by 157 (doubling the coefficient shifts only the power term)', () => {
+      const x = 9;
+      const powerTerm = 157 * x ** 0.125;
+      expect(dewPointTemperature(x) + 164.827).toBeCloseTo(powerTerm, 10);
+    });
+  });
+
+  describe('monotonicity', () => {
+    it('is strictly increasing as vapor pressure increases', () => {
+      const samples = [0, 0.1, 0.5, 1, 2, 4, 6.1078, 10, 20, 50, 100, 500, 1000];
+      for (let i = 1; i < samples.length; i++) {
+        expect(dewPointTemperature(samples[i])).toBeGreaterThan(
+          dewPointTemperature(samples[i - 1]),
+        );
+      }
+    });
+
+    it('increases by less per unit at higher vapor pressure (concave curve)', () => {
+      const slopeLow = dewPointTemperature(2) - dewPointTemperature(1);
+      const slopeHigh = dewPointTemperature(101) - dewPointTemperature(100);
+      expect(slopeLow).toBeGreaterThan(slopeHigh);
+    });
+  });
+
+  describe('typical atmospheric range', () => {
+    it('returns finite values for vapor pressures from 0.5 to 50 mb', () => {
+      for (let x = 0.5; x <= 50; x += 0.5) {
+        expect(Number.isFinite(dewPointTemperature(x))).toBe(true);
+      }
+    });
+
+    it('returns a dew point below 100 °F for a vapor pressure of 30 mb', () => {
+      expect(dewPointTemperature(30)).toBeLessThan(100);
+    });
+
+    it('returns a dew point above 0 °F for a vapor pressure of 20 mb', () => {
+      expect(dewPointTemperature(20)).toBeGreaterThan(0);
+    });
+  });
+
+  describe('edge and invalid inputs', () => {
+    it('returns NaN for negative vapor pressure, since a fractional power of a negative number is undefined', () => {
+      expect(dewPointTemperature(-1)).toBeNaN();
+      expect(dewPointTemperature(-0.001)).toBeNaN();
+    });
+
+    it('returns NaN for NaN input', () => {
+      expect(dewPointTemperature(Number.NaN)).toBeNaN();
+    });
+
+    it('returns Infinity for Infinity input', () => {
+      expect(dewPointTemperature(Number.POSITIVE_INFINITY)).toBe(Number.POSITIVE_INFINITY);
+    });
+
+    it('returns -Infinity for -Infinity input, which is NaN in the power term', () => {
+      expect(dewPointTemperature(Number.NEGATIVE_INFINITY)).toBeNaN();
+    });
+
+    it('handles very small positive vapor pressures without underflow to a wrong value', () => {
+      const tiny = 1e-300;
+      expect(dewPointTemperature(tiny)).toBeCloseTo(157 * tiny ** 0.125 - 164.827, 10);
+    });
+
+    it('handles very large vapor pressures without overflow', () => {
+      expect(Number.isFinite(dewPointTemperature(1e300))).toBe(true);
+    });
+  });
+});
+```

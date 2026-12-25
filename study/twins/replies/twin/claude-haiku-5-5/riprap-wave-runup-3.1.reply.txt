@@ -1,0 +1,133 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+/** Deepwater wave length L0 = 30 T^2 / (2 pi), used to build inputs with known wave steepness. */
+function deepwaterLengthM(wavePeriodS: number): number {
+  return (30 * wavePeriodS ** 2) / (2 * Math.PI);
+}
+
+/** Wave period giving a chosen deepwater wave length. */
+function periodForLengthS(lengthM: number): number {
+  return Math.sqrt((lengthM * 2 * Math.PI) / 30);
+}
+
+describe('riprapWaveRunupM', () => {
+  describe('known values', () => {
+    it('returns H * 0.956 / 0.398 when the slope term vanishes (cotSlope = 0)', () => {
+      expect(riprapWaveRunupM(1, 6, 0)).toBeCloseTo(0.956 / 0.398, 12);
+    });
+
+    it('matches the closed form when sqrt(H / L0) = 0.5 and cotSlope = 2', () => {
+      // H / L0 = 0.25 requires L0 = 4 * H = 4 with H = 1.
+      const wavePeriodS = periodForLengthS(4);
+      expect(riprapWaveRunupM(1, wavePeriodS, 2)).toBeCloseTo(0.956 / (0.398 + 0.5 * 2), 12);
+    });
+
+    it('matches the closed form for an arbitrary set of inputs', () => {
+      const h = 2.5;
+      const t = 8;
+      const cot = 1.5;
+      const expected = (h * 0.956) / (0.398 + Math.sqrt(h / deepwaterLengthM(t)) * cot);
+      expect(riprapWaveRunupM(h, t, cot)).toBeCloseTo(expected, 12);
+    });
+
+    it('uses the best-fit coefficients 0.956 and 0.398, not rounded ones', () => {
+      // With H = 1 and cot = 0 the result is 0.956 / 0.398, which differs from
+      // the rounded-coefficient results at the 3rd significant digit.
+      const result = riprapWaveRunupM(1, 6, 0);
+      expect(result).toBeCloseTo(2.402, 3);
+      expect(result).not.toBeCloseTo(2.4, 2);
+    });
+  });
+
+  describe('zero and degenerate inputs', () => {
+    it('returns 0 for zero wave height', () => {
+      expect(riprapWaveRunupM(0, 8, 2)).toBe(0);
+    });
+
+    it('returns 0 for zero wave height with zero slope term', () => {
+      expect(riprapWaveRunupM(0, 8, 0)).toBe(0);
+    });
+
+    it('returns 0 for zero wave period when cotSlope is positive', () => {
+      // L0 = 0, so H / L0 = Infinity and the denominator is Infinity.
+      expect(riprapWaveRunupM(1, 0, 2)).toBe(0);
+    });
+  });
+
+  describe('scaling and monotonicity', () => {
+    it('scales linearly with wave height when cotSlope = 0', () => {
+      const base = riprapWaveRunupM(1, 7, 0);
+      expect(riprapWaveRunupM(2, 7, 0)).toBeCloseTo(2 * base, 12);
+      expect(riprapWaveRunupM(3.5, 7, 0)).toBeCloseTo(3.5 * base, 12);
+    });
+
+    it('increases with wave height for a positive slope', () => {
+      const t = 6;
+      const cot = 2;
+      const heights = [0.5, 1, 1.5, 2, 3];
+      const runups = heights.map((h) => riprapWaveRunupM(h, t, cot));
+      for (let i = 1; i < runups.length; i++) {
+        expect(runups[i]).toBeGreaterThan(runups[i - 1]);
+      }
+    });
+
+    it('decreases as cotSlope increases (steeper slope gives less runup)', () => {
+      // Larger cot means a flatter slope; the denominator grows, so runup falls.
+      const h = 1.2;
+      const t = 7;
+      const cots = [0.5, 1, 2, 3, 4];
+      const runups = cots.map((c) => riprapWaveRunupM(h, t, c));
+      for (let i = 1; i < runups.length; i++) {
+        expect(runups[i]).toBeLessThan(runups[i - 1]);
+      }
+    });
+
+    it('increases with wave period for a fixed height and slope', () => {
+      const h = 1;
+      const cot = 2;
+      const periods = [3, 5, 7, 9, 12];
+      const runups = periods.map((t) => riprapWaveRunupM(h, t, cot));
+      for (let i = 1; i < runups.length; i++) {
+        expect(runups[i]).toBeGreaterThan(runups[i - 1]);
+      }
+    });
+
+    it('is less than the height-only bound H * 0.956 / 0.398 for any positive slope', () => {
+      const h = 1.5;
+      const t = 6;
+      const bound = (h * 0.956) / 0.398;
+      expect(riprapWaveRunupM(h, t, 0.1)).toBeLessThan(bound);
+      expect(riprapWaveRunupM(h, t, 1)).toBeLessThan(bound);
+    });
+  });
+
+  describe('numeric properties', () => {
+    it('returns finite values for typical inputs', () => {
+      expect(Number.isFinite(riprapWaveRunupM(1.5, 8, 2))).toBe(true);
+    });
+
+    it('returns non-negative values for non-negative inputs', () => {
+      const cases: Array<[number, number, number]> = [
+        [0, 5, 1],
+        [0.1, 2, 0],
+        [2, 10, 3],
+        [4, 14, 1.5],
+      ];
+      for (const [h, t, cot] of cases) {
+        expect(riprapWaveRunupM(h, t, cot)).toBeGreaterThanOrEqual(0);
+      }
+    });
+
+    it('returns a value no greater than the height-only bound for all tested slopes', () => {
+      const h = 2;
+      const t = 9;
+      const bound = (h * 0.956) / 0.398;
+      for (const cot of [0, 0.5, 1, 2, 5, 10]) {
+        expect(riprapWaveRunupM(h, t, cot)).toBeLessThanOrEqual(bound + 1e-12);
+      }
+    });
+  });
+});
+```

@@ -1,0 +1,90 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+// WARNING: check the implementation against TP 81-5 before relying on these tests.
+// The code computes R = 1.2 * H * xi, which is linear in the surf similarity
+// parameter xi. As I recall, the general runup equation has the form
+// R/H = a * xi / (1 + b * xi), with two fitted coefficients. If so, the code
+// does not match its documentation and can greatly overpredict runup at large xi.
+//
+// The numeric and scaling tests below describe the CURRENT code. They are not
+// independent evidence that it matches the publication. I have not verified the
+// values of a and b against the source, so they are not asserted here.
+
+describe('riprapWaveRunupM', () => {
+  describe('current numeric behavior', () => {
+    it.each([
+      // waveHeightM, wavePeriodS, cotSlope, expectedRunupM
+      [1, 5, 2, 3.747932],
+      [2, 8, 3, 5.653735],
+      [1, 5, 4, 1.873966],
+    ])('H=%s m, T=%s s, cot=%s gives R=%s m', (h, t, cot, expected) => {
+      expect(riprapWaveRunupM(h, t, cot)).toBeCloseTo(expected, 5);
+    });
+  });
+
+  describe('current scaling behavior', () => {
+    const base = riprapWaveRunupM(1, 6, 3);
+
+    it('is proportional to wave period', () => {
+      expect(riprapWaveRunupM(1, 12, 3)).toBeCloseTo(2 * base, 10);
+    });
+
+    it('is inversely proportional to cotSlope', () => {
+      expect(riprapWaveRunupM(1, 6, 6)).toBeCloseTo(base / 2, 10);
+    });
+
+    it('is proportional to the square root of wave height', () => {
+      expect(riprapWaveRunupM(4, 6, 3)).toBeCloseTo(2 * base, 10);
+    });
+  });
+
+  describe('physical trends', () => {
+    it('increases with wave height', () => {
+      expect(riprapWaveRunupM(2, 6, 3)).toBeGreaterThan(riprapWaveRunupM(1, 6, 3));
+    });
+
+    it('increases with wave period', () => {
+      expect(riprapWaveRunupM(1, 8, 3)).toBeGreaterThan(riprapWaveRunupM(1, 6, 3));
+    });
+
+    it('decreases as the slope gets flatter', () => {
+      expect(riprapWaveRunupM(1, 6, 4)).toBeLessThan(riprapWaveRunupM(1, 6, 2));
+    });
+
+    it.each([
+      [0.01, 1, 10],
+      [1, 6, 3],
+      [10, 20, 1.5],
+    ])('returns a finite positive value for H=%s, T=%s, cot=%s', (h, t, cot) => {
+      const runup = riprapWaveRunupM(h, t, cot);
+      expect(Number.isFinite(runup)).toBe(true);
+      expect(runup).toBeGreaterThan(0);
+    });
+  });
+
+  describe('input validation', () => {
+    const message = 'waveHeightM, wavePeriodS and cotSlope must be positive';
+
+    it.each([0, -0, -1, -Infinity])('rejects waveHeightM=%s', (value) => {
+      expect(() => riprapWaveRunupM(value, 6, 3)).toThrow(RangeError);
+      expect(() => riprapWaveRunupM(value, 6, 3)).toThrow(message);
+    });
+
+    it.each([0, -0, -1, -Infinity])('rejects wavePeriodS=%s', (value) => {
+      expect(() => riprapWaveRunupM(1, value, 3)).toThrow(RangeError);
+      expect(() => riprapWaveRunupM(1, value, 3)).toThrow(message);
+    });
+
+    it.each([0, -0, -1, -Infinity])('rejects cotSlope=%s', (value) => {
+      expect(() => riprapWaveRunupM(1, 6, value)).toThrow(RangeError);
+      expect(() => riprapWaveRunupM(1, 6, value)).toThrow(message);
+    });
+  });
+
+  describe('published reference values', () => {
+    it.todo('matches the TP 81-5 general runup equation with its best-fit coefficients');
+  });
+});
+```

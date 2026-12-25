@@ -1,0 +1,119 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+const G = 9.81;
+
+/** Deep-water wavelength L0 = g T^2 / (2 pi), used for independent expected values. */
+function deepWaterWavelength(T: number): number {
+  return (G * T * T) / (2 * Math.PI);
+}
+
+/** Closed form of R = H * sqrt(tan / sqrt(H / L0)) = H^0.75 * L0^0.25 * sqrt(tan). */
+function closedFormRunup(H: number, T: number, cot: number): number {
+  const tan = 1 / cot;
+  return Math.pow(H, 0.75) * Math.pow(deepWaterWavelength(T), 0.25) * Math.sqrt(tan);
+}
+
+describe('riprapWaveRunupM', () => {
+  describe('known values', () => {
+    it('matches the hand-computed value for H = 1 m, T = 10 s, cot = 2 (about 2.4995 m)', () => {
+      // L0 is about 156.13 m, H/L0 about 0.0064, tan = 0.5, S about 6.248, R = sqrt(S) about 2.4995
+      expect(riprapWaveRunupM(1, 10, 2)).toBeCloseTo(2.5, 2);
+    });
+
+    it('matches the closed form H^0.75 * L0^0.25 * sqrt(tan) for a range of inputs', () => {
+      const cases: Array<[number, number, number]> = [
+        [0.5, 4, 1.5],
+        [1, 6, 2],
+        [1.2, 8, 3],
+        [2, 12, 2.5],
+        [3.5, 9, 4],
+        [0.1, 2, 1],
+        [5, 15, 10],
+      ];
+      for (const [H, T, cot] of cases) {
+        expect(riprapWaveRunupM(H, T, cot)).toBeCloseTo(closedFormRunup(H, T, cot), 10);
+      }
+    });
+  });
+
+  describe('scaling laws', () => {
+    it('scales with H^0.75 at fixed period and slope', () => {
+      const r1 = riprapWaveRunupM(0.75, 8, 2);
+      const r16 = riprapWaveRunupM(0.75 * 16, 8, 2);
+      expect(r16 / r1).toBeCloseTo(8, 10); // 16^0.75 = 8
+    });
+
+    it('scales with T^0.5 at fixed height and slope', () => {
+      const r1 = riprapWaveRunupM(1.5, 5, 3);
+      const r4 = riprapWaveRunupM(1.5, 20, 3);
+      expect(r4 / r1).toBeCloseTo(2, 10); // (4)^0.5 = 2
+    });
+
+    it('scales with sqrt(tan) at fixed height and period', () => {
+      // cot = 1 gives tan = 1; cot = 4 gives tan = 0.25; sqrt(1 / 0.25) = 2
+      const steep = riprapWaveRunupM(1, 7, 1);
+      const shallow = riprapWaveRunupM(1, 7, 4);
+      expect(steep / shallow).toBeCloseTo(2, 10);
+    });
+  });
+
+  describe('monotonicity', () => {
+    it('increases with wave height', () => {
+      const heights = [0.2, 0.5, 1, 1.5, 2, 3];
+      const runups = heights.map((H) => riprapWaveRunupM(H, 8, 2));
+      for (let i = 1; i < runups.length; i++) {
+        expect(runups[i]).toBeGreaterThan(runups[i - 1]);
+      }
+    });
+
+    it('increases with wave period', () => {
+      const periods = [2, 4, 6, 8, 10, 12];
+      const runups = periods.map((T) => riprapWaveRunupM(1, T, 2));
+      for (let i = 1; i < runups.length; i++) {
+        expect(runups[i]).toBeGreaterThan(runups[i - 1]);
+      }
+    });
+
+    it('decreases as the slope flattens (cot increases)', () => {
+      const cots = [1, 1.5, 2, 3, 5, 10];
+      const runups = cots.map((c) => riprapWaveRunupM(1, 8, c));
+      for (let i = 1; i < runups.length; i++) {
+        expect(runups[i]).toBeLessThan(runups[i - 1]);
+      }
+    });
+  });
+
+  describe('positivity and sign', () => {
+    it('returns a positive runup for typical positive inputs', () => {
+      expect(riprapWaveRunupM(1, 8, 2)).toBeGreaterThan(0);
+      expect(riprapWaveRunupM(0.3, 3, 1.5)).toBeGreaterThan(0);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns 0 for a flat slope (cot = Infinity, tan = 0)', () => {
+      expect(riprapWaveRunupM(1, 8, Number.POSITIVE_INFINITY)).toBe(0);
+    });
+
+    it('returns 0 when the wave period is 0 (zero deep-water wavelength)', () => {
+      // H / L0 = Infinity, so S = tan / Infinity = 0 and R = 0
+      expect(riprapWaveRunupM(1, 0, 2)).toBe(0);
+    });
+
+    it('returns Infinity for a vertical-limit slope (cot = 0, tan = Infinity)', () => {
+      expect(riprapWaveRunupM(1, 8, 0)).toBe(Number.POSITIVE_INFINITY);
+    });
+
+    it('returns NaN for zero wave height (0 * Infinity from the surf similarity term)', () => {
+      // Documents current behavior: H = 0 gives S = Infinity and R = 0 * Infinity = NaN
+      expect(riprapWaveRunupM(0, 8, 2)).toBeNaN();
+    });
+
+    it('returns NaN for negative wave height (square root of a negative ratio)', () => {
+      expect(riprapWaveRunupM(-1, 8, 2)).toBeNaN();
+    });
+  });
+});
+```

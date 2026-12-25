@@ -1,0 +1,121 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { upwellingIndex } from './coastal-upwelling-index';
+
+// West coast of a continent: the offshore normal points due west.
+const WEST_COAST = 270;
+// East coast of a continent: the offshore normal points due east.
+const EAST_COAST = 90;
+
+// Hand-calculated for 20 kn, fully offshore transport:
+//   speed    = 20 * 51.444                    = 1028.88 cm/s
+//   stress   = 0.00122 * 0.0013 * speed^2     = 1.678930 dyn/cm^2
+//   coriolis = 2 * 0.000072921 * sin(latitude)
+//   index    = stress / coriolis * 0.01
+const AT_45N = 162.804;
+const AT_30N = 230.24;
+
+describe('upwellingIndex', () => {
+  describe('reference values', () => {
+    it('matches a hand-calculated value at 45°N', () => {
+      expect(upwellingIndex(45, WEST_COAST, 20, 0)).toBeCloseTo(AT_45N, 2);
+    });
+
+    it('matches a hand-calculated value at 30°N', () => {
+      expect(upwellingIndex(30, WEST_COAST, 20, 0)).toBeCloseTo(AT_30N, 2);
+    });
+  });
+
+  describe('wind direction on a west coast', () => {
+    it.each([
+      { from: 'north', direction: 0, factor: 1 },
+      { from: 'northeast', direction: 45, factor: Math.SQRT1_2 },
+      { from: 'east', direction: 90, factor: 0 },
+      { from: 'southeast', direction: 135, factor: -Math.SQRT1_2 },
+      { from: 'south', direction: 180, factor: -1 },
+      { from: 'southwest', direction: 225, factor: -Math.SQRT1_2 },
+      { from: 'west', direction: 270, factor: 0 },
+      { from: 'northwest', direction: 315, factor: Math.SQRT1_2 },
+    ])('projects transport correctly for wind from the $from', ({ direction, factor }) => {
+      expect(upwellingIndex(45, WEST_COAST, 20, direction)).toBeCloseTo(AT_45N * factor, 2);
+    });
+  });
+
+  describe('coastline orientation', () => {
+    it('is positive for a south wind on an east coast', () => {
+      expect(upwellingIndex(45, EAST_COAST, 20, 180)).toBeCloseTo(AT_45N, 2);
+    });
+
+    it('is negative for a north wind on an east coast', () => {
+      expect(upwellingIndex(45, EAST_COAST, 20, 0)).toBeCloseTo(-AT_45N, 2);
+    });
+
+    it('is positive for an east wind on a south-facing coast', () => {
+      expect(upwellingIndex(45, 180, 20, 90)).toBeCloseTo(AT_45N, 2);
+    });
+
+    it('is positive for a west wind on a north-facing coast', () => {
+      expect(upwellingIndex(45, 0, 20, 270)).toBeCloseTo(AT_45N, 2);
+    });
+
+    it('is unchanged when the coast and wind rotate together', () => {
+      const base = upwellingIndex(45, 270, 20, 330);
+      const rotated = upwellingIndex(45, 307, 20, 7);
+
+      expect(rotated).toBeCloseTo(base, 10);
+    });
+  });
+
+  describe('angle wrapping', () => {
+    const base = upwellingIndex(45, WEST_COAST, 20, 30);
+
+    it.each([390, -330, 750])('treats a wind direction of %s° like 30°', (direction) => {
+      expect(upwellingIndex(45, WEST_COAST, 20, direction)).toBeCloseTo(base, 10);
+    });
+
+    it.each([-90, 630])('treats a coastline normal of %s° like 270°', (normal) => {
+      expect(upwellingIndex(45, normal, 20, 30)).toBeCloseTo(base, 10);
+    });
+  });
+
+  describe('wind speed', () => {
+    it('returns zero in calm conditions', () => {
+      expect(upwellingIndex(45, WEST_COAST, 0, 0)).toBeCloseTo(0, 12);
+    });
+
+    it.each([0.5, 2, 3])('scales with the square of speed (factor %s)', (factor) => {
+      const base = upwellingIndex(45, WEST_COAST, 20, 0);
+
+      expect(upwellingIndex(45, WEST_COAST, 20 * factor, 0)).toBeCloseTo(base * factor ** 2, 8);
+    });
+  });
+
+  describe('latitude', () => {
+    it('is inversely proportional to the sine of latitude', () => {
+      const at30 = upwellingIndex(30, WEST_COAST, 20, 0);
+      const at90 = upwellingIndex(90, WEST_COAST, 20, 0);
+
+      expect(at30 / at90).toBeCloseTo(2, 10);
+    });
+
+    it('decreases in magnitude toward the pole', () => {
+      const values = [10, 30, 50, 70, 90].map((latitude) =>
+        upwellingIndex(latitude, WEST_COAST, 20, 0),
+      );
+
+      for (let i = 1; i < values.length; i++) {
+        expect(values[i]).toBeLessThan(values[i - 1]);
+      }
+    });
+
+    // The Coriolis parameter vanishes at the equator, and the function has no guard.
+    it('returns Infinity at the equator with offshore transport', () => {
+      expect(upwellingIndex(0, WEST_COAST, 20, 0)).toBe(Infinity);
+    });
+
+    it('returns NaN at the equator in calm conditions', () => {
+      expect(upwellingIndex(0, WEST_COAST, 0, 0)).toBeNaN();
+    });
+  });
+});
+```

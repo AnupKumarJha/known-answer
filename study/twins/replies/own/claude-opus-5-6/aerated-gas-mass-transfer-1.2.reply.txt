@@ -1,0 +1,154 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+type Inputs = [
+  reynoldsNumber: number,
+  powerNumber: number,
+  gasSchmidtNumber: number,
+  froudeNumber: number,
+  diffusivityInAirCm2PerS: number,
+  impellerDiameterCm: number,
+];
+
+const COEFFICIENT = 1.35e-7;
+const UNIT_INPUTS: Inputs = [1, 1, 1, 1, 1, 1];
+const TYPICAL_INPUTS: Inputs = [3.1e6, 8e-4, 1.7, 990, 0.088, 61];
+
+/** Results are often very small, so compare relative rather than absolute error. */
+function expectRelativelyClose(actual: number, expected: number, tolerance = 1e-8): void {
+  expect(Number.isFinite(actual)).toBe(true);
+  expect(Math.abs(actual / expected - 1)).toBeLessThan(tolerance);
+}
+
+function withInput(inputs: Inputs, index: number, value: number): Inputs {
+  const copy: Inputs = [...inputs];
+  copy[index] = value;
+  return copy;
+}
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('reference values', () => {
+    it('returns the leading coefficient when every input is 1', () => {
+      expectRelativelyClose(turbulentGasMassTransferCoefficient(...UNIT_INPUTS), 1.35e-7);
+    });
+
+    // Inputs are chosen so the expected values can be worked out by hand:
+    // 1.35e-7 * 10^8.52 * 10^-2 * 2 * 10^-0.63 * (0.09 / 60)
+    it('matches a hand-calculated value at Re = 1e6', () => {
+      expectRelativelyClose(
+        turbulentGasMassTransferCoefficient(1e6, 1e-5, 4, 1000, 0.09, 60),
+        3.143800824e-4,
+      );
+    });
+
+    // 1.35e-7 * 10^9.94 * 10^-2 * 1.5 * 10^-0.42 * (0.1 / 50)
+    it('matches a hand-calculated value at Re = 1e7', () => {
+      expectRelativelyClose(
+        turbulentGasMassTransferCoefficient(1e7, 1e-5, 2.25, 100, 0.1, 50),
+        1.341081042e-2,
+      );
+    });
+  });
+
+  describe('individual terms', () => {
+    // Each case varies one input from 1, isolating its exponent.
+    it.each<[name: string, index: number, value: number, factor: number]>([
+      ['Reynolds number to the power 1.42', 0, 1e50, 1e71],
+      ['power number to the power 0.4', 1, 1e-5, 1e-2],
+      ['gas Schmidt number to the power 0.5', 2, 4, 2],
+      ['Froude number to the power -0.21', 3, 1e100, 1e-21],
+      ['diffusivity to the power 1', 4, 0.088, 0.088],
+      ['impeller diameter to the power -1', 5, 50, 0.02],
+    ])('applies the %s', (_name, index, value, factor) => {
+      expectRelativelyClose(
+        turbulentGasMassTransferCoefficient(...withInput(UNIT_INPUTS, index, value)),
+        COEFFICIENT * factor,
+      );
+    });
+  });
+
+  describe('scaling from typical operating conditions', () => {
+    // Factors are 2 raised to the exponent of each input.
+    it.each<[name: string, index: number, factor: number]>([
+      ['Reynolds number', 0, 2.675855],
+      ['power number', 1, 1.319508],
+      ['gas Schmidt number', 2, 1.414214],
+      ['Froude number', 3, 0.864537],
+      ['diffusivity', 4, 2],
+      ['impeller diameter', 5, 0.5],
+    ])('scales correctly when the %s doubles', (_name, index, factor) => {
+      const base = turbulentGasMassTransferCoefficient(...TYPICAL_INPUTS);
+      const doubled = turbulentGasMassTransferCoefficient(
+        ...withInput(TYPICAL_INPUTS, index, TYPICAL_INPUTS[index]! * 2),
+      );
+
+      expectRelativelyClose(doubled / base, factor, 1e-5);
+    });
+
+    it('depends only on the ratio of diffusivity to impeller diameter', () => {
+      const [re, p, sc, fr, diffusivity, diameter] = TYPICAL_INPUTS;
+
+      expectRelativelyClose(
+        turbulentGasMassTransferCoefficient(re, p, sc, fr, diffusivity * 3, diameter * 3),
+        turbulentGasMassTransferCoefficient(re, p, sc, fr, diffusivity, diameter),
+      );
+    });
+
+    it('returns a positive, finite value', () => {
+      const result = turbulentGasMassTransferCoefficient(...TYPICAL_INPUTS);
+
+      expect(result).toBeGreaterThan(0);
+      expect(Number.isFinite(result)).toBe(true);
+    });
+  });
+
+  // The function does not validate its inputs. These tests document the
+  // resulting arithmetic behaviour outside the physical domain.
+  describe('boundary and invalid inputs', () => {
+    it.each<[name: string, index: number]>([
+      ['Reynolds number', 0],
+      ['power number', 1],
+      ['gas Schmidt number', 2],
+      ['diffusivity', 4],
+    ])('returns 0 when the %s is 0', (_name, index) => {
+      expect(turbulentGasMassTransferCoefficient(...withInput(TYPICAL_INPUTS, index, 0))).toBe(0);
+    });
+
+    it.each<[name: string, index: number]>([
+      ['Froude number', 3],
+      ['impeller diameter', 5],
+    ])('returns Infinity when the %s is 0', (_name, index) => {
+      expect(turbulentGasMassTransferCoefficient(...withInput(TYPICAL_INPUTS, index, 0))).toBe(
+        Infinity,
+      );
+    });
+
+    it('returns NaN when diffusivity and impeller diameter are both 0', () => {
+      expect(turbulentGasMassTransferCoefficient(1e6, 1e-5, 4, 1000, 0, 0)).toBeNaN();
+    });
+
+    it.each<[name: string, index: number]>([
+      ['Reynolds number', 0],
+      ['power number', 1],
+      ['gas Schmidt number', 2],
+      ['Froude number', 3],
+    ])('returns NaN when the %s is negative', (_name, index) => {
+      expect(turbulentGasMassTransferCoefficient(...withInput(TYPICAL_INPUTS, index, -1))).toBeNaN();
+    });
+
+    it.each<[name: string, index: number]>([
+      ['Reynolds number', 0],
+      ['power number', 1],
+      ['gas Schmidt number', 2],
+      ['Froude number', 3],
+      ['diffusivity', 4],
+      ['impeller diameter', 5],
+    ])('propagates NaN from the %s', (_name, index) => {
+      expect(
+        turbulentGasMassTransferCoefficient(...withInput(TYPICAL_INPUTS, index, NaN)),
+      ).toBeNaN();
+    });
+  });
+});
+```

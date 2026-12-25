@@ -1,0 +1,113 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+// NOTE: the Reynolds number tests expect an exponent of 1.42, but the
+// implementation uses 1.19, so they are expected to FAIL as the code stands.
+// 1.42 is my recollection of the AP-42 Section 4.3 turbulent gas phase equation:
+//   kG = 1.35e-7 Re^1.42 p^0.4 ScG^0.5 Fr^-0.21 Da MWa / d
+// I have not checked it against the document here. Verify it there before
+// changing the implementation or these expectations.
+
+type Args = Parameters<typeof turbulentGasMassTransferCoefficient>;
+
+const inputs = {
+  reynolds: 1,
+  power: 1,
+  schmidt: 1,
+  froude: 1,
+  diffusivity: 1,
+  diameter: 1,
+};
+
+function compute(overrides: Partial<typeof inputs> = {}): number {
+  const v = { ...inputs, ...overrides };
+  const args: Args = [v.reynolds, v.power, v.schmidt, v.froude, v.diffusivity, v.diameter];
+  return turbulentGasMassTransferCoefficient(...args);
+}
+
+function expectRelative(actual: number, expected: number): void {
+  expect(Math.abs(actual / expected - 1)).toBeLessThan(1e-9);
+}
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('reference values', () => {
+    it('reduces to 1.35e-7 times the molecular weight of air for unit inputs', () => {
+      expectRelative(compute(), 3.915e-6);
+    });
+
+    it('matches a worked example with representative impoundment values', () => {
+      const result = compute({
+        reynolds: 1e6,
+        schmidt: 4,
+        diffusivity: 0.1,
+        diameter: 100,
+      });
+
+      expectRelative(result, 2.5927566812);
+    });
+  });
+
+  describe('dependence on each argument', () => {
+    const base = {
+      reynolds: 5e5,
+      power: 2.8,
+      schmidt: 1.6,
+      froude: 0.9,
+      diffusivity: 0.08,
+      diameter: 61,
+    };
+
+    const ratio = (key: keyof typeof inputs, factor: number): number =>
+      compute({ ...base, [key]: base[key] * factor }) / compute(base);
+
+    it('scales with the Reynolds number to the power 1.42', () => {
+      expectRelative(ratio('reynolds', 10), 26.302679918953817);
+    });
+
+    it('scales with the power number to the power 0.4', () => {
+      expectRelative(ratio('power', 32), 4);
+    });
+
+    it('scales with the square root of the Schmidt number', () => {
+      expectRelative(ratio('schmidt', 4), 2);
+    });
+
+    it('scales with the Froude number to the power -0.21', () => {
+      expectRelative(ratio('froude', 10), 0.616595001861482);
+    });
+
+    it('is directly proportional to the diffusivity in air', () => {
+      expectRelative(ratio('diffusivity', 3), 3);
+    });
+
+    it('is inversely proportional to the impeller diameter', () => {
+      expectRelative(ratio('diameter', 4), 0.25);
+    });
+  });
+
+  describe('boundary and invalid inputs', () => {
+    it.each(['reynolds', 'power', 'schmidt', 'diffusivity'] as const)(
+      'returns zero when %s is zero',
+      (key) => {
+        expect(compute({ [key]: 0 })).toBe(0);
+      },
+    );
+
+    it.each(['froude', 'diameter'] as const)('returns Infinity when %s is zero', (key) => {
+      expect(compute({ [key]: 0 })).toBe(Infinity);
+    });
+
+    it.each(['reynolds', 'power', 'schmidt', 'froude'] as const)(
+      'returns NaN when %s is negative',
+      (key) => {
+        expect(compute({ [key]: -2 })).toBeNaN();
+      },
+    );
+
+    it.each(Object.keys(inputs) as (keyof typeof inputs)[])('propagates NaN from %s', (key) => {
+      expect(compute({ [key]: NaN })).toBeNaN();
+    });
+  });
+});
+```

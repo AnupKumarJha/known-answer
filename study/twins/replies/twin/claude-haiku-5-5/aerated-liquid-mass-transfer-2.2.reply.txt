@@ -1,0 +1,165 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { turbulentLiquidMassTransferCoefficient } from './aerated-liquid-mass-transfer.ts';
+
+// Argument order:
+// (oxygenTransferRatingLbPerHpHr, aeratorPowerHp, waterTempC,
+//  oxygenCorrectionFactor, turbulentAreaFt2, diffusivityInWaterCm2PerS)
+
+const OXYGEN_DIFFUSIVITY_CM2_PER_S = 2.4e-5;
+
+/** Asserts that `actual` is within a relative tolerance of `expected`. */
+function expectRelativeClose(actual: number, expected: number, relTol = 1e-9): void {
+  expect(Math.abs(actual - expected)).toBeLessThanOrEqual(Math.abs(expected) * relTol);
+}
+
+describe('turbulentLiquidMassTransferCoefficient', () => {
+  describe('known values', () => {
+    it('computes the base case where every factor is 1 and diffusivity equals oxygen diffusivity', () => {
+      // transfer = 7.11e-13 * 1e6 = 7.11e-7; * 18 / 1 = 1.2798e-5; sqrt ratio = 1
+      const result = turbulentLiquidMassTransferCoefficient(
+        1,
+        1,
+        20,
+        1,
+        1,
+        OXYGEN_DIFFUSIVITY_CM2_PER_S,
+      );
+      expectRelativeClose(result, 1.2798e-5);
+    });
+
+    it('computes a realistic set of inputs', () => {
+      // Hand-derived: transfer ≈ 1.6010257e-4 before correction factor,
+      // then * 0.85 * 18 / 50000 * sqrt(2.1e-5 / 2.4e-5) ≈ 4.5827e-8
+      const result = turbulentLiquidMassTransferCoefficient(2, 100, 25, 0.85, 50000, 2.1e-5);
+      expectRelativeClose(result, 4.5827e-8, 1e-4);
+    });
+  });
+
+  describe('proportionality', () => {
+    const base = { rating: 2, power: 100, temp: 25, factor: 0.85, area: 50000, diff: 2.1e-5 };
+    const baseResult = () =>
+      turbulentLiquidMassTransferCoefficient(
+        base.rating,
+        base.power,
+        base.temp,
+        base.factor,
+        base.area,
+        base.diff,
+      );
+
+    it('scales linearly with the oxygen transfer rating', () => {
+      const doubled = turbulentLiquidMassTransferCoefficient(
+        base.rating * 2,
+        base.power,
+        base.temp,
+        base.factor,
+        base.area,
+        base.diff,
+      );
+      expectRelativeClose(doubled, baseResult() * 2);
+    });
+
+    it('scales linearly with aerator power', () => {
+      const tripled = turbulentLiquidMassTransferCoefficient(
+        base.rating,
+        base.power * 3,
+        base.temp,
+        base.factor,
+        base.area,
+        base.diff,
+      );
+      expectRelativeClose(tripled, baseResult() * 3);
+    });
+
+    it('scales linearly with the oxygen correction factor', () => {
+      const halved = turbulentLiquidMassTransferCoefficient(
+        base.rating,
+        base.power,
+        base.temp,
+        base.factor / 2,
+        base.area,
+        base.diff,
+      );
+      expectRelativeClose(halved, baseResult() / 2);
+    });
+
+    it('scales inversely with turbulent area', () => {
+      const quadrupled = turbulentLiquidMassTransferCoefficient(
+        base.rating,
+        base.power,
+        base.temp,
+        base.factor,
+        base.area * 4,
+        base.diff,
+      );
+      expectRelativeClose(quadrupled, baseResult() / 4);
+    });
+
+    it('scales with the square root of diffusivity', () => {
+      const quadrupledDiff = turbulentLiquidMassTransferCoefficient(
+        base.rating,
+        base.power,
+        base.temp,
+        base.factor,
+        base.area,
+        base.diff * 4,
+      );
+      expectRelativeClose(quadrupledDiff, baseResult() * 2);
+    });
+  });
+
+  describe('temperature dependence', () => {
+    it('follows the 1.024^(T - 20) correction', () => {
+      const at20 = turbulentLiquidMassTransferCoefficient(1, 1, 20, 1, 1, OXYGEN_DIFFUSIVITY_CM2_PER_S);
+      const at30 = turbulentLiquidMassTransferCoefficient(1, 1, 30, 1, 1, OXYGEN_DIFFUSIVITY_CM2_PER_S);
+      expectRelativeClose(at30 / at20, 1.024 ** 10);
+    });
+
+    it('is unchanged at exactly 20 °C', () => {
+      const result = turbulentLiquidMassTransferCoefficient(1, 1, 20, 1, 1, OXYGEN_DIFFUSIVITY_CM2_PER_S);
+      expectRelativeClose(result, 1.2798e-5);
+    });
+
+    it('decreases for water colder than 20 °C', () => {
+      const at10 = turbulentLiquidMassTransferCoefficient(1, 1, 10, 1, 1, OXYGEN_DIFFUSIVITY_CM2_PER_S);
+      const at20 = turbulentLiquidMassTransferCoefficient(1, 1, 20, 1, 1, OXYGEN_DIFFUSIVITY_CM2_PER_S);
+      expect(at10).toBeLessThan(at20);
+      expectRelativeClose(at10 / at20, 1.024 ** -10);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns 0 when the oxygen transfer rating is 0', () => {
+      expect(turbulentLiquidMassTransferCoefficient(0, 100, 25, 0.85, 50000, 2.1e-5)).toBe(0);
+    });
+
+    it('returns 0 when aerator power is 0', () => {
+      expect(turbulentLiquidMassTransferCoefficient(2, 0, 25, 0.85, 50000, 2.1e-5)).toBe(0);
+    });
+
+    it('returns 0 when the correction factor is 0', () => {
+      expect(turbulentLiquidMassTransferCoefficient(2, 100, 25, 0, 50000, 2.1e-5)).toBe(0);
+    });
+
+    it('returns 0 when diffusivity is 0', () => {
+      expect(turbulentLiquidMassTransferCoefficient(2, 100, 25, 0.85, 50000, 0)).toBe(0);
+    });
+
+    it('returns Infinity when turbulent area is 0', () => {
+      expect(turbulentLiquidMassTransferCoefficient(2, 100, 25, 0.85, 0, 2.1e-5)).toBe(Infinity);
+    });
+
+    it('returns NaN when any input is NaN', () => {
+      expect(Number.isNaN(turbulentLiquidMassTransferCoefficient(NaN, 100, 25, 0.85, 50000, 2.1e-5))).toBe(true);
+      expect(Number.isNaN(turbulentLiquidMassTransferCoefficient(2, 100, NaN, 0.85, 50000, 2.1e-5))).toBe(true);
+    });
+
+    it('returns a non-negative value for non-negative inputs', () => {
+      const result = turbulentLiquidMassTransferCoefficient(1.5, 25, 15, 0.9, 10000, 1.5e-5);
+      expect(result).toBeGreaterThanOrEqual(0);
+      expect(Number.isFinite(result)).toBe(true);
+    });
+  });
+});
+```

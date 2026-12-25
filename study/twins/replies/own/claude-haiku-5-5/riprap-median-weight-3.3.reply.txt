@@ -1,0 +1,80 @@
+```typescript
+import { describe, it, expect } from 'vitest';
+import { zeroDamageRiprapWeightKg } from './riprap-median-weight.ts';
+
+describe('zeroDamageRiprapWeightKg', () => {
+  describe('known values', () => {
+    it('returns exactly 1000 kg for a stone with specific gravity 2, H = 1 m, cot = 1', () => {
+      // (2 - 1)^3 = 1, so W = 2000 * 1 / (2 * 1 * 1) = 1000
+      expect(zeroDamageRiprapWeightKg(2000, 1, 1)).toBe(1000);
+    });
+
+    it('matches a hand-computed value for granite (2650 kg/m^3), H = 1 m, cot = 2', () => {
+      // (2.65 - 1)^3 = 4.492125; W = 2650 / (2 * 4.492125 * 2) = 2650 / 17.9685
+      expect(zeroDamageRiprapWeightKg(2650, 1, 2)).toBeCloseTo(147.4803, 3);
+    });
+
+    it('matches a hand-computed value for granite, H = 3 m, cot = 1.5', () => {
+      // 147.480313 (H = 1, cot = 2) scaled by 3^3 and by 2 / 1.5
+      expect(zeroDamageRiprapWeightKg(2650, 3, 1.5)).toBeCloseTo(2654.6456, 2);
+    });
+  });
+
+  describe('scaling behavior', () => {
+    const gamma = 2650;
+    const cot = 2;
+    const baseline = zeroDamageRiprapWeightKg(gamma, 1, cot);
+
+    it('scales with the cube of wave height', () => {
+      expect(zeroDamageRiprapWeightKg(gamma, 2, cot)).toBeCloseTo(baseline * 8, 6);
+      expect(zeroDamageRiprapWeightKg(gamma, 3, cot)).toBeCloseTo(baseline * 27, 6);
+    });
+
+    it('is inversely proportional to the cotangent of the slope', () => {
+      expect(zeroDamageRiprapWeightKg(gamma, 1, 4)).toBeCloseTo(baseline / 2, 6);
+      expect(zeroDamageRiprapWeightKg(gamma, 1, 1)).toBeCloseTo(baseline * 2, 6);
+    });
+
+    it('is inversely proportional to the zero-damage coefficient K_D = 2 (via doubling check)', () => {
+      // Doubling the numerator (unit weight is in the numerator and in the density factor,
+      // so instead verify the full relation against a direct computation)
+      const gammaTest = 2000;
+      const expected = (gammaTest * 2 ** 3) / (2 * (gammaTest / 1000 - 1) ** 3 * 3);
+      expect(zeroDamageRiprapWeightKg(gammaTest, 2, 3)).toBeCloseTo(expected, 10);
+    });
+  });
+
+  describe('stone density', () => {
+    it('requires a lighter armor stone as unit weight increases', () => {
+      const light = zeroDamageRiprapWeightKg(2000, 1, 2);
+      const typical = zeroDamageRiprapWeightKg(2650, 1, 2);
+      const dense = zeroDamageRiprapWeightKg(3000, 1, 2);
+
+      expect(typical).toBeLessThan(light);
+      expect(dense).toBeLessThan(typical);
+    });
+
+    it('returns a finite positive weight for typical quarrystone densities', () => {
+      for (const gamma of [2200, 2400, 2650, 2800]) {
+        const w = zeroDamageRiprapWeightKg(gamma, 1.5, 2);
+        expect(Number.isFinite(w)).toBe(true);
+        expect(w).toBeGreaterThan(0);
+      }
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns 0 when the wave height is 0', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 0, 2)).toBe(0);
+    });
+
+    it('returns Infinity when the stone unit weight equals fresh water (degenerate density factor of 0)', () => {
+      expect(zeroDamageRiprapWeightKg(1000, 1, 2)).toBe(Infinity);
+    });
+
+    it('returns Infinity when the cotangent of the slope is 0 (vertical-face limit)', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 1, 0)).toBe(Infinity);
+    });
+  });
+});
+```

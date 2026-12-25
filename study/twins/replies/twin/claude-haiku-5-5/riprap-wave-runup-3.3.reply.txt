@@ -1,0 +1,92 @@
+```typescript
+import { describe, it, expect } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+// Wave period for which the deepwater wavelength L0 = 30 T^2 / (2 pi) equals exactly 1 m.
+const T_FOR_UNIT_DEEPWATER_LENGTH_S = Math.sqrt((2 * Math.PI) / 30);
+
+describe('riprapWaveRunupM', () => {
+  describe('zero wave height', () => {
+    it('returns 0 for any period and slope', () => {
+      expect(riprapWaveRunupM(0, 1, 1)).toBe(0);
+      expect(riprapWaveRunupM(0, 10, 3)).toBe(0);
+      expect(riprapWaveRunupM(0, 0.5, 0)).toBe(0);
+    });
+  });
+
+  describe('zero cotangent (vertical-term only)', () => {
+    it('reduces to H * 0.956 / 0.398 regardless of period', () => {
+      const expectedFactor = 0.956 / 0.398;
+      expect(riprapWaveRunupM(1, 2, 0)).toBeCloseTo(expectedFactor, 10);
+      expect(riprapWaveRunupM(1, 8, 0)).toBeCloseTo(expectedFactor, 10);
+      expect(riprapWaveRunupM(2.5, 5, 0)).toBeCloseTo(2.5 * expectedFactor, 10);
+    });
+  });
+
+  describe('unit deepwater wavelength (H / L0 = H)', () => {
+    it('returns 0.956 / 1.398 for H = 1 m and cot = 1', () => {
+      expect(
+        riprapWaveRunupM(1, T_FOR_UNIT_DEEPWATER_LENGTH_S, 1),
+      ).toBeCloseTo(0.956 / 1.398, 4);
+    });
+
+    it('returns the hand-computed runup for H = 2 m and cot = 2', () => {
+      // sqrt(2 / 1) * 2 = 2.828427; R = 1.912 / 3.226427 = 0.592606
+      expect(
+        riprapWaveRunupM(2, T_FOR_UNIT_DEEPWATER_LENGTH_S, 2),
+      ).toBeCloseTo(0.592606, 4);
+    });
+  });
+
+  describe('monotonic behavior', () => {
+    const T = 6;
+    const cot = 2;
+
+    it('increases with wave height', () => {
+      const heights = [0.5, 1, 1.5, 2, 3, 4];
+      const runups = heights.map((h) => riprapWaveRunupM(h, T, cot));
+      for (let i = 1; i < runups.length; i++) {
+        expect(runups[i]).toBeGreaterThan(runups[i - 1]);
+      }
+    });
+
+    it('decreases as the embankment gets steeper (smaller cotangent)... and increases as it gets flatter', () => {
+      // Larger cot means a flatter slope, which gives a larger denominator term and lower runup.
+      const cots = [0.5, 1, 2, 3, 4];
+      const runups = cots.map((c) => riprapWaveRunupM(1.5, T, c));
+      for (let i = 1; i < runups.length; i++) {
+        expect(runups[i]).toBeLessThan(runups[i - 1]);
+      }
+    });
+
+    it('increases with wave period (longer waves run up more)', () => {
+      const periods = [2, 4, 6, 8, 10];
+      const runups = periods.map((t) => riprapWaveRunupM(1.5, t, cot));
+      for (let i = 1; i < runups.length; i++) {
+        expect(runups[i]).toBeGreaterThan(runups[i - 1]);
+      }
+    });
+  });
+
+  describe('general behavior', () => {
+    it('returns a positive, finite value for typical inputs', () => {
+      const result = riprapWaveRunupM(1.2, 7, 2.5);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+
+    it('stays below the no-slope limit for positive cotangent', () => {
+      // With cot > 0 the denominator exceeds 0.398, so runup is below H * 0.956 / 0.398.
+      const H = 1.8;
+      const upperBound = (H * 0.956) / 0.398;
+      expect(riprapWaveRunupM(H, 9, 1.5)).toBeLessThan(upperBound);
+    });
+
+    it('is deterministic for repeated identical inputs', () => {
+      const first = riprapWaveRunupM(0.9, 5.5, 2);
+      const second = riprapWaveRunupM(0.9, 5.5, 2);
+      expect(second).toBe(first);
+    });
+  });
+});
+```

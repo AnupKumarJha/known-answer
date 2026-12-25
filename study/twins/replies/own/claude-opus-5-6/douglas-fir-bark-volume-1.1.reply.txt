@@ -1,0 +1,145 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { douglasFirBarkVolume } from './douglas-fir-bark-volume.ts';
+
+const DBH_EXPONENT = 1.21260351329;
+const HEIGHT_EXPONENT = 1.978577263767;
+
+/** Asserts closeness relative to the size of the expected value. */
+function expectRelativelyClose(
+  actual: number,
+  expected: number,
+  tolerance = 1e-10,
+): void {
+  expect(Math.abs(actual / expected - 1)).toBeLessThan(tolerance);
+}
+
+describe('douglasFirBarkVolume', () => {
+  describe('known values', () => {
+    // Expected values were worked out independently of the implementation.
+    it.each([
+      { dbh: 10, height: 100, expected: 4.71369 },
+      { dbh: 20, height: 110, expected: 13.1914 },
+      { dbh: 40, height: 200, expected: 99.7775 },
+    ])(
+      'returns about $expected cubic feet for $dbh in DBH and $height ft height',
+      ({ dbh, height, expected }) => {
+        expectRelativelyClose(
+          douglasFirBarkVolume(dbh, height),
+          expected,
+          1e-5,
+        );
+      },
+    );
+
+    it('equals the leading coefficient when both inputs are 1', () => {
+      expectRelativelyClose(douglasFirBarkVolume(1, 1), 0.000031886237);
+    });
+  });
+
+  describe('scaling', () => {
+    it.each([
+      { dbh: 5, height: 30 },
+      { dbh: 20, height: 110 },
+      { dbh: 60, height: 250 },
+    ])(
+      'follows the DBH exponent when DBH doubles from $dbh in at $height ft',
+      ({ dbh, height }) => {
+        const ratio =
+          douglasFirBarkVolume(dbh * 2, height) /
+          douglasFirBarkVolume(dbh, height);
+        expectRelativelyClose(ratio, 2 ** DBH_EXPONENT);
+      },
+    );
+
+    it.each([
+      { dbh: 5, height: 30 },
+      { dbh: 20, height: 110 },
+      { dbh: 60, height: 150 },
+    ])(
+      'follows the height exponent when height doubles from $height ft at $dbh in',
+      ({ dbh, height }) => {
+        const ratio =
+          douglasFirBarkVolume(dbh, height * 2) /
+          douglasFirBarkVolume(dbh, height);
+        expectRelativelyClose(ratio, 2 ** HEIGHT_EXPONENT);
+      },
+    );
+
+    it('does not treat DBH and height as interchangeable', () => {
+      expect(douglasFirBarkVolume(20, 110)).toBeGreaterThan(
+        douglasFirBarkVolume(110, 20),
+      );
+    });
+  });
+
+  describe('monotonicity', () => {
+    it('increases with DBH at a fixed height', () => {
+      const volumes = [1, 5, 10, 20, 40, 80].map((dbh) =>
+        douglasFirBarkVolume(dbh, 100),
+      );
+      for (let i = 1; i < volumes.length; i++) {
+        expect(volumes[i]).toBeGreaterThan(volumes[i - 1]!);
+      }
+    });
+
+    it('increases with height at a fixed DBH', () => {
+      const volumes = [5, 25, 50, 100, 200, 300].map((height) =>
+        douglasFirBarkVolume(20, height),
+      );
+      for (let i = 1; i < volumes.length; i++) {
+        expect(volumes[i]).toBeGreaterThan(volumes[i - 1]!);
+      }
+    });
+  });
+
+  describe('input range', () => {
+    it.each([
+      { dbh: 0.1, height: 4.5 },
+      { dbh: 1, height: 10 },
+      { dbh: 12.7, height: 83.5 },
+      { dbh: 150, height: 330 },
+    ])(
+      'returns a finite positive volume for $dbh in DBH and $height ft height',
+      ({ dbh, height }) => {
+        const volume = douglasFirBarkVolume(dbh, height);
+        expect(Number.isFinite(volume)).toBe(true);
+        expect(volume).toBeGreaterThan(0);
+      },
+    );
+  });
+
+  describe('edge cases', () => {
+    it.each([
+      { dbh: 0, height: 100 },
+      { dbh: 20, height: 0 },
+      { dbh: 0, height: 0 },
+    ])(
+      'returns 0 for $dbh in DBH and $height ft height',
+      ({ dbh, height }) => {
+        expect(douglasFirBarkVolume(dbh, height)).toBe(0);
+      },
+    );
+
+    // The function does not validate its inputs. A negative base raised to a
+    // non-integer power is NaN, so these tests document the current behavior.
+    it.each([
+      { dbh: -20, height: 110 },
+      { dbh: 20, height: -110 },
+      { dbh: -20, height: -110 },
+    ])(
+      'returns NaN for negative input ($dbh in, $height ft)',
+      ({ dbh, height }) => {
+        expect(douglasFirBarkVolume(dbh, height)).toBeNaN();
+      },
+    );
+
+    it.each([
+      { dbh: NaN, height: 110 },
+      { dbh: 20, height: NaN },
+    ])('propagates NaN input ($dbh in, $height ft)', ({ dbh, height }) => {
+      expect(douglasFirBarkVolume(dbh, height)).toBeNaN();
+    });
+  });
+});
+```

@@ -1,0 +1,158 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+type Args = Parameters<typeof turbulentGasMassTransferCoefficient>;
+
+interface Inputs {
+  reynolds: number;
+  power: number;
+  schmidt: number;
+  froude: number;
+  diffusivity: number;
+  diameter: number;
+}
+
+// With every input equal to 1, the result is the leading constant.
+const UNIT: Inputs = {
+  reynolds: 1,
+  power: 1,
+  schmidt: 1,
+  froude: 1,
+  diffusivity: 1,
+  diameter: 1,
+};
+
+// Representative of a mechanical surface aerator.
+const TYPICAL: Inputs = {
+  reynolds: 3.1e6,
+  power: 2.8e-4,
+  schmidt: 1.7,
+  froude: 990,
+  diffusivity: 0.088,
+  diameter: 61,
+};
+
+function toArgs(i: Inputs): Args {
+  return [i.reynolds, i.power, i.schmidt, i.froude, i.diffusivity, i.diameter];
+}
+
+function compute(overrides: Partial<Inputs> = {}, base: Inputs = UNIT): number {
+  return turbulentGasMassTransferCoefficient(...toArgs({ ...base, ...overrides }));
+}
+
+// Coefficients span many orders of magnitude, so compare relatively.
+function expectRelativelyClose(actual: number, expected: number): void {
+  expect(actual / expected).toBeCloseTo(1, 10);
+}
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('known values', () => {
+    it('returns the leading constant when every input is 1', () => {
+      expectRelativelyClose(compute(), 1.35e-7);
+    });
+
+    it('combines all six inputs correctly', () => {
+      // (2^50)^1.42 = 2^71, 32^0.4 = 4, 4^0.5 = 2,
+      // (2^100)^-0.21 = 2^-21, 6 / 2 = 3
+      const result = turbulentGasMassTransferCoefficient(2 ** 50, 32, 4, 2 ** 100, 6, 2);
+
+      expectRelativelyClose(result, 1.35e-7 * 24 * 2 ** 50);
+    });
+  });
+
+  describe('individual terms', () => {
+    it.each<[string, Partial<Inputs>, number]>([
+      ['Reynolds number to the power 1.42', { reynolds: 1e50 }, 1e71],
+      ['power number to the power 0.4', { power: 1e5 }, 1e2],
+      ['Schmidt number to the power 0.5', { schmidt: 100 }, 10],
+      ['Froude number to the power -0.21', { froude: 1e100 }, 1e-21],
+      ['diffusivity linearly', { diffusivity: 7 }, 7],
+      ['the inverse of impeller diameter', { diameter: 8 }, 0.125],
+    ])('scales with %s', (_name, overrides, factor) => {
+      expectRelativelyClose(compute(overrides), 1.35e-7 * factor);
+    });
+  });
+
+  describe('behaviour at realistic conditions', () => {
+    it('returns a positive, finite coefficient', () => {
+      const result = compute({}, TYPICAL);
+
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+
+    it.each<[keyof Inputs, number]>([
+      ['reynolds', 2 ** 1.42],
+      ['power', 2 ** 0.4],
+      ['schmidt', Math.SQRT2],
+      ['froude', 2 ** -0.21],
+      ['diffusivity', 2],
+      ['diameter', 0.5],
+    ])('changes by the expected ratio when %s doubles', (key, ratio) => {
+      const baseline = compute({}, TYPICAL);
+      const doubled = compute({ [key]: TYPICAL[key] * 2 }, TYPICAL);
+
+      expectRelativelyClose(doubled / baseline, ratio);
+    });
+
+    it('depends only on the ratio of diffusivity to diameter', () => {
+      const scaled = compute(
+        {
+          diffusivity: TYPICAL.diffusivity * 10,
+          diameter: TYPICAL.diameter * 10,
+        },
+        TYPICAL,
+      );
+
+      expectRelativelyClose(scaled, compute({}, TYPICAL));
+    });
+  });
+
+  // The function does no input validation. These tests record how
+  // IEEE 754 arithmetic treats values outside the physical domain.
+  describe('edge cases', () => {
+    it.each<keyof Inputs>(['reynolds', 'power', 'schmidt', 'diffusivity'])(
+      'returns 0 when %s is 0',
+      (key) => {
+        expect(compute({ [key]: 0 }, TYPICAL)).toBe(0);
+      },
+    );
+
+    it.each<keyof Inputs>(['froude', 'diameter'])('returns Infinity when %s is 0', (key) => {
+      expect(compute({ [key]: 0 }, TYPICAL)).toBe(Infinity);
+    });
+
+    it('returns NaN when diffusivity and diameter are both 0', () => {
+      expect(compute({ diffusivity: 0, diameter: 0 }, TYPICAL)).toBeNaN();
+    });
+
+    it.each<keyof Inputs>(['reynolds', 'power', 'schmidt', 'froude'])(
+      'returns NaN when %s is negative',
+      (key) => {
+        expect(compute({ [key]: -TYPICAL[key] }, TYPICAL)).toBeNaN();
+      },
+    );
+
+    it.each<keyof Inputs>(['diffusivity', 'diameter'])(
+      'returns the negated coefficient when %s is negative',
+      (key) => {
+        const result = compute({ [key]: -TYPICAL[key] }, TYPICAL);
+
+        expectRelativelyClose(result, -compute({}, TYPICAL));
+      },
+    );
+
+    it.each<keyof Inputs>([
+      'reynolds',
+      'power',
+      'schmidt',
+      'froude',
+      'diffusivity',
+      'diameter',
+    ])('propagates NaN from %s', (key) => {
+      expect(compute({ [key]: NaN }, TYPICAL)).toBeNaN();
+    });
+  });
+});
+```

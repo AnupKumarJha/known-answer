@@ -1,0 +1,127 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { douglasFirBarkVolume } from './douglas-fir-bark-volume.ts';
+
+const DBH_EXPONENT = 1.21260351329;
+const HEIGHT_EXPONENT = 1.978577263767;
+
+/** Asserts that `actual` is within a relative tolerance of `expected`. */
+function expectRelativelyClose(actual: number, expected: number, tolerance = 1e-10): void {
+  expect(Number.isFinite(actual)).toBe(true);
+  expect(Math.abs(actual - expected) / Math.abs(expected)).toBeLessThanOrEqual(tolerance);
+}
+
+describe('douglasFirBarkVolume', () => {
+  describe('reference values', () => {
+    // Expected values were worked out separately from the implementation and
+    // are rounded, hence the looser relative tolerance.
+    it.each([
+      { dbh: 10, height: 1, expected: 0.000520243 },
+      { dbh: 1, height: 100, expected: 0.2889068 },
+      { dbh: 10, height: 100, expected: 4.713693 },
+      { dbh: 20, height: 100, expected: 10.924242 },
+      { dbh: 20, height: 110, expected: 13.191372 },
+    ])('returns about $expected ft³ for $dbh in DBH and $height ft height', ({ dbh, height, expected }) => {
+      expectRelativelyClose(douglasFirBarkVolume(dbh, height), expected, 1e-5);
+    });
+
+    it('equals the leading coefficient when both inputs are 1', () => {
+      expectRelativelyClose(douglasFirBarkVolume(1, 1), 0.000031886237);
+    });
+  });
+
+  describe('power-law scaling', () => {
+    const sizes = [
+      { dbh: 5, height: 30 },
+      { dbh: 12.5, height: 75.5 },
+      { dbh: 40, height: 200 },
+    ];
+
+    it.each(sizes)('scales with the DBH exponent from $dbh in, $height ft', ({ dbh, height }) => {
+      const ratio = douglasFirBarkVolume(dbh * 2, height) / douglasFirBarkVolume(dbh, height);
+      expectRelativelyClose(ratio, 2 ** DBH_EXPONENT);
+    });
+
+    it.each(sizes)('scales with the height exponent from $dbh in, $height ft', ({ dbh, height }) => {
+      const ratio = douglasFirBarkVolume(dbh, height * 2) / douglasFirBarkVolume(dbh, height);
+      expectRelativelyClose(ratio, 2 ** HEIGHT_EXPONENT);
+    });
+
+    it('combines both exponents when DBH and height scale together', () => {
+      const ratio = douglasFirBarkVolume(30, 240) / douglasFirBarkVolume(10, 80);
+      expectRelativelyClose(ratio, 3 ** (DBH_EXPONENT + HEIGHT_EXPONENT));
+    });
+  });
+
+  describe('monotonicity', () => {
+    it('strictly increases with DBH at fixed height', () => {
+      const volumes = [1, 5, 10, 20, 40, 80].map((dbh) => douglasFirBarkVolume(dbh, 100));
+      for (let i = 1; i < volumes.length; i++) {
+        expect(volumes[i]).toBeGreaterThan(volumes[i - 1]!);
+      }
+    });
+
+    it('strictly increases with height at fixed DBH', () => {
+      const volumes = [5, 25, 50, 100, 200, 300].map((height) => douglasFirBarkVolume(20, height));
+      for (let i = 1; i < volumes.length; i++) {
+        expect(volumes[i]).toBeGreaterThan(volumes[i - 1]!);
+      }
+    });
+  });
+
+  describe('argument order', () => {
+    it('treats the first argument as DBH and the second as height', () => {
+      // Height has the larger exponent, so swapping the arguments matters.
+      expect(douglasFirBarkVolume(20, 110)).toBeGreaterThan(douglasFirBarkVolume(110, 20));
+    });
+  });
+
+  describe('extreme positive inputs', () => {
+    it.each([
+      { dbh: 0.1, height: 4.5 },
+      { dbh: 0.001, height: 0.001 },
+      { dbh: 200, height: 330 },
+    ])('returns a finite positive volume for $dbh in, $height ft', ({ dbh, height }) => {
+      const volume = douglasFirBarkVolume(dbh, height);
+      expect(Number.isFinite(volume)).toBe(true);
+      expect(volume).toBeGreaterThan(0);
+    });
+  });
+
+  describe('zero inputs', () => {
+    it.each([
+      { dbh: 0, height: 100 },
+      { dbh: 20, height: 0 },
+      { dbh: 0, height: 0 },
+    ])('returns 0 for $dbh in, $height ft', ({ dbh, height }) => {
+      expect(douglasFirBarkVolume(dbh, height)).toBe(0);
+    });
+  });
+
+  // The function does no input validation. These tests document the behavior
+  // that follows from Math.pow with non-integer exponents.
+  describe('invalid and non-finite inputs', () => {
+    it.each([
+      { dbh: -20, height: 110 },
+      { dbh: 20, height: -110 },
+      { dbh: -20, height: -110 },
+      { dbh: NaN, height: 110 },
+      { dbh: 20, height: NaN },
+    ])('returns NaN for $dbh in, $height ft', ({ dbh, height }) => {
+      expect(douglasFirBarkVolume(dbh, height)).toBeNaN();
+    });
+
+    it.each([
+      { dbh: Infinity, height: 110 },
+      { dbh: 20, height: Infinity },
+    ])('returns Infinity for $dbh in, $height ft', ({ dbh, height }) => {
+      expect(douglasFirBarkVolume(dbh, height)).toBe(Infinity);
+    });
+
+    it('returns NaN when one input is zero and the other is infinite', () => {
+      expect(douglasFirBarkVolume(0, Infinity)).toBeNaN();
+      expect(douglasFirBarkVolume(Infinity, 0)).toBeNaN();
+    });
+  });
+});
+```

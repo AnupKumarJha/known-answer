@@ -1,0 +1,98 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentLiquidMassTransferCoefficient } from './aerated-liquid-mass-transfer.ts';
+
+type Args = Parameters<typeof turbulentLiquidMassTransferCoefficient>;
+
+// Order: rating, power, temperature, correction factor, area, diffusivity
+const base: Args = [3, 75, 20, 0.8, 1800, 2.4e-5];
+
+const call = (overrides: Partial<Record<0 | 1 | 2 | 3 | 4 | 5, number>> = {}) => {
+  const args = base.map((value, i) => overrides[i as keyof typeof overrides] ?? value) as Args;
+  return turbulentLiquidMassTransferCoefficient(...args);
+};
+
+const expectRatio = (actual: number, reference: number, ratio: number) => {
+  expect(actual / reference).toBeCloseTo(ratio, 10);
+};
+
+describe('turbulentLiquidMassTransferCoefficient', () => {
+  describe('AP-42 reference values', () => {
+    // NOTE: these tests are expected to FAIL against the current implementation,
+    // which uses 1.29e-10 as the leading constant. The AP-42 Section 4.3 equation,
+    // as I recall it, uses 8.22e-9 (about 63.7 times larger). An oxygen mass balance
+    // with saturation near 9 mg/L also gives a value close to 8.22e-9.
+    // Confirm against the published equation before changing the source.
+    it('matches the equation at unit inputs and reference conditions', () => {
+      const result = turbulentLiquidMassTransferCoefficient(1, 1, 20, 1, 1, 2.4e-5);
+
+      // 8.22e-9 * 1e6 * 18
+      expect(result).toBeCloseTo(0.14796, 8);
+    });
+
+    it('matches the equation for a typical impoundment', () => {
+      // 0.14796 * 3 * 75 * 0.8 / 1800
+      expect(call()).toBeCloseTo(0.014796, 9);
+    });
+  });
+
+  describe('proportionality', () => {
+    it.each([
+      { name: 'oxygen transfer rating', index: 0 as const },
+      { name: 'aerator power', index: 1 as const },
+      { name: 'oxygen correction factor', index: 3 as const },
+    ])('is directly proportional to $name', ({ index }) => {
+      expectRatio(call({ [index]: base[index] * 2 }), call(), 2);
+      expectRatio(call({ [index]: base[index] * 0.5 }), call(), 0.5);
+    });
+
+    it('is inversely proportional to turbulent area', () => {
+      expectRatio(call({ 4: 3600 }), call(), 0.5);
+      expectRatio(call({ 4: 900 }), call(), 2);
+    });
+
+    it('scales with the square root of diffusivity', () => {
+      expectRatio(call({ 5: 4 * 2.4e-5 }), call(), 2);
+      expectRatio(call({ 5: 2.4e-5 / 4 }), call(), 0.5);
+    });
+  });
+
+  describe('temperature correction', () => {
+    it.each([
+      { temp: 0, factor: 1.024 ** -20 },
+      { temp: 10, factor: 1.024 ** -10 },
+      { temp: 21, factor: 1.024 },
+      { temp: 30, factor: 1.024 ** 10 },
+    ])('applies a factor of $factor at $temp degrees C', ({ temp, factor }) => {
+      expectRatio(call({ 2: temp }), call({ 2: 20 }), factor);
+    });
+
+    it('increases with temperature', () => {
+      expect(call({ 2: 26 })).toBeGreaterThan(call({ 2: 25 }));
+    });
+  });
+
+  describe('boundary inputs', () => {
+    it.each([
+      { name: 'oxygen transfer rating', index: 0 },
+      { name: 'aerator power', index: 1 },
+      { name: 'oxygen correction factor', index: 3 },
+      { name: 'diffusivity', index: 5 },
+    ])('returns zero when $name is zero', ({ index }) => {
+      expect(call({ [index]: 0 })).toBe(0);
+    });
+
+    it('returns Infinity when turbulent area is zero', () => {
+      expect(call({ 4: 0 })).toBe(Infinity);
+    });
+
+    it('returns NaN for negative diffusivity', () => {
+      expect(call({ 5: -1e-5 })).toBeNaN();
+    });
+
+    it('propagates NaN input', () => {
+      expect(call({ 2: NaN })).toBeNaN();
+    });
+  });
+});
+```

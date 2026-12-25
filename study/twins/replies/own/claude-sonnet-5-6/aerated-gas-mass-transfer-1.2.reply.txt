@@ -1,0 +1,125 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+type Args = Parameters<typeof turbulentGasMassTransferCoefficient>;
+
+interface Inputs {
+  re: number;
+  power: number;
+  sc: number;
+  fr: number;
+  diffusivity: number;
+  diameter: number;
+}
+
+const baseline: Inputs = {
+  re: 1e5,
+  power: 32,
+  sc: 4,
+  fr: 1,
+  diffusivity: 0.1,
+  diameter: 50,
+};
+
+// 1.35e-7 * (1e5)^1.42 * 32^0.4 * 4^0.5 * 1^-0.21 * (0.1 / 50)
+// = 1.35e-7 * 10^7.1 * 4 * 2 * 1 * 0.002
+const BASELINE_RESULT = 0.027192788894754;
+
+function toArgs(overrides: Partial<Inputs> = {}): Args {
+  const { re, power, sc, fr, diffusivity, diameter } = { ...baseline, ...overrides };
+  return [re, power, sc, fr, diffusivity, diameter];
+}
+
+function coefficient(overrides: Partial<Inputs> = {}): number {
+  return turbulentGasMassTransferCoefficient(...toArgs(overrides));
+}
+
+function expectRelativelyClose(actual: number, expected: number, tolerance = 1e-12): void {
+  expect(Number.isFinite(actual)).toBe(true);
+  expect(Math.abs(actual / expected - 1)).toBeLessThan(tolerance);
+}
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('reference values', () => {
+    it('returns the leading constant when every argument is 1', () => {
+      expectRelativelyClose(turbulentGasMassTransferCoefficient(1, 1, 1, 1, 1, 1), 1.35e-7);
+    });
+
+    it('matches a hand-calculated value', () => {
+      expectRelativelyClose(coefficient(), BASELINE_RESULT);
+    });
+
+    it('matches a hand-calculated value with a Froude number other than 1', () => {
+      // 0.01^-0.21 = 10^0.42
+      expectRelativelyClose(coefficient({ fr: 0.01 }), BASELINE_RESULT * 2.6302679918953817);
+    });
+  });
+
+  describe('dependence on each argument', () => {
+    it.each<[string, keyof Inputs, number]>([
+      ['Reynolds number', 're', 1.42],
+      ['power number', 'power', 0.4],
+      ['gas Schmidt number', 'sc', 0.5],
+      ['Froude number', 'fr', -0.21],
+      ['diffusivity in air', 'diffusivity', 1],
+      ['impeller diameter', 'diameter', -1],
+    ])('scales with the %s (%s) raised to the power %d', (_name, key, exponent) => {
+      for (const factor of [0.1, 2, 10]) {
+        const scaled = coefficient({ [key]: baseline[key] * factor });
+
+        expectRelativelyClose(scaled / coefficient(), Math.pow(factor, exponent));
+      }
+    });
+
+    it('depends on diffusivity and diameter only through their ratio', () => {
+      const scaled = coefficient({
+        diffusivity: baseline.diffusivity * 7,
+        diameter: baseline.diameter * 7,
+      });
+
+      expectRelativelyClose(scaled, coefficient());
+    });
+  });
+
+  describe('boundary values', () => {
+    it.each<[string, Partial<Inputs>]>([
+      ['Reynolds number', { re: 0 }],
+      ['power number', { power: 0 }],
+      ['gas Schmidt number', { sc: 0 }],
+      ['diffusivity in air', { diffusivity: 0 }],
+    ])('returns 0 when the %s is 0', (_name, overrides) => {
+      expect(coefficient(overrides)).toBe(0);
+    });
+
+    it.each<[string, Partial<Inputs>]>([
+      ['Froude number', { fr: 0 }],
+      ['impeller diameter', { diameter: 0 }],
+    ])('returns Infinity when the %s is 0', (_name, overrides) => {
+      expect(coefficient(overrides)).toBe(Infinity);
+    });
+
+    it('returns NaN when diffusivity and diameter are both 0', () => {
+      expect(coefficient({ diffusivity: 0, diameter: 0 })).toBeNaN();
+    });
+  });
+
+  describe('invalid input', () => {
+    it.each<[string, Partial<Inputs>]>([
+      ['Reynolds number', { re: -1 }],
+      ['power number', { power: -1 }],
+      ['gas Schmidt number', { sc: -1 }],
+      ['Froude number', { fr: -1 }],
+    ])('returns NaN for a negative %s', (_name, overrides) => {
+      expect(coefficient(overrides)).toBeNaN();
+    });
+
+    it.each<keyof Inputs>(['re', 'power', 'sc', 'fr', 'diffusivity', 'diameter'])(
+      'propagates NaN from %s',
+      (key) => {
+        expect(coefficient({ [key]: NaN })).toBeNaN();
+      },
+    );
+  });
+});
+```

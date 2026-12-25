@@ -1,0 +1,85 @@
+```typescript
+import { describe, it, expect } from 'vitest';
+import { dewPointTemperature } from './dew-point-temperature.ts';
+
+describe('dewPointTemperature', () => {
+  describe('known reference values', () => {
+    // Expected values were calculated by hand from the equation:
+    //   Tdew(°C) = (116.91 + 237.3 * ln(ea_kPa)) / (16.78 - ln(ea_kPa))
+    //   Tdew(°F) = Tdew(°C) * 9/5 + 32
+    // where ea_kPa = vaporPressureMb / 10.
+    it('returns about 44.54°F for 10 mb (1 kPa, where ln(1) = 0)', () => {
+      expect(dewPointTemperature(10)).toBeCloseTo(44.54, 1);
+    });
+
+    it('returns about 63.49°F for 20 mb (2 kPa)', () => {
+      expect(dewPointTemperature(20)).toBeCloseTo(63.49, 1);
+    });
+
+    it('returns about -8.51°F for 1 mb (0.1 kPa)', () => {
+      expect(dewPointTemperature(1)).toBeCloseTo(-8.51, 1);
+    });
+
+    it('returns about 91.2°F for 50 mb (5 kPa)', () => {
+      expect(dewPointTemperature(50)).toBeCloseTo(91.2, 1);
+    });
+  });
+
+  describe('monotonicity', () => {
+    it('increases strictly as vapor pressure increases', () => {
+      const pressures = [1, 2, 5, 8, 10, 15, 20, 30, 40, 50, 60, 75, 100];
+      const results = pressures.map((ea) => dewPointTemperature(ea));
+
+      for (let i = 1; i < results.length; i++) {
+        expect(results[i]).toBeGreaterThan(results[i - 1]);
+      }
+    });
+
+    it('changes continuously for small changes in vapor pressure', () => {
+      const base = dewPointTemperature(20);
+      const nudged = dewPointTemperature(20.001);
+
+      expect(Math.abs(nudged - base)).toBeLessThan(0.01);
+    });
+  });
+
+  describe('output range for physically plausible inputs', () => {
+    it('returns finite values for typical ambient vapor pressures', () => {
+      const pressures = [2, 5, 10, 15, 20, 25, 30, 35, 40];
+
+      for (const ea of pressures) {
+        expect(Number.isFinite(dewPointTemperature(ea))).toBe(true);
+      }
+    });
+
+    it('returns values below 32°F for very dry air', () => {
+      // Vapor pressure well below the saturation point at freezing (~6.1 mb)
+      expect(dewPointTemperature(2)).toBeLessThan(32);
+    });
+
+    it('returns values above 32°F for humid air', () => {
+      // Vapor pressure well above the saturation point at freezing (~6.1 mb)
+      expect(dewPointTemperature(30)).toBeGreaterThan(32);
+    });
+  });
+
+  describe('edge and invalid inputs', () => {
+    it('returns NaN for zero vapor pressure', () => {
+      // ln(0) is -Infinity, which makes the ratio -Infinity / Infinity = NaN
+      expect(Number.isNaN(dewPointTemperature(0))).toBe(true);
+    });
+
+    it('returns NaN for negative vapor pressure', () => {
+      // ln of a negative number is NaN
+      expect(Number.isNaN(dewPointTemperature(-5))).toBe(true);
+    });
+
+    it('handles very small positive vapor pressure without throwing', () => {
+      const result = dewPointTemperature(1e-6);
+
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeLessThan(-50);
+    });
+  });
+});
+```

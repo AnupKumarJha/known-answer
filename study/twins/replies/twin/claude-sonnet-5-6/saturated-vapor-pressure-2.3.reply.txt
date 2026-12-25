@@ -1,0 +1,94 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { saturatedVaporPressure } from './saturated-vapor-pressure.ts';
+
+describe('saturatedVaporPressure', () => {
+  describe('exact points of the equation', () => {
+    // Temperatures chosen so that (165 + T) / 157 is exactly representable.
+    it.each([
+      { airTempF: -165, expected: 0 },
+      { airTempF: -86.5, expected: 0.5 ** 8 },
+      { airTempF: -8, expected: 1 },
+      { airTempF: 149, expected: 256 },
+      { airTempF: 306, expected: 6561 },
+    ])('returns $expected mb at $airTempF °F', ({ airTempF, expected }) => {
+      expect(saturatedVaporPressure(airTempF)).toBe(expected);
+    });
+  });
+
+  describe('typical temperatures', () => {
+    it.each([
+      { airTempF: 32, expected: 6.145 },
+      { airTempF: 68, expected: 23.53 },
+      { airTempF: 100, expected: 65.88 },
+    ])('returns about $expected mb at $airTempF °F', ({ airTempF, expected }) => {
+      expect(saturatedVaporPressure(airTempF)).toBeCloseTo(expected, 2);
+    });
+
+    it('returns about 1105.4 mb at 212 °F', () => {
+      expect(saturatedVaporPressure(212)).toBeCloseTo(1105.4, 0);
+    });
+  });
+
+  describe('agreement with physical reference values', () => {
+    // Saturation vapor pressure over water, in mb. This is an empirical
+    // approximation, so a 1% relative error is allowed.
+    //
+    // Note: a constant of 164.8 instead of 165 matches these values more
+    // closely. Check the constant against the cited handbook. This 1% check
+    // accepts either one; the exact-value tests above require 165.
+    it.each([
+      { airTempF: 32, reference: 6.11 },
+      { airTempF: 50, reference: 12.27 },
+      { airTempF: 68, reference: 23.37 },
+      { airTempF: 86, reference: 42.43 },
+      { airTempF: 104, reference: 73.75 },
+    ])('is within 1% of $reference mb at $airTempF °F', ({ airTempF, reference }) => {
+      const relativeError = Math.abs(saturatedVaporPressure(airTempF) - reference) / reference;
+
+      expect(relativeError).toBeLessThan(0.01);
+    });
+  });
+
+  describe('behavior across the input range', () => {
+    it('increases strictly with temperature from -40 °F to 140 °F', () => {
+      for (let airTempF = -39; airTempF <= 140; airTempF += 1) {
+        expect(saturatedVaporPressure(airTempF)).toBeGreaterThan(
+          saturatedVaporPressure(airTempF - 1),
+        );
+      }
+    });
+
+    it('is convex from -40 °F to 140 °F', () => {
+      for (let airTempF = -39; airTempF < 140; airTempF += 1) {
+        const midpoint = saturatedVaporPressure(airTempF);
+        const neighborMean =
+          (saturatedVaporPressure(airTempF - 1) + saturatedVaporPressure(airTempF + 1)) / 2;
+
+        expect(neighborMean).toBeGreaterThan(midpoint);
+      }
+    });
+
+    it('returns a positive value below 0 °F', () => {
+      expect(saturatedVaporPressure(-40)).toBeGreaterThan(0);
+    });
+
+    it('accepts fractional temperatures', () => {
+      const result = saturatedVaporPressure(68.5);
+
+      expect(result).toBeGreaterThan(saturatedVaporPressure(68));
+      expect(result).toBeLessThan(saturatedVaporPressure(69));
+    });
+  });
+
+  describe('non-finite input', () => {
+    it('returns NaN for NaN', () => {
+      expect(saturatedVaporPressure(Number.NaN)).toBeNaN();
+    });
+
+    it('returns Infinity for Infinity', () => {
+      expect(saturatedVaporPressure(Number.POSITIVE_INFINITY)).toBe(Number.POSITIVE_INFINITY);
+    });
+  });
+});
+```

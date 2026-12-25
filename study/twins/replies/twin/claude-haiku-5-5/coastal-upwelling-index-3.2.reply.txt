@@ -1,0 +1,203 @@
+```typescript
+import { describe, it, expect } from 'vitest';
+import { upwellingIndex } from './coastal-upwelling-index.ts';
+
+// Reference for the magnitude check below. It repeats the documented
+// Ekman-transport formula so the expected value is independent of the
+// function body.
+function expectedIndex(latitudeDeg: number, coastlineNormalDeg: number, windSpeedKnots: number, windDirectionDeg: number): number {
+  const rad = Math.PI / 180;
+  const speedCmS = windSpeedKnots * 51.479;
+  const stress = 0.001224 * 0.0013 * speedCmS * speedCmS;
+  const coriolis = 2 * 0.000072921 * Math.sin(latitudeDeg * rad);
+  const offshore = Math.cos((windDirectionDeg + 270 - coastlineNormalDeg) * rad);
+  return (stress / coriolis) * offshore * 0.01;
+}
+
+describe('upwellingIndex', () => {
+  describe('basic output', () => {
+    it('returns a finite number for typical inputs', () => {
+      const result = upwellingIndex(45, 0, 10, 90);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(typeof result).toBe('number');
+    });
+
+    it('matches the documented formula for a reference case', () => {
+      const cases: Array<[number, number, number, number]> = [
+        [45, 0, 10, 90],
+        [34, 270, 15, 180],
+        [60, 90, 5, 300],
+        [20, 45, 25, 135],
+      ];
+      for (const [lat, cn, speed, wd] of cases) {
+        expect(upwellingIndex(lat, cn, speed, wd)).toBeCloseTo(
+          expectedIndex(lat, cn, speed, wd),
+          10,
+        );
+      }
+    });
+  });
+
+  describe('sign convention (offshore transport)', () => {
+    it('is positive when wind blows directly along the offshore normal', () => {
+      // wind from 90 => (90 + 270 - 0) = 360 => cos = 1
+      expect(upwellingIndex(45, 0, 10, 90)).toBeGreaterThan(0);
+    });
+
+    it('is negative when wind blows directly onshore', () => {
+      // wind from 270 => (270 + 270 - 0) = 540 => cos = -1
+      expect(upwellingIndex(45, 0, 10, 270)).toBeLessThan(0);
+    });
+
+    it('is approximately zero when wind is parallel to the coast', () => {
+      // wind from 0 with normal 0 => (0 + 270) = 270 => cos = 0
+      expect(upwellingIndex(45, 0, 10, 0)).toBeCloseTo(0, 10);
+      // wind from 180 with normal 0 => (180 + 270) = 450 => cos = 0
+      expect(upwellingIndex(45, 0, 10, 180)).toBeCloseTo(0, 10);
+    });
+
+    it('reverses sign when the wind direction is rotated by 180 degrees', () => {
+      const a = upwellingIndex(40, 30, 12, 100);
+      const b = upwellingIndex(40, 30, 12, 280);
+      expect(b).toBeCloseTo(-a, 10);
+    });
+  });
+
+  describe('directional dependence', () => {
+    it('scales with the cosine of the angle between wind and offshore normal', () => {
+      const base = upwellingIndex(45, 0, 10, 90); // cos = 1
+      for (const d of [0, 15, 30, 45, 60, 90, 120, 150, 180]) {
+        const result = upwellingIndex(45, 0, 10, 90 + d);
+        expect(result).toBeCloseTo(base * Math.cos(d * Math.PI / 180), 10);
+      }
+    });
+
+    it('depends only on the difference between wind direction and coastline normal', () => {
+      const a = upwellingIndex(35, 20, 8, 150);
+      const b = upwellingIndex(35, 80, 8, 210); // both wind and normal shifted by 60
+      expect(b).toBeCloseTo(a, 10);
+    });
+
+    it('is periodic in wind direction with period 360 degrees', () => {
+      const a = upwellingIndex(42, 10, 9, 75);
+      const b = upwellingIndex(42, 10, 9, 75 + 360);
+      const c = upwellingIndex(42, 10, 9, 75 - 720);
+      expect(b).toBeCloseTo(a, 10);
+      expect(c).toBeCloseTo(a, 10);
+    });
+
+    it('is periodic in coastline normal with period 360 degrees', () => {
+      const a = upwellingIndex(42, 10, 9, 75);
+      const b = upwellingIndex(42, 10 + 360, 9, 75);
+      expect(b).toBeCloseTo(a, 10);
+    });
+
+    it('treats 0 and 360 degrees as the same direction', () => {
+      expect(upwellingIndex(30, 0, 10, 0)).toBeCloseTo(upwellingIndex(30, 0, 10, 360), 10);
+      expect(upwellingIndex(30, 360, 10, 90)).toBeCloseTo(upwellingIndex(30, 0, 10, 90), 10);
+    });
+  });
+
+  describe('wind speed dependence', () => {
+    it('returns zero for calm wind', () => {
+      expect(upwellingIndex(45, 0, 0, 90)).toBeCloseTo(0, 10);
+      expect(upwellingIndex(45, 0, 0, 270)).toBeCloseTo(0, 10);
+    });
+
+    it('scales with the square of wind speed', () => {
+      const s1 = upwellingIndex(45, 0, 5, 90);
+      const s2 = upwellingIndex(45, 0, 10, 90);
+      const s3 = upwellingIndex(45, 0, 15, 90);
+      expect(s2 / s1).toBeCloseTo(4, 10);
+      expect(s3 / s1).toBeCloseTo(9, 10);
+    });
+
+    it('is an even function of wind speed for the magnitude, with direction carrying the sign', () => {
+      // Speed enters squared, so the magnitude is the same at +/- equivalent
+      // inputs only through direction; here we confirm that doubling speed
+      // quadruples a negative (onshore) result too.
+      const s1 = upwellingIndex(50, 0, 4, 270);
+      const s2 = upwellingIndex(50, 0, 8, 270);
+      expect(s1).toBeLessThan(0);
+      expect(s2 / s1).toBeCloseTo(4, 10);
+    });
+
+    it('grows monotonically with speed for a fixed favorable direction', () => {
+      let previous = -Infinity;
+      for (let speed = 0; speed <= 30; speed += 2) {
+        const current = upwellingIndex(40, 0, speed, 90);
+        expect(current).toBeGreaterThanOrEqual(previous);
+        previous = current;
+      }
+    });
+  });
+
+  describe('latitude dependence', () => {
+    it('is inversely proportional to sin(latitude) in the Northern Hemisphere', () => {
+      const r30 = upwellingIndex(30, 0, 10, 90);
+      const r60 = upwellingIndex(60, 0, 10, 90);
+      // r30 / r60 = sin(60) / sin(30)
+      expect(r30 / r60).toBeCloseTo(Math.sin(60 * Math.PI / 180) / Math.sin(30 * Math.PI / 180), 10);
+    });
+
+    it('increases as latitude decreases toward the equator (Northern Hemisphere)', () => {
+      const high = upwellingIndex(60, 0, 10, 90);
+      const mid = upwellingIndex(40, 0, 10, 90);
+      const low = upwellingIndex(15, 0, 10, 90);
+      expect(low).toBeGreaterThan(mid);
+      expect(mid).toBeGreaterThan(high);
+    });
+
+    it('reverses sign in the Southern Hemisphere (Coriolis changes sign)', () => {
+      const north = upwellingIndex(35, 0, 10, 90);
+      const south = upwellingIndex(-35, 0, 10, 90);
+      expect(north).toBeGreaterThan(0);
+      expect(south).toBeLessThan(0);
+      expect(south).toBeCloseTo(-north, 10);
+    });
+
+    it('is symmetric in magnitude between hemispheres at equal |latitude|', () => {
+      for (const lat of [10, 25, 45, 70]) {
+        expect(upwellingIndex(-lat, 30, 12, 200))
+          .toBeCloseTo(-upwellingIndex(lat, 30, 12, 200), 10);
+      }
+    });
+
+    it('is non-finite at the equator for nonzero wind', () => {
+      // Coriolis parameter is zero at 0 degrees, so the ratio diverges.
+      const result = upwellingIndex(0, 0, 10, 90);
+      expect(Number.isFinite(result)).toBe(false);
+    });
+  });
+
+  describe('consistency and robustness', () => {
+    it('is deterministic for identical inputs', () => {
+      const first = upwellingIndex(38, 15, 14, 220);
+      const second = upwellingIndex(38, 15, 14, 220);
+      expect(second).toBe(first);
+    });
+
+    it('does not mutate expectations across calls with different arguments', () => {
+      const a = upwellingIndex(45, 0, 10, 90);
+      upwellingIndex(10, 90, 30, 10);
+      const b = upwellingIndex(45, 0, 10, 90);
+      expect(b).toBe(a);
+    });
+
+    it('returns a number for fractional inputs', () => {
+      const result = upwellingIndex(44.5, 12.25, 7.75, 133.3);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeCloseTo(expectedIndex(44.5, 12.25, 7.75, 133.3), 10);
+    });
+
+    it('handles very small nonzero wind speeds without losing sign', () => {
+      expect(upwellingIndex(45, 0, 1e-6, 90)).toBeGreaterThan(0);
+      expect(upwellingIndex(45, 0, 1e-6, 270)).toBeLessThan(0);
+    });
+
+    it('handles large wind speeds with finite output', () => {
+      expect(Number.isFinite(upwellingIndex(45, 0, 200, 90))).toBe(true);
+    });
+  });
+});
+```

@@ -1,0 +1,104 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { dewPointTemperature } from './dew-point-temperature.ts';
+
+describe('dewPointTemperature', () => {
+  describe('known values', () => {
+    it('returns -164.827 at zero vapor pressure', () => {
+      expect(dewPointTemperature(0)).toBeCloseTo(-164.827, 10);
+    });
+
+    it('returns -7.827 at 1 mb (157 - 164.827)', () => {
+      expect(dewPointTemperature(1)).toBeCloseTo(-7.827, 10);
+    });
+
+    it('returns approximately 6.383 at 2 mb', () => {
+      expect(dewPointTemperature(2)).toBeCloseTo(6.383, 2);
+    });
+
+    it('returns approximately 21.8685 at 4 mb', () => {
+      expect(dewPointTemperature(4)).toBeCloseTo(21.8685, 3);
+    });
+
+    it('returns approximately 57.2045 at 16 mb', () => {
+      expect(dewPointTemperature(16)).toBeCloseTo(57.2045, 3);
+    });
+
+    it('returns approximately 32 at the saturation vapor pressure of water at 0 °C (6.1078 mb)', () => {
+      expect(dewPointTemperature(6.1078)).toBeCloseTo(32, 0);
+    });
+  });
+
+  describe('formula', () => {
+    it('matches 157 * e^0.125 - 164.827 across a range of inputs', () => {
+      const inputs = [0.1, 0.5, 1, 2.5, 5, 10, 25, 50, 100, 500];
+      for (const e of inputs) {
+        expect(dewPointTemperature(e)).toBeCloseTo(
+          157 * e ** 0.125 - 164.827,
+          10,
+        );
+      }
+    });
+
+    it('has the fourth root-like dependence: f(e^8) - f(1) equals 157 * (e - 1)', () => {
+      // (e^8)^0.125 = e, so f(e^8) = 157 * e - 164.827
+      const e = 3;
+      expect(dewPointTemperature(e ** 8) - dewPointTemperature(1)).toBeCloseTo(
+        157 * (e - 1),
+        8,
+      );
+    });
+  });
+
+  describe('monotonicity', () => {
+    it('is strictly increasing as vapor pressure increases', () => {
+      const inputs = [0, 0.01, 0.1, 0.5, 1, 2, 5, 10, 20, 50, 100, 1000];
+      for (let i = 1; i < inputs.length; i++) {
+        expect(dewPointTemperature(inputs[i])).toBeGreaterThan(
+          dewPointTemperature(inputs[i - 1]),
+        );
+      }
+    });
+
+    it('increases more slowly at higher vapor pressures (concave)', () => {
+      const gainLow = dewPointTemperature(2) - dewPointTemperature(1);
+      const gainHigh = dewPointTemperature(101) - dewPointTemperature(100);
+      expect(gainLow).toBeGreaterThan(gainHigh);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns -164.827 for a vapor pressure of exactly 0', () => {
+      expect(dewPointTemperature(0)).toBe(-164.827);
+    });
+
+    it('returns a small positive-zero-safe value for very small positive input', () => {
+      const result = dewPointTemperature(1e-12);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeLessThan(-164);
+    });
+
+    it('returns Infinity for Infinity input', () => {
+      expect(dewPointTemperature(Infinity)).toBe(Infinity);
+    });
+
+    it('returns NaN for NaN input', () => {
+      expect(dewPointTemperature(NaN)).toBeNaN();
+    });
+
+    it('returns NaN for negative input, since a fractional power of a negative number is undefined', () => {
+      expect(dewPointTemperature(-1)).toBeNaN();
+    });
+
+    it('returns a finite number for large inputs', () => {
+      expect(Number.isFinite(dewPointTemperature(1e6))).toBe(true);
+    });
+  });
+
+  describe('return type', () => {
+    it('returns a number', () => {
+      expect(typeof dewPointTemperature(10)).toBe('number');
+    });
+  });
+});
+```

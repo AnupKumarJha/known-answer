@@ -1,0 +1,83 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { saturatedVaporPressure } from './saturated-vapor-pressure.ts';
+
+describe('saturatedVaporPressure', () => {
+  describe('equation 2-11 values', () => {
+    it.each([
+      { tempF: -40, expected: -26.4879 },
+      { tempF: 0, expected: -0.6959 },
+      { tempF: 1, expected: -0.406406 },
+      { tempF: 32, expected: 6.327972 },
+      { tempF: 50, expected: 12.1716 },
+      { tempF: 68, expected: 23.299668 },
+      { tempF: 86, expected: 42.826464 },
+      { tempF: 100, expected: 65.8141 },
+      { tempF: 212, expected: 676.278612 },
+    ])('returns $expected mb at $tempF °F', ({ tempF, expected }) => {
+      expect(saturatedVaporPressure(tempF)).toBeCloseTo(expected, 8);
+    });
+
+    it('handles fractional temperatures', () => {
+      // -0.6959 + 0.14730 - 0.00129875 + 0.000011125
+      expect(saturatedVaporPressure(0.5)).toBeCloseTo(-0.549887625, 9);
+    });
+  });
+
+  describe('agreement with physical saturation vapor pressure', () => {
+    // Approximate values over water. The equation is an empirical fit,
+    // so allow an error of up to 0.5 mb in this range.
+    it.each([
+      { tempF: 32, referenceMb: 6.11 },
+      { tempF: 40, referenceMb: 8.39 },
+      { tempF: 50, referenceMb: 12.27 },
+      { tempF: 68, referenceMb: 23.37 },
+      { tempF: 80, referenceMb: 34.96 },
+      { tempF: 86, referenceMb: 42.43 },
+      { tempF: 100, referenceMb: 65.5 },
+    ])('is within 0.5 mb of $referenceMb mb at $tempF °F', ({ tempF, referenceMb }) => {
+      expect(Math.abs(saturatedVaporPressure(tempF) - referenceMb)).toBeLessThan(0.5);
+    });
+  });
+
+  describe('curve shape', () => {
+    const temperatures = Array.from({ length: 101 }, (_, i) => 32 + i);
+
+    it('is positive from 32 °F to 132 °F', () => {
+      for (const tempF of temperatures) {
+        expect(saturatedVaporPressure(tempF)).toBeGreaterThan(0);
+      }
+    });
+
+    it('increases strictly with temperature', () => {
+      for (const tempF of temperatures) {
+        expect(saturatedVaporPressure(tempF + 1)).toBeGreaterThan(
+          saturatedVaporPressure(tempF),
+        );
+      }
+    });
+
+    it('rises at an increasing rate', () => {
+      for (const tempF of temperatures) {
+        const lowerStep =
+          saturatedVaporPressure(tempF) - saturatedVaporPressure(tempF - 1);
+        const upperStep =
+          saturatedVaporPressure(tempF + 1) - saturatedVaporPressure(tempF);
+
+        expect(upperStep).toBeGreaterThan(lowerStep);
+      }
+    });
+
+    it('crosses zero between 2 °F and 3 °F', () => {
+      expect(saturatedVaporPressure(2)).toBeLessThan(0);
+      expect(saturatedVaporPressure(3)).toBeGreaterThan(0);
+    });
+  });
+
+  describe('invalid input', () => {
+    it('returns NaN for NaN', () => {
+      expect(saturatedVaporPressure(Number.NaN)).toBeNaN();
+    });
+  });
+});
+```

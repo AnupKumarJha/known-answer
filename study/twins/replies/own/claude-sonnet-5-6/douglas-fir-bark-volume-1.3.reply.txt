@@ -1,0 +1,100 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { douglasFirBarkVolume } from './douglas-fir-bark-volume.ts';
+
+describe('douglasFirBarkVolume', () => {
+  describe('reference values', () => {
+    it('returns the leading coefficient for unit diameter and height', () => {
+      expect(douglasFirBarkVolume(1, 1)).toBeCloseTo(0.000647, 12);
+    });
+
+    it('computes a 10 in, 100 ft tree', () => {
+      // 10^1.9 * 100^0.9 = 10^3.7
+      expect(douglasFirBarkVolume(10, 100)).toBeCloseTo(3.242681, 5);
+    });
+
+    it('computes a 20 in, 110 ft tree', () => {
+      // NOTE: As recalled from memory, the worked Douglas-fir example in
+      // GTR WO-104 gives about 13.191 cu ft of bark for this tree, while these
+      // coefficients give about 13.186. They may be rounded. Check a, b and c
+      // against the published tables. This test pins the current code.
+      expect(douglasFirBarkVolume(20, 110)).toBeCloseTo(13.186, 2);
+    });
+  });
+
+  describe('scaling behavior', () => {
+    it.each([
+      [6, 40],
+      [20, 110],
+      [48, 220],
+    ])('scales with diameter to the power 1.9 (dbh %d, height %d)', (dbh, height) => {
+      const ratio = douglasFirBarkVolume(dbh * 2, height) / douglasFirBarkVolume(dbh, height);
+
+      expect(ratio).toBeCloseTo(2 ** 1.9, 10);
+    });
+
+    it.each([
+      [6, 40],
+      [20, 110],
+      [48, 220],
+    ])('scales with height to the power 0.9 (dbh %d, height %d)', (dbh, height) => {
+      const ratio = douglasFirBarkVolume(dbh, height * 2) / douglasFirBarkVolume(dbh, height);
+
+      expect(ratio).toBeCloseTo(2 ** 0.9, 10);
+    });
+
+    it('increases strictly with diameter', () => {
+      const volumes = [1, 5, 10, 20, 40, 80].map((dbh) => douglasFirBarkVolume(dbh, 100));
+
+      for (let i = 1; i < volumes.length; i++) {
+        expect(volumes[i]).toBeGreaterThan(volumes[i - 1]);
+      }
+    });
+
+    it('increases strictly with height', () => {
+      const volumes = [10, 50, 100, 150, 200, 300].map((height) => douglasFirBarkVolume(20, height));
+
+      for (let i = 1; i < volumes.length; i++) {
+        expect(volumes[i]).toBeGreaterThan(volumes[i - 1]);
+      }
+    });
+
+    it('is not symmetric in its arguments', () => {
+      expect(douglasFirBarkVolume(20, 100)).not.toBeCloseTo(douglasFirBarkVolume(100, 20), 2);
+    });
+  });
+
+  describe('boundary and invalid inputs', () => {
+    // The function does no input validation. These tests document current behavior.
+    it.each([
+      [0, 100],
+      [20, 0],
+      [0, 0],
+    ])('returns zero for dbh %d and height %d', (dbh, height) => {
+      expect(douglasFirBarkVolume(dbh, height)).toBe(0);
+    });
+
+    it.each([
+      [-10, 100],
+      [10, -100],
+      [-10, -100],
+      [Number.NaN, 100],
+      [10, Number.NaN],
+    ])('returns NaN for dbh %d and height %d', (dbh, height) => {
+      expect(douglasFirBarkVolume(dbh, height)).toBeNaN();
+    });
+
+    it('returns Infinity for an infinite dimension', () => {
+      expect(douglasFirBarkVolume(Infinity, 100)).toBe(Infinity);
+      expect(douglasFirBarkVolume(10, Infinity)).toBe(Infinity);
+    });
+
+    it('returns a small positive volume for a very small tree', () => {
+      const volume = douglasFirBarkVolume(0.1, 4.5);
+
+      expect(volume).toBeGreaterThan(0);
+      expect(volume).toBeLessThan(0.001);
+    });
+  });
+});
+```

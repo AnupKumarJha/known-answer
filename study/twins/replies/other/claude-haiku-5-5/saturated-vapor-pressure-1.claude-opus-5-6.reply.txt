@@ -1,0 +1,159 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { saturatedVaporPressure } from './saturated-vapor-pressure.ts';
+
+/*
+ * NOTE: these tests check the documented contract (input in °F, output in mbar),
+ * using independent physical reference values rather than numbers copied from
+ * the implementation's output.
+ *
+ * The implementation appears to violate that contract. Its coefficients,
+ * including the `1.8 * T + 48` term, are those of the Bosen approximation,
+ * which expects degrees CELSIUS, but the Fahrenheit argument is used without
+ * conversion. At 68 °F it returns roughly 292 mbar; the true value is about
+ * 23.4 mbar. The reference-value tests below are therefore expected to fail
+ * until this is fixed, either by converting first:
+ *
+ *   const airTempC = (airTempF - 32) / 1.8;
+ *
+ * or by using the Fahrenheit form: ((164.8 + airTempF) / 157) ** 8.
+ *
+ * Do not "fix" these failures by changing the expected values.
+ */
+
+/** Asserts that `actual` is within a relative tolerance of `expected`. */
+function expectWithinRelative(
+  actual: number,
+  expected: number,
+  tolerance: number,
+): void {
+  const relativeError = Math.abs(actual - expected) / Math.abs(expected);
+  expect(
+    relativeError,
+    `expected ${actual} to be within ${tolerance * 100}% of ${expected}`,
+  ).toBeLessThanOrEqual(tolerance);
+}
+
+/** Independent reference: Magnus-Tetens equation as used in FAO-56, in mbar. */
+function magnusTetens(airTempF: number): number {
+  const airTempC = (airTempF - 32) / 1.8;
+  return 6.108 * Math.exp((17.27 * airTempC) / (airTempC + 237.3));
+}
+
+/** Inclusive range of numbers. */
+function range(start: number, end: number, step = 1): number[] {
+  const count = Math.floor((end - start) / step) + 1;
+  return Array.from({ length: count }, (_, i) => start + i * step);
+}
+
+describe('saturatedVaporPressure', () => {
+  describe('known physical values', () => {
+    it.each([
+      { airTempF: 32, expected: 6.11, celsius: 0 },
+      { airTempF: 50, expected: 12.28, celsius: 10 },
+      { airTempF: 68, expected: 23.39, celsius: 20 },
+      { airTempF: 86, expected: 42.45, celsius: 30 },
+      { airTempF: 104, expected: 73.8, celsius: 40 },
+    ])(
+      'is about $expected mbar at $airTempF °F ($celsius °C)',
+      ({ airTempF, expected }) => {
+        expectWithinRelative(saturatedVaporPressure(airTempF), expected, 0.01);
+      },
+    );
+  });
+
+  describe('agreement with the Magnus-Tetens equation', () => {
+    it.each(range(35, 115, 10))('agrees within 2%% at %d °F', (airTempF) => {
+      expectWithinRelative(
+        saturatedVaporPressure(airTempF),
+        magnusTetens(airTempF),
+        0.02,
+      );
+    });
+
+    it('agrees at fractional temperatures', () => {
+      for (const airTempF of [45.5, 67.25, 72.9, 98.6]) {
+        expectWithinRelative(
+          saturatedVaporPressure(airTempF),
+          magnusTetens(airTempF),
+          0.02,
+        );
+      }
+    });
+  });
+
+  describe('units', () => {
+    it('treats the input as Fahrenheit, not Celsius', () => {
+      // 20 °F is below freezing, so the result must be below the 0 °C value.
+      // Interpreted as 20 °C, it would be about 23.4 mbar.
+      expect(saturatedVaporPressure(20)).toBeLessThan(6.11);
+    });
+
+    it('returns millibars, not kilopascals or inches of mercury', () => {
+      // About 23.4 mbar = 2.34 kPa = 0.69 inHg.
+      const result = saturatedVaporPressure(68);
+      expect(result).toBeGreaterThan(20);
+      expect(result).toBeLessThan(27);
+    });
+
+    it('stays well below atmospheric pressure at ordinary air temperatures', () => {
+      for (const airTempF of range(32, 120)) {
+        expect(saturatedVaporPressure(airTempF)).toBeLessThan(150);
+      }
+    });
+  });
+
+  describe('shape of the curve', () => {
+    it('is finite and positive over ordinary air temperatures', () => {
+      for (const airTempF of range(0, 120)) {
+        const result = saturatedVaporPressure(airTempF);
+        expect(Number.isFinite(result)).toBe(true);
+        expect(result).toBeGreaterThan(0);
+      }
+    });
+
+    it('strictly increases with temperature', () => {
+      for (const airTempF of range(0, 119)) {
+        expect(saturatedVaporPressure(airTempF + 1)).toBeGreaterThan(
+          saturatedVaporPressure(airTempF),
+        );
+      }
+    });
+
+    it('rises faster at higher temperatures', () => {
+      for (const airTempF of range(33, 119)) {
+        const below = saturatedVaporPressure(airTempF - 1);
+        const at = saturatedVaporPressure(airTempF);
+        const above = saturatedVaporPressure(airTempF + 1);
+        expect(above - at).toBeGreaterThan(at - below);
+      }
+    });
+
+    it('roughly doubles from 68 °F to 88 °F', () => {
+      const ratio = saturatedVaporPressure(88) / saturatedVaporPressure(68);
+      expect(ratio).toBeGreaterThan(1.8);
+      expect(ratio).toBeLessThan(2.1);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns a small positive value at 0 °F', () => {
+      const result = saturatedVaporPressure(0);
+      expect(result).toBeGreaterThan(0);
+      expect(result).toBeLessThan(3);
+    });
+
+    it('treats negative zero the same as zero', () => {
+      expect(saturatedVaporPressure(-0)).toBe(saturatedVaporPressure(0));
+    });
+
+    it('propagates NaN', () => {
+      expect(saturatedVaporPressure(NaN)).toBeNaN();
+    });
+
+    it('returns the same result for repeated calls', () => {
+      expect(saturatedVaporPressure(75)).toBe(saturatedVaporPressure(75));
+    });
+  });
+});
+```

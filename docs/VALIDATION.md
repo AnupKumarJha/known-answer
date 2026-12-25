@@ -135,7 +135,22 @@ The second draw uses another seed, so that the new tests were not written for th
 start other programs. Some of the 129 that neither list noticed can never change an answer; we have not counted how many. Reproduce the last row:
 `node scripts/study/run.ts --no-real-runs --seed 7 --out FOLDER .`
 
-## 5. Do an AI's own tests notice its mistakes? Three pilots
+## 5. Do an AI's own tests notice its mistakes? Four pilots
+
+### The two side by side
+
+The last of the four, and the one to read first, because it corrects how the others look together. Each of the 33 wrong functions below that Claude models had written
+themselves got a planted twin: the correct function with one printed constant changed so that the answer moves by about the same factor. The model that made the mistake wrote
+tests for both, three times each. The rule, the pairs and the scoring program were time-stamped by an outside service before the first of 261 calls, and all replies before they
+were scored. [REPORT.md](../study/twins/REPORT.md) has the method, the intervals and everything odd.
+
+| more than 1% off: 19 pairs, 7 formulas | its own mistakes | planted twins | difference over formulas |
+|---|--:|--:|---|
+| noticed | 1 of 57 | 10 of 57 | 9 points [0 to 20] |
+| every test passed | 49 of 57 | 39 of 57 | 13 points fewer [29 fewer to 7 more] |
+
+We had written down that the twins would be noticed more often by 20 points or more. That was wrong. `python3 -I study/twins/check.py` recomputes the first row without the
+scoring program. Seen afterwards, and so no test of anything: every file that noticed something belongs to a formula that the same model had written correctly in another try.
 
 ### Nothing planted: one model writes the code and the tests
 

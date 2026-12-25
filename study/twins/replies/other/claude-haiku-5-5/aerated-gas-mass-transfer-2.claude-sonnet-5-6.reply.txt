@@ -1,0 +1,91 @@
+```ts
+// NOTE: These tests follow the AP-42 Section 4.3 turbulent gas-phase correlation
+// (Reinhardt), as I recall it, not the current implementation:
+//
+//   kG = 1.35e-7 * Re^1.42 * P^0.4 * ScG^0.5 * Fr^-0.21 * Da * MWa / d
+//
+// The implementation computes 0.2 * Re^0.8 * ScG^(1/3) * Da / d (in SI units)
+// and ignores the power and Froude numbers, so the correlation tests are
+// expected to fail. Check the equation against the AP-42 text before changing
+// the code. This file has not been run.
+
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+type Inputs = Parameters<typeof turbulentGasMassTransferCoefficient>;
+
+// The signature has no molecular weight argument, so air is assumed.
+const MW_AIR = 29;
+
+// Re, P, ScG, Fr, Da (cm2/s), d (cm)
+const BASE: Inputs = [1.4e6, 2.8, 1.71, 0.21, 0.088, 61];
+
+function ap42([re, p, sc, fr, da, d]: Inputs): number {
+  return (1.35e-7 * re ** 1.42 * p ** 0.4 * sc ** 0.5 * fr ** -0.21 * da * MW_AIR) / d;
+}
+
+function withInput(index: number, value: number): Inputs {
+  const inputs: Inputs = [...BASE];
+  inputs[index] = value;
+  return inputs;
+}
+
+function scaled(index: number, factor: number): Inputs {
+  return withInput(index, BASE[index] * factor);
+}
+
+const k = (inputs: Inputs) => turbulentGasMassTransferCoefficient(...inputs);
+
+// Relative comparison, since the magnitude of kG varies widely with the inputs.
+// The 0.5% allowance covers rounding of the molecular weight of air.
+function expectRelativelyClose(actual: number, expected: number, tolerance = 0.005) {
+  expect(Math.abs(actual / expected - 1)).toBeLessThan(tolerance);
+}
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('AP-42 reference values', () => {
+    it.each<[string, Inputs]>([
+      ['typical aerator', BASE],
+      ['lower Reynolds number', [2e5, 2.8, 1.71, 0.21, 0.088, 61]],
+      ['higher Reynolds number', [5e6, 2.8, 1.71, 0.21, 0.088, 61]],
+      ['low diffusivity compound', [1.4e6, 2.8, 2.8, 0.21, 0.054, 61]],
+      ['large impeller', [3e6, 4.5, 1.71, 0.5, 0.088, 120]],
+    ])('matches the correlation for a %s', (_name, inputs) => {
+      expectRelativelyClose(k(inputs), ap42(inputs));
+    });
+  });
+
+  describe('dependence on each argument', () => {
+    it.each<[string, number, number]>([
+      ['Reynolds number', 0, 1.42],
+      ['power number', 1, 0.4],
+      ['gas Schmidt number', 2, 0.5],
+      ['Froude number', 3, -0.21],
+      ['diffusivity in air', 4, 1],
+      ['impeller diameter', 5, -1],
+    ])('scales with the %s raised to the correct exponent', (_name, index, exponent) => {
+      expectRelativelyClose(k(scaled(index, 2)) / k(BASE), 2 ** exponent, 1e-9);
+    });
+  });
+
+  describe('limiting cases', () => {
+    it.each<[string, number]>([
+      ['Reynolds number', 0],
+      ['power number', 1],
+      ['gas Schmidt number', 2],
+      ['diffusivity in air', 4],
+    ])('returns zero when the %s is zero', (_name, index) => {
+      expect(k(withInput(index, 0))).toBe(0);
+    });
+
+    it('returns a positive, finite value for typical inputs', () => {
+      expect(Number.isFinite(k(BASE))).toBe(true);
+      expect(k(BASE)).toBeGreaterThan(0);
+    });
+
+    it('propagates NaN from the Reynolds number', () => {
+      expect(k(withInput(0, Number.NaN))).toBeNaN();
+    });
+  });
+});
+```

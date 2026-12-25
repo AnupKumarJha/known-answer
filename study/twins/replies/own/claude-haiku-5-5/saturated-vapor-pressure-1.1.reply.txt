@@ -1,0 +1,96 @@
+```typescript
+// NOTE: The docstring says the input is in degrees Fahrenheit, but the formula
+// only matches known saturation vapor pressures (about 6.11 mb at 0 and 23.4 mb
+// at 20) when the input is in degrees Celsius. The `1.8 * T + 48` term is the
+// Celsius-to-Fahrenheit conversion inside the USDA equation. These tests use
+// Celsius values, which is the behavior the implementation actually has.
+
+import { describe, expect, it } from 'vitest';
+import { saturatedVaporPressure } from './saturated-vapor-pressure.ts';
+
+describe('saturatedVaporPressure', () => {
+  describe('known reference values', () => {
+    it('returns about 6.117 mb at 0 degrees', () => {
+      expect(saturatedVaporPressure(0)).toBeCloseTo(6.117, 2);
+    });
+
+    it('returns about 23.38 mb at 20 degrees', () => {
+      expect(saturatedVaporPressure(20)).toBeCloseTo(23.38, 1);
+    });
+
+    it('returns about 42.41 mb at 30 degrees', () => {
+      expect(saturatedVaporPressure(30)).toBeCloseTo(42.41, 1);
+    });
+  });
+
+  describe('output type and finiteness', () => {
+    it('returns a number', () => {
+      expect(typeof saturatedVaporPressure(15)).toBe('number');
+    });
+
+    it.each([-40, -20, -5, 0, 5, 10, 25, 40, 50, 100])(
+      'returns a finite positive value at %d degrees',
+      (t) => {
+        const result = saturatedVaporPressure(t);
+        expect(Number.isFinite(result)).toBe(true);
+        expect(result).toBeGreaterThan(0);
+      },
+    );
+
+    it('returns NaN for NaN input', () => {
+      expect(saturatedVaporPressure(NaN)).toBeNaN();
+    });
+  });
+
+  describe('monotonicity', () => {
+    it('increases strictly with temperature from -20 to 50 degrees', () => {
+      for (let t = -20; t < 50; t += 1) {
+        expect(saturatedVaporPressure(t + 1)).toBeGreaterThan(
+          saturatedVaporPressure(t),
+        );
+      }
+    });
+
+    it('increases strictly across the absolute-value breakpoint', () => {
+      // 1.8 * T + 48 = 0 at T = -26.666..., where Math.abs changes branch.
+      const kink = -48 / 1.8;
+      expect(saturatedVaporPressure(kink + 0.5)).toBeGreaterThan(
+        saturatedVaporPressure(kink - 0.5),
+      );
+    });
+  });
+
+  describe('continuity at the absolute-value breakpoint', () => {
+    it('changes only slightly across the kink at T = -48 / 1.8', () => {
+      const kink = -48 / 1.8;
+      const below = saturatedVaporPressure(kink - 1e-6);
+      const above = saturatedVaporPressure(kink + 1e-6);
+      expect(Math.abs(above - below)).toBeLessThan(1e-4);
+    });
+  });
+
+  describe('sub-freezing temperatures', () => {
+    it('returns a value below the 0 degree value for -10 degrees', () => {
+      expect(saturatedVaporPressure(-10)).toBeLessThan(
+        saturatedVaporPressure(0),
+      );
+    });
+
+    it('returns a value between 0 and 3 mb at -10 degrees', () => {
+      const result = saturatedVaporPressure(-10);
+      expect(result).toBeGreaterThan(0);
+      expect(result).toBeLessThan(3);
+    });
+  });
+
+  describe('scaling and relative behavior', () => {
+    it('roughly doubles between 10 and 20 degrees', () => {
+      // Saturation vapor pressure rises about 7% per degree C near room temperature,
+      // so 10 degrees to 20 degrees should be roughly a factor of 2.
+      const ratio = saturatedVaporPressure(20) / saturatedVaporPressure(10);
+      expect(ratio).toBeGreaterThan(1.8);
+      expect(ratio).toBeLessThan(2.2);
+    });
+  });
+});
+```

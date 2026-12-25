@@ -1,0 +1,126 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentLiquidMassTransferCoefficient } from './aerated-liquid-mass-transfer.ts';
+
+// NOTE: check the temperature base against the source. As I recall, AP-42
+// Section 4.3 uses 1.024^(T - 20), but the implementation uses 1.02. These tests
+// expect 1.02, so passing them does not confirm agreement with AP-42. If 1.024
+// is correct, update the function, THETA, and the worked example below.
+const THETA = 1.02;
+
+type Args = Parameters<typeof turbulentLiquidMassTransferCoefficient>;
+
+interface Inputs {
+  rating: number;
+  power: number;
+  tempC: number;
+  correction: number;
+  area: number;
+  diffusivity: number;
+}
+
+// Unit inputs at the reference temperature and oxygen diffusivity
+const reference: Inputs = {
+  rating: 1,
+  power: 1,
+  tempC: 20,
+  correction: 1,
+  area: 1,
+  diffusivity: 2.4e-5,
+};
+
+// 8.22e-9 * 1e6 * 18
+const REFERENCE_RESULT = 0.14796;
+
+const typical: Inputs = {
+  rating: 3,
+  power: 75,
+  tempC: 25,
+  correction: 0.83,
+  area: 5000,
+  diffusivity: 9.8e-6,
+};
+
+function calculate(overrides: Partial<Inputs> = {}, base: Inputs = typical): number {
+  const i = { ...base, ...overrides };
+  const args: Args = [i.rating, i.power, i.tempC, i.correction, i.area, i.diffusivity];
+  return turbulentLiquidMassTransferCoefficient(...args);
+}
+
+function expectRelativelyClose(actual: number, expected: number): void {
+  expect(actual / expected).toBeCloseTo(1, 9);
+}
+
+describe('turbulentLiquidMassTransferCoefficient', () => {
+  describe('known values', () => {
+    it('returns the combined constants for unit inputs at reference conditions', () => {
+      expectRelativelyClose(calculate({}, reference), REFERENCE_RESULT);
+    });
+
+    it('matches a hand-calculated typical case', () => {
+      expectRelativelyClose(calculate(), 0.00389890995);
+    });
+  });
+
+  describe('proportionality', () => {
+    it.each(['rating', 'power', 'correction'] as const)('is directly proportional to %s', (key) => {
+      expectRelativelyClose(calculate({ [key]: typical[key] * 2.5 }), calculate() * 2.5);
+    });
+
+    it('is inversely proportional to turbulent area', () => {
+      expectRelativelyClose(calculate({ area: typical.area * 4 }), calculate() / 4);
+    });
+
+    it('scales with the square root of diffusivity', () => {
+      expectRelativelyClose(calculate({ diffusivity: typical.diffusivity * 4 }), calculate() * 2);
+      expectRelativelyClose(calculate({ diffusivity: typical.diffusivity / 9 }), calculate() / 3);
+    });
+
+    it('is unchanged when power and area are scaled together', () => {
+      expectRelativelyClose(
+        calculate({ power: typical.power * 7, area: typical.area * 7 }),
+        calculate(),
+      );
+    });
+  });
+
+  describe('temperature correction', () => {
+    it.each([0, 10, 20, 21, 30, 40])('applies the correction at %d degrees C', (tempC) => {
+      expectRelativelyClose(
+        calculate({ tempC }, reference),
+        REFERENCE_RESULT * THETA ** (tempC - 20),
+      );
+    });
+
+    it('increases with water temperature', () => {
+      expect(calculate({ tempC: 30 })).toBeGreaterThan(calculate({ tempC: 20 }));
+      expect(calculate({ tempC: 20 })).toBeGreaterThan(calculate({ tempC: 10 }));
+    });
+  });
+
+  describe('boundary inputs', () => {
+    it.each(['rating', 'power', 'correction', 'diffusivity'] as const)(
+      'returns zero when %s is zero',
+      (key) => {
+        expect(calculate({ [key]: 0 })).toBe(0);
+      },
+    );
+
+    // The function does no input validation; these document current behavior.
+    it('returns Infinity when turbulent area is zero', () => {
+      expect(calculate({ area: 0 })).toBe(Infinity);
+    });
+
+    it('returns NaN for negative diffusivity', () => {
+      expect(calculate({ diffusivity: -1e-6 })).toBeNaN();
+    });
+
+    it.each(['rating', 'power', 'tempC', 'correction', 'area', 'diffusivity'] as const)(
+      'propagates NaN from %s',
+      (key) => {
+        expect(calculate({ [key]: NaN })).toBeNaN();
+      },
+    );
+  });
+});
+```

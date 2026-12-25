@@ -1,0 +1,145 @@
+```typescript
+import { describe, it, expect } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+const GRAVITY_M_PER_S2 = 9.81;
+
+/** Deep-water wavelength L0 = g T^2 / (2 pi), used to build independent expected values. */
+function deepWaterWavelengthM(wavePeriodS: number): number {
+  return (GRAVITY_M_PER_S2 * wavePeriodS * wavePeriodS) / (2 * Math.PI);
+}
+
+/**
+ * Closed form of the same equation. Substituting S = tan / sqrt(H / L0) into
+ * R = H * S^0.5 gives R = sqrt(tan) * H^0.75 * L0^0.25.
+ */
+function expectedRunupM(waveHeightM: number, wavePeriodS: number, cotSlope: number): number {
+  const tanSlope = 1 / cotSlope;
+  return Math.sqrt(tanSlope) * Math.pow(waveHeightM, 0.75) * Math.pow(deepWaterWavelengthM(wavePeriodS), 0.25);
+}
+
+/** Wave period for which the deep-water wavelength is exactly 1 m. */
+const PERIOD_FOR_UNIT_WAVELENGTH_S = Math.sqrt((2 * Math.PI) / GRAVITY_M_PER_S2);
+
+describe('riprapWaveRunupM', () => {
+  describe('hand-checked values', () => {
+    it('returns H when L0 = 1 m and cotSlope = 1 (surf similarity = 1)', () => {
+      // H = 1, L0 = 1, tan = 1 -> S = 1, R = 1 * 1^0.5 = 1
+      expect(riprapWaveRunupM(1, PERIOD_FOR_UNIT_WAVELENGTH_S, 1)).toBeCloseTo(1, 10);
+    });
+
+    it('returns 0.5 m for H = 1, L0 = 1, cotSlope = 4 (tan = 0.25)', () => {
+      // S = 0.25, R = sqrt(0.25) = 0.5
+      expect(riprapWaveRunupM(1, PERIOD_FOR_UNIT_WAVELENGTH_S, 4)).toBeCloseTo(0.5, 10);
+    });
+
+    it('returns 2 * sqrt(2) m for H = 4, L0 = 1, cotSlope = 1', () => {
+      // H/L0 = 4, S = 1 / 2, R = 4 * sqrt(0.5) = 2 * sqrt(2)
+      expect(riprapWaveRunupM(4, PERIOD_FOR_UNIT_WAVELENGTH_S, 1)).toBeCloseTo(2 * Math.SQRT2, 10);
+    });
+
+    it('returns 0.5 m for H = 0.25, L0 = 1, cotSlope = 1', () => {
+      // H/L0 = 0.25, S = 1 / 0.5 = 2, R = 0.25 * sqrt(2) ~ 0.35355...
+      // Cross-check against the closed form rather than a rounded constant.
+      expect(riprapWaveRunupM(0.25, PERIOD_FOR_UNIT_WAVELENGTH_S, 1)).toBeCloseTo(0.25 * Math.SQRT2, 10);
+    });
+  });
+
+  describe('agreement with the closed form', () => {
+    const cases: Array<[number, number, number]> = [
+      [0.5, 4, 2],
+      [1.0, 6, 3],
+      [2.5, 8, 1.5],
+      [3.0, 10, 2.5],
+      [0.1, 2, 5],
+      [5.0, 12, 1],
+    ];
+
+    it.each(cases)('H=%f m, T=%f s, cot=%f matches closed form', (h, t, cot) => {
+      expect(riprapWaveRunupM(h, t, cot)).toBeCloseTo(expectedRunupM(h, t, cot), 10);
+    });
+  });
+
+  describe('power-law scaling', () => {
+    it('scales as H^0.75 (doubling wave height multiplies runup by 2^0.75)', () => {
+      const base = riprapWaveRunupM(1, 8, 2);
+      const doubled = riprapWaveRunupM(2, 8, 2);
+      expect(doubled / base).toBeCloseTo(Math.pow(2, 0.75), 10);
+    });
+
+    it('scales as T^0.5 (doubling wave period multiplies runup by sqrt(2))', () => {
+      const base = riprapWaveRunupM(1.5, 4, 2);
+      const doubled = riprapWaveRunupM(1.5, 8, 2);
+      expect(doubled / base).toBeCloseTo(Math.SQRT2, 10);
+    });
+
+    it('scales as cot^-0.5 (quadrupling cotSlope halves runup)', () => {
+      const base = riprapWaveRunupM(1.5, 8, 2);
+      const quadrupled = riprapWaveRunupM(1.5, 8, 8);
+      expect(quadrupled / base).toBeCloseTo(0.5, 10);
+    });
+
+    it('is homogeneous of degree 0.75 in H jointly with constant T and cot', () => {
+      const h = 1.7;
+      const k = 3.2;
+      expect(riprapWaveRunupM(k * h, 9, 2.2)).toBeCloseTo(Math.pow(k, 0.75) * riprapWaveRunupM(h, 9, 2.2), 10);
+    });
+  });
+
+  describe('monotonicity', () => {
+    it('increases with wave height', () => {
+      const r1 = riprapWaveRunupM(0.5, 7, 2);
+      const r2 = riprapWaveRunupM(1.0, 7, 2);
+      const r3 = riprapWaveRunupM(2.0, 7, 2);
+      expect(r1).toBeLessThan(r2);
+      expect(r2).toBeLessThan(r3);
+    });
+
+    it('increases with wave period', () => {
+      const r1 = riprapWaveRunupM(1.2, 4, 2);
+      const r2 = riprapWaveRunupM(1.2, 6, 2);
+      const r3 = riprapWaveRunupM(1.2, 10, 2);
+      expect(r1).toBeLessThan(r2);
+      expect(r2).toBeLessThan(r3);
+    });
+
+    it('decreases as the slope gets flatter (larger cotSlope)', () => {
+      const steep = riprapWaveRunupM(1.2, 7, 1.5);
+      const medium = riprapWaveRunupM(1.2, 7, 3);
+      const flat = riprapWaveRunupM(1.2, 7, 6);
+      expect(steep).toBeGreaterThan(medium);
+      expect(medium).toBeGreaterThan(flat);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns 0 for a vertical wall (cotSlope = Infinity, tan = 0)', () => {
+      expect(riprapWaveRunupM(1.5, 8, Infinity)).toBe(0);
+    });
+
+    it('returns a finite, positive value for a very gentle slope', () => {
+      const r = riprapWaveRunupM(1.0, 8, 100);
+      expect(Number.isFinite(r)).toBe(true);
+      expect(r).toBeGreaterThan(0);
+    });
+
+    it('returns a finite, positive value for a very steep slope', () => {
+      const r = riprapWaveRunupM(1.0, 8, 0.01);
+      expect(Number.isFinite(r)).toBe(true);
+      expect(r).toBeGreaterThan(0);
+    });
+
+    it('returns a finite, positive value for a very small wave height', () => {
+      const r = riprapWaveRunupM(1e-6, 8, 2);
+      expect(Number.isFinite(r)).toBe(true);
+      expect(r).toBeGreaterThan(0);
+    });
+
+    it('returns a finite, positive value for a very long period', () => {
+      const r = riprapWaveRunupM(1.0, 1000, 2);
+      expect(Number.isFinite(r)).toBe(true);
+      expect(r).toBeGreaterThan(0);
+    });
+  });
+});
+```

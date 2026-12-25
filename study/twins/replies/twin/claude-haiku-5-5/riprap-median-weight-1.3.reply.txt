@@ -1,0 +1,80 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { zeroDamageRiprapWeightKg } from './riprap-median-weight.ts';
+
+describe('zeroDamageRiprapWeightKg', () => {
+  describe('exact cases', () => {
+    it('returns the unit weight when the size term equals 1 (cot = 64, stone density 2000 kg/m³)', () => {
+      // 64^(1/6) = 2, so N = 2.9. Δ - 1 = 1. H = 2.9 gives size = 1.
+      expect(zeroDamageRiprapWeightKg(2000, 2.9, 64)).toBeCloseTo(2000, 6);
+    });
+
+    it('returns the unit weight when the size term equals 1 (cot = 1)', () => {
+      // N = 1.45. Δ - 1 = 1. H = 1.45 gives size = 1.
+      expect(zeroDamageRiprapWeightKg(2000, 1.45, 1)).toBeCloseTo(2000, 6);
+    });
+
+    it('returns the unit weight when the size term equals 1 (typical granite, 2650 kg/m³)', () => {
+      // N = 1.45, Δ - 1 = 1.65, so H = 1.45 * 1.65 = 2.3925 gives size = 1.
+      expect(zeroDamageRiprapWeightKg(2650, 2.3925, 1)).toBeCloseTo(2650, 6);
+    });
+  });
+
+  describe('scaling behaviour', () => {
+    it('scales as wave height to the 2.4 power', () => {
+      const w1 = zeroDamageRiprapWeightKg(2650, 1.5, 2);
+      const w2 = zeroDamageRiprapWeightKg(2650, 3.0, 2);
+      expect(w2 / w1).toBeCloseTo(Math.pow(2, 2.4), 9);
+    });
+
+    it('scales as wave height to the 2.4 power for a non-doubling factor', () => {
+      const w1 = zeroDamageRiprapWeightKg(2650, 0.8, 3.5);
+      const w2 = zeroDamageRiprapWeightKg(2650, 0.8 * 3, 3.5);
+      expect(w2 / w1).toBeCloseTo(Math.pow(3, 2.4), 9);
+    });
+
+    it('scales as the cotangent to the -2.4/6 power, since N is proportional to cot^(1/6)', () => {
+      // cot = 64 gives N twice that of cot = 1, so size halves and weight scales by 2^-2.4.
+      const flat = zeroDamageRiprapWeightKg(2650, 1.2, 1);
+      const steep = zeroDamageRiprapWeightKg(2650, 1.2, 64);
+      // Exact check: N(cot=64)/N(cot=1) = 2, so the ratio is 2^-2.4.
+      expect(steep / flat).toBeCloseTo(Math.pow(2, -2.4), 9);
+    });
+  });
+
+  describe('monotonicity', () => {
+    it('increases with wave height', () => {
+      const heights = [0.5, 1.0, 1.5, 2.0, 3.0];
+      const weights = heights.map((h) => zeroDamageRiprapWeightKg(2650, h, 2));
+      for (let i = 1; i < weights.length; i++) {
+        expect(weights[i]).toBeGreaterThan(weights[i - 1]);
+      }
+    });
+
+    it('decreases as the cotangent (slope flatness) increases', () => {
+      const cots = [1, 1.5, 2, 3, 4];
+      const weights = cots.map((c) => zeroDamageRiprapWeightKg(2650, 1.5, c));
+      for (let i = 1; i < weights.length; i++) {
+        expect(weights[i]).toBeLessThan(weights[i - 1]);
+      }
+    });
+  });
+
+  describe('boundary and edge cases', () => {
+    it('returns 0 for zero wave height', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 0, 2)).toBe(0);
+    });
+
+    it('returns a finite, positive value for typical inputs', () => {
+      const w = zeroDamageRiprapWeightKg(2650, 1.5, 2);
+      expect(Number.isFinite(w)).toBe(true);
+      expect(w).toBeGreaterThan(0);
+    });
+
+    it('returns Infinity when stone density equals water density (Δ - 1 = 0)', () => {
+      // Non-physical input: the division by zero propagates to Infinity.
+      expect(zeroDamageRiprapWeightKg(1000, 1.5, 2)).toBe(Infinity);
+    });
+  });
+});
+```

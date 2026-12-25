@@ -1,0 +1,106 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { saturatedVaporPressure } from './saturated-vapor-pressure.ts';
+
+describe('saturatedVaporPressure', () => {
+  describe('equation 2-11 values', () => {
+    // Expected values worked out by hand from the published polynomial.
+    it.each([
+      [-10, -4.2504],
+      [0, -0.6959],
+      [1, -0.406406],
+      [10, 1.8196],
+      [32, 6.327972],
+      [50, 12.1716],
+      [60, 17.5021],
+      [70, 24.9976],
+      [80, 35.1921],
+      [90, 48.6196],
+      [100, 65.8141],
+    ])('at %d °F returns %d mb', (airTempF, expected) => {
+      expect(saturatedVaporPressure(airTempF)).toBeCloseTo(expected, 8);
+    });
+
+    it('handles fractional temperatures', () => {
+      expect(saturatedVaporPressure(72.5)).toBeCloseTo(27.272334375, 8);
+    });
+  });
+
+  describe('agreement with physical reference values', () => {
+    // Approximate saturation vapor pressure over water, in millibars.
+    // This guards against unit mistakes (°C vs °F, kPa vs mb).
+    it.each([
+      [32, 6.11],
+      [50, 12.27],
+      [68, 23.39],
+      [86, 42.43],
+      [104, 73.8],
+    ])('at %d °F is within 5%% of %d mb', (airTempF, reference) => {
+      const relativeError =
+        Math.abs(saturatedVaporPressure(airTempF) - reference) / reference;
+
+      expect(relativeError).toBeLessThan(0.05);
+    });
+  });
+
+  describe('shape of the curve', () => {
+    it('strictly increases with temperature', () => {
+      for (let t = -40; t < 130; t++) {
+        expect(
+          saturatedVaporPressure(t + 1),
+          `expected an increase from ${t} °F to ${t + 1} °F`,
+        ).toBeGreaterThan(saturatedVaporPressure(t));
+      }
+    });
+
+    it('is positive from freezing through hot air temperatures', () => {
+      for (let t = 32; t <= 130; t++) {
+        expect(saturatedVaporPressure(t), `at ${t} °F`).toBeGreaterThan(0);
+      }
+    });
+
+    it('rises at an increasing rate above freezing', () => {
+      for (let t = 33; t < 130; t++) {
+        const previousStep =
+          saturatedVaporPressure(t) - saturatedVaporPressure(t - 1);
+        const nextStep =
+          saturatedVaporPressure(t + 1) - saturatedVaporPressure(t);
+
+        expect(nextStep, `around ${t} °F`).toBeGreaterThan(previousStep);
+      }
+    });
+
+    it('has the constant third difference of a cubic', () => {
+      // For step h, the third difference is 6 * 0.000089 * h^3.
+      const h = 10;
+
+      for (const t of [-20, 0, 32, 70, 100]) {
+        const thirdDifference =
+          saturatedVaporPressure(t + 3 * h) -
+          3 * saturatedVaporPressure(t + 2 * h) +
+          3 * saturatedVaporPressure(t + h) -
+          saturatedVaporPressure(t);
+
+        expect(thirdDifference).toBeCloseTo(0.534, 8);
+      }
+    });
+  });
+
+  describe('edge cases', () => {
+    // The empirical fit is not physically meaningful at very low temperatures.
+    // These tests document that results are not clamped to zero.
+    it('crosses zero between 2 °F and 3 °F', () => {
+      expect(saturatedVaporPressure(2)).toBeCloseTo(-0.126768, 8);
+      expect(saturatedVaporPressure(3)).toBeCloseTo(0.143548, 8);
+    });
+
+    it('treats negative zero the same as zero', () => {
+      expect(saturatedVaporPressure(-0)).toBe(saturatedVaporPressure(0));
+    });
+
+    it('propagates NaN', () => {
+      expect(saturatedVaporPressure(NaN)).toBeNaN();
+    });
+  });
+});
+```

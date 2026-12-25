@@ -1,0 +1,93 @@
+```typescript
+import { describe, it, expect } from 'vitest';
+import { upwellingIndex } from './coastal-upwelling-index.ts';
+
+// Offshore normal for a coast facing due west (offshore = west).
+const WEST_FACING_COAST = 270;
+
+describe('upwellingIndex', () => {
+  describe('degenerate inputs', () => {
+    it('returns NaN at the equator, where the Coriolis parameter is zero', () => {
+      expect(upwellingIndex(0, WEST_FACING_COAST, 10, 0)).toBeNaN();
+    });
+
+    it('returns approximately zero for calm winds', () => {
+      expect(upwellingIndex(45, WEST_FACING_COAST, 0, 0)).toBeCloseTo(0, 10);
+    });
+  });
+
+  describe('known values', () => {
+    it('gives the expected magnitude for 10 knots of equatorward wind on a west-facing coast at 45°N', () => {
+      // Wind from north (0°) blows south; Ekman transport in the NH is to the right,
+      // i.e. westward, which is offshore for a west-facing coast.
+      // Hand calculation: ~0.3990 m^2/s per m -> 102.5 * 0.3990 ≈ 40.90 t/s per 100 m.
+      expect(upwellingIndex(45, WEST_FACING_COAST, 10, 0)).toBeCloseTo(40.9, 1);
+    });
+  });
+
+  describe('sign convention', () => {
+    it('is positive for upwelling-favourable (equatorward) wind in the Northern Hemisphere', () => {
+      expect(upwellingIndex(45, WEST_FACING_COAST, 10, 0)).toBeGreaterThan(0);
+    });
+
+    it('is negative for poleward (downwelling-favourable) wind in the Northern Hemisphere', () => {
+      expect(upwellingIndex(45, WEST_FACING_COAST, 10, 180)).toBeCloseTo(-40.9, 1);
+    });
+
+    it('is zero for wind blowing directly offshore along the coast normal', () => {
+      // Wind from east (90°) blows west, along the normal: Ekman transport is
+      // parallel to the coast, so there is no offshore component.
+      expect(upwellingIndex(45, WEST_FACING_COAST, 10, 90)).toBeCloseTo(0, 10);
+    });
+
+    it('is zero for wind blowing directly onshore along the coast normal', () => {
+      expect(upwellingIndex(45, WEST_FACING_COAST, 10, 270)).toBeCloseTo(0, 10);
+    });
+
+    it('reverses sign when the coastline normal is reversed', () => {
+      const forward = upwellingIndex(45, WEST_FACING_COAST, 10, 0);
+      const reversed = upwellingIndex(45, 90, 10, 0);
+      expect(reversed).toBeCloseTo(-forward, 10);
+    });
+
+    it('reverses sign in the Southern Hemisphere for the same wind and coast', () => {
+      const north = upwellingIndex(45, WEST_FACING_COAST, 10, 0);
+      const south = upwellingIndex(-45, WEST_FACING_COAST, 10, 0);
+      expect(south).toBeCloseTo(-north, 10);
+    });
+  });
+
+  describe('scaling', () => {
+    it('scales with the square of wind speed', () => {
+      const r10 = upwellingIndex(45, WEST_FACING_COAST, 10, 0);
+      const r20 = upwellingIndex(45, WEST_FACING_COAST, 20, 0);
+      expect(r20 / r10).toBeCloseTo(4, 8);
+    });
+
+    it('scales with 1/sin(latitude) through the Coriolis parameter', () => {
+      const at30 = upwellingIndex(30, WEST_FACING_COAST, 10, 0);
+      const at60 = upwellingIndex(60, WEST_FACING_COAST, 10, 0);
+      expect(at30 / at60).toBeCloseTo(Math.sin(Math.PI / 3) / Math.sin(Math.PI / 6), 8);
+    });
+
+    it('is zero when there is no wind, regardless of latitude', () => {
+      expect(upwellingIndex(30, WEST_FACING_COAST, 0, 0)).toBeCloseTo(0, 10);
+      expect(upwellingIndex(60, WEST_FACING_COAST, 0, 0)).toBeCloseTo(0, 10);
+    });
+  });
+
+  describe('symmetry', () => {
+    it('is unchanged when wind direction and coast normal are rotated together', () => {
+      const base = upwellingIndex(45, WEST_FACING_COAST, 10, 0);
+      const rotated = upwellingIndex(45, WEST_FACING_COAST + 45, 10, 45);
+      expect(rotated).toBeCloseTo(base, 8);
+    });
+
+    it('is unchanged when wind direction and coast normal are both reversed by 180°', () => {
+      const base = upwellingIndex(45, WEST_FACING_COAST, 10, 0);
+      const flipped = upwellingIndex(45, WEST_FACING_COAST - 180, 10, 180);
+      expect(flipped).toBeCloseTo(base, 8);
+    });
+  });
+});
+```

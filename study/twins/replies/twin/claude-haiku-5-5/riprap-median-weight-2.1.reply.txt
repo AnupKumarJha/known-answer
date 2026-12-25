@@ -1,0 +1,133 @@
+```typescript
+import { describe, it, expect } from 'vitest';
+import { zeroDamageRiprapWeightKg } from './riprap-median-weight.ts';
+
+/**
+ * Independent reference for the design relation: given a stone unit weight,
+ * cotangent slope, and a target stone weight-scale D (in the cube-root sense),
+ * back-solve the wave height that yields exactly that size, and the expected W50.
+ */
+function referenceFor(stoneUnitWeightKgM3: number, cotSlope: number, sizeM: number) {
+  const stabilityNumber = 1.56 * Math.pow(cotSlope, 1 / 6);
+  const waveHeightM = stabilityNumber * (stoneUnitWeightKgM3 / 1000 - 1) * sizeM;
+  const expectedKg = stoneUnitWeightKgM3 * Math.pow(sizeM, 3);
+  return { waveHeightM, expectedKg };
+}
+
+describe('zeroDamageRiprapWeightKg', () => {
+  describe('exact reference values', () => {
+    it('returns the unit weight when the design size is exactly 1 m', () => {
+      // rho = 2000 -> (rho/1000 - 1) = 1; cot = 1 -> N = 1.56
+      // H = 1.56 -> size = 1.56 / (1.56 * 1) = 1 -> W = 2000 * 1^3
+      expect(zeroDamageRiprapWeightKg(2000, 1.56, 1)).toBeCloseTo(2000, 10);
+    });
+
+    it('returns the unit weight for a specific non-unit stone weight', () => {
+      // rho = 3000 -> (rho/1000 - 1) = 2; cot = 1 -> N = 1.56
+      // H = 3.12 -> size = 3.12 / (1.56 * 2) = 1 -> W = 3000
+      expect(zeroDamageRiprapWeightKg(3000, 3.12, 1)).toBeCloseTo(3000, 10);
+    });
+
+    it('accounts for the cot^(1/6) term: cot = 64 gives N = 3.12', () => {
+      // 64^(1/6) = 2 -> N = 1.56 * 2 = 3.12
+      // rho = 2000 -> (rho/1000 - 1) = 1 -> H = 3.12 gives size = 1 -> W = 2000
+      expect(zeroDamageRiprapWeightKg(2000, 3.12, 64)).toBeCloseTo(2000, 8);
+    });
+
+    it('matches the closed-form expression for a realistic armor stone', () => {
+      // Typical quarrystone: 2650 kg/m^3, 2:1 slope (cot = 2), H = 1.5 m
+      const rho = 2650;
+      const cot = 2;
+      const H = 1.5;
+      const N = 1.56 * Math.pow(cot, 1 / 6);
+      const size = H / (N * (rho / 1000 - 1));
+      const expected = rho * Math.pow(size, 3);
+      expect(zeroDamageRiprapWeightKg(rho, H, cot)).toBeCloseTo(expected, 8);
+    });
+  });
+
+  describe('round-trip against a back-solved wave height', () => {
+    const cases: Array<{ rho: number; cot: number; size: number }> = [
+      { rho: 2000, cot: 1, size: 1 },
+      { rho: 2000, cot: 1, size: 0.5 },
+      { rho: 2650, cot: 1.5, size: 0.75 },
+      { rho: 2650, cot: 2, size: 1.2 },
+      { rho: 2650, cot: 3, size: 2 },
+      { rho: 2400, cot: 4, size: 0.3 },
+      { rho: 3000, cot: 10, size: 1.8 },
+    ];
+
+    it.each(cases)(
+      'recovers W = rho * D^3 for rho=$rho, cot=$cot, D=$size',
+      ({ rho, cot, size }) => {
+        const { waveHeightM, expectedKg } = referenceFor(rho, cot, size);
+        expect(zeroDamageRiprapWeightKg(rho, waveHeightM, cot)).toBeCloseTo(expectedKg, 6);
+      },
+    );
+  });
+
+  describe('wave height dependence', () => {
+    it('scales with the cube of wave height', () => {
+      const base = zeroDamageRiprapWeightKg(2650, 1, 2);
+      expect(zeroDamageRiprapWeightKg(2650, 2, 2) / base).toBeCloseTo(8, 10);
+      expect(zeroDamageRiprapWeightKg(2650, 3, 2) / base).toBeCloseTo(27, 10);
+    });
+
+    it('increases monotonically with wave height', () => {
+      const heights = [0.5, 1, 1.5, 2, 3, 4];
+      const weights = heights.map((h) => zeroDamageRiprapWeightKg(2650, h, 2));
+      for (let i = 1; i < weights.length; i++) {
+        expect(weights[i]).toBeGreaterThan(weights[i - 1]);
+      }
+    });
+
+    it('returns zero for zero wave height', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 0, 2)).toBe(0);
+    });
+  });
+
+  describe('slope dependence', () => {
+    it('decreases as the cotangent of the slope increases (gentler slope, smaller stone)', () => {
+      const cots = [1, 1.5, 2, 3, 4, 6];
+      const weights = cots.map((c) => zeroDamageRiprapWeightKg(2650, 2, c));
+      for (let i = 1; i < weights.length; i++) {
+        expect(weights[i]).toBeLessThan(weights[i - 1]);
+      }
+    });
+
+    it('scales as cot^(-1/2) through the stability number cubed... i.e. W ∝ cot^(-1/2)', () => {
+      // W ∝ size^3 ∝ N^-3 ∝ (cot^(1/6))^-3 = cot^(-1/2)
+      const a = zeroDamageRiprapWeightKg(2650, 2, 1);
+      const b = zeroDamageRiprapWeightKg(2650, 2, 4);
+      expect(b / a).toBeCloseTo(Math.pow(4, -0.5), 10);
+    });
+  });
+
+  describe('stone unit weight dependence', () => {
+    it('scales linearly with unit weight when the size term is held fixed', () => {
+      // Use the reference helper to keep the size constant across two unit weights
+      const cot = 2;
+      const size = 1;
+      const r1 = referenceFor(2000, cot, size);
+      const r2 = referenceFor(3000, cot, size);
+      const w1 = zeroDamageRiprapWeightKg(2000, r1.waveHeightM, cot);
+      const w2 = zeroDamageRiprapWeightKg(3000, r2.waveHeightM, cot);
+      expect(w1).toBeCloseTo(2000, 8);
+      expect(w2).toBeCloseTo(3000, 8);
+    });
+
+    it('produces a finite positive result for typical quarrystone densities', () => {
+      for (const rho of [2300, 2500, 2650, 2800]) {
+        const w = zeroDamageRiprapWeightKg(rho, 1.5, 2);
+        expect(Number.isFinite(w)).toBe(true);
+        expect(w).toBeGreaterThan(0);
+      }
+    });
+
+    it('is non-finite when stone density equals water density (division by zero)', () => {
+      // rho/1000 - 1 = 0 in the denominator
+      expect(Number.isFinite(zeroDamageRiprapWeightKg(1000, 1, 2))).toBe(false);
+    });
+  });
+});
+```

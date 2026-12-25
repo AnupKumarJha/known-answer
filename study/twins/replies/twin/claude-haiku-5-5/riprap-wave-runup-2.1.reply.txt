@@ -1,0 +1,120 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+// Deep-water wavelength used by the implementation, recomputed here only for
+// reasoning about expected values in the tests below.
+const deepwaterLengthM = (T: number) => (9.8 * T ** 2) / (2 * Math.PI);
+
+describe('riprapWaveRunupM', () => {
+  describe('known values', () => {
+    it('matches a hand-computed case (H = 1 m, T = 2 s, cot = 2)', () => {
+      // L0 ≈ 6.23887 m, H/L0 ≈ 0.160285, sqrt ≈ 0.400356
+      // R = 1.96 / (0.398 + 0.400356 * 2) ≈ 1.63492
+      expect(riprapWaveRunupM(1, 2, 2)).toBeCloseTo(1.6349, 3);
+    });
+
+    it('matches a hand-computed case (H = 2 m, T = 10 s, cot = 1.5)', () => {
+      // L0 ≈ 155.972 m, H/L0 ≈ 0.0128213, sqrt ≈ 0.113231
+      // R = 3.92 / (0.398 + 0.113231 * 1.5) ≈ 6.9033
+      expect(riprapWaveRunupM(2, 10, 1.5)).toBeCloseTo(6.9033, 2);
+    });
+
+    it('reduces to 1.96 H / 0.398 when the slope term vanishes (cot = 0)', () => {
+      expect(riprapWaveRunupM(1, 5, 0)).toBeCloseTo(1.96 / 0.398, 10);
+      expect(riprapWaveRunupM(2, 12, 0)).toBeCloseTo((2 * 1.96) / 0.398, 10);
+    });
+
+    it('is linear in wave height when cot = 0, independent of period', () => {
+      const base = riprapWaveRunupM(1, 4, 0);
+      expect(riprapWaveRunupM(3, 4, 0)).toBeCloseTo(3 * base, 10);
+      expect(riprapWaveRunupM(3, 9, 0)).toBeCloseTo(3 * base, 10);
+    });
+  });
+
+  describe('boundary conditions', () => {
+    it('returns 0 for zero wave height', () => {
+      expect(riprapWaveRunupM(0, 6, 2)).toBe(0);
+      expect(riprapWaveRunupM(0, 6, 0)).toBe(0);
+    });
+
+    it('returns 0 for zero wave height with any period and slope', () => {
+      for (const T of [1, 5, 20]) {
+        for (const cot of [0, 1, 2, 4]) {
+          expect(riprapWaveRunupM(0, T, cot)).toBe(0);
+        }
+      }
+    });
+  });
+
+  describe('output properties', () => {
+    it('returns a finite, non-negative number for typical positive inputs', () => {
+      const result = riprapWaveRunupM(1.5, 8, 2);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+
+    it('increases monotonically with wave height', () => {
+      const heights = [0.25, 0.5, 1, 1.5, 2, 3, 4];
+      const runups = heights.map((H) => riprapWaveRunupM(H, 7, 2));
+      for (let i = 1; i < runups.length; i++) {
+        expect(runups[i]).toBeGreaterThan(runups[i - 1]);
+      }
+    });
+
+    it('decreases monotonically as the cotangent of the slope increases (steeper face)', () => {
+      // A larger cot means a shallower face, which increases the slope term in the
+      // denominator, so runup should fall as cot rises.
+      const cots = [0, 0.5, 1, 1.5, 2, 3, 4];
+      const runups = cots.map((c) => riprapWaveRunupM(1.2, 6, c));
+      for (let i = 1; i < runups.length; i++) {
+        expect(runups[i]).toBeLessThan(runups[i - 1]);
+      }
+    });
+
+    it('increases monotonically with wave period (longer waves run up farther)', () => {
+      // Longer period -> longer deep-water wavelength -> smaller H/L0 -> larger runup.
+      const periods = [2, 4, 6, 8, 12, 16];
+      const runups = periods.map((T) => riprapWaveRunupM(1, T, 2));
+      for (let i = 1; i < runups.length; i++) {
+        expect(runups[i]).toBeGreaterThan(runups[i - 1]);
+      }
+    });
+
+    it('is always below the no-slope-term ceiling 1.96 H / 0.398 for cot > 0', () => {
+      const H = 1.3;
+      const ceiling = (1.96 * H) / 0.398;
+      for (const cot of [0.5, 1, 2, 3]) {
+        for (const T of [3, 7, 12]) {
+          expect(riprapWaveRunupM(H, T, cot)).toBeLessThan(ceiling);
+        }
+      }
+    });
+  });
+
+  describe('scaling behaviour', () => {
+    it('is consistent with the deep-water wavelength used internally', () => {
+      // Cross-check: computing the formula directly from the wavelength helper
+      // should agree with the function output.
+      const H = 2.2;
+      const T = 9;
+      const cot = 1.8;
+      const L0 = deepwaterLengthM(T);
+      const expected = (H * 1.96) / (0.398 + Math.sqrt(H / L0) * cot);
+      expect(riprapWaveRunupM(H, T, cot)).toBeCloseTo(expected, 12);
+    });
+
+    it('is a function of the period only through the deep-water wavelength', () => {
+      // Doubling the period quadruples L0; check the result equals the direct formula.
+      const H = 1;
+      const cot = 2;
+      const T1 = 4;
+      const T2 = 8;
+      const direct = (T: number) =>
+        (H * 1.96) / (0.398 + Math.sqrt(H / deepwaterLengthM(T)) * cot);
+      expect(riprapWaveRunupM(H, T1, cot)).toBeCloseTo(direct(T1), 12);
+      expect(riprapWaveRunupM(H, T2, cot)).toBeCloseTo(direct(T2), 12);
+    });
+  });
+});
+```

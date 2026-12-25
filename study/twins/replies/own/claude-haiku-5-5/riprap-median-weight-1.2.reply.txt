@@ -1,0 +1,92 @@
+```typescript
+import { describe, it, expect } from 'vitest';
+import { zeroDamageRiprapWeightKg } from './riprap-median-weight.ts';
+
+describe('zeroDamageRiprapWeightKg', () => {
+  describe('known values', () => {
+    it('returns 5000/3 for unit relative density, H = 1 m, cot = 1', () => {
+      // γ = 2000 → Sr = 1, so W = 2000 * 1 / (1.2 * 1 * 1)
+      expect(zeroDamageRiprapWeightKg(2000, 1, 1)).toBeCloseTo(5000 / 3, 9);
+    });
+
+    it('returns 312.5 for γ = 3000, H = 1 m, cot = 1', () => {
+      // Sr = 2, Sr^3 = 8, W = 3000 / (1.2 * 8) = 312.5
+      expect(zeroDamageRiprapWeightKg(3000, 1, 1)).toBeCloseTo(312.5, 9);
+    });
+
+    it('returns 16000 / 2.4 for γ = 2000, H = 2 m, cot = 2', () => {
+      // W = 2000 * 8 / (1.2 * 1 * 2)
+      expect(zeroDamageRiprapWeightKg(2000, 2, 2)).toBeCloseTo(16000 / 2.4, 9);
+    });
+
+    it('returns approximately 829.58 kg for a granite-like armor example', () => {
+      // γ = 2650 (Sr = 1.65), H = 1.5 m, cot = 2
+      // W = 2650 * 1.5^3 / (1.2 * 1.65^3 * 2) ≈ 829.58
+      expect(zeroDamageRiprapWeightKg(2650, 1.5, 2)).toBeCloseTo(829.58, 1);
+    });
+  });
+
+  describe('scaling behavior', () => {
+    it('scales with the cube of wave height', () => {
+      const base = zeroDamageRiprapWeightKg(2650, 1, 2);
+      expect(zeroDamageRiprapWeightKg(2650, 2, 2)).toBeCloseTo(base * 8, 6);
+      expect(zeroDamageRiprapWeightKg(2650, 3, 2)).toBeCloseTo(base * 27, 6);
+    });
+
+    it('scales inversely with the cotangent of the slope', () => {
+      const base = zeroDamageRiprapWeightKg(2650, 1.5, 1);
+      expect(zeroDamageRiprapWeightKg(2650, 1.5, 2)).toBeCloseTo(base / 2, 6);
+      expect(zeroDamageRiprapWeightKg(2650, 1.5, 4)).toBeCloseTo(base / 4, 6);
+    });
+
+    it('increases with stone unit weight for a fixed wave height and slope', () => {
+      const light = zeroDamageRiprapWeightKg(2200, 1, 2);
+      const heavy = zeroDamageRiprapWeightKg(2800, 1, 2);
+      expect(heavy).toBeGreaterThan(light);
+    });
+
+    it('returns a result proportional to the wave height cube across random-ish inputs', () => {
+      const pairs: Array<[number, number, number]> = [
+        [2300, 0.5, 1.5],
+        [2650, 1.2, 3],
+        [2900, 2.5, 2.5],
+      ];
+      for (const [gamma, h, cot] of pairs) {
+        const w1 = zeroDamageRiprapWeightKg(gamma, h, cot);
+        const w2 = zeroDamageRiprapWeightKg(gamma, 2 * h, cot);
+        expect(w2 / w1).toBeCloseTo(8, 9);
+      }
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns 0 when the wave height is 0', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 0, 2)).toBe(0);
+    });
+
+    it('returns Infinity when the cotangent of the slope is 0', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 1, 0)).toBe(Infinity);
+    });
+
+    it('returns Infinity when stone unit weight equals fresh water density (zero relative density)', () => {
+      // Sr = 0 → division by zero, positive numerator
+      expect(zeroDamageRiprapWeightKg(1000, 1, 2)).toBe(Infinity);
+    });
+
+    it('returns a negative value for a negative cotangent (does not validate inputs)', () => {
+      expect(zeroDamageRiprapWeightKg(2000, 1, -1)).toBeLessThan(0);
+    });
+
+    it('returns a negative value for stone lighter than fresh water (Sr < 0)', () => {
+      // γ = 500 → Sr = -0.5, Sr^3 = -0.125, so the denominator is negative
+      const result = zeroDamageRiprapWeightKg(500, 1, 1);
+      expect(result).toBeCloseTo(500 / (1.2 * -0.125), 9);
+      expect(result).toBeLessThan(0);
+    });
+
+    it('returns NaN when all inputs are zero', () => {
+      expect(zeroDamageRiprapWeightKg(0, 0, 0)).toBeNaN();
+    });
+  });
+});
+```

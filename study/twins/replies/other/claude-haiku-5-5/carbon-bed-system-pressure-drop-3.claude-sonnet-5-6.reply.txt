@@ -1,0 +1,102 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { carbonAdsorberSystemPressureDrop } from './carbon-bed-system-pressure-drop.ts';
+
+// WARNING: these tests describe what the code currently does, not a verified
+// reference. The implementation reduces to thickness * velocity, which looks like
+// placeholder constants. From memory, the EPA Cost Manual correlation for Calgon
+// PCB 4 x 10 carbon is:
+//   bed drop (in. H2O) = thickness * (0.03679 * v + 1.107e-4 * v^2)
+// plus an allowance for miscellaneous losses. For thickness = 1.5 ft and
+// v = 75 ft/min, the bed drop alone would be about 5.07 in. H2O, not 112.5.
+// Check the equation and the allowance against Section 3.1, Chapter 1, then
+// update the constants, the formula and the expected values below.
+
+const THICKNESS_ERROR = 'bedThicknessFt must be a non-negative finite number';
+const VELOCITY_ERROR = 'superficialBedVelocityFtPerMin must be a non-negative finite number';
+
+const invalidValues: Array<[string, number]> = [
+  ['a negative number', -1],
+  ['a tiny negative number', -Number.MIN_VALUE],
+  ['NaN', Number.NaN],
+  ['positive infinity', Number.POSITIVE_INFINITY],
+  ['negative infinity', Number.NEGATIVE_INFINITY],
+  ['undefined', undefined as unknown as number],
+  ['null', null as unknown as number],
+  ['a numeric string', '1' as unknown as number],
+];
+
+describe('carbonAdsorberSystemPressureDrop', () => {
+  describe('current calculation', () => {
+    it.each([
+      [1, 1, 1],
+      [1.5, 75, 112.5],
+      [2, 50, 100],
+      [0.5, 100, 50],
+      [3, 0.5, 1.5],
+    ])('returns the result for thickness %s ft and velocity %s ft/min', (thickness, velocity, expected) => {
+      expect(carbonAdsorberSystemPressureDrop(thickness, velocity)).toBeCloseTo(expected, 10);
+    });
+
+    it('handles decimal inputs', () => {
+      expect(carbonAdsorberSystemPressureDrop(0.1, 0.2)).toBeCloseTo(0.02, 12);
+    });
+
+    it('scales linearly with bed thickness', () => {
+      const single = carbonAdsorberSystemPressureDrop(1.25, 60);
+      const double = carbonAdsorberSystemPressureDrop(2.5, 60);
+
+      expect(double).toBeCloseTo(2 * single, 10);
+    });
+
+    it('scales linearly with velocity', () => {
+      const single = carbonAdsorberSystemPressureDrop(1.25, 60);
+      const double = carbonAdsorberSystemPressureDrop(1.25, 120);
+
+      expect(double).toBeCloseTo(2 * single, 10);
+    });
+  });
+
+  describe('boundary values', () => {
+    it.each([
+      [0, 75],
+      [1.5, 0],
+      [0, 0],
+      [-0, 75],
+      [1.5, -0],
+    ])('returns zero for thickness %s and velocity %s', (thickness, velocity) => {
+      expect(carbonAdsorberSystemPressureDrop(thickness, velocity)).toBe(0);
+    });
+
+    it('accepts very small positive inputs', () => {
+      expect(carbonAdsorberSystemPressureDrop(Number.MIN_VALUE, 1)).toBe(Number.MIN_VALUE);
+    });
+
+    it('returns infinity when finite inputs overflow', () => {
+      expect(carbonAdsorberSystemPressureDrop(Number.MAX_VALUE, 2)).toBe(Number.POSITIVE_INFINITY);
+    });
+  });
+
+  describe('input validation', () => {
+    it.each(invalidValues)('rejects %s as bed thickness', (_label, value) => {
+      const call = () => carbonAdsorberSystemPressureDrop(value, 75);
+
+      expect(call).toThrow(RangeError);
+      expect(call).toThrow(THICKNESS_ERROR);
+    });
+
+    it.each(invalidValues)('rejects %s as velocity', (_label, value) => {
+      const call = () => carbonAdsorberSystemPressureDrop(1.5, value);
+
+      expect(call).toThrow(RangeError);
+      expect(call).toThrow(VELOCITY_ERROR);
+    });
+
+    it('reports bed thickness first when both inputs are invalid', () => {
+      expect(() => carbonAdsorberSystemPressureDrop(-1, -1)).toThrow(THICKNESS_ERROR);
+    });
+  });
+
+  it.todo('matches a worked example from the EPA Cost Manual');
+});
+```

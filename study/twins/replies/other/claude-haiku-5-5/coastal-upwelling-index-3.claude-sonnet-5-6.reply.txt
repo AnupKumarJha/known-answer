@@ -1,0 +1,104 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { upwellingIndex } from './coastal-upwelling-index.ts';
+
+// Expected values follow from the bulk stress and Ekman transport formulas, using
+// the implementation's constants (air density 1.226 kg/m^3, drag coefficient 1.3e-3,
+// 0.514444 m/s per knot, Earth rotation 7.2921e-5 rad/s).
+// These constants and the reference values have NOT been checked against the
+// UPWELL listing in NWS WRCP No. 15, so passing tests do not establish
+// numerical agreement with that program.
+
+// 30°N, 20 kt, wind blowing parallel to the coast with offshore transport
+const REFERENCE = 231.3755;
+
+describe('upwellingIndex', () => {
+  describe('reference values', () => {
+    it('computes the index for a north wind on a west-facing coast at 30°N', () => {
+      expect(upwellingIndex(30, 270, 20, 0)).toBeCloseTo(REFERENCE, 3);
+    });
+
+    it('computes the index at 45°N', () => {
+      expect(upwellingIndex(45, 270, 20, 0)).toBeCloseTo(163.607, 2);
+    });
+
+    it('computes the index at the North Pole', () => {
+      expect(upwellingIndex(90, 270, 20, 0)).toBeCloseTo(115.6878, 3);
+    });
+  });
+
+  describe('wind direction relative to the coast', () => {
+    it.each([
+      { from: 0, expected: REFERENCE },
+      { from: 30, expected: REFERENCE * (Math.sqrt(3) / 2) },
+      { from: 60, expected: REFERENCE / 2 },
+      { from: 90, expected: 0 },
+      { from: 120, expected: -REFERENCE / 2 },
+      { from: 180, expected: -REFERENCE },
+      { from: 270, expected: 0 },
+      { from: 330, expected: REFERENCE * (Math.sqrt(3) / 2) },
+    ])('handles wind from $from° on a west-facing coast', ({ from, expected }) => {
+      expect(upwellingIndex(30, 270, 20, from)).toBeCloseTo(expected, 3);
+    });
+
+    it.each([
+      { coast: 'north-facing', normal: 0, from: 90 },
+      { coast: 'east-facing', normal: 90, from: 180 },
+      { coast: 'south-facing', normal: 180, from: 270 },
+      { coast: 'west-facing', normal: 270, from: 0 },
+      { coast: 'southwest-facing', normal: 225, from: 315 },
+    ])('is positive with the coast on the left looking downwind ($coast)', ({ normal, from }) => {
+      expect(upwellingIndex(30, normal, 20, from)).toBeCloseTo(REFERENCE, 3);
+    });
+
+    it('depends only on the angle between the wind and the coastline normal', () => {
+      const base = upwellingIndex(36, 250, 15, 325);
+
+      expect(upwellingIndex(36, 287, 15, 362)).toBeCloseTo(base, 8);
+    });
+
+    it.each([-720, -360, 360, 720])('is unchanged by adding %d° to either angle', (turn) => {
+      const base = upwellingIndex(36, 250, 15, 325);
+
+      expect(upwellingIndex(36, 250 + turn, 15, 325)).toBeCloseTo(base, 8);
+      expect(upwellingIndex(36, 250, 15, 325 + turn)).toBeCloseTo(base, 8);
+    });
+  });
+
+  describe('wind speed', () => {
+    it('returns zero in calm conditions', () => {
+      expect(upwellingIndex(30, 270, 0, 0)).toBeCloseTo(0, 10);
+    });
+
+    it.each([0.5, 2, 3])('scales with the square of speed (factor %d)', (factor) => {
+      expect(upwellingIndex(30, 270, 20 * factor, 0)).toBeCloseTo(REFERENCE * factor ** 2, 2);
+    });
+  });
+
+  describe('latitude', () => {
+    it('scales inversely with the sine of latitude', () => {
+      const at20 = upwellingIndex(20, 270, 20, 0);
+      const at50 = upwellingIndex(50, 270, 20, 0);
+      const sin = (degrees: number) => Math.sin((degrees * Math.PI) / 180);
+
+      expect(at20 * sin(20)).toBeCloseTo(at50 * sin(50), 8);
+    });
+
+    it('remains finite and large close to the equator', () => {
+      const result = upwellingIndex(0.001, 270, 20, 0);
+
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(REFERENCE * 1000);
+    });
+
+    it.each([0, -0])('throws a RangeError at latitude %s', (latitude) => {
+      expect(() => upwellingIndex(latitude, 270, 20, 0)).toThrow(RangeError);
+      expect(() => upwellingIndex(latitude, 270, 20, 0)).toThrow(/equator/);
+    });
+
+    it('throws at the equator even in calm conditions', () => {
+      expect(() => upwellingIndex(0, 270, 0, 0)).toThrow(RangeError);
+    });
+  });
+});
+```

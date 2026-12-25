@@ -1,0 +1,86 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { dewPointTemperature } from './dew-point-temperature.ts';
+
+/**
+ * Algebraic inverse of equation 2-13: saturation vapor pressure in millibars
+ * at a temperature given in degrees Fahrenheit.
+ */
+function saturationVaporPressureMb(temperatureF: number): number {
+  const celsius = ((temperatureF - 32) * 5) / 9;
+  const kpa = Math.exp((16.78 * celsius - 116.91) / (celsius + 237.3));
+  return kpa * 10;
+}
+
+describe('dewPointTemperature', () => {
+  describe('analytically derived values', () => {
+    it('converts 10 mb (1 kPa, where ln(ea) = 0) to about 44.541 °F', () => {
+      expect(dewPointTemperature(10)).toBeCloseTo(44.541001, 4);
+    });
+
+    it('converts 10e mb (e kPa, where ln(ea) = 1) to about 72.404 °F', () => {
+      expect(dewPointTemperature(10 * Math.E)).toBeCloseTo(72.404183, 4);
+    });
+  });
+
+  describe('agreement with published saturation vapor pressures over water', () => {
+    it.each([
+      { vaporPressureMb: 2.863, expectedF: 14 },
+      { vaporPressureMb: 6.108, expectedF: 32 },
+      { vaporPressureMb: 12.27, expectedF: 50 },
+      { vaporPressureMb: 23.37, expectedF: 68 },
+      { vaporPressureMb: 42.43, expectedF: 86 },
+      { vaporPressureMb: 73.75, expectedF: 104 },
+    ])(
+      'returns about $expectedF °F for $vaporPressureMb mb',
+      ({ vaporPressureMb, expectedF }) => {
+        const error = Math.abs(dewPointTemperature(vaporPressureMb) - expectedF);
+
+        expect(error).toBeLessThan(0.1);
+      },
+    );
+  });
+
+  describe('round trip with the saturation vapor pressure equation', () => {
+    it.each([-40, 0, 32, 45, 60, 75, 90, 120, 212])(
+      'recovers a dew point of %d °F',
+      (temperatureF) => {
+        const vaporPressureMb = saturationVaporPressureMb(temperatureF);
+
+        expect(dewPointTemperature(vaporPressureMb)).toBeCloseTo(temperatureF, 9);
+      },
+    );
+  });
+
+  describe('behavior across the input range', () => {
+    const pressures = [0.01, 0.1, 1, 5, 9.99, 10, 10.01, 20, 50, 100, 1000];
+
+    it('increases strictly as vapor pressure increases', () => {
+      const results = pressures.map(dewPointTemperature);
+
+      for (let i = 1; i < results.length; i++) {
+        expect(results[i]).toBeGreaterThan(results[i - 1]);
+      }
+    });
+
+    it.each(pressures)('returns a finite number for %d mb', (vaporPressureMb) => {
+      expect(Number.isFinite(dewPointTemperature(vaporPressureMb))).toBe(true);
+    });
+
+    it('returns a below-freezing dew point for very dry air', () => {
+      expect(dewPointTemperature(1)).toBeLessThan(32);
+    });
+  });
+
+  // The function does not validate its input. These tests record what it
+  // currently does with values that have no defined dew point.
+  describe('inputs outside the valid domain', () => {
+    it.each([0, -1, -100, Number.NaN, Number.POSITIVE_INFINITY])(
+      'returns NaN for %s mb',
+      (vaporPressureMb) => {
+        expect(dewPointTemperature(vaporPressureMb)).toBeNaN();
+      },
+    );
+  });
+});
+```

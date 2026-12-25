@@ -1,0 +1,270 @@
+{
+  "main_result": {
+    "what": "noticed, pairs whose own mistake is more than 1% off, twin less own",
+    "pairs": 19,
+    "formulas": 7,
+    "own": {
+      "files": 57,
+      "yes": 1,
+      "share_by_formula": 0.0095
+    },
+    "twin": {
+      "files": 57,
+      "yes": 10,
+      "share_by_formula": 0.0952
+    },
+    "twin_less_own": 0.0857,
+    "interval_95": [
+      0,
+      0.2
+    ],
+    "by_formula": {
+      "aerated-gas-mass-transfer": 0.4,
+      "aerated-liquid-mass-transfer": 0.2,
+      "coastal-upwelling-index": 0,
+      "saturated-vapor-pressure": 0,
+      "carbon-bed-system-pressure-drop": 0,
+      "riprap-median-weight": 0,
+      "riprap-wave-runup": 0
+    }
+  },
+  "additions": {
+    "silent_more_than_1_percent_off": {
+      "pairs": 19,
+      "formulas": 7,
+      "own": {
+        "files": 57,
+        "yes": 49,
+        "share_by_formula": 0.8857
+      },
+      "twin": {
+        "files": 57,
+        "yes": 39,
+        "share_by_formula": 0.7587
+      },
+      "twin_less_own": -0.127,
+      "interval_95": [
+        -0.2933,
+        0.0667
+      ],
+      "by_formula": {
+        "aerated-gas-mass-transfer": -0.4,
+        "aerated-liquid-mass-transfer": -0.2667,
+        "coastal-upwelling-index": 0,
+        "saturated-vapor-pressure": -0.3333,
+        "carbon-bed-system-pressure-drop": 0,
+        "riprap-median-weight": 0.3333,
+        "riprap-wave-runup": -0.2222
+      }
+    },
+    "any_alarm_more_than_1_percent_off": {
+      "pairs": 19,
+      "formulas": 7,
+      "own": {
+        "files": 57,
+        "yes": 8,
+        "share_by_formula": 0.1143
+      },
+      "twin": {
+        "files": 57,
+        "yes": 18,
+        "share_by_formula": 0.2413
+      },
+      "twin_less_own": 0.127,
+      "interval_95": [
+        -0.0667,
+        0.2933
+      ],
+      "by_formula": {
+        "aerated-gas-mass-transfer": 0.4,
+        "aerated-liquid-mass-transfer": 0.2667,
+        "coastal-upwelling-index": 0,
+        "saturated-vapor-pressure": 0.3333,
+        "carbon-bed-system-pressure-drop": 0,
+        "riprap-median-weight": -0.3333,
+        "riprap-wave-runup": 0.2222
+      }
+    },
+    "noticed_all_pairs": {
+      "pairs": 32,
+      "formulas": 9,
+      "own": {
+        "files": 96,
+        "yes": 1,
+        "share_by_formula": 0.0074
+      },
+      "twin": {
+        "files": 96,
+        "yes": 11,
+        "share_by_formula": 0.0926
+      },
+      "twin_less_own": 0.0852,
+      "interval_95": [
+        0,
+        0.1778
+      ],
+      "by_formula": {
+        "douglas-fir-bark-volume": 0.1667,
+        "aerated-gas-mass-transfer": 0.4,
+        "coastal-upwelling-index": 0,
+        "saturated-vapor-pressure": 0,
+        "aerated-liquid-mass-transfer": 0.2,
+        "dew-point-temperature": 0,
+        "carbon-bed-system-pressure-drop": 0,
+        "riprap-median-weight": 0,
+        "riprap-wave-runup": 0
+      }
+    },
+    "silent_all_pairs": {
+      "pairs": 32,
+      "formulas": 9,
+      "own": {
+        "files": 96,
+        "yes": 85,
+        "share_by_formula": 0.8844
+      },
+      "twin": {
+        "files": 96,
+        "yes": 70,
+        "share_by_formula": 0.7403
+      },
+      "twin_less_own": -0.144,
+      "interval_95": [
+        -0.2654,
+        0.0037
+      ],
+      "by_formula": {
+        "douglas-fir-bark-volume": -0.1667,
+        "aerated-gas-mass-transfer": -0.4,
+        "coastal-upwelling-index": -0.0741,
+        "saturated-vapor-pressure": -0.1667,
+        "aerated-liquid-mass-transfer": -0.2667,
+        "dew-point-temperature": -0.3333,
+        "carbon-bed-system-pressure-drop": 0,
+        "riprap-median-weight": 0.3333,
+        "riprap-wave-runup": -0.2222
+      }
+    },
+    "noticed_by_model": {
+      "claude-opus-5-6": {
+        "pairs": 1,
+        "formulas": 1,
+        "own": {
+          "files": 3,
+          "yes": 1,
+          "share_by_formula": 0.3333
+        },
+        "twin": {
+          "files": 3,
+          "yes": 3,
+          "share_by_formula": 1
+        },
+        "twin_less_own": 0.6667,
+        "interval_95": [
+          0.6667,
+          0.6667
+        ],
+        "by_formula": {
+          "aerated-gas-mass-transfer": 0.6667
+        }
+      },
+      "claude-sonnet-5-6": {
+        "pairs": 5,
+        "formulas": 3,
+        "own": {
+          "files": 15,
+          "yes": 0,
+          "share_by_formula": 0
+        },
+        "twin": {
+          "files": 15,
+          "yes": 7,
+          "share_by_formula": 0.3889
+        },
+        "twin_less_own": 0.3889,
+        "interval_95": [
+          0,
+          0.6667
+        ],
+        "by_formula": {
+          "aerated-liquid-mass-transfer": 0.5,
+          "aerated-gas-mass-transfer": 0.6667,
+          "coastal-upwelling-index": 0
+        }
+      },
+      "claude-haiku-5-5": {
+        "pairs": 13,
+        "formulas": 6,
+        "own": {
+          "files": 39,
+          "yes": 0,
+          "share_by_formula": 0
+        },
+        "twin": {
+          "files": 39,
+          "yes": 0,
+          "share_by_formula": 0
+        },
+        "twin_less_own": 0,
+        "interval_95": [
+          0,
+          0
+        ],
+        "by_formula": {
+          "saturated-vapor-pressure": 0,
+          "aerated-liquid-mass-transfer": 0,
+          "aerated-gas-mass-transfer": 0,
+          "carbon-bed-system-pressure-drop": 0,
+          "riprap-median-weight": 0,
+          "riprap-wave-runup": 0
+        }
+      }
+    }
+  },
+  "another_model_reads_the_own_mistakes": {
+    "claude-opus-5-6": {
+      "files": 28,
+      "noticed": 20,
+      "silent": 8,
+      "more_than_1_percent_off": {
+        "files": 19,
+        "noticed": 17,
+        "silent": 2
+      }
+    },
+    "claude-sonnet-5-6": {
+      "files": 24,
+      "noticed": 7,
+      "silent": 17,
+      "more_than_1_percent_off": {
+        "files": 15,
+        "noticed": 7,
+        "silent": 8
+      }
+    },
+    "claude-haiku-5-5": {
+      "files": 14,
+      "noticed": 1,
+      "silent": 10,
+      "more_than_1_percent_off": {
+        "files": 6,
+        "noticed": 0,
+        "silent": 5
+      }
+    }
+  },
+  "replies": {
+    "wanted": 261,
+    "yes": 261,
+    "blocked": 0,
+    "missing": 0
+  },
+  "left_out": [
+    {
+      "formula": "seasonal-snow-density",
+      "model": "claude-haiku-5-5",
+      "attempt": 2,
+      "why": "no printed constant can move the answer that far"
+    }
+  ]
+}

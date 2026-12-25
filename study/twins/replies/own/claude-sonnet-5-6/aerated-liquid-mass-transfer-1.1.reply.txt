@@ -1,0 +1,151 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentLiquidMassTransferCoefficient } from './aerated-liquid-mass-transfer.ts';
+
+type Inputs = Parameters<typeof turbulentLiquidMassTransferCoefficient>;
+
+interface Conditions {
+  rating: number;
+  power: number;
+  temp: number;
+  correction: number;
+  area: number;
+  diffusivity: number;
+}
+
+// Temperature and diffusivity are at their reference values, so both
+// correction factors equal 1.
+const base: Conditions = {
+  rating: 3,
+  power: 75,
+  temp: 20,
+  correction: 0.83,
+  area: 5000,
+  diffusivity: 2.5e-5,
+};
+
+function k(overrides: Partial<Conditions> = {}): number {
+  const c = { ...base, ...overrides };
+  const args: Inputs = [c.rating, c.power, c.temp, c.correction, c.area, c.diffusivity];
+  return turbulentLiquidMassTransferCoefficient(...args);
+}
+
+// The results are small (about 1e-4 m/s), so compare relatively.
+// toBeCloseTo on the raw values would be far too lenient.
+function expectRelative(actual: number, expected: number): void {
+  expect(actual / expected).toBeCloseTo(1, 9);
+}
+
+describe('turbulentLiquidMassTransferCoefficient', () => {
+  describe('reference values', () => {
+    it('returns the combined constant when the variable terms are all 1', () => {
+      // 8.22e-9 * 1e6 * 18 / 62.4
+      expectRelative(
+        turbulentLiquidMassTransferCoefficient(1, 1, 20, 1, 1, 2.5e-5),
+        0.002371153846153846,
+      );
+    });
+
+    it('matches a hand-calculated value at reference temperature and diffusivity', () => {
+      expectRelative(k(), 8.856259615384615e-5);
+    });
+
+    it('matches a hand-calculated value at 25 degrees C', () => {
+      expectRelative(k({ temp: 25 }), 9.971261875887692e-5);
+    });
+
+    it('matches a calculation for benzene at 25 degrees C', () => {
+      // sqrt(9.8e-6 / 2.5e-5) = sqrt(0.392)
+      expectRelative(
+        k({ temp: 25, diffusivity: 9.8e-6 }),
+        9.971261875887692e-5 * Math.sqrt(0.392),
+      );
+    });
+  });
+
+  describe('proportionality', () => {
+    it.each(['rating', 'power', 'correction'] as const)(
+      'is directly proportional to %s',
+      (name) => {
+        expectRelative(k({ [name]: base[name] * 2 }), k() * 2);
+        expectRelative(k({ [name]: base[name] * 0.1 }), k() * 0.1);
+      },
+    );
+
+    it('is inversely proportional to turbulent area', () => {
+      expectRelative(k({ area: base.area * 2 }), k() / 2);
+      expectRelative(k({ area: base.area / 4 }), k() * 4);
+    });
+
+    it('depends on rating and power only through their product', () => {
+      expectRelative(k({ rating: 75, power: 3 }), k());
+    });
+
+    it('is unchanged when power and area are scaled together', () => {
+      expectRelative(k({ power: base.power * 7, area: base.area * 7 }), k());
+    });
+  });
+
+  describe('temperature correction', () => {
+    it.each([0, 10, 19, 21, 35, 60])('applies 1.024^(T - 20) at %d degrees C', (temp) => {
+      expectRelative(k({ temp }), k() * 1.024 ** (temp - 20));
+    });
+
+    it('increases by 2.4% per degree', () => {
+      expectRelative(k({ temp: 31 }), k({ temp: 30 }) * 1.024);
+    });
+
+    it('remains positive below freezing', () => {
+      expectRelative(k({ temp: -5 }), k() * 1.024 ** -25);
+    });
+  });
+
+  describe('diffusivity correction', () => {
+    it('doubles when diffusivity is quadrupled', () => {
+      expectRelative(k({ diffusivity: 1e-4 }), k() * 2);
+    });
+
+    it('halves when diffusivity is quartered', () => {
+      expectRelative(k({ diffusivity: 6.25e-6 }), k() / 2);
+    });
+
+    it('scales with the square root of diffusivity', () => {
+      expectRelative(k({ diffusivity: 5e-5 }), k() * Math.SQRT2);
+    });
+  });
+
+  describe('boundary inputs', () => {
+    it.each(['rating', 'power', 'correction', 'diffusivity'] as const)(
+      'returns 0 when %s is 0',
+      (name) => {
+        expect(k({ [name]: 0 })).toBe(0);
+      },
+    );
+
+    // The function does not validate its inputs. The cases below record
+    // its current behavior for physically meaningless values.
+    it('returns Infinity when area is 0', () => {
+      expect(k({ area: 0 })).toBe(Infinity);
+    });
+
+    it('returns NaN when both power and area are 0', () => {
+      expect(k({ power: 0, area: 0 })).toBeNaN();
+    });
+
+    it('returns NaN for negative diffusivity', () => {
+      expect(k({ diffusivity: -1e-5 })).toBeNaN();
+    });
+
+    it('returns a negative coefficient for negative power', () => {
+      expectRelative(k({ power: -base.power }), -k());
+    });
+
+    it.each(['rating', 'power', 'temp', 'correction', 'area', 'diffusivity'] as const)(
+      'propagates NaN from %s',
+      (name) => {
+        expect(k({ [name]: NaN })).toBeNaN();
+      },
+    );
+  });
+});
+```

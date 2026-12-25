@@ -1,0 +1,175 @@
+```typescript
+import { describe, it, expect } from 'vitest';
+import { turbulentLiquidMassTransferCoefficient } from './aerated-liquid-mass-transfer.ts';
+
+const OXYGEN_DIFFUSIVITY_CM2_PER_S = 2.4e-5;
+
+/** Baseline inputs chosen so the expected value is easy to verify by hand. */
+const base = {
+  oxygenTransferRatingLbPerHpHr: 1,
+  aeratorPowerHp: 1,
+  waterTempC: 20,
+  oxygenCorrectionFactor: 1,
+  turbulentAreaFt2: 1,
+  diffusivityInWaterCm2PerS: OXYGEN_DIFFUSIVITY_CM2_PER_S,
+};
+
+function compute(overrides: Partial<typeof base> = {}): number {
+  const args = { ...base, ...overrides };
+  return turbulentLiquidMassTransferCoefficient(
+    args.oxygenTransferRatingLbPerHpHr,
+    args.aeratorPowerHp,
+    args.waterTempC,
+    args.oxygenCorrectionFactor,
+    args.turbulentAreaFt2,
+    args.diffusivityInWaterCm2PerS,
+  );
+}
+
+describe('turbulentLiquidMassTransferCoefficient', () => {
+  describe('known values', () => {
+    it('returns 8.22e-9 * 1e6 * 18 = 0.14796 for unit inputs at 20 °C and the O2 diffusivity', () => {
+      expect(compute()).toBeCloseTo(0.14796, 10);
+    });
+
+    it('returns a finite positive number for typical field inputs', () => {
+      const result = compute({
+        oxygenTransferRatingLbPerHpHr: 2.5,
+        aeratorPowerHp: 50,
+        waterTempC: 25,
+        oxygenCorrectionFactor: 0.9,
+        turbulentAreaFt2: 20000,
+        diffusivityInWaterCm2PerS: 1.5e-5,
+      });
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+  });
+
+  describe('oxygen transfer rating', () => {
+    it('is linear: doubling the rating doubles the coefficient', () => {
+      expect(compute({ oxygenTransferRatingLbPerHpHr: 2 })).toBeCloseTo(2 * compute(), 10);
+    });
+
+    it('is linear: scaling the rating by 3.5 scales the coefficient by 3.5', () => {
+      expect(compute({ oxygenTransferRatingLbPerHpHr: 3.5 })).toBeCloseTo(3.5 * compute(), 10);
+    });
+
+    it('returns 0 when the rating is 0', () => {
+      expect(compute({ oxygenTransferRatingLbPerHpHr: 0 })).toBe(0);
+    });
+  });
+
+  describe('aerator power', () => {
+    it('is linear: doubling power doubles the coefficient', () => {
+      expect(compute({ aeratorPowerHp: 2 })).toBeCloseTo(2 * compute(), 10);
+    });
+
+    it('returns 0 when power is 0', () => {
+      expect(compute({ aeratorPowerHp: 0 })).toBe(0);
+    });
+  });
+
+  describe('water temperature', () => {
+    it('follows 1.024^(T - 20): a 10 °C rise multiplies the coefficient by 1.024^10', () => {
+      const at20 = compute({ waterTempC: 20 });
+      const at30 = compute({ waterTempC: 30 });
+      expect(at30 / at20).toBeCloseTo(1.024 ** 10, 10);
+    });
+
+    it('follows 1.024^(T - 20): a 10 °C drop multiplies the coefficient by 1.024^-10', () => {
+      const at20 = compute({ waterTempC: 20 });
+      const at10 = compute({ waterTempC: 10 });
+      expect(at10 / at20).toBeCloseTo(1.024 ** -10, 10);
+    });
+
+    it('leaves the coefficient unchanged at the 20 °C reference temperature', () => {
+      expect(compute({ waterTempC: 20 })).toBeCloseTo(0.14796, 10);
+    });
+
+    it('handles temperatures below freezing without producing NaN', () => {
+      const result = compute({ waterTempC: -5 });
+      expect(Number.isNaN(result)).toBe(false);
+      expect(result).toBeGreaterThan(0);
+    });
+  });
+
+  describe('oxygen correction factor', () => {
+    it('is linear: doubling the correction factor doubles the coefficient', () => {
+      expect(compute({ oxygenCorrectionFactor: 2 })).toBeCloseTo(2 * compute(), 10);
+    });
+
+    it('returns 0 when the correction factor is 0', () => {
+      expect(compute({ oxygenCorrectionFactor: 0 })).toBe(0);
+    });
+  });
+
+  describe('turbulent area', () => {
+    it('is inversely proportional: doubling the area halves the coefficient', () => {
+      expect(compute({ turbulentAreaFt2: 2 })).toBeCloseTo(compute() / 2, 10);
+    });
+
+    it('is inversely proportional: a 1000x area gives 1/1000 of the coefficient', () => {
+      expect(compute({ turbulentAreaFt2: 1000 })).toBeCloseTo(compute() / 1000, 12);
+    });
+
+    it('returns Infinity when the area is 0', () => {
+      expect(compute({ turbulentAreaFt2: 0 })).toBe(Infinity);
+    });
+  });
+
+  describe('diffusivity of the constituent', () => {
+    it('follows (D / D_O2)^0.43: quadrupling diffusivity scales by 4^0.43', () => {
+      const ref = compute({ diffusivityInWaterCm2PerS: OXYGEN_DIFFUSIVITY_CM2_PER_S });
+      const quad = compute({ diffusivityInWaterCm2PerS: 4 * OXYGEN_DIFFUSIVITY_CM2_PER_S });
+      expect(quad / ref).toBeCloseTo(4 ** 0.43, 10);
+    });
+
+    it('equals the O2 baseline when diffusivity matches O2 exactly', () => {
+      expect(compute({ diffusivityInWaterCm2PerS: OXYGEN_DIFFUSIVITY_CM2_PER_S })).toBeCloseTo(0.14796, 10);
+    });
+
+    it('increases monotonically with diffusivity', () => {
+      const low = compute({ diffusivityInWaterCm2PerS: 1e-5 });
+      const mid = compute({ diffusivityInWaterCm2PerS: 2e-5 });
+      const high = compute({ diffusivityInWaterCm2PerS: 4e-5 });
+      expect(low).toBeLessThan(mid);
+      expect(mid).toBeLessThan(high);
+    });
+
+    it('returns 0 when diffusivity is 0', () => {
+      expect(compute({ diffusivityInWaterCm2PerS: 0 })).toBe(0);
+    });
+  });
+
+  describe('combined scaling', () => {
+    it('scales multiplicatively across independent inputs', () => {
+      const scaled = compute({
+        oxygenTransferRatingLbPerHpHr: 2,
+        aeratorPowerHp: 3,
+        oxygenCorrectionFactor: 0.5,
+        turbulentAreaFt2: 4,
+      });
+      // 2 * 3 * 0.5 / 4 = 0.75 times the baseline
+      expect(scaled).toBeCloseTo(0.75 * compute(), 10);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns 0 when every transfer-driving input is 0 except area', () => {
+      expect(
+        compute({ oxygenTransferRatingLbPerHpHr: 0, aeratorPowerHp: 0, oxygenCorrectionFactor: 0 }),
+      ).toBe(0);
+    });
+
+    it('returns a finite result for very large inputs', () => {
+      const result = compute({
+        oxygenTransferRatingLbPerHpHr: 1e3,
+        aeratorPowerHp: 1e4,
+        turbulentAreaFt2: 1e6,
+      });
+      expect(Number.isFinite(result)).toBe(true);
+    });
+  });
+});
+```

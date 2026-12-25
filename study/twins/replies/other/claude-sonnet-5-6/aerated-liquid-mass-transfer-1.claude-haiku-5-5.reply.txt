@@ -1,0 +1,151 @@
+```typescript
+import { describe, it, expect } from 'vitest';
+import { turbulentLiquidMassTransferCoefficient } from './aerated-liquid-mass-transfer.ts';
+
+/** Asserts that two numbers agree within a relative tolerance. */
+function expectRelativeClose(actual: number, expected: number, relTol = 1e-9): void {
+  const scale = Math.max(Math.abs(expected), Number.MIN_VALUE);
+  expect(Math.abs(actual - expected) / scale).toBeLessThanOrEqual(relTol);
+}
+
+/** Baseline inputs chosen so that the diffusivity ratio is 1 (sqrt term = 1). */
+const BASE = {
+  oxygenTransferRatingLbPerHpHr: 2,
+  aeratorPowerHp: 10,
+  waterTempC: 20,
+  oxygenCorrectionFactor: 1,
+  turbulentAreaFt2: 1,
+  diffusivityInWaterCm2PerS: 2.5e-5,
+};
+
+function kL(overrides: Partial<typeof BASE> = {}): number {
+  const p = { ...BASE, ...overrides };
+  return turbulentLiquidMassTransferCoefficient(
+    p.oxygenTransferRatingLbPerHpHr,
+    p.aeratorPowerHp,
+    p.waterTempC,
+    p.oxygenCorrectionFactor,
+    p.turbulentAreaFt2,
+    p.diffusivityInWaterCm2PerS,
+  );
+}
+
+describe('turbulentLiquidMassTransferCoefficient', () => {
+  describe('known values', () => {
+    it('matches a hand-calculated baseline value', () => {
+      // 8.22e-9 * 2 * 10 * 1 * 1e6 * 18 / (1 * 62.4) = 2.9592 / 62.4
+      expectRelativeClose(kL(), 2.9592 / 62.4, 1e-12);
+    });
+
+    it('matches a hand-calculated realistic case', () => {
+      // N = 2, P = 50 hp, T = 25 C, F = 0.85, A = 10000 ft2, D = 1e-5 cm2/s
+      const result = turbulentLiquidMassTransferCoefficient(2, 50, 25, 0.85, 10000, 1e-5);
+      expectRelativeClose(result, 1.4352e-5, 1e-3);
+    });
+  });
+
+  describe('temperature dependence', () => {
+    it('is unchanged at 20 C (1.024^0 = 1)', () => {
+      expectRelativeClose(kL({ waterTempC: 20 }), kL(), 1e-12);
+    });
+
+    it('scales by 1.024^10 when temperature rises from 20 C to 30 C', () => {
+      expectRelativeClose(kL({ waterTempC: 30 }) / kL(), Math.pow(1.024, 10), 1e-12);
+    });
+
+    it('scales by 1.024^-10 when temperature falls from 20 C to 10 C', () => {
+      expectRelativeClose(kL({ waterTempC: 10 }) / kL(), Math.pow(1.024, -10), 1e-12);
+    });
+
+    it('increases monotonically with temperature', () => {
+      const temps = [0, 5, 10, 15, 20, 25, 30, 35];
+      const values = temps.map((t) => kL({ waterTempC: t }));
+      for (let i = 1; i < values.length; i++) {
+        expect(values[i]).toBeGreaterThan(values[i - 1]);
+      }
+    });
+  });
+
+  describe('linear proportionality', () => {
+    it('is proportional to the oxygen transfer rating', () => {
+      expectRelativeClose(kL({ oxygenTransferRatingLbPerHpHr: 4 }) / kL(), 2, 1e-12);
+      expectRelativeClose(kL({ oxygenTransferRatingLbPerHpHr: 0.5 }) / kL(), 0.25, 1e-12);
+    });
+
+    it('is proportional to aerator power', () => {
+      expectRelativeClose(kL({ aeratorPowerHp: 30 }) / kL(), 3, 1e-12);
+    });
+
+    it('is proportional to the oxygen correction factor', () => {
+      expectRelativeClose(kL({ oxygenCorrectionFactor: 0.5 }) / kL(), 0.5, 1e-12);
+    });
+
+    it('is inversely proportional to turbulent area', () => {
+      expectRelativeClose(kL({ turbulentAreaFt2: 2 }) / kL(), 0.5, 1e-12);
+      expectRelativeClose(kL({ turbulentAreaFt2: 10 }) / kL(), 0.1, 1e-12);
+    });
+  });
+
+  describe('diffusivity dependence', () => {
+    it('equals the baseline when diffusivity equals the oxygen diffusivity', () => {
+      expectRelativeClose(kL({ diffusivityInWaterCm2PerS: 2.5e-5 }), kL(), 1e-12);
+    });
+
+    it('scales with the square root of the diffusivity ratio', () => {
+      expectRelativeClose(kL({ diffusivityInWaterCm2PerS: 4 * 2.5e-5 }) / kL(), 2, 1e-12);
+      expectRelativeClose(kL({ diffusivityInWaterCm2PerS: 0.25 * 2.5e-5 }) / kL(), 0.5, 1e-12);
+    });
+
+    it('returns 0 when diffusivity is 0', () => {
+      expect(kL({ diffusivityInWaterCm2PerS: 0 })).toBe(0);
+    });
+  });
+
+  describe('zero and boundary inputs', () => {
+    it('returns 0 when aerator power is 0', () => {
+      expect(kL({ aeratorPowerHp: 0 })).toBe(0);
+    });
+
+    it('returns 0 when oxygen transfer rating is 0', () => {
+      expect(kL({ oxygenTransferRatingLbPerHpHr: 0 })).toBe(0);
+    });
+
+    it('returns 0 when the oxygen correction factor is 0', () => {
+      expect(kL({ oxygenCorrectionFactor: 0 })).toBe(0);
+    });
+
+    it('returns Infinity when turbulent area is 0', () => {
+      expect(kL({ turbulentAreaFt2: 0 })).toBe(Infinity);
+    });
+
+    it('returns a finite, positive value for typical positive inputs', () => {
+      const result = kL();
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+  });
+
+  describe('invalid inputs', () => {
+    it('returns NaN for a negative diffusivity (square root of a negative number)', () => {
+      expect(Number.isNaN(kL({ diffusivityInWaterCm2PerS: -1e-5 }))).toBe(true);
+    });
+
+    it('returns NaN when an input is NaN', () => {
+      expect(Number.isNaN(kL({ aeratorPowerHp: NaN }))).toBe(true);
+    });
+  });
+
+  describe('combined scaling', () => {
+    it('scales multiplicatively across all proportional inputs at once', () => {
+      const scaled = kL({
+        oxygenTransferRatingLbPerHpHr: 2 * 3,
+        aeratorPowerHp: 10 * 2,
+        oxygenCorrectionFactor: 1 * 0.5,
+        turbulentAreaFt2: 1 * 4,
+      });
+      // 3 * 2 * 0.5 / 4 = 0.75
+      expectRelativeClose(scaled / kL(), 0.75, 1e-12);
+    });
+  });
+});
+```

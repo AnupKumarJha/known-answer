@@ -1,0 +1,147 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentLiquidMassTransferCoefficient } from './aerated-liquid-mass-transfer.ts';
+
+type Args = Parameters<typeof turbulentLiquidMassTransferCoefficient>;
+
+interface Inputs {
+  oxygenRating: number;
+  power: number;
+  temp: number;
+  correction: number;
+  area: number;
+  diffusivity: number;
+}
+
+// At 20 degrees C, with a correction factor of 1 and the diffusivity of oxygen,
+// every adjustment term equals 1.
+const baseline: Inputs = {
+  oxygenRating: 3,
+  power: 75,
+  temp: 20,
+  correction: 1,
+  area: 1000,
+  diffusivity: 2.4e-5,
+};
+
+// 8.22e-9 * 3 * 75 * 1e6 * 18 / 1000
+const BASELINE_RESULT = 0.033291;
+
+function toArgs(overrides: Partial<Inputs> = {}): Args {
+  const i = { ...baseline, ...overrides };
+  return [i.oxygenRating, i.power, i.temp, i.correction, i.area, i.diffusivity];
+}
+
+function coefficient(overrides: Partial<Inputs> = {}): number {
+  return turbulentLiquidMassTransferCoefficient(...toArgs(overrides));
+}
+
+// Relative comparison, so that small coefficients are still checked tightly.
+function expectRelativelyClose(actual: number, expected: number, tolerance = 1e-10): void {
+  expect(Math.abs(actual - expected)).toBeLessThanOrEqual(Math.abs(expected) * tolerance);
+}
+
+describe('turbulentLiquidMassTransferCoefficient', () => {
+  describe('reference values', () => {
+    it('matches the hand-calculated baseline', () => {
+      expectRelativelyClose(coefficient(), BASELINE_RESULT);
+    });
+
+    it('matches a hand-calculated case with all adjustment terms active (benzene at 25 degrees C)', () => {
+      const result = coefficient({ temp: 25, correction: 0.83, diffusivity: 9.8e-6 });
+
+      expect(result).toBeCloseTo(0.0194945, 6);
+    });
+  });
+
+  describe('proportionality', () => {
+    it.each<[keyof Inputs]>([['oxygenRating'], ['power'], ['correction']])(
+      'is directly proportional to %s',
+      (key) => {
+        const result = coefficient({ [key]: baseline[key] * 2.5 });
+
+        expectRelativelyClose(result, BASELINE_RESULT * 2.5);
+      },
+    );
+
+    it('is inversely proportional to the turbulent area', () => {
+      expectRelativelyClose(coefficient({ area: baseline.area * 4 }), BASELINE_RESULT / 4);
+    });
+
+    it('is unchanged when aerator power and turbulent area scale together', () => {
+      const result = coefficient({ power: baseline.power * 7, area: baseline.area * 7 });
+
+      expectRelativelyClose(result, BASELINE_RESULT);
+    });
+  });
+
+  describe('temperature correction', () => {
+    it.each([
+      { temp: 0, factor: 1 / 1.02 ** 20 },
+      { temp: 10, factor: 1 / 1.02 ** 10 },
+      { temp: 21, factor: 1.02 },
+      { temp: 30, factor: 1.2189944199947573 },
+    ])('applies a factor of $factor at $temp degrees C', ({ temp, factor }) => {
+      expectRelativelyClose(coefficient({ temp }), BASELINE_RESULT * factor);
+    });
+
+    it('increases with water temperature', () => {
+      expect(coefficient({ temp: 15 })).toBeLessThan(coefficient({ temp: 16 }));
+    });
+  });
+
+  describe('diffusivity correction', () => {
+    it.each([
+      { multiple: 4, factor: 2 },
+      { multiple: 0.25, factor: 0.5 },
+      { multiple: 9, factor: 3 },
+    ])(
+      'scales by $factor when diffusivity is $multiple times that of oxygen',
+      ({ multiple, factor }) => {
+        const result = coefficient({ diffusivity: 2.4e-5 * multiple });
+
+        expectRelativelyClose(result, BASELINE_RESULT * factor);
+      },
+    );
+  });
+
+  describe('zero inputs', () => {
+    it.each<[keyof Inputs]>([['oxygenRating'], ['power'], ['correction'], ['diffusivity']])(
+      'returns zero when %s is zero',
+      (key) => {
+        expect(coefficient({ [key]: 0 })).toBe(0);
+      },
+    );
+  });
+
+  // The function does not validate its inputs. These tests document its current behavior.
+  describe('invalid inputs', () => {
+    it('returns Infinity for a zero turbulent area', () => {
+      expect(coefficient({ area: 0 })).toBe(Infinity);
+    });
+
+    it('returns NaN when both aerator power and turbulent area are zero', () => {
+      expect(coefficient({ power: 0, area: 0 })).toBeNaN();
+    });
+
+    it('returns NaN for a negative diffusivity', () => {
+      expect(coefficient({ diffusivity: -1e-5 })).toBeNaN();
+    });
+
+    it('returns a negative coefficient for a negative aerator power', () => {
+      expectRelativelyClose(coefficient({ power: -baseline.power }), -BASELINE_RESULT);
+    });
+
+    it.each<[keyof Inputs]>([
+      ['oxygenRating'],
+      ['power'],
+      ['temp'],
+      ['correction'],
+      ['area'],
+      ['diffusivity'],
+    ])('propagates NaN from %s', (key) => {
+      expect(coefficient({ [key]: Number.NaN })).toBeNaN();
+    });
+  });
+});
+```

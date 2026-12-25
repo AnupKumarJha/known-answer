@@ -1,0 +1,120 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { douglasFirBarkVolume } from './douglas-fir-bark-volume.ts';
+
+describe('douglasFirBarkVolume', () => {
+  describe('reference values', () => {
+    it('equals the leading coefficient for a 1 in, 1 ft input', () => {
+      expect(douglasFirBarkVolume(1, 1)).toBeCloseTo(0.000647, 12);
+    });
+
+    it('applies the diameter exponent of 1.9', () => {
+      // 0.000647 * 10^1.9
+      expect(douglasFirBarkVolume(10, 1)).toBeCloseTo(0.0513930368, 9);
+    });
+
+    it('applies the height exponent of 0.9', () => {
+      // 0.000647 * 100^0.9
+      expect(douglasFirBarkVolume(1, 100)).toBeCloseTo(0.0408229402, 9);
+    });
+
+    it('computes the volume of a 10 in, 100 ft tree', () => {
+      // 0.000647 * 10^3.7
+      expect(douglasFirBarkVolume(10, 100)).toBeCloseTo(3.2426814, 6);
+    });
+
+    it('computes the volume of a 20 in, 100 ft tree', () => {
+      expect(douglasFirBarkVolume(20, 100)).toBeCloseTo(12.102115, 5);
+    });
+  });
+
+  describe('scaling behavior', () => {
+    it.each([
+      [5, 30],
+      [12.5, 80],
+      [40, 180],
+    ])('scales by 2^1.9 when diameter doubles (dbh=%f, height=%f)', (dbh, height) => {
+      const ratio = douglasFirBarkVolume(dbh * 2, height) / douglasFirBarkVolume(dbh, height);
+
+      expect(ratio).toBeCloseTo(Math.pow(2, 1.9), 10);
+    });
+
+    it.each([
+      [5, 30],
+      [12.5, 80],
+      [40, 180],
+    ])('scales by 2^0.9 when height doubles (dbh=%f, height=%f)', (dbh, height) => {
+      const ratio = douglasFirBarkVolume(dbh, height * 2) / douglasFirBarkVolume(dbh, height);
+
+      expect(ratio).toBeCloseTo(Math.pow(2, 0.9), 10);
+    });
+
+    it('increases strictly with diameter', () => {
+      const volumes = [1, 5, 10, 20, 40, 80].map((dbh) => douglasFirBarkVolume(dbh, 100));
+
+      for (let i = 1; i < volumes.length; i++) {
+        expect(volumes[i]).toBeGreaterThan(volumes[i - 1]);
+      }
+    });
+
+    it('increases strictly with height', () => {
+      const volumes = [5, 25, 50, 100, 200, 300].map((height) => douglasFirBarkVolume(20, height));
+
+      for (let i = 1; i < volumes.length; i++) {
+        expect(volumes[i]).toBeGreaterThan(volumes[i - 1]);
+      }
+    });
+
+    it('is not symmetric in its arguments', () => {
+      expect(douglasFirBarkVolume(10, 100)).not.toBeCloseTo(douglasFirBarkVolume(100, 10), 2);
+    });
+  });
+
+  describe('boundary and invalid inputs', () => {
+    it.each([
+      [0, 100],
+      [10, 0],
+      [0, 0],
+    ])('returns 0 when a dimension is zero (dbh=%f, height=%f)', (dbh, height) => {
+      expect(douglasFirBarkVolume(dbh, height)).toBe(0);
+    });
+
+    it('returns a small positive volume for very small trees', () => {
+      const volume = douglasFirBarkVolume(0.1, 4.5);
+
+      expect(volume).toBeGreaterThan(0);
+      expect(volume).toBeLessThan(0.001);
+    });
+
+    it('returns a finite positive volume for very large trees', () => {
+      const volume = douglasFirBarkVolume(150, 300);
+
+      expect(Number.isFinite(volume)).toBe(true);
+      expect(volume).toBeGreaterThan(0);
+    });
+
+    // The function does no input validation; these document its current behavior.
+    it.each([
+      [-10, 100],
+      [10, -100],
+      [-10, -100],
+    ])('returns NaN for negative dimensions (dbh=%f, height=%f)', (dbh, height) => {
+      expect(douglasFirBarkVolume(dbh, height)).toBeNaN();
+    });
+
+    it.each([
+      [Number.NaN, 100],
+      [10, Number.NaN],
+    ])('propagates NaN (dbh=%f, height=%f)', (dbh, height) => {
+      expect(douglasFirBarkVolume(dbh, height)).toBeNaN();
+    });
+
+    it.each([
+      [Number.POSITIVE_INFINITY, 100],
+      [10, Number.POSITIVE_INFINITY],
+    ])('returns Infinity for an infinite dimension (dbh=%f, height=%f)', (dbh, height) => {
+      expect(douglasFirBarkVolume(dbh, height)).toBe(Number.POSITIVE_INFINITY);
+    });
+  });
+});
+```

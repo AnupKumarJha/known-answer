@@ -1,0 +1,118 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { douglasFirBarkVolume } from './douglas-fir-bark-volume.ts';
+
+const DBH_EXPONENT = 1.21260351329;
+const HEIGHT_EXPONENT = 1.978577263767;
+
+/** Asserts that two numbers agree to within a relative tolerance. */
+function expectRelativelyClose(actual: number, expected: number, tolerance = 1e-6): void {
+  expect(Number.isFinite(actual)).toBe(true);
+  expect(Math.abs(actual - expected) / Math.abs(expected)).toBeLessThan(tolerance);
+}
+
+describe('douglasFirBarkVolume', () => {
+  describe('reference values', () => {
+    // Expected values are hard-coded rather than recomputed with the formula,
+    // so an altered coefficient or swapped exponent is detected.
+    it.each([
+      { dbh: 1, height: 1, expected: 0.000031886237 },
+      { dbh: 10, height: 1, expected: 0.000520243643 },
+      { dbh: 1, height: 100, expected: 0.288906822 },
+      { dbh: 10, height: 100, expected: 4.71369317 },
+      { dbh: 20, height: 110, expected: 13.191372 },
+    ])('returns about $expected ft³ for dbh $dbh in and height $height ft', ({ dbh, height, expected }) => {
+      expectRelativelyClose(douglasFirBarkVolume(dbh, height), expected);
+    });
+  });
+
+  describe('scaling', () => {
+    it.each([
+      [5, 40],
+      [20, 110],
+      [60, 250],
+    ])('scales with the dbh exponent when dbh doubles (dbh %d, height %d)', (dbh, height) => {
+      const ratio = douglasFirBarkVolume(dbh * 2, height) / douglasFirBarkVolume(dbh, height);
+      expectRelativelyClose(ratio, 2 ** DBH_EXPONENT, 1e-10);
+    });
+
+    it.each([
+      [5, 40],
+      [20, 110],
+      [60, 150],
+    ])('scales with the height exponent when height doubles (dbh %d, height %d)', (dbh, height) => {
+      const ratio = douglasFirBarkVolume(dbh, height * 2) / douglasFirBarkVolume(dbh, height);
+      expectRelativelyClose(ratio, 2 ** HEIGHT_EXPONENT, 1e-10);
+    });
+
+    it('is not symmetric in its arguments', () => {
+      expect(douglasFirBarkVolume(20, 110)).toBeGreaterThan(douglasFirBarkVolume(110, 20));
+    });
+  });
+
+  describe('monotonicity', () => {
+    it('increases strictly with dbh at a fixed height', () => {
+      const volumes = [1, 5, 10, 20, 40, 80].map((dbh) => douglasFirBarkVolume(dbh, 100));
+      for (let i = 1; i < volumes.length; i++) {
+        expect(volumes[i]).toBeGreaterThan(volumes[i - 1]!);
+      }
+    });
+
+    it('increases strictly with height at a fixed dbh', () => {
+      const volumes = [5, 20, 50, 100, 200, 300].map((height) => douglasFirBarkVolume(20, height));
+      for (let i = 1; i < volumes.length; i++) {
+        expect(volumes[i]).toBeGreaterThan(volumes[i - 1]!);
+      }
+    });
+  });
+
+  describe('fractional inputs', () => {
+    it('does not round dbh', () => {
+      const volume = douglasFirBarkVolume(12.5, 80);
+      expect(volume).toBeGreaterThan(douglasFirBarkVolume(12, 80));
+      expect(volume).toBeLessThan(douglasFirBarkVolume(13, 80));
+    });
+
+    it('does not round height', () => {
+      const volume = douglasFirBarkVolume(12, 80.5);
+      expect(volume).toBeGreaterThan(douglasFirBarkVolume(12, 80));
+      expect(volume).toBeLessThan(douglasFirBarkVolume(12, 81));
+    });
+
+    it('returns a small positive volume for inputs below one', () => {
+      const volume = douglasFirBarkVolume(0.5, 0.5);
+      expect(volume).toBeGreaterThan(0);
+      expect(volume).toBeLessThan(douglasFirBarkVolume(1, 1));
+    });
+  });
+
+  describe('zero inputs', () => {
+    it.each([
+      [0, 100],
+      [20, 0],
+      [0, 0],
+    ])('returns 0 for dbh %d and height %d', (dbh, height) => {
+      expect(douglasFirBarkVolume(dbh, height)).toBe(0);
+    });
+  });
+
+  // The function does no input validation. These tests document how
+  // out-of-domain values currently propagate through Math.pow.
+  describe('out-of-domain inputs', () => {
+    it.each([
+      [-10, 100],
+      [10, -100],
+      [-10, -100],
+      [NaN, 100],
+      [10, NaN],
+    ])('returns NaN for dbh %d and height %d', (dbh, height) => {
+      expect(douglasFirBarkVolume(dbh, height)).toBeNaN();
+    });
+
+    it('returns Infinity when either input is Infinity and the other is positive', () => {
+      expect(douglasFirBarkVolume(Infinity, 100)).toBe(Infinity);
+      expect(douglasFirBarkVolume(20, Infinity)).toBe(Infinity);
+    });
+  });
+});
+```

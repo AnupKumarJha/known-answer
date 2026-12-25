@@ -1,0 +1,89 @@
+```ts
+// NOTE: check the formula against the cited source before relying on these tests.
+// The code uses a Hudson-type relation (K_D = 2.0, W50 proportional to 1/cot).
+// My recollection is that TP 81-5 (Ahrens) gives a zero-damage stability number
+// Ns = 1.45 * cot^(1/6), so W50 is proportional to 1/sqrt(cot). I have not
+// verified this against the paper. If it is right, the code gives lighter stone
+// than the source on slopes flatter than about cot = 2.3 (roughly 38% lighter
+// at cot = 6).
+// The expected values below describe the code as written, not the paper.
+
+import { describe, it, expect } from 'vitest';
+import { zeroDamageRiprapWeightKg } from './riprap-median-weight.ts';
+
+describe('zeroDamageRiprapWeightKg', () => {
+  describe('reference values', () => {
+    it.each([
+      // unit weight, wave height, cot slope, expected W50
+      [2000, 2, 4, 2000],
+      [3000, 2, 3, 500],
+      [3000, 1, 2, 93.75],
+      [2000, 1, 2, 500],
+    ])('γ=%d, H=%d, cot=%d gives %d kg', (unitWeight, height, cot, expected) => {
+      expect(zeroDamageRiprapWeightKg(unitWeight, height, cot)).toBeCloseTo(expected, 8);
+    });
+
+    it('handles typical quarrystone', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 1, 2)).toBeCloseTo(147.48, 2);
+    });
+  });
+
+  describe('scaling behavior', () => {
+    const base = zeroDamageRiprapWeightKg(2650, 1.5, 3);
+
+    it('scales with the cube of wave height', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 3, 3) / base).toBeCloseTo(8, 10);
+      expect(zeroDamageRiprapWeightKg(2650, 0.75, 3) / base).toBeCloseTo(0.125, 10);
+    });
+
+    it('is inversely proportional to cot slope', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 1.5, 6) / base).toBeCloseTo(0.5, 10);
+      expect(zeroDamageRiprapWeightKg(2650, 1.5, 1.5) / base).toBeCloseTo(2, 10);
+    });
+
+    it('requires lighter stone as unit weight increases', () => {
+      const weights = [2300, 2500, 2650, 2800, 3000].map((unitWeight) =>
+        zeroDamageRiprapWeightKg(unitWeight, 1.5, 3),
+      );
+
+      for (let i = 1; i < weights.length; i++) {
+        expect(weights[i]).toBeLessThan(weights[i - 1]);
+      }
+    });
+  });
+
+  describe('boundary and invalid inputs (current behavior, no validation)', () => {
+    it('returns zero for zero wave height', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 0, 2)).toBe(0);
+    });
+
+    it('returns Infinity when stone is as dense as fresh water', () => {
+      expect(zeroDamageRiprapWeightKg(1000, 1, 2)).toBe(Infinity);
+    });
+
+    it('returns a negative weight when stone is lighter than water', () => {
+      expect(zeroDamageRiprapWeightKg(500, 1, 2)).toBeCloseTo(-1000, 8);
+    });
+
+    it('returns Infinity for a cot slope of zero (vertical face)', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 1, 0)).toBe(Infinity);
+    });
+
+    it('returns a negative weight for a negative wave height', () => {
+      expect(zeroDamageRiprapWeightKg(2000, -1, 2)).toBeCloseTo(-500, 8);
+    });
+
+    it('returns a negative weight for a negative cot slope', () => {
+      expect(zeroDamageRiprapWeightKg(2000, 1, -2)).toBeCloseTo(-500, 8);
+    });
+
+    it.each([
+      [NaN, 1, 2],
+      [2650, NaN, 2],
+      [2650, 1, NaN],
+    ])('propagates NaN for inputs (%d, %d, %d)', (unitWeight, height, cot) => {
+      expect(zeroDamageRiprapWeightKg(unitWeight, height, cot)).toBeNaN();
+    });
+  });
+});
+```

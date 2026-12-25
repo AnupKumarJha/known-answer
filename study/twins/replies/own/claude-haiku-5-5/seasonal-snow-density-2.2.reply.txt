@@ -1,0 +1,149 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { averageSnowCoverDensityGcm3 } from './seasonal-snow-density.ts';
+
+// The density coefficients are currently placeholders (all 0), so these tests check the
+// structure of the affine relation rather than specific density values. Once the
+// Bates and Bilello (1966) coefficients are filled in, add value-based tests with known
+// inputs and expected outputs.
+
+const TOLERANCE_DIGITS = 12;
+
+describe('averageSnowCoverDensityGcm3', () => {
+  describe('return value', () => {
+    it('returns a number', () => {
+      expect(typeof averageSnowCoverDensityGcm3(-10, 3)).toBe('number');
+    });
+
+    it('returns a finite number for typical winter inputs', () => {
+      expect(Number.isFinite(averageSnowCoverDensityGcm3(-15, 4))).toBe(true);
+    });
+
+    it('is deterministic for identical inputs', () => {
+      const first = averageSnowCoverDensityGcm3(-12.5, 6.2);
+      const second = averageSnowCoverDensityGcm3(-12.5, 6.2);
+      expect(second).toBe(first);
+    });
+  });
+
+  describe('edge inputs', () => {
+    it('handles zero temperature and zero wind speed', () => {
+      expect(Number.isFinite(averageSnowCoverDensityGcm3(0, 0))).toBe(true);
+    });
+
+    it('handles negative temperatures (typical for snow seasons)', () => {
+      expect(Number.isFinite(averageSnowCoverDensityGcm3(-40, 2))).toBe(true);
+    });
+
+    it('handles temperatures above freezing', () => {
+      expect(Number.isFinite(averageSnowCoverDensityGcm3(5, 2))).toBe(true);
+    });
+
+    it('handles zero wind speed', () => {
+      expect(Number.isFinite(averageSnowCoverDensityGcm3(-10, 0))).toBe(true);
+    });
+
+    it('handles large wind speeds', () => {
+      expect(Number.isFinite(averageSnowCoverDensityGcm3(-10, 50))).toBe(true);
+    });
+
+    it('handles non-integer inputs', () => {
+      expect(Number.isFinite(averageSnowCoverDensityGcm3(-7.318, 3.141))).toBe(true);
+    });
+
+    it('treats the same value passed as -0 and 0 identically', () => {
+      expect(averageSnowCoverDensityGcm3(-0, -0)).toBeCloseTo(
+        averageSnowCoverDensityGcm3(0, 0),
+        TOLERANCE_DIGITS,
+      );
+    });
+
+    it('propagates NaN temperature', () => {
+      expect(Number.isNaN(averageSnowCoverDensityGcm3(NaN, 3))).toBe(true);
+    });
+
+    it('propagates NaN wind speed', () => {
+      expect(Number.isNaN(averageSnowCoverDensityGcm3(-10, NaN))).toBe(true);
+    });
+  });
+
+  describe('affine structure', () => {
+    const temperatures = [-40, -20, -5, 0, 5];
+    const winds = [0, 1, 4.5, 12];
+
+    it('has constant change per degree of temperature at fixed wind speed', () => {
+      const wind = 3;
+      const step = 2.5;
+      for (const t of temperatures) {
+        const d1 = averageSnowCoverDensityGcm3(t + step, wind) - averageSnowCoverDensityGcm3(t, wind);
+        const d2 = averageSnowCoverDensityGcm3(t + 2 * step, wind) - averageSnowCoverDensityGcm3(t + step, wind);
+        expect(d2).toBeCloseTo(d1, TOLERANCE_DIGITS);
+      }
+    });
+
+    it('has constant change per m/s of wind speed at fixed temperature', () => {
+      const temperature = -10;
+      const step = 1.5;
+      for (const w of winds) {
+        const d1 = averageSnowCoverDensityGcm3(temperature, w + step) - averageSnowCoverDensityGcm3(temperature, w);
+        const d2 = averageSnowCoverDensityGcm3(temperature, w + 2 * step) - averageSnowCoverDensityGcm3(temperature, w + step);
+        expect(d2).toBeCloseTo(d1, TOLERANCE_DIGITS);
+      }
+    });
+
+    it('is separable: the effects of temperature and wind add without interaction', () => {
+      // f(t, w) - f(t, 0) should equal f(0, w) - f(0, 0) for every t and w.
+      for (const t of temperatures) {
+        for (const w of winds) {
+          const lhs = averageSnowCoverDensityGcm3(t, w) - averageSnowCoverDensityGcm3(t, 0);
+          const rhs = averageSnowCoverDensityGcm3(0, w) - averageSnowCoverDensityGcm3(0, 0);
+          expect(lhs).toBeCloseTo(rhs, TOLERANCE_DIGITS);
+        }
+      }
+    });
+
+    it('decomposes into intercept plus temperature and wind contributions', () => {
+      // f(t, w) = f(0, 0) + [f(t, 0) - f(0, 0)] + [f(0, w) - f(0, 0)]
+      for (const t of temperatures) {
+        for (const w of winds) {
+          const intercept = averageSnowCoverDensityGcm3(0, 0);
+          const tempPart = averageSnowCoverDensityGcm3(t, 0) - intercept;
+          const windPart = averageSnowCoverDensityGcm3(0, w) - intercept;
+          expect(averageSnowCoverDensityGcm3(t, w)).toBeCloseTo(
+            intercept + tempPart + windPart,
+            TOLERANCE_DIGITS,
+          );
+        }
+      }
+    });
+
+    it('satisfies the midpoint property of a linear function', () => {
+      // For an affine function, f(midpoint) equals the mean of the corner values.
+      const t1 = -30;
+      const t2 = 10;
+      const w1 = 0;
+      const w2 = 8;
+      const corners =
+        averageSnowCoverDensityGcm3(t1, w1) +
+        averageSnowCoverDensityGcm3(t1, w2) +
+        averageSnowCoverDensityGcm3(t2, w1) +
+        averageSnowCoverDensityGcm3(t2, w2);
+      const midpoint = averageSnowCoverDensityGcm3((t1 + t2) / 2, (w1 + w2) / 2);
+      expect(midpoint).toBeCloseTo(corners / 4, TOLERANCE_DIGITS);
+    });
+
+    it('scales linearly: changes in inputs produce proportional changes in output', () => {
+      // f(t + k*a, w) - f(t, w) should equal k * (f(t + a, w) - f(t, w)).
+      const t = -12;
+      const w = 5;
+      const a = 3;
+      const base = averageSnowCoverDensityGcm3(t, w);
+      const single = averageSnowCoverDensityGcm3(t + a, w) - base;
+      for (const k of [2, 3, 5]) {
+        const scaled = averageSnowCoverDensityGcm3(t + k * a, w) - base;
+        expect(scaled).toBeCloseTo(k * single, TOLERANCE_DIGITS);
+      }
+    });
+  });
+});
+```

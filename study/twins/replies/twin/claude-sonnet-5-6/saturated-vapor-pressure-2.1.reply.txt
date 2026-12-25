@@ -1,0 +1,94 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { saturatedVaporPressure } from './saturated-vapor-pressure.ts';
+
+/** Asserts that `actual` is within a relative tolerance of `expected`. */
+function expectWithinRelative(actual: number, expected: number, tolerance: number): void {
+  expect(Math.abs(actual - expected) / Math.abs(expected)).toBeLessThanOrEqual(tolerance);
+}
+
+describe('saturatedVaporPressure', () => {
+  describe('exact points of the equation', () => {
+    it.each([
+      { airTempF: -165, expected: 0 },
+      { airTempF: -86.5, expected: 1 / 256 },
+      { airTempF: -8, expected: 1 },
+      { airTempF: 149, expected: 256 },
+      { airTempF: 306, expected: 6561 },
+    ])('returns $expected mb at $airTempF °F', ({ airTempF, expected }) => {
+      expect(saturatedVaporPressure(airTempF)).toBeCloseTo(expected, 10);
+    });
+  });
+
+  describe('typical growing-season temperatures', () => {
+    // Expected values are ((165 + T) / 157) ** 8, evaluated independently.
+    it.each([
+      { airTempF: 32, expected: 6.145 },
+      { airTempF: 50, expected: 12.368 },
+      { airTempF: 68, expected: 23.53 },
+      { airTempF: 86, expected: 42.68 },
+      { airTempF: 104, expected: 74.27 },
+    ])('returns about $expected mb at $airTempF °F', ({ airTempF, expected }) => {
+      expectWithinRelative(saturatedVaporPressure(airTempF), expected, 0.001);
+    });
+  });
+
+  describe('agreement with published saturation vapor pressure over water', () => {
+    it.each([
+      { airTempF: 32, reference: 6.11 },
+      { airTempF: 50, reference: 12.27 },
+      { airTempF: 68, reference: 23.37 },
+      { airTempF: 86, reference: 42.43 },
+      { airTempF: 104, reference: 73.75 },
+    ])('is within 1% of $reference mb at $airTempF °F', ({ airTempF, reference }) => {
+      expectWithinRelative(saturatedVaporPressure(airTempF), reference, 0.01);
+    });
+  });
+
+  describe('behavior across the agricultural temperature range', () => {
+    const temperatures = Array.from({ length: 141 }, (_, i) => i - 10); // -10 °F to 130 °F
+
+    it('is positive and finite', () => {
+      for (const t of temperatures) {
+        const result = saturatedVaporPressure(t);
+        expect(Number.isFinite(result)).toBe(true);
+        expect(result).toBeGreaterThan(0);
+      }
+    });
+
+    it('increases strictly with temperature', () => {
+      for (const t of temperatures) {
+        expect(saturatedVaporPressure(t + 1)).toBeGreaterThan(saturatedVaporPressure(t));
+      }
+    });
+
+    it('is convex, rising faster at higher temperatures', () => {
+      for (const t of temperatures) {
+        const lowerStep = saturatedVaporPressure(t + 1) - saturatedVaporPressure(t);
+        const upperStep = saturatedVaporPressure(t + 2) - saturatedVaporPressure(t + 1);
+        expect(upperStep).toBeGreaterThan(lowerStep);
+      }
+    });
+
+    it('handles fractional temperatures', () => {
+      const result = saturatedVaporPressure(72.5);
+
+      expect(result).toBeGreaterThan(saturatedVaporPressure(72));
+      expect(result).toBeLessThan(saturatedVaporPressure(73));
+    });
+  });
+
+  describe('non-finite input', () => {
+    it('returns NaN for NaN', () => {
+      expect(saturatedVaporPressure(Number.NaN)).toBeNaN();
+    });
+
+    it.each([Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
+      'returns positive infinity for %s',
+      (airTempF) => {
+        expect(saturatedVaporPressure(airTempF)).toBe(Number.POSITIVE_INFINITY);
+      },
+    );
+  });
+});
+```

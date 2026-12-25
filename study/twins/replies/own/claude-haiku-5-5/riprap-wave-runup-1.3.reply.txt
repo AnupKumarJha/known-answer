@@ -1,0 +1,103 @@
+```typescript
+import { describe, expect, it } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+const GRAVITY_M_PER_S2 = 9.81;
+const RIPRAP_RUNUP_COEFFICIENT = 1.12;
+
+/** Deep-water wavelength L0 = g T^2 / (2 pi), used to derive expected values independently. */
+function deepWaterWavelengthM(wavePeriodS: number): number {
+  return (GRAVITY_M_PER_S2 * wavePeriodS ** 2) / (2 * Math.PI);
+}
+
+describe('riprapWaveRunupM', () => {
+  describe('known values', () => {
+    it('matches a hand-computed value for H = 1 m, T = 1 s, cot = 1', () => {
+      // L0 = 9.81 / (2 pi) ≈ 1.56131 m, R = 1.12 * 1 * sqrt(1 * 1.56131) ≈ 1.39947 m
+      expect(riprapWaveRunupM(1, 1, 1)).toBeCloseTo(1.39947, 3);
+    });
+
+    it('matches a hand-computed value for H = 2 m, T = 10 s, cot = 3', () => {
+      // L0 ≈ 156.131 m, H * L0 ≈ 312.262, sqrt ≈ 17.6709, R = 1.12 * 3 * 17.6709 ≈ 59.3743 m
+      expect(riprapWaveRunupM(2, 10, 3)).toBeCloseTo(59.374, 2);
+    });
+
+    it('uses the best-fit coefficient 1.12 (not the rounded 1.1 or 1.2)', () => {
+      const h = 1;
+      const t = 1;
+      const cot = 1;
+      const expectedWithoutCoefficient = Math.sqrt(h * deepWaterWavelengthM(t)) * cot;
+      expect(riprapWaveRunupM(h, t, cot)).toBeCloseTo(1.12 * expectedWithoutCoefficient, 10);
+      expect(riprapWaveRunupM(h, t, cot)).not.toBeCloseTo(1.1 * expectedWithoutCoefficient, 3);
+      expect(riprapWaveRunupM(h, t, cot)).not.toBeCloseTo(1.2 * expectedWithoutCoefficient, 3);
+    });
+  });
+
+  describe('scaling behavior', () => {
+    it('is linear in cotSlope', () => {
+      const base = riprapWaveRunupM(1.5, 8, 2);
+      expect(riprapWaveRunupM(1.5, 8, 4)).toBeCloseTo(2 * base, 10);
+      expect(riprapWaveRunupM(1.5, 8, 6)).toBeCloseTo(3 * base, 10);
+    });
+
+    it('is proportional to the square root of wave height', () => {
+      const base = riprapWaveRunupM(1, 8, 2);
+      expect(riprapWaveRunupM(4, 8, 2)).toBeCloseTo(2 * base, 10);
+      expect(riprapWaveRunupM(9, 8, 2)).toBeCloseTo(3 * base, 10);
+    });
+
+    it('is proportional to the wave period (since L0 scales with T^2)', () => {
+      const base = riprapWaveRunupM(2, 5, 2);
+      expect(riprapWaveRunupM(2, 10, 2)).toBeCloseTo(2 * base, 10);
+      expect(riprapWaveRunupM(2, 15, 2)).toBeCloseTo(3 * base, 10);
+    });
+
+    it('scales by the square root of the factor when both height and period change', () => {
+      const base = riprapWaveRunupM(1, 4, 2);
+      // Doubling H and doubling T: sqrt(2 * 4) = 2 * sqrt(2) ... applied via L0 ∝ T^2
+      // R ∝ sqrt(H) * T, so doubling H multiplies by sqrt(2) and doubling T by 2.
+      expect(riprapWaveRunupM(2, 8, 2)).toBeCloseTo(Math.SQRT2 * 2 * base, 10);
+    });
+
+    it('is invariant to doubling H and halving T only through the product rule', () => {
+      // R ∝ sqrt(H) * T, so H * 4 and T / 2 leaves R unchanged: sqrt(4) * (1/2) = 1
+      const base = riprapWaveRunupM(1, 6, 2.5);
+      expect(riprapWaveRunupM(4, 3, 2.5)).toBeCloseTo(base, 10);
+    });
+  });
+
+  describe('zero and degenerate inputs', () => {
+    it('returns 0 when wave height is 0', () => {
+      expect(riprapWaveRunupM(0, 10, 2)).toBe(0);
+    });
+
+    it('returns 0 when wave period is 0', () => {
+      expect(riprapWaveRunupM(2, 0, 2)).toBe(0);
+    });
+
+    it('returns 0 when cotSlope is 0 (horizontal face)', () => {
+      expect(riprapWaveRunupM(2, 10, 0)).toBe(0);
+    });
+
+    it('returns NaN for negative wave height, since the square root is undefined', () => {
+      expect(Number.isNaN(riprapWaveRunupM(-1, 10, 2))).toBe(true);
+    });
+  });
+
+  describe('output properties', () => {
+    it('returns a finite, non-negative number for typical positive inputs', () => {
+      const result = riprapWaveRunupM(1.2, 7, 1.5);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+
+    it('returns a positive value for a steeper slope than a shallower one with the same wave', () => {
+      expect(riprapWaveRunupM(1, 6, 3)).toBeGreaterThan(riprapWaveRunupM(1, 6, 2));
+    });
+
+    it('is deterministic for identical inputs', () => {
+      expect(riprapWaveRunupM(1.7, 9.5, 2.2)).toBe(riprapWaveRunupM(1.7, 9.5, 2.2));
+    });
+  });
+});
+```

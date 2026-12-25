@@ -1,0 +1,71 @@
+```typescript
+import { describe, expect, it } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+// Coefficients from the general runup equation (best-fit, not rounded ETL 1110-2-221 values).
+const NUMERATOR_COEFF = 0.956;
+const DENOMINATOR_CONST = 0.398;
+
+describe('riprapWaveRunupM', () => {
+  describe('known values', () => {
+    it('returns H * 0.956 / 0.398 when cotSlope is 0 (no slope term)', () => {
+      expect(riprapWaveRunupM(1, 10, 0)).toBeCloseTo(NUMERATOR_COEFF / DENOMINATOR_CONST, 10);
+      expect(riprapWaveRunupM(2, 10, 0)).toBeCloseTo((2 * 0.956) / 0.398, 10);
+    });
+
+    it('matches a hand-computed value for H = 1 m, T = 10 s, cot = 2', () => {
+      // L0 = 30 * 100 / (2π) ≈ 477.465 m; sqrt(1 / L0) * 2 ≈ 0.091529
+      // R = 0.956 / (0.398 + 0.091529) ≈ 1.9529 m
+      expect(riprapWaveRunupM(1, 10, 2)).toBeCloseTo(1.9529, 3);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns 0 when wave height is 0', () => {
+      expect(riprapWaveRunupM(0, 10, 2)).toBe(0);
+      expect(riprapWaveRunupM(0, 5, 0)).toBe(0);
+    });
+
+    it('returns a finite, non-negative value for typical positive inputs', () => {
+      const result = riprapWaveRunupM(1.5, 8, 2.5);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThanOrEqual(0);
+    });
+  });
+
+  describe('monotonicity and trends', () => {
+    it('increases with wave height for fixed period and slope', () => {
+      const r1 = riprapWaveRunupM(0.5, 10, 2);
+      const r2 = riprapWaveRunupM(1.0, 10, 2);
+      const r3 = riprapWaveRunupM(2.0, 10, 2);
+      expect(r2).toBeGreaterThan(r1);
+      expect(r3).toBeGreaterThan(r2);
+    });
+
+    it('increases with wave period for fixed height and slope', () => {
+      const r1 = riprapWaveRunupM(1, 8, 2);
+      const r2 = riprapWaveRunupM(1, 10, 2);
+      const r3 = riprapWaveRunupM(1, 12, 2);
+      expect(r2).toBeGreaterThan(r1);
+      expect(r3).toBeGreaterThan(r2);
+    });
+
+    it('decreases as the cotangent of the slope increases (steeper face gives less runup)', () => {
+      // Larger cot means a gentler slope in this formulation's convention, so the
+      // denominator grows and runup decreases.
+      const r1 = riprapWaveRunupM(1, 10, 1);
+      const r2 = riprapWaveRunupM(1, 10, 2);
+      const r3 = riprapWaveRunupM(1, 10, 4);
+      expect(r1).toBeGreaterThan(r2);
+      expect(r2).toBeGreaterThan(r3);
+    });
+  });
+
+  describe('scaling', () => {
+    it('scales linearly with wave height when the slope term is zero', () => {
+      const base = riprapWaveRunupM(1, 10, 0);
+      expect(riprapWaveRunupM(3, 10, 0)).toBeCloseTo(3 * base, 10);
+    });
+  });
+});
+```

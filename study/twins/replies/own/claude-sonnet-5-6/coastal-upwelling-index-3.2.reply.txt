@@ -1,0 +1,94 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { upwellingIndex } from './coastal-upwelling-index.ts';
+
+const KNOTS_FOR_10_MPS = 10 / 0.514444;
+
+// Hand-calculated for a 10 m/s wind at 30°N with fully offshore transport:
+// stress = 1.22 * 0.0026 * 10^2 = 0.3172 N/m^2
+// f = 2 * 7.292e-5 * sin(30°) = 7.292e-5 s^-1
+// index = (0.3172 / 7.292e-5) * 100 / 1000
+const REFERENCE = 434.997257;
+
+describe('upwellingIndex', () => {
+  describe('reference values', () => {
+    it('computes metric tons per second per 100 m of coast', () => {
+      // West-facing coast with a north wind drives transport due west.
+      expect(upwellingIndex(30, 270, KNOTS_FOR_10_MPS, 0)).toBeCloseTo(REFERENCE, 5);
+    });
+
+    it('converts wind speed from knots', () => {
+      const metersPerSecond = 0.514444;
+      const expected = REFERENCE * (metersPerSecond / 10) ** 2;
+
+      expect(upwellingIndex(30, 270, 1, 0)).toBeCloseTo(expected, 8);
+    });
+  });
+
+  describe('wind direction relative to the coast', () => {
+    it.each([
+      { description: 'alongshore, coast on the left looking downwind', from: 0, factor: 1 },
+      { description: 'oblique, upwelling favorable', from: 315, factor: Math.SQRT1_2 },
+      { description: 'onshore', from: 270, factor: 0 },
+      { description: 'oblique, downwelling favorable', from: 225, factor: -Math.SQRT1_2 },
+      { description: 'alongshore, coast on the right looking downwind', from: 180, factor: -1 },
+      { description: 'offshore', from: 90, factor: 0 },
+    ])('handles wind that is $description (from $from°)', ({ from, factor }) => {
+      expect(upwellingIndex(30, 270, KNOTS_FOR_10_MPS, from)).toBeCloseTo(REFERENCE * factor, 5);
+    });
+
+    it.each([0, 45, 90, 180, 270, 333])(
+      'depends only on the wind direction relative to a coast facing %i°',
+      (normal) => {
+        // Transport is 90° right of the downwind direction, so it points
+        // straight offshore when the wind comes from normal + 90°.
+        expect(upwellingIndex(30, normal, KNOTS_FOR_10_MPS, normal + 90)).toBeCloseTo(REFERENCE, 5);
+      },
+    );
+
+    it.each([-720, -360, 360, 720])('is unchanged by adding %i° to the wind direction', (turn) => {
+      expect(upwellingIndex(30, 270, 15, 320 + turn)).toBeCloseTo(upwellingIndex(30, 270, 15, 320), 8);
+    });
+
+    it.each([-720, -360, 360, 720])('is unchanged by adding %i° to the coastline normal', (turn) => {
+      expect(upwellingIndex(30, 250 + turn, 15, 320)).toBeCloseTo(upwellingIndex(30, 250, 15, 320), 8);
+    });
+
+    it('reverses sign when the wind reverses', () => {
+      expect(upwellingIndex(37, 245, 18, 150)).toBeCloseTo(-upwellingIndex(37, 245, 18, 330), 8);
+    });
+  });
+
+  describe('wind speed', () => {
+    it('returns zero for calm conditions', () => {
+      expect(upwellingIndex(30, 270, 0, 0)).toBeCloseTo(0, 10);
+    });
+
+    it.each([0.5, 2, 3, 10])('scales with the square of speed (factor %s)', (factor) => {
+      const base = upwellingIndex(40, 270, 12, 340);
+
+      expect(upwellingIndex(40, 270, 12 * factor, 340)).toBeCloseTo(base * factor ** 2, 6);
+    });
+  });
+
+  describe('latitude', () => {
+    it.each([
+      { latitude: 45, expected: REFERENCE * Math.SQRT1_2 },
+      { latitude: 60, expected: REFERENCE / Math.sqrt(3) },
+      { latitude: 90, expected: REFERENCE / 2 },
+    ])('varies inversely with the Coriolis parameter at $latitude°N', ({ latitude, expected }) => {
+      expect(upwellingIndex(latitude, 270, KNOTS_FOR_10_MPS, 0)).toBeCloseTo(expected, 5);
+    });
+
+    it('grows in magnitude toward the equator', () => {
+      const low = upwellingIndex(10, 270, 15, 0);
+      const middle = upwellingIndex(35, 270, 15, 0);
+      const high = upwellingIndex(60, 270, 15, 0);
+
+      expect(low).toBeGreaterThan(middle);
+      expect(middle).toBeGreaterThan(high);
+      expect(high).toBeGreaterThan(0);
+    });
+  });
+});
+```

@@ -1,0 +1,144 @@
+```typescript
+import { describe, it, expect } from 'vitest';
+import { carbonAdsorberSystemPressureDrop } from './carbon-bed-system-pressure-drop.ts';
+
+describe('carbonAdsorberSystemPressureDrop', () => {
+  describe('valid inputs', () => {
+    it('returns the product of bed thickness and superficial velocity', () => {
+      expect(carbonAdsorberSystemPressureDrop(2, 50)).toBeCloseTo(100, 10);
+    });
+
+    it('returns 0 when bed thickness is 0', () => {
+      expect(carbonAdsorberSystemPressureDrop(0, 100)).toBe(0);
+    });
+
+    it('returns 0 when superficial velocity is 0', () => {
+      expect(carbonAdsorberSystemPressureDrop(5, 0)).toBe(0);
+    });
+
+    it('returns 0 when both arguments are 0', () => {
+      expect(carbonAdsorberSystemPressureDrop(0, 0)).toBe(0);
+    });
+
+    it('returns the same value regardless of argument order for the product', () => {
+      expect(carbonAdsorberSystemPressureDrop(3, 7)).toBeCloseTo(
+        carbonAdsorberSystemPressureDrop(7, 3),
+        10,
+      );
+    });
+
+    it('handles fractional inputs', () => {
+      expect(carbonAdsorberSystemPressureDrop(0.5, 12.5)).toBeCloseTo(6.25, 10);
+    });
+
+    it('handles very small positive inputs', () => {
+      expect(carbonAdsorberSystemPressureDrop(1e-6, 1e-6)).toBeCloseTo(1e-12, 20);
+    });
+
+    it('handles large positive inputs', () => {
+      expect(carbonAdsorberSystemPressureDrop(1e3, 1e3)).toBeCloseTo(1e6, 4);
+    });
+
+    it('returns a finite number for valid inputs', () => {
+      expect(Number.isFinite(carbonAdsorberSystemPressureDrop(4, 25))).toBe(true);
+    });
+
+    it('returns a non-negative value for valid inputs', () => {
+      expect(carbonAdsorberSystemPressureDrop(3, 40)).toBeGreaterThanOrEqual(0);
+    });
+  });
+
+  describe('linearity', () => {
+    it('scales linearly with bed thickness', () => {
+      const base = carbonAdsorberSystemPressureDrop(2, 30);
+      expect(carbonAdsorberSystemPressureDrop(4, 30)).toBeCloseTo(2 * base, 10);
+    });
+
+    it('scales linearly with superficial velocity', () => {
+      const base = carbonAdsorberSystemPressureDrop(2, 30);
+      expect(carbonAdsorberSystemPressureDrop(2, 90)).toBeCloseTo(3 * base, 10);
+    });
+
+    it('scales by k*k when both arguments are scaled by k', () => {
+      const base = carbonAdsorberSystemPressureDrop(2, 30);
+      expect(carbonAdsorberSystemPressureDrop(6, 90)).toBeCloseTo(9 * base, 10);
+    });
+
+    it('is monotonically non-decreasing in bed thickness', () => {
+      const v = 40;
+      let prev = carbonAdsorberSystemPressureDrop(0, v);
+      for (const t of [0.5, 1, 2, 4, 8]) {
+        const current = carbonAdsorberSystemPressureDrop(t, v);
+        expect(current).toBeGreaterThanOrEqual(prev);
+        prev = current;
+      }
+    });
+
+    it('is monotonically non-decreasing in superficial velocity', () => {
+      const t = 3;
+      let prev = carbonAdsorberSystemPressureDrop(t, 0);
+      for (const v of [10, 20, 50, 100]) {
+        const current = carbonAdsorberSystemPressureDrop(t, v);
+        expect(current).toBeGreaterThanOrEqual(prev);
+        prev = current;
+      }
+    });
+  });
+
+  describe('invalid bedThicknessFt', () => {
+    it('throws RangeError for negative bed thickness', () => {
+      expect(() => carbonAdsorberSystemPressureDrop(-1, 10)).toThrow(RangeError);
+    });
+
+    it('throws with the expected message for negative bed thickness', () => {
+      expect(() => carbonAdsorberSystemPressureDrop(-0.1, 10)).toThrow(
+        'bedThicknessFt must be a non-negative finite number',
+      );
+    });
+
+    it('throws RangeError for NaN bed thickness', () => {
+      expect(() => carbonAdsorberSystemPressureDrop(NaN, 10)).toThrow(RangeError);
+    });
+
+    it('throws RangeError for positive Infinity bed thickness', () => {
+      expect(() => carbonAdsorberSystemPressureDrop(Infinity, 10)).toThrow(RangeError);
+    });
+
+    it('throws RangeError for negative Infinity bed thickness', () => {
+      expect(() => carbonAdsorberSystemPressureDrop(-Infinity, 10)).toThrow(RangeError);
+    });
+  });
+
+  describe('invalid superficialBedVelocityFtPerMin', () => {
+    it('throws RangeError for negative superficial velocity', () => {
+      expect(() => carbonAdsorberSystemPressureDrop(2, -5)).toThrow(RangeError);
+    });
+
+    it('throws with the expected message for negative superficial velocity', () => {
+      expect(() => carbonAdsorberSystemPressureDrop(2, -0.1)).toThrow(
+        'superficialBedVelocityFtPerMin must be a non-negative finite number',
+      );
+    });
+
+    it('throws RangeError for NaN superficial velocity', () => {
+      expect(() => carbonAdsorberSystemPressureDrop(2, NaN)).toThrow(RangeError);
+    });
+
+    it('throws RangeError for positive Infinity superficial velocity', () => {
+      expect(() => carbonAdsorberSystemPressureDrop(2, Infinity)).toThrow(RangeError);
+    });
+
+    it('throws RangeError for negative Infinity superficial velocity', () => {
+      expect(() => carbonAdsorberSystemPressureDrop(2, -Infinity)).toThrow(RangeError);
+    });
+  });
+
+  describe('both arguments invalid', () => {
+    it('throws for invalid bed thickness first when both are invalid', () => {
+      expect(() => carbonAdsorberSystemPressureDrop(-1, -1)).toThrow(
+        'bedThicknessFt must be a non-negative finite number',
+      );
+    });
+  });
+});
+```

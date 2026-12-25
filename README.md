@@ -120,9 +120,21 @@ in place and would fail if somebody corrected the code. In words the model did b
 
 When the code was right at the time the tests were written, the AI's tests noticed 351 of 359 mistakes planted afterwards, and the printed
 answers 330.
+
+**The two side by side.** The first two results do not compare like with like, so each of the models' own mistakes got a planted twin in the same formula that moves the answer about
+as far. We had written down that the twins would be noticed more often by 20 points or more, and that was wrong.
+
+| 19 pairs from 7 formulas, all more than 1% off | the AI's tests noticed |
+|---|---|
+| Its own mistakes | 1 of 57 test files |
+| Planted twins | 10 of 57 test files |
+
+The difference is 9 points (95% interval 0 to 20). All 12 test files that noticed anything, small mistakes included, belong to formulas that the same model had written correctly in
+another try. In the other formulas it was 0 of 126: the tests took their numbers from the code in front of them. The largest model, reading the mistakes of the two smaller ones, noticed
+17 of 19. The [report](study/twins/REPORT.md) says which of this was planned and which was seen afterwards.
 <!-- study:end -->
 
-So the AI's tests are not useless, and they are not a source. The [Study page](https://known-answer.vercel.app/study) has every reply that was scored, what to
+So the AI's tests are not useless, and they are not a source: they know what the model knows. The [Study page](https://known-answer.vercel.app/study) has every reply that was scored, what to
 hold against these numbers, what earlier studies found, and the plan for measuring nine whole projects.
 
 ## Nine other tools, held to their answers

@@ -1,0 +1,146 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { zeroDamageRiprapWeightKg } from './riprap-median-weight.ts';
+
+/*
+ * NOTE: the "TP 81-5 zero-damage relation" tests are expected to FAIL against
+ * the current implementation.
+ *
+ * The docstring cites CERC TP 81-5 (Ahrens, 1981). As I recall it, that report's
+ * zero-damage stability number is
+ *
+ *     Ns = H / (Dn50 * (Sr - 1)) = 1.45 * cot(theta)^(1/6),   Dn50 = (W50 / wr)^(1/3)
+ *
+ * which is equivalent to
+ *
+ *     W50 = wr * H^3 / (1.45^3 * (Sr - 1)^3 * cot(theta)^(1/2))
+ *
+ * The implementation instead uses a Hudson-type form, with K_D = 2.0 and
+ * cot(theta) to the first power. That is heavier than the cited relation on
+ * slopes steeper than about 1:2.3 and lighter (unconservative) on flatter ones.
+ *
+ * The relation above is from memory, not checked against the report. Confirm it
+ * there before changing the implementation or these expectations.
+ *
+ * All other tests hold for either form.
+ */
+
+const STONE = 2650;
+
+function expectRelativelyClose(actual: number, expected: number, tolerance = 1e-9): void {
+  expect(Math.abs(actual / expected - 1)).toBeLessThan(tolerance);
+}
+
+describe('zeroDamageRiprapWeightKg', () => {
+  describe('TP 81-5 zero-damage relation', () => {
+    // With wr = 2000 kg/m^3, (Sr - 1)^3 = 1, so W50 = 2000 * H^3 / (3.048625 * sqrt(cot)).
+    it.each([
+      { height: 1, cot: 1, expected: 656.0335 },
+      { height: 1, cot: 4, expected: 328.0167 },
+      { height: 2, cot: 4, expected: 2624.134 },
+    ])('gives $expected kg for H = $height m, cot = $cot', ({ height, cot, expected }) => {
+      expectRelativelyClose(zeroDamageRiprapWeightKg(2000, height, cot), expected, 1e-5);
+    });
+
+    it.each([2, 2.5, 3, 4, 5, 6])(
+      'implies a stability number of 1.45 * cot^(1/6) at cot = %d',
+      (cot) => {
+        const height = 1.5;
+        const weight = zeroDamageRiprapWeightKg(STONE, height, cot);
+        const nominalDiameter = Math.cbrt(weight / STONE);
+        const stabilityNumber = height / (nominalDiameter * (STONE / 1000 - 1));
+
+        expect(stabilityNumber).toBeCloseTo(1.45 * Math.pow(cot, 1 / 6), 6);
+      },
+    );
+
+    it('varies with the inverse square root of cotSlope', () => {
+      const steep = zeroDamageRiprapWeightKg(STONE, 1.5, 2);
+      const flat = zeroDamageRiprapWeightKg(STONE, 1.5, 8);
+
+      expectRelativelyClose(flat / steep, 0.5);
+    });
+  });
+
+  describe('wave height', () => {
+    it.each([
+      { factor: 0.5, ratio: 0.125 },
+      { factor: 2, ratio: 8 },
+      { factor: 3, ratio: 27 },
+    ])('scales weight by $ratio when height scales by $factor', ({ factor, ratio }) => {
+      const base = zeroDamageRiprapWeightKg(STONE, 1.2, 3);
+      const scaled = zeroDamageRiprapWeightKg(STONE, 1.2 * factor, 3);
+
+      expectRelativelyClose(scaled / base, ratio);
+    });
+
+    it('requires no weight when there are no waves', () => {
+      expect(zeroDamageRiprapWeightKg(STONE, 0, 3)).toBe(0);
+    });
+  });
+
+  describe('stone unit weight', () => {
+    it('follows wr / (Sr - 1)^3 relative to fresh water', () => {
+      const lighter = zeroDamageRiprapWeightKg(2000, 1.5, 3);
+      const denser = zeroDamageRiprapWeightKg(3000, 1.5, 3);
+
+      // (3000 / 2^3) / (2000 / 1^3)
+      expectRelativelyClose(denser / lighter, 0.1875);
+    });
+
+    it('decreases as the stone gets denser', () => {
+      const weights = [2300, 2500, 2650, 2800, 3000].map((stone) =>
+        zeroDamageRiprapWeightKg(stone, 1.5, 3),
+      );
+
+      for (let i = 1; i < weights.length; i++) {
+        expect(weights[i]).toBeLessThan(weights[i - 1]!);
+      }
+    });
+
+    it('diverges when the stone is neutrally buoyant', () => {
+      expect(zeroDamageRiprapWeightKg(1000, 1.5, 3)).toBe(Infinity);
+    });
+  });
+
+  describe('slope', () => {
+    it('decreases as the slope gets flatter', () => {
+      const weights = [1.5, 2, 3, 4, 6].map((cot) =>
+        zeroDamageRiprapWeightKg(STONE, 1.5, cot),
+      );
+
+      for (let i = 1; i < weights.length; i++) {
+        expect(weights[i]).toBeLessThan(weights[i - 1]!);
+      }
+    });
+
+    it('diverges for a vertical face', () => {
+      expect(zeroDamageRiprapWeightKg(STONE, 1.5, 0)).toBe(Infinity);
+    });
+  });
+
+  describe('general behavior', () => {
+    it.each([
+      { stone: 2400, height: 0.3, cot: 2 },
+      { stone: 2650, height: 1.5, cot: 3 },
+      { stone: 2900, height: 3, cot: 6 },
+    ])(
+      'returns a finite positive weight for wr = $stone, H = $height, cot = $cot',
+      ({ stone, height, cot }) => {
+        const weight = zeroDamageRiprapWeightKg(stone, height, cot);
+
+        expect(Number.isFinite(weight)).toBe(true);
+        expect(weight).toBeGreaterThan(0);
+      },
+    );
+
+    it.each([
+      { name: 'stoneUnitWeightKgM3', args: [NaN, 1.5, 3] as const },
+      { name: 'waveHeightM', args: [STONE, NaN, 3] as const },
+      { name: 'cotSlope', args: [STONE, 1.5, NaN] as const },
+    ])('propagates NaN from $name', ({ args }) => {
+      expect(zeroDamageRiprapWeightKg(...args)).toBeNaN();
+    });
+  });
+});
+```

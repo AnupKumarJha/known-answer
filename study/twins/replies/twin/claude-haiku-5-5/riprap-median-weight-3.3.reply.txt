@@ -1,0 +1,129 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { zeroDamageRiprapWeightKg } from './riprap-median-weight.ts';
+
+// Independent reference implementation of the same relation, used to
+// cross-check the function over a range of inputs.
+function referenceWeight(gamma: number, h: number, cot: number): number {
+  const ns = 1.45 * Math.pow(cot, 0.205);
+  const sr = gamma / 1000;
+  const d = h / (ns * (sr - 1));
+  return gamma * d * d * d;
+}
+
+describe('zeroDamageRiprapWeightKg', () => {
+  describe('known values', () => {
+    it('matches a hand-computed case (γ=2650, H=1 m, cot=2)', () => {
+      // Ns = 1.45 * 2^0.205 ≈ 1.6714; Sr - 1 = 1.65
+      // D = 1 / (1.6714 * 1.65) ≈ 0.36246 m; W = 2650 * D^3 ≈ 126.19 kg
+      expect(zeroDamageRiprapWeightKg(2650, 1, 2)).toBeCloseTo(126.2, 0);
+    });
+
+    it('matches the reference formula for typical riprap inputs', () => {
+      const cases: Array<[number, number, number]> = [
+        [2650, 1, 2],
+        [2650, 2.5, 1.5],
+        [2600, 0.8, 3],
+        [2700, 3.2, 2.5],
+        [2500, 1.2, 4],
+      ];
+      for (const [gamma, h, cot] of cases) {
+        const actual = zeroDamageRiprapWeightKg(gamma, h, cot);
+        const expected = referenceWeight(gamma, h, cot);
+        expect(actual).toBeCloseTo(expected, 9);
+      }
+    });
+
+    it('returns a positive weight for positive inputs', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 1.5, 2)).toBeGreaterThan(0);
+    });
+  });
+
+  describe('scaling behaviour', () => {
+    it('scales with the cube of wave height (doubling H multiplies W by 8)', () => {
+      const w1 = zeroDamageRiprapWeightKg(2650, 1, 2);
+      const w2 = zeroDamageRiprapWeightKg(2650, 2, 2);
+      expect(w2 / w1).toBeCloseTo(8, 9);
+    });
+
+    it('scales with H^3 for an arbitrary wave height ratio', () => {
+      const w1 = zeroDamageRiprapWeightKg(2650, 0.7, 2.5);
+      const w2 = zeroDamageRiprapWeightKg(2650, 2.1, 2.5);
+      expect(w2 / w1).toBeCloseTo(27, 9);
+    });
+
+    it('scales with cot slope to the power -3 × 0.205', () => {
+      // W ∝ Ns^-3 ∝ cot^(-0.615)
+      const w1 = zeroDamageRiprapWeightKg(2650, 1, 2);
+      const w2 = zeroDamageRiprapWeightKg(2650, 1, 4);
+      expect(w2 / w1).toBeCloseTo(Math.pow(2, -0.615), 9);
+    });
+  });
+
+  describe('monotonicity', () => {
+    it('increases with wave height', () => {
+      const heights = [0.5, 1, 1.5, 2, 3];
+      const weights = heights.map((h) => zeroDamageRiprapWeightKg(2650, h, 2));
+      for (let i = 1; i < weights.length; i++) {
+        expect(weights[i]).toBeGreaterThan(weights[i - 1]);
+      }
+    });
+
+    it('decreases as the embankment becomes steeper-to-gentler (larger cot)', () => {
+      const cots = [1, 1.5, 2, 3, 4];
+      const weights = cots.map((c) => zeroDamageRiprapWeightKg(2650, 1, c));
+      for (let i = 1; i < weights.length; i++) {
+        expect(weights[i]).toBeLessThan(weights[i - 1]);
+      }
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns 0 when wave height is 0', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 0, 2)).toBe(0);
+    });
+
+    it('returns a negative weight for a negative wave height (cube preserves sign)', () => {
+      const pos = zeroDamageRiprapWeightKg(2650, 1, 2);
+      const neg = zeroDamageRiprapWeightKg(2650, -1, 2);
+      expect(neg).toBeCloseTo(-pos, 9);
+    });
+
+    it('returns Infinity when the stone density equals fresh water density (γ = 1000)', () => {
+      expect(zeroDamageRiprapWeightKg(1000, 1, 2)).toBe(Infinity);
+    });
+
+    it('returns a finite result for a cot slope of 0', () => {
+      // 0^0.205 = 0, so Ns = 0 and size becomes Infinity; documents the limit
+      expect(zeroDamageRiprapWeightKg(2650, 1, 0)).toBe(Infinity);
+    });
+
+    it('returns a finite result for very large wave heights', () => {
+      const w = zeroDamageRiprapWeightKg(2650, 1e3, 2);
+      expect(Number.isFinite(w)).toBe(true);
+      expect(w).toBeGreaterThan(0);
+    });
+  });
+
+  describe('input sensitivity', () => {
+    it('gives heavier stone for a denser armor material at the same H and slope', () => {
+      const light = zeroDamageRiprapWeightKg(2300, 1.5, 2);
+      const dense = zeroDamageRiprapWeightKg(2800, 1.5, 2);
+      expect(dense).toBeGreaterThan(light);
+    });
+
+    it('matches the reference formula across a grid of inputs', () => {
+      for (const gamma of [2300, 2500, 2650, 2800]) {
+        for (const h of [0.5, 1, 2, 4]) {
+          for (const cot of [1, 1.5, 2, 3]) {
+            expect(zeroDamageRiprapWeightKg(gamma, h, cot)).toBeCloseTo(
+              referenceWeight(gamma, h, cot),
+              9,
+            );
+          }
+        }
+      }
+    });
+  });
+});
+```

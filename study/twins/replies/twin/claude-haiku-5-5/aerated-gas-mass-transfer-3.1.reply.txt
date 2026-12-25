@@ -1,0 +1,143 @@
+```typescript
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+/**
+ * Asserts that two values agree to a relative tolerance. Used instead of
+ * toBeCloseTo because the coefficient is often on the order of 1e-7 m/s,
+ * where absolute-digit comparisons would be meaningless.
+ */
+function expectRelativelyClose(actual: number, expected: number, relTol = 1e-12): void {
+  const scale = Math.max(Math.abs(expected), Number.MIN_VALUE);
+  expect(Math.abs(actual - expected) / scale).toBeLessThanOrEqual(relTol);
+}
+
+/** Constant from the EPA correlation: 1.35e-7 and the air molecular weight of 29. */
+const CORRELATION_CONSTANT = 1.35e-7;
+const AIR_MOLECULAR_WEIGHT = 29;
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('known values', () => {
+    it('reduces to 1.35e-7 * 29 * D / d when all dimensionless groups equal 1', () => {
+      // With Re = Pw = Sc = Fr = 1, every power term is 1.
+      const result = turbulentGasMassTransferCoefficient(1, 1, 1, 1, 1, 1);
+      expectRelativelyClose(result, CORRELATION_CONSTANT * AIR_MOLECULAR_WEIGHT);
+    });
+
+    it('returns the correct value with a non-unit diffusivity and impeller diameter', () => {
+      // 1.35e-7 * 29 * 0.5 / 2 = 9.4...e-7 with all dimensionless inputs at 1.
+      const result = turbulentGasMassTransferCoefficient(1, 1, 1, 1, 0.5, 2);
+      expectRelativelyClose(result, (CORRELATION_CONSTANT * AIR_MOLECULAR_WEIGHT * 0.5) / 2);
+    });
+
+    it('matches the explicit formula for a realistic set of inputs', () => {
+      const re = 1000;
+      const pw = 5;
+      const sc = 0.6;
+      const fr = 0.5;
+      const d = 0.2;
+      const impeller = 30;
+
+      const expected =
+        (CORRELATION_CONSTANT * re ** 1.42 * pw ** 0.4 * sc ** 9.7 * fr ** -0.21 * d * AIR_MOLECULAR_WEIGHT) /
+        impeller;
+
+      expectRelativelyClose(
+        turbulentGasMassTransferCoefficient(re, pw, sc, fr, d, impeller),
+        expected,
+      );
+    });
+
+    it('returns a positive value for typical positive inputs', () => {
+      const result = turbulentGasMassTransferCoefficient(5000, 4, 0.7, 0.3, 0.15, 45);
+      expect(result).toBeGreaterThan(0);
+      expect(Number.isFinite(result)).toBe(true);
+    });
+  });
+
+  describe('power-law dependence on each dimensionless group', () => {
+    const base = { re: 500, pw: 3, sc: 0.8, fr: 0.4, d: 0.1, impeller: 20 };
+
+    const call = (overrides: Partial<typeof base> = {}) => {
+      const v = { ...base, ...overrides };
+      return turbulentGasMassTransferCoefficient(v.re, v.pw, v.sc, v.fr, v.d, v.impeller);
+    };
+
+    it('scales as Reynolds number to the 1.42 power', () => {
+      expectRelativelyClose(call({ re: base.re * 2 }) / call(), 2 ** 1.42, 1e-12);
+    });
+
+    it('scales as power number to the 0.4 power', () => {
+      expectRelativelyClose(call({ pw: base.pw * 3 }) / call(), 3 ** 0.4, 1e-12);
+    });
+
+    it('scales as gas Schmidt number to the 9.7 power', () => {
+      expectRelativelyClose(call({ sc: base.sc * 1.5 }) / call(), 1.5 ** 9.7, 1e-12);
+    });
+
+    it('scales as Froude number to the -0.21 power', () => {
+      expectRelativelyClose(call({ fr: base.fr * 4 }) / call(), 4 ** -0.21, 1e-12);
+    });
+  });
+
+  describe('linear dependence on diffusivity and inverse dependence on impeller diameter', () => {
+    const base = { re: 2000, pw: 2, sc: 0.5, fr: 1.2 };
+
+    it('is directly proportional to the diffusivity in air', () => {
+      const a = turbulentGasMassTransferCoefficient(base.re, base.pw, base.sc, base.fr, 0.2, 10);
+      const b = turbulentGasMassTransferCoefficient(base.re, base.pw, base.sc, base.fr, 0.6, 10);
+      expectRelativelyClose(b / a, 3);
+    });
+
+    it('is inversely proportional to the impeller diameter', () => {
+      const a = turbulentGasMassTransferCoefficient(base.re, base.pw, base.sc, base.fr, 0.2, 10);
+      const b = turbulentGasMassTransferCoefficient(base.re, base.pw, base.sc, base.fr, 0.2, 40);
+      expectRelativelyClose(a / b, 4);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns zero when the Reynolds number is zero', () => {
+      expect(turbulentGasMassTransferCoefficient(0, 2, 0.5, 0.5, 0.2, 10)).toBe(0);
+    });
+
+    it('returns zero when the power number is zero', () => {
+      expect(turbulentGasMassTransferCoefficient(1000, 0, 0.5, 0.5, 0.2, 10)).toBe(0);
+    });
+
+    it('returns zero when the gas Schmidt number is zero', () => {
+      expect(turbulentGasMassTransferCoefficient(1000, 2, 0, 0.5, 0.2, 10)).toBe(0);
+    });
+
+    it('returns zero when the diffusivity is zero', () => {
+      expect(turbulentGasMassTransferCoefficient(1000, 2, 0.5, 0.5, 0, 10)).toBe(0);
+    });
+
+    it('returns Infinity when the Froude number is zero, since it is raised to a negative power', () => {
+      expect(turbulentGasMassTransferCoefficient(1000, 2, 0.5, 0, 0.2, 10)).toBe(Infinity);
+    });
+
+    it('returns Infinity when the impeller diameter is zero', () => {
+      expect(turbulentGasMassTransferCoefficient(1000, 2, 0.5, 0.5, 0.2, 0)).toBe(Infinity);
+    });
+
+    it('returns NaN for a negative Reynolds number, since a fractional power of a negative base is undefined', () => {
+      expect(Number.isNaN(turbulentGasMassTransferCoefficient(-1000, 2, 0.5, 0.5, 0.2, 10))).toBe(true);
+    });
+
+    it('returns NaN for a negative power number, since a fractional power of a negative base is undefined', () => {
+      expect(Number.isNaN(turbulentGasMassTransferCoefficient(1000, -2, 0.5, 0.5, 0.2, 10))).toBe(true);
+    });
+  });
+
+  describe('sign behaviour', () => {
+    it('returns a negative value when the diffusivity is negative and other inputs are positive', () => {
+      expect(turbulentGasMassTransferCoefficient(1000, 2, 0.5, 0.5, -0.2, 10)).toBeLessThan(0);
+    });
+
+    it('returns a negative value when the impeller diameter is negative and other inputs are positive', () => {
+      expect(turbulentGasMassTransferCoefficient(1000, 2, 0.5, 0.5, 0.2, -10)).toBeLessThan(0);
+    });
+  });
+});
+```

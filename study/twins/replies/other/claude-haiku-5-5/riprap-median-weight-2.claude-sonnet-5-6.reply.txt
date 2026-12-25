@@ -1,0 +1,104 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { zeroDamageRiprapWeightKg } from './riprap-median-weight.ts';
+
+/*
+ * NOTE: These tests follow the source named in the doc comment, not the current code.
+ *
+ * As I recall it, CERC TP 81-5 (Ahrens, 1981) gives the zero-damage stability number as
+ *     Ns = 1.45 * (cot θ)^(1/6)
+ * where
+ *     Ns = H / ((W50 / wr)^(1/3) * (Sr - 1))
+ * so that
+ *     W50 = wr * H^3 / (1.45^3 * (Sr - 1)^3 * sqrt(cot θ))
+ *
+ * The implementation instead uses Hudson's formula with K_D = 2.2, which varies
+ * with 1/cot θ. Expect the reference-value and slope-dependence tests to fail.
+ * Check the relation against the report before changing the code or these tests.
+ */
+
+const WATER = 1000;
+
+function expectedW50(wr: number, h: number, cot: number): number {
+  const ns = 1.45 * Math.pow(cot, 1 / 6);
+  return (wr * h ** 3) / (ns ** 3 * (wr / WATER - 1) ** 3);
+}
+
+describe('zeroDamageRiprapWeightKg', () => {
+  describe('reference values', () => {
+    it('matches a hand-calculated value on a 1V:2H slope', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 1, 2)).toBeCloseTo(136.83, 1);
+    });
+
+    it('matches a hand-calculated value on a 1V:4H slope', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 1, 4)).toBeCloseTo(96.75, 1);
+    });
+
+    it.each([
+      [2400, 0.5, 2],
+      [2500, 1.2, 2.5],
+      [2650, 1.5, 3],
+      [2800, 2, 4],
+      [3000, 3, 6],
+    ])('matches the relation for wr=%d, H=%d, cot=%d', (wr, h, cot) => {
+      const expected = expectedW50(wr, h, cot);
+      const actual = zeroDamageRiprapWeightKg(wr, h, cot);
+
+      expect(actual / expected).toBeCloseTo(1, 10);
+    });
+  });
+
+  describe('wave height dependence', () => {
+    it('returns zero for zero wave height', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 0, 3)).toBe(0);
+    });
+
+    it.each([2, 3, 0.5])('scales with the cube of wave height (factor %d)', (factor) => {
+      const base = zeroDamageRiprapWeightKg(2650, 1.2, 3);
+      const scaled = zeroDamageRiprapWeightKg(2650, 1.2 * factor, 3);
+
+      expect(scaled / base).toBeCloseTo(factor ** 3, 10);
+    });
+  });
+
+  describe('slope dependence', () => {
+    it('requires lighter stone on a flatter slope', () => {
+      const steep = zeroDamageRiprapWeightKg(2650, 1.5, 2);
+      const flat = zeroDamageRiprapWeightKg(2650, 1.5, 5);
+
+      expect(flat).toBeLessThan(steep);
+    });
+
+    it('varies with the inverse square root of cot θ', () => {
+      const cot2 = zeroDamageRiprapWeightKg(2650, 1.5, 2);
+      const cot8 = zeroDamageRiprapWeightKg(2650, 1.5, 8);
+
+      expect(cot8 / cot2).toBeCloseTo(0.5, 10);
+    });
+  });
+
+  describe('stone unit weight dependence', () => {
+    it('requires lighter stone when the stone is denser', () => {
+      const light = zeroDamageRiprapWeightKg(2400, 1.5, 3);
+      const dense = zeroDamageRiprapWeightKg(2900, 1.5, 3);
+
+      expect(dense).toBeLessThan(light);
+    });
+
+    it('accounts for buoyancy in fresh water', () => {
+      const at2000 = zeroDamageRiprapWeightKg(2000, 1, 3);
+      const at3000 = zeroDamageRiprapWeightKg(3000, 1, 3);
+
+      // wr / (Sr - 1)^3 gives 2000 / 1 and 3000 / 8
+      expect(at3000 / at2000).toBeCloseTo(3 / 16, 10);
+    });
+  });
+
+  it('returns a finite, positive weight for typical design inputs', () => {
+    const result = zeroDamageRiprapWeightKg(2650, 1.5, 3);
+
+    expect(Number.isFinite(result)).toBe(true);
+    expect(result).toBeGreaterThan(0);
+  });
+});
+```

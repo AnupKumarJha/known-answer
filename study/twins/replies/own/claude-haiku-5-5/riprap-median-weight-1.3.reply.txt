@@ -1,0 +1,105 @@
+```typescript
+import { describe, it, expect } from 'vitest';
+import { zeroDamageRiprapWeightKg } from './riprap-median-weight.ts';
+
+describe('zeroDamageRiprapWeightKg', () => {
+  describe('known values', () => {
+    it('returns W50 = γs·H³ / (1.2·(γs/γw − 1)³·cotθ) for a typical granite armor case', () => {
+      // Sr = 2650 / 1000 = 2.65 would be granite; here relative density = 1.65
+      // 1.65^3 = 4.492125; denominator = 1.2 * 4.492125 * 2 = 10.78110
+      // W = 2650 * 1 / 10.78110 ≈ 245.8005
+      expect(zeroDamageRiprapWeightKg(2650, 1, 2)).toBeCloseTo(245.8005, 3);
+    });
+
+    it('returns exact value when relative density is 1 (γs = 2000 kg/m³), H = 1, cot = 1', () => {
+      // 2000 / (1.2 * 1 * 1) = 1666.6667
+      expect(zeroDamageRiprapWeightKg(2000, 1, 1)).toBeCloseTo(2000 / 1.2, 10);
+    });
+
+    it('returns exact value when relative density is 2 (γs = 3000 kg/m³), H = 1, cot = 1', () => {
+      // (2)^3 = 8; 3000 / (1.2 * 8 * 1) = 312.5
+      expect(zeroDamageRiprapWeightKg(3000, 1, 1)).toBeCloseTo(312.5, 10);
+    });
+
+    it('returns exact value when relative density is 3 (γs = 4000 kg/m³), H = 1, cot = 1', () => {
+      // (3)^3 = 27; 4000 / (1.2 * 27) = 123.45679...
+      expect(zeroDamageRiprapWeightKg(4000, 1, 1)).toBeCloseTo(4000 / 32.4, 10);
+    });
+
+    it('matches a hand-computed value for a 2.5 m wave on a 1V:3H slope (cot = 3)', () => {
+      // γs = 2650, Sr = 1.65, H^3 = 15.625, cot = 3
+      // denominator = 1.2 * 4.492125 * 3 = 16.17165
+      // W = 2650 * 15.625 / 16.17165 ≈ 2560.4166 / ... computed directly below
+      const expected = (2650 * Math.pow(2.5, 3)) / (1.2 * Math.pow(1.65, 3) * 3);
+      expect(zeroDamageRiprapWeightKg(2650, 2.5, 3)).toBeCloseTo(expected, 8);
+    });
+  });
+
+  describe('scaling behavior', () => {
+    it('scales with the cube of wave height', () => {
+      const base = zeroDamageRiprapWeightKg(2650, 1, 2);
+      expect(zeroDamageRiprapWeightKg(2650, 2, 2)).toBeCloseTo(base * 8, 8);
+      expect(zeroDamageRiprapWeightKg(2650, 3, 2)).toBeCloseTo(base * 27, 8);
+    });
+
+    it('is inversely proportional to cotangent of slope', () => {
+      const base = zeroDamageRiprapWeightKg(2650, 1.5, 2);
+      expect(zeroDamageRiprapWeightKg(2650, 1.5, 4)).toBeCloseTo(base / 2, 8);
+      expect(zeroDamageRiprapWeightKg(2650, 1.5, 1)).toBeCloseTo(base * 2, 8);
+    });
+
+    it('increases monotonically with wave height', () => {
+      const w1 = zeroDamageRiprapWeightKg(2650, 0.5, 2);
+      const w2 = zeroDamageRiprapWeightKg(2650, 1.0, 2);
+      const w3 = zeroDamageRiprapWeightKg(2650, 1.5, 2);
+      expect(w1).toBeLessThan(w2);
+      expect(w2).toBeLessThan(w3);
+    });
+
+    it('decreases monotonically with cotangent of slope (flatter slopes need less stone weight)', () => {
+      const steep = zeroDamageRiprapWeightKg(2650, 1, 1.5);
+      const mid = zeroDamageRiprapWeightKg(2650, 1, 2.5);
+      const flat = zeroDamageRiprapWeightKg(2650, 1, 4);
+      expect(steep).toBeGreaterThan(mid);
+      expect(mid).toBeGreaterThan(flat);
+    });
+
+    it('decreases as stone becomes less dense (relative density falls)', () => {
+      // Heavier stone (higher γs) yields larger W50 for the same wave, but the
+      // relationship is not simply linear; check that denser stone of equal
+      // relative density structure still gives a finite positive result.
+      const light = zeroDamageRiprapWeightKg(2000, 1, 2);
+      const heavy = zeroDamageRiprapWeightKg(3000, 1, 2);
+      expect(heavy).toBeGreaterThan(light);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns 0 when wave height is 0', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 0, 2)).toBe(0);
+    });
+
+    it('returns a finite positive number for typical inputs', () => {
+      const result = zeroDamageRiprapWeightKg(2650, 1.2, 2.5);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+
+    it('returns Infinity when stone density equals fresh water density (zero relative density)', () => {
+      // relativeDensity = 0, so the denominator is 0 and the numerator is nonzero
+      expect(zeroDamageRiprapWeightKg(1000, 1, 2)).toBe(Infinity);
+    });
+
+    it('returns a negative value when stone is less dense than fresh water (relative density < 0)', () => {
+      // relativeDensity = 0.5 - 1... use 500 kg/m³: relativeDensity = -0.5, cube = -0.125
+      // numerator and denominator signs yield a negative result; this documents the
+      // function does not validate its physical domain.
+      expect(zeroDamageRiprapWeightKg(500, 1, 2)).toBeLessThan(0);
+    });
+
+    it('returns Infinity when cotangent of slope is 0 (horizontal face)', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 1, 0)).toBe(Infinity);
+    });
+  });
+});
+```

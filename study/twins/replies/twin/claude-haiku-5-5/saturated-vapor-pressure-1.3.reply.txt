@@ -1,0 +1,124 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { saturatedVaporPressure } from './saturated-vapor-pressure.ts';
+
+/** Reference implementation of the documented equation, used to check the function against its closed form. */
+function expected(airTempF: number): number {
+  return ((164.8 + airTempF) / 113) ** 8;
+}
+
+describe('saturatedVaporPressure', () => {
+  describe('exact anchor points', () => {
+    it('returns 1 when the base ratio (164.8 + T) / 113 equals 1 (T = -51.8)', () => {
+      expect(saturatedVaporPressure(-51.8)).toBeCloseTo(1, 10);
+    });
+
+    it('returns 256 when the base ratio equals 2 (T = 61.2)', () => {
+      expect(saturatedVaporPressure(61.2)).toBeCloseTo(256, 8);
+    });
+
+    it('returns 6561 when the base ratio equals 3 (T = 174.2)', () => {
+      expect(saturatedVaporPressure(174.2)).toBeCloseTo(6561, 6);
+    });
+
+    it('returns 0.00390625 (2^-8) when the base ratio equals 0.5 (T = -108.3)', () => {
+      expect(saturatedVaporPressure(-108.3)).toBeCloseTo(0.00390625, 10);
+    });
+
+    it('returns 0 when the base ratio is 0 (T = -164.8)', () => {
+      expect(saturatedVaporPressure(-164.8)).toBe(0);
+    });
+  });
+
+  describe('matches the closed-form equation', () => {
+    const temperatures = [-40, -10, 0, 20, 32, 50, 70, 80, 90, 100, 110, 120];
+
+    it.each(temperatures)('computes the correct value at %s °F', (t) => {
+      const actual = saturatedVaporPressure(t);
+      const want = expected(t);
+      expect(actual).toBeCloseTo(want, 8);
+      expect(actual / want).toBeCloseTo(1, 12);
+    });
+
+    it('matches the closed form across a fine-grained sweep', () => {
+      for (let t = -60; t <= 130; t += 0.5) {
+        expect(saturatedVaporPressure(t)).toBeCloseTo(expected(t), 6);
+      }
+    });
+  });
+
+  describe('behavior over typical ranges', () => {
+    it('returns a positive number for every finite temperature in the typical range', () => {
+      for (let t = -60; t <= 130; t += 2.5) {
+        const value = saturatedVaporPressure(t);
+        expect(typeof value).toBe('number');
+        expect(value).toBeGreaterThan(0);
+        expect(Number.isFinite(value)).toBe(true);
+      }
+    });
+
+    it('is strictly increasing with temperature in the typical range', () => {
+      let previous = saturatedVaporPressure(-60);
+      for (let t = -59; t <= 130; t += 1) {
+        const current = saturatedVaporPressure(t);
+        expect(current).toBeGreaterThan(previous);
+        previous = current;
+      }
+    });
+
+    it('increases more steeply at higher temperatures', () => {
+      const lowStep = saturatedVaporPressure(40) - saturatedVaporPressure(30);
+      const highStep = saturatedVaporPressure(110) - saturatedVaporPressure(100);
+      expect(highStep).toBeGreaterThan(lowStep);
+    });
+
+    it('returns values that are closer to zero for colder temperatures', () => {
+      expect(saturatedVaporPressure(-20)).toBeLessThan(saturatedVaporPressure(0));
+      expect(saturatedVaporPressure(0)).toBeLessThan(saturatedVaporPressure(32));
+    });
+  });
+
+  describe('special and edge inputs', () => {
+    it('returns NaN for NaN input', () => {
+      expect(saturatedVaporPressure(Number.NaN)).toBeNaN();
+    });
+
+    it('returns Infinity for +Infinity input', () => {
+      expect(saturatedVaporPressure(Number.POSITIVE_INFINITY)).toBe(Number.POSITIVE_INFINITY);
+    });
+
+    it('handles -0 the same as 0', () => {
+      expect(saturatedVaporPressure(-0)).toBe(saturatedVaporPressure(0));
+    });
+
+    it('returns a value very close to 0 for temperatures just above the zero point (T = -164.8)', () => {
+      expect(saturatedVaporPressure(-164.8 + 1e-6)).toBeGreaterThanOrEqual(0);
+      expect(saturatedVaporPressure(-164.8 + 1e-6)).toBeLessThan(1e-40);
+    });
+
+    it('is symmetric about T = -51.8, because the exponent is even (outside the physical range)', () => {
+      // Below about -216.8 °F the base ratio is negative, but raising it to the 8th power
+      // removes the sign, so the output mirrors the output at the reflected temperature.
+      expect(saturatedVaporPressure(-51.8 - 30)).toBeCloseTo(saturatedVaporPressure(-51.8 + 30), 8);
+    });
+  });
+
+  describe('numeric stability', () => {
+    it('gives consistent results for repeated calls with the same input', () => {
+      const first = saturatedVaporPressure(72.5);
+      for (let i = 0; i < 100; i++) {
+        expect(saturatedVaporPressure(72.5)).toBe(first);
+      }
+    });
+
+    it('does not mutate the result based on call order', () => {
+      const a1 = saturatedVaporPressure(10);
+      const b1 = saturatedVaporPressure(90);
+      const b2 = saturatedVaporPressure(90);
+      const a2 = saturatedVaporPressure(10);
+      expect(a1).toBe(a2);
+      expect(b1).toBe(b2);
+    });
+  });
+});
+```

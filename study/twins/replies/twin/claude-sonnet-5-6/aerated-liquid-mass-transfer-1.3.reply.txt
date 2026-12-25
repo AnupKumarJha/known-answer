@@ -1,0 +1,124 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentLiquidMassTransferCoefficient } from './aerated-liquid-mass-transfer.ts';
+
+type Args = Parameters<typeof turbulentLiquidMassTransferCoefficient>;
+
+const OXYGEN_DIFFUSIVITY = 2.4e-5;
+
+const base = {
+  rating: 3,
+  power: 75,
+  temp: 25,
+  correction: 0.83,
+  area: 5000,
+  diffusivity: 9.8e-6,
+};
+
+const k = (overrides: Partial<typeof base> = {}): number => {
+  const p = { ...base, ...overrides };
+  const args: Args = [p.rating, p.power, p.temp, p.correction, p.area, p.diffusivity];
+  return turbulentLiquidMassTransferCoefficient(...args);
+};
+
+const ratio = (overrides: Partial<typeof base>): number => k(overrides) / k();
+
+describe('turbulentLiquidMassTransferCoefficient', () => {
+  describe('reference value', () => {
+    // NOTE: the AP-42 Section 4.3 turbulent liquid-phase equation, as I recall it,
+    // uses a leading constant of 8.22e-9. The implementation uses 1.29e-10, so this
+    // test is expected to fail. Check the constant against the published equation
+    // before changing either the function or this expectation.
+    it('matches the AP-42 equation', () => {
+      const expected =
+        ((8.22e-9 * 3 * 75 * 1.024 ** 5 * 0.83 * 1e6 * 18) / (5000 * 1)) *
+        Math.sqrt(9.8e-6 / OXYGEN_DIFFUSIVITY);
+
+      expect(k() / expected).toBeCloseTo(1, 10);
+    });
+
+    it('returns a finite, positive value for typical inputs', () => {
+      expect(Number.isFinite(k())).toBe(true);
+      expect(k()).toBeGreaterThan(0);
+    });
+  });
+
+  describe('proportionality', () => {
+    it.each([
+      ['oxygen transfer rating', { rating: base.rating * 2 }],
+      ['aerator power', { power: base.power * 2 }],
+      ['oxygen correction factor', { correction: base.correction * 2 }],
+    ])('is directly proportional to %s', (_name, overrides) => {
+      expect(ratio(overrides)).toBeCloseTo(2, 12);
+    });
+
+    it('is inversely proportional to turbulent area', () => {
+      expect(ratio({ area: base.area * 2 })).toBeCloseTo(0.5, 12);
+    });
+
+    it('scales with the square root of diffusivity', () => {
+      expect(ratio({ diffusivity: base.diffusivity * 4 })).toBeCloseTo(2, 12);
+      expect(ratio({ diffusivity: base.diffusivity / 9 })).toBeCloseTo(1 / 3, 12);
+    });
+
+    it('uses an oxygen diffusivity of 2.4e-5 cm2/s as the reference', () => {
+      const atOxygen = k({ diffusivity: OXYGEN_DIFFUSIVITY });
+
+      expect(k() / atOxygen).toBeCloseTo(Math.sqrt(base.diffusivity / OXYGEN_DIFFUSIVITY), 12);
+    });
+
+    it('is unchanged when power and area are scaled together', () => {
+      expect(ratio({ power: base.power * 10, area: base.area * 10 })).toBeCloseTo(1, 12);
+    });
+  });
+
+  describe('temperature correction', () => {
+    it('increases by a factor of 1.024 per degree C', () => {
+      expect(ratio({ temp: base.temp + 1 })).toBeCloseTo(1.024, 12);
+    });
+
+    it.each([0, 10, 20, 35, 60])('applies 1.024^(T - 20) at %d degrees C', (temp) => {
+      expect(k({ temp }) / k({ temp: 20 })).toBeCloseTo(1.024 ** (temp - 20), 12);
+    });
+
+    it('remains positive below 0 degrees C', () => {
+      expect(k({ temp: -10 })).toBeGreaterThan(0);
+    });
+  });
+
+  describe('boundary inputs', () => {
+    it.each([
+      ['oxygen transfer rating', { rating: 0 }],
+      ['aerator power', { power: 0 }],
+      ['oxygen correction factor', { correction: 0 }],
+      ['diffusivity', { diffusivity: 0 }],
+    ])('returns zero when %s is zero', (_name, overrides) => {
+      expect(k(overrides)).toBe(0);
+    });
+
+    // The function does no input validation. These document its current behavior.
+    it('returns Infinity when turbulent area is zero', () => {
+      expect(k({ area: 0 })).toBe(Infinity);
+    });
+
+    it('returns NaN when both power and area are zero', () => {
+      expect(k({ power: 0, area: 0 })).toBeNaN();
+    });
+
+    it('returns NaN for negative diffusivity', () => {
+      expect(k({ diffusivity: -1e-6 })).toBeNaN();
+    });
+
+    it.each([
+      'rating',
+      'power',
+      'temp',
+      'correction',
+      'area',
+      'diffusivity',
+    ] as const)('propagates NaN from %s', (key) => {
+      expect(k({ [key]: NaN })).toBeNaN();
+    });
+  });
+});
+```

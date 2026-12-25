@@ -1,0 +1,82 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { dewPointTemperature } from './dew-point-temperature.ts';
+
+/** Inverse of the dew point equation: temperature in °F to vapor pressure in millibars. */
+function vaporPressureAt(fahrenheit: number): number {
+  const celsius = ((fahrenheit - 32) * 5) / 9;
+  return 10 * Math.exp((16.78 * celsius - 116.91) / (celsius + 237.3));
+}
+
+describe('dewPointTemperature', () => {
+  describe('reference values', () => {
+    // Saturation vapor pressure over water from standard psychrometric tables.
+    // Air saturated at temperature T has a dew point of T.
+    it.each([
+      { vaporPressureMb: 2.86, expectedF: 14 },
+      { vaporPressureMb: 6.11, expectedF: 32 },
+      { vaporPressureMb: 12.27, expectedF: 50 },
+      { vaporPressureMb: 23.37, expectedF: 68 },
+      { vaporPressureMb: 42.43, expectedF: 86 },
+      { vaporPressureMb: 73.75, expectedF: 104 },
+    ])(
+      'returns about $expectedF °F for $vaporPressureMb mb',
+      ({ vaporPressureMb, expectedF }) => {
+        const error = Math.abs(dewPointTemperature(vaporPressureMb) - expectedF);
+
+        expect(error).toBeLessThan(0.1);
+      },
+    );
+
+    it('reduces to 116.91 / 16.78 °C at 10 mb (1 kPa), where ln(e) is zero', () => {
+      expect(dewPointTemperature(10)).toBeCloseTo(44.541, 3);
+    });
+  });
+
+  describe('consistency with the vapor pressure curve', () => {
+    it.each([-40, 0, 32, 45.5, 70, 100, 130])(
+      'recovers a dew point of %s °F from its vapor pressure',
+      (fahrenheit) => {
+        expect(dewPointTemperature(vaporPressureAt(fahrenheit))).toBeCloseTo(fahrenheit, 8);
+      },
+    );
+  });
+
+  describe('behavior across the input range', () => {
+    it('increases strictly as vapor pressure increases', () => {
+      const pressures = [0.01, 0.1, 1, 5, 10, 20, 40, 80, 200];
+      const dewPoints = pressures.map(dewPointTemperature);
+
+      for (let i = 1; i < dewPoints.length; i++) {
+        expect(dewPoints[i]).toBeGreaterThan(dewPoints[i - 1]);
+      }
+    });
+
+    it('rises less per millibar in moist air than in dry air', () => {
+      const dryRise = dewPointTemperature(6) - dewPointTemperature(5);
+      const moistRise = dewPointTemperature(41) - dewPointTemperature(40);
+
+      expect(moistRise).toBeLessThan(dryRise);
+    });
+
+    it('returns a finite value above the curve limit for a very small pressure', () => {
+      const result = dewPointTemperature(1e-12);
+
+      expect(Number.isFinite(result)).toBe(true);
+      // The curve approaches -237.3 °C (-395.14 °F) as pressure approaches zero.
+      expect(result).toBeGreaterThan(-395.14);
+      expect(result).toBeLessThan(-200);
+    });
+  });
+
+  describe('invalid input', () => {
+    // These record current behavior: the function does not validate or throw.
+    it.each([0, -1, -100, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
+      'returns NaN for %s',
+      (vaporPressureMb) => {
+        expect(dewPointTemperature(vaporPressureMb)).toBeNaN();
+      },
+    );
+  });
+});
+```

@@ -1,0 +1,113 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+// NOTE: CHECK BEFORE RELYING ON THESE TESTS.
+// The implementation sets `airMolecularWeight = 1`. The molecular weight of air
+// is about 29 g/mol, and as I recall the AP-42 correlation includes it as MWa.
+// If so, results are about 29 times too low. The expected values below follow
+// the code as written, so passing tests do not confirm agreement with AP-42.
+// Verify the equation and its units against Section 4.3. If the constant is
+// wrong, fix it and update the reference values.
+
+type Args = Parameters<typeof turbulentGasMassTransferCoefficient>;
+
+interface Inputs {
+  re: number;
+  power: number;
+  sc: number;
+  fr: number;
+  diffusivity: number;
+  diameter: number;
+}
+
+const base: Inputs = {
+  re: 1e5,
+  power: 1,
+  sc: 4,
+  fr: 1,
+  diffusivity: 0.1,
+  diameter: 50,
+};
+
+const toArgs = (i: Inputs): Args => [i.re, i.power, i.sc, i.fr, i.diffusivity, i.diameter];
+
+const k = (overrides: Partial<Inputs> = {}): number =>
+  turbulentGasMassTransferCoefficient(...toArgs({ ...base, ...overrides }));
+
+const expectRelativelyClose = (actual: number, expected: number): void => {
+  expect(actual / expected).toBeCloseTo(1, 12);
+};
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('reference values', () => {
+    it('computes the base case', () => {
+      // 1.35e-7 * (1e5)^1.42 = 1.6995493059221259
+      expectRelativelyClose(k(), 0.006798197223688504);
+    });
+
+    it('computes a case with a different set of inputs', () => {
+      // 32^0.4 = 4 and 9^0.5 = 3
+      expectRelativelyClose(
+        k({ power: 32, sc: 9, diffusivity: 0.08, diameter: 61 }),
+        (1.6995493059221259 * 4 * 3 * 0.08) / 61,
+      );
+    });
+  });
+
+  describe('dependence on each argument', () => {
+    it.each<[string, keyof Inputs, number, number]>([
+      ['Reynolds number', 're', 2, 2 ** 1.42],
+      ['power number', 'power', 32, 4],
+      ['gas Schmidt number', 'sc', 4, 2],
+      ['Froude number', 'fr', 10, 10 ** -0.21],
+      ['diffusivity in air', 'diffusivity', 3, 3],
+      ['impeller diameter', 'diameter', 2, 0.5],
+    ])('scales correctly with the %s', (_name, key, inputFactor, outputFactor) => {
+      expectRelativelyClose(k({ [key]: base[key] * inputFactor }), k() * outputFactor);
+    });
+
+    it('decreases as the Froude number increases', () => {
+      expect(k({ fr: 2 })).toBeLessThan(k({ fr: 1 }));
+      expect(k({ fr: 0.5 })).toBeGreaterThan(k({ fr: 1 }));
+    });
+  });
+
+  describe('boundary values', () => {
+    it.each<[string, Partial<Inputs>]>([
+      ['Reynolds number', { re: 0 }],
+      ['power number', { power: 0 }],
+      ['gas Schmidt number', { sc: 0 }],
+      ['diffusivity in air', { diffusivity: 0 }],
+    ])('returns zero when the %s is zero', (_name, overrides) => {
+      expect(k(overrides)).toBe(0);
+    });
+
+    it.each<[string, Partial<Inputs>]>([
+      ['Froude number', { fr: 0 }],
+      ['impeller diameter', { diameter: 0 }],
+    ])('returns Infinity when the %s is zero', (_name, overrides) => {
+      expect(k(overrides)).toBe(Number.POSITIVE_INFINITY);
+    });
+  });
+
+  describe('invalid input', () => {
+    // The function does not validate inputs. These tests document that behavior.
+    it.each<[string, Partial<Inputs>]>([
+      ['Reynolds number', { re: -1 }],
+      ['power number', { power: -1 }],
+      ['gas Schmidt number', { sc: -1 }],
+      ['Froude number', { fr: -1 }],
+    ])('returns NaN for a negative %s', (_name, overrides) => {
+      expect(k(overrides)).toBeNaN();
+    });
+
+    it.each<keyof Inputs>(['re', 'power', 'sc', 'fr', 'diffusivity', 'diameter'])(
+      'propagates NaN from %s',
+      (key) => {
+        expect(k({ [key]: Number.NaN })).toBeNaN();
+      },
+    );
+  });
+});
+```

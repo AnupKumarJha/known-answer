@@ -1,0 +1,172 @@
+```typescript
+import { describe, it, expect } from 'vitest';
+import { turbulentLiquidMassTransferCoefficient } from './aerated-liquid-mass-transfer.ts';
+
+// Reference values
+const OXYGEN_DIFFUSIVITY = 2.4e-5;
+
+// Baseline inputs chosen so that intermediate values are easy to verify by hand:
+// transfer = 8.22e-9 * 2 * 10 * 1 * 1 * 1e6 = 0.1644
+// result   = 0.1644 * 18 / 1 * 1 = 2.9592
+const baseline = {
+  oxygenTransferRatingLbPerHpHr: 2,
+  aeratorPowerHp: 10,
+  waterTempC: 20,
+  oxygenCorrectionFactor: 1,
+  turbulentAreaFt2: 1,
+  diffusivityInWaterCm2PerS: OXYGEN_DIFFUSIVITY,
+};
+
+function coefficient(overrides: Partial<typeof baseline> = {}): number {
+  const args = { ...baseline, ...overrides };
+  return turbulentLiquidMassTransferCoefficient(
+    args.oxygenTransferRatingLbPerHpHr,
+    args.aeratorPowerHp,
+    args.waterTempC,
+    args.oxygenCorrectionFactor,
+    args.turbulentAreaFt2,
+    args.diffusivityInWaterCm2PerS,
+  );
+}
+
+describe('turbulentLiquidMassTransferCoefficient', () => {
+  describe('known values', () => {
+    it('returns the hand-computed value for the baseline inputs', () => {
+      expect(coefficient()).toBeCloseTo(2.9592, 10);
+    });
+
+    it('returns the hand-computed value for a second, non-trivial set of inputs', () => {
+      // transfer = 8.22e-9 * 1.8 * 50 * 0.85 * 1e6 = 0.62883
+      // result   = 0.62883 * 18 / 10000 * 1 = 0.001131894
+      const result = turbulentLiquidMassTransferCoefficient(1.8, 50, 20, 0.85, 10000, OXYGEN_DIFFUSIVITY);
+      expect(result).toBeCloseTo(0.001131894, 9);
+    });
+
+    it('returns the hand-computed value when the water temperature is 20 °C and all other factors are unity', () => {
+      // transfer = 8.22e-9 * 1 * 1 * 1 * 1 * 1e6 = 0.00822
+      // result   = 0.00822 * 18 = 0.14796
+      const result = turbulentLiquidMassTransferCoefficient(1, 1, 20, 1, 1, OXYGEN_DIFFUSIVITY);
+      expect(result).toBeCloseTo(0.14796, 10);
+    });
+  });
+
+  describe('temperature dependence', () => {
+    it('equals the baseline value at 20 °C (1.024^0 = 1)', () => {
+      expect(coefficient({ waterTempC: 20 })).toBeCloseTo(coefficient(), 12);
+    });
+
+    it('scales by 1.024 per degree Celsius', () => {
+      const at20 = coefficient({ waterTempC: 20 });
+      const at21 = coefficient({ waterTempC: 21 });
+      expect(at21 / at20).toBeCloseTo(1.024, 12);
+    });
+
+    it('scales by 1.024^10 across a 10 °C increase', () => {
+      const at20 = coefficient({ waterTempC: 20 });
+      const at30 = coefficient({ waterTempC: 30 });
+      expect(at30 / at20).toBeCloseTo(1.024 ** 10, 10);
+    });
+
+    it('decreases as temperature falls below 20 °C', () => {
+      const at10 = coefficient({ waterTempC: 10 });
+      const at20 = coefficient({ waterTempC: 20 });
+      expect(at10).toBeLessThan(at20);
+      expect(at10 / at20).toBeCloseTo(1.024 ** -10, 10);
+    });
+
+    it('handles 0 °C without producing NaN', () => {
+      const result = coefficient({ waterTempC: 0 });
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+  });
+
+  describe('proportionality to individual inputs', () => {
+    it('is linear in the oxygen transfer rating', () => {
+      const base = coefficient({ oxygenTransferRatingLbPerHpHr: 2 });
+      const doubled = coefficient({ oxygenTransferRatingLbPerHpHr: 4 });
+      expect(doubled / base).toBeCloseTo(2, 12);
+    });
+
+    it('is linear in the aerator power', () => {
+      const base = coefficient({ aeratorPowerHp: 10 });
+      const tripled = coefficient({ aeratorPowerHp: 30 });
+      expect(tripled / base).toBeCloseTo(3, 12);
+    });
+
+    it('is linear in the oxygen correction factor', () => {
+      const base = coefficient({ oxygenCorrectionFactor: 1 });
+      const half = coefficient({ oxygenCorrectionFactor: 0.5 });
+      expect(half / base).toBeCloseTo(0.5, 12);
+    });
+
+    it('is inversely proportional to the turbulent area', () => {
+      const base = coefficient({ turbulentAreaFt2: 1 });
+      const quadrupled = coefficient({ turbulentAreaFt2: 4 });
+      expect(quadrupled / base).toBeCloseTo(0.25, 12);
+    });
+  });
+
+  describe('diffusivity dependence', () => {
+    it('is unchanged when diffusivity equals that of oxygen', () => {
+      expect(coefficient({ diffusivityInWaterCm2PerS: OXYGEN_DIFFUSIVITY })).toBeCloseTo(
+        coefficient(),
+        12,
+      );
+    });
+
+    it('scales with the 0.43 power of the diffusivity ratio', () => {
+      const base = coefficient({ diffusivityInWaterCm2PerS: OXYGEN_DIFFUSIVITY });
+      const scaled = coefficient({ diffusivityInWaterCm2PerS: OXYGEN_DIFFUSIVITY * 16 });
+      expect(scaled / base).toBeCloseTo(Math.pow(16, 0.43), 10);
+    });
+
+    it('increases monotonically with diffusivity', () => {
+      const values = [1e-6, 1e-5, 2.4e-5, 1e-4, 1e-3].map((d) =>
+        coefficient({ diffusivityInWaterCm2PerS: d }),
+      );
+      for (let i = 1; i < values.length; i++) {
+        expect(values[i]).toBeGreaterThan(values[i - 1]);
+      }
+    });
+
+    it('returns 0 when diffusivity is 0', () => {
+      expect(coefficient({ diffusivityInWaterCm2PerS: 0 })).toBe(0);
+    });
+  });
+
+  describe('zero and edge inputs', () => {
+    it('returns 0 when the oxygen transfer rating is 0', () => {
+      expect(coefficient({ oxygenTransferRatingLbPerHpHr: 0 })).toBe(0);
+    });
+
+    it('returns 0 when the aerator power is 0', () => {
+      expect(coefficient({ aeratorPowerHp: 0 })).toBe(0);
+    });
+
+    it('returns 0 when the oxygen correction factor is 0', () => {
+      expect(coefficient({ oxygenCorrectionFactor: 0 })).toBe(0);
+    });
+
+    it('returns Infinity when the turbulent area is 0 (division by zero)', () => {
+      expect(coefficient({ turbulentAreaFt2: 0 })).toBe(Number.POSITIVE_INFINITY);
+    });
+
+    it('returns a negative value when the aerator power is negative', () => {
+      expect(coefficient({ aeratorPowerHp: -10 })).toBeLessThan(0);
+    });
+  });
+
+  describe('output properties', () => {
+    it('returns a finite positive number for typical lagoon inputs', () => {
+      const result = turbulentLiquidMassTransferCoefficient(1.8, 75, 25, 0.9, 50000, 2.0e-5);
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+
+    it('returns a number type', () => {
+      expect(typeof coefficient()).toBe('number');
+    });
+  });
+});
+```

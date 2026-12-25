@@ -1,0 +1,113 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { douglasFirBarkVolume } from './douglas-fir-bark-volume.ts';
+
+const COEFFICIENT = 0.000031873215;
+const DBH_EXPONENT = 1.21260513951;
+const HEIGHT_EXPONENT = 1.978577263767;
+
+describe('douglasFirBarkVolume', () => {
+  describe('reference values', () => {
+    // Worked out from the equation using logarithms, rounded for comparison.
+    it.each([
+      { dbhIn: 5, heightFt: 40, expected: 0.3317, digits: 3 },
+      { dbhIn: 20, heightFt: 100, expected: 10.92, digits: 2 },
+      { dbhIn: 20, heightFt: 110, expected: 13.186, digits: 2 },
+    ])(
+      'returns about $expected cubic feet for DBH $dbhIn in and height $heightFt ft',
+      ({ dbhIn, heightFt, expected, digits }) => {
+        expect(douglasFirBarkVolume(dbhIn, heightFt)).toBeCloseTo(expected, digits);
+      },
+    );
+
+    it('returns the leading coefficient when both inputs are 1', () => {
+      expect(douglasFirBarkVolume(1, 1)).toBe(COEFFICIENT);
+    });
+  });
+
+  describe('allometric scaling', () => {
+    it.each([
+      [4, 30],
+      [12.5, 80],
+      [36, 160],
+      [80, 250],
+    ])('scales with DBH by its exponent (DBH %s, height %s)', (dbhIn, heightFt) => {
+      const ratio =
+        douglasFirBarkVolume(dbhIn * 2, heightFt) / douglasFirBarkVolume(dbhIn, heightFt);
+
+      expect(ratio).toBeCloseTo(2 ** DBH_EXPONENT, 10);
+    });
+
+    it.each([
+      [4, 30],
+      [12.5, 80],
+      [36, 160],
+      [80, 250],
+    ])('scales with height by its exponent (DBH %s, height %s)', (dbhIn, heightFt) => {
+      const ratio =
+        douglasFirBarkVolume(dbhIn, heightFt * 2) / douglasFirBarkVolume(dbhIn, heightFt);
+
+      expect(ratio).toBeCloseTo(2 ** HEIGHT_EXPONENT, 10);
+    });
+
+    it('does not treat DBH and height as interchangeable', () => {
+      expect(douglasFirBarkVolume(20, 100)).not.toBeCloseTo(douglasFirBarkVolume(100, 20), 2);
+    });
+  });
+
+  describe('monotonicity', () => {
+    it('increases strictly as DBH increases', () => {
+      const volumes = [1, 5, 10, 20, 40, 80].map((dbh) => douglasFirBarkVolume(dbh, 100));
+
+      for (let i = 1; i < volumes.length; i++) {
+        expect(volumes[i]).toBeGreaterThan(volumes[i - 1]);
+      }
+    });
+
+    it('increases strictly as height increases', () => {
+      const volumes = [5, 20, 50, 100, 200, 300].map((height) =>
+        douglasFirBarkVolume(20, height),
+      );
+
+      for (let i = 1; i < volumes.length; i++) {
+        expect(volumes[i]).toBeGreaterThan(volumes[i - 1]);
+      }
+    });
+  });
+
+  describe('input handling', () => {
+    it('accepts fractional measurements', () => {
+      const volume = douglasFirBarkVolume(12.7, 83.4);
+
+      expect(volume).toBeGreaterThan(douglasFirBarkVolume(12.6, 83.4));
+      expect(volume).toBeLessThan(douglasFirBarkVolume(12.8, 83.4));
+    });
+
+    it.each([
+      [0, 100],
+      [20, 0],
+      [0, 0],
+    ])('returns 0 when a dimension is zero (DBH %s, height %s)', (dbhIn, heightFt) => {
+      expect(douglasFirBarkVolume(dbhIn, heightFt)).toBe(0);
+    });
+
+    // The function does no validation. These tests record its current behavior.
+    it.each([
+      [-20, 100],
+      [20, -100],
+      [-20, -100],
+      [Number.NaN, 100],
+      [20, Number.NaN],
+    ])('returns NaN for invalid input (DBH %s, height %s)', (dbhIn, heightFt) => {
+      expect(douglasFirBarkVolume(dbhIn, heightFt)).toBeNaN();
+    });
+
+    it.each([
+      [Number.POSITIVE_INFINITY, 100],
+      [20, Number.POSITIVE_INFINITY],
+    ])('returns Infinity for an infinite dimension (DBH %s, height %s)', (dbhIn, heightFt) => {
+      expect(douglasFirBarkVolume(dbhIn, heightFt)).toBe(Number.POSITIVE_INFINITY);
+    });
+  });
+});
+```

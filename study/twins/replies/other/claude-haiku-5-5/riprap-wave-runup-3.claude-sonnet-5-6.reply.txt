@@ -1,0 +1,95 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { riprapWaveRunupM } from './riprap-wave-runup.ts';
+
+// NOTE: Expected values follow the implementation (R = H * ξ^0.5), not a checked
+// copy of TP 81-5, so passing tests do not validate the engineering.
+// Check the source before relying on this function for design: the doc comment
+// promises best-fit coefficients, but 1.0 and 0.5 look like placeholders or
+// rounded values. My recollection is that the general runup equation has the form
+// R/H = aξ / (1 + bξ), not a power law.
+
+describe('riprapWaveRunupM', () => {
+  describe('reference values for the current implementation', () => {
+    it.each([
+      // waveHeightM, wavePeriodS, cotSlope, expected runup (m)
+      [2, 8, 2, 3.7599],
+      [1, 5, 3, 1.4431],
+      [0.5, 3, 1.5, 0.94],
+    ])('H=%s m, T=%s s, cot=%s gives about %s m', (h, t, cot, expected) => {
+      expect(riprapWaveRunupM(h, t, cot)).toBeCloseTo(expected, 3);
+    });
+
+    it('equals wave height when the surf similarity parameter is 1', () => {
+      const height = 2;
+      const period = 6;
+      const wavelength = (9.81 * period ** 2) / (2 * Math.PI);
+      const cotSlope = Math.sqrt(wavelength / height);
+
+      expect(riprapWaveRunupM(height, period, cotSlope)).toBeCloseTo(height, 10);
+    });
+  });
+
+  describe('scaling behavior', () => {
+    const base = riprapWaveRunupM(1, 6, 2);
+
+    it('scales with wave height to the power 0.75', () => {
+      expect(riprapWaveRunupM(16, 6, 2)).toBeCloseTo(base * 8, 10);
+    });
+
+    it('scales with the square root of wave period', () => {
+      expect(riprapWaveRunupM(1, 24, 2)).toBeCloseTo(base * 2, 10);
+    });
+
+    it('scales inversely with the square root of cotSlope', () => {
+      expect(riprapWaveRunupM(1, 6, 8)).toBeCloseTo(base / 2, 10);
+    });
+
+    it('follows Froude similitude', () => {
+      const scale = 9;
+
+      expect(riprapWaveRunupM(scale, 6 * Math.sqrt(scale), 2)).toBeCloseTo(base * scale, 10);
+    });
+  });
+
+  describe('monotonicity', () => {
+    const expectStrictlyIncreasing = (values: number[]) => {
+      for (let i = 1; i < values.length; i++) {
+        expect(values[i]).toBeGreaterThan(values[i - 1]);
+      }
+    };
+
+    it('increases with wave height', () => {
+      expectStrictlyIncreasing([0.25, 0.5, 1, 2, 4].map((h) => riprapWaveRunupM(h, 7, 2.5)));
+    });
+
+    it('increases with wave period', () => {
+      expectStrictlyIncreasing([3, 5, 7, 10, 15].map((t) => riprapWaveRunupM(1.5, t, 2.5)));
+    });
+
+    it('increases as the slope gets steeper', () => {
+      expectStrictlyIncreasing([6, 4, 3, 2, 1.5].map((cot) => riprapWaveRunupM(1.5, 7, cot)));
+    });
+  });
+
+  describe('limits', () => {
+    it('returns zero for a zero wave period', () => {
+      expect(riprapWaveRunupM(1, 0, 2)).toBe(0);
+    });
+
+    it('approaches zero as wave height approaches zero', () => {
+      const runup = riprapWaveRunupM(1e-12, 6, 2);
+
+      expect(runup).toBeGreaterThan(0);
+      expect(runup).toBeLessThan(1e-6);
+    });
+
+    it('approaches zero on a nearly flat slope', () => {
+      const runup = riprapWaveRunupM(1, 6, 1e12);
+
+      expect(runup).toBeGreaterThan(0);
+      expect(runup).toBeLessThan(1e-4);
+    });
+  });
+});
+```

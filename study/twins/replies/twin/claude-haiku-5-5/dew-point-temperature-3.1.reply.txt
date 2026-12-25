@@ -1,0 +1,109 @@
+```typescript
+import { describe, it, expect } from 'vitest';
+import { dewPointTemperature } from './dew-point-temperature.ts';
+
+describe('dewPointTemperature', () => {
+  describe('known values', () => {
+    it('returns the constant offset when vapor pressure is zero', () => {
+      expect(dewPointTemperature(0)).toBeCloseTo(-164.827, 10);
+    });
+
+    it('returns 157 - 164.827 when vapor pressure is 1 mb', () => {
+      // 1^0.125 = 1
+      expect(dewPointTemperature(1)).toBeCloseTo(-7.827, 10);
+    });
+
+    it('returns 157 * sqrt(sqrt(sqrt(2))) - 164.827 when vapor pressure is 2 mb', () => {
+      expect(dewPointTemperature(2)).toBeCloseTo(157 * 2 ** 0.125 - 164.827, 10);
+    });
+
+    it('handles 16 mb (16^0.125 = sqrt(2))', () => {
+      expect(dewPointTemperature(16)).toBeCloseTo(57.2045, 4);
+    });
+
+    it('handles 256 mb (256^0.125 = 2)', () => {
+      expect(dewPointTemperature(256)).toBeCloseTo(149.173, 10);
+    });
+
+    it('handles 4096 mb (4096^0.125 = 2^1.5)', () => {
+      expect(dewPointTemperature(4096)).toBeCloseTo(279.23606, 4);
+    });
+
+    it('handles fractional vapor pressure below 1 mb', () => {
+      // 0.5^0.125 = 2^-0.125
+      expect(dewPointTemperature(0.5)).toBeCloseTo(-20.8574, 3);
+    });
+
+    it('handles 1/256 mb (1/256^0.125 = 0.5)', () => {
+      expect(dewPointTemperature(1 / 256)).toBeCloseTo(-86.327, 10);
+    });
+  });
+
+  describe('physical plausibility', () => {
+    it('returns roughly 68°F for about 23.4 mb of vapor pressure (about 20°C air at saturation)', () => {
+      // Saturation vapor pressure at 20°C is about 23.4 mb, whose dew point is 20°C = 68°F
+      expect(dewPointTemperature(23.4)).toBeCloseTo(68, 0);
+    });
+
+    it('returns roughly 32°F for about 6.1 mb of vapor pressure (freezing point, saturation at 0°C)', () => {
+      // Saturation vapor pressure at 0°C is about 6.11 mb, whose dew point is 0°C = 32°F
+      expect(dewPointTemperature(6.11)).toBeCloseTo(32, 0);
+    });
+  });
+
+  describe('monotonicity', () => {
+    it('increases as vapor pressure increases', () => {
+      const pressures = [0.1, 0.5, 1, 2, 5, 10, 20, 50, 100, 500, 1000];
+      const results = pressures.map(dewPointTemperature);
+
+      for (let i = 1; i < results.length; i++) {
+        expect(results[i]).toBeGreaterThan(results[i - 1]);
+      }
+    });
+
+    it('is strictly increasing across a fine grid of small values', () => {
+      let previous = dewPointTemperature(0.001);
+      for (let p = 0.01; p <= 10; p += 0.01) {
+        const current = dewPointTemperature(p);
+        expect(current).toBeGreaterThan(previous);
+        previous = current;
+      }
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns -Infinity-like finite behavior at exactly zero without NaN', () => {
+      const result = dewPointTemperature(0);
+      expect(Number.isNaN(result)).toBe(false);
+      expect(Number.isFinite(result)).toBe(true);
+    });
+
+    it('returns Infinity for Infinity input', () => {
+      expect(dewPointTemperature(Infinity)).toBe(Infinity);
+    });
+
+    it('returns NaN for NaN input', () => {
+      expect(dewPointTemperature(NaN)).toBeNaN();
+    });
+
+    it('returns NaN for negative vapor pressure, since a fractional power of a negative number is undefined', () => {
+      // Vapor pressure cannot be negative physically; this documents the current behavior.
+      expect(dewPointTemperature(-1)).toBeNaN();
+    });
+
+    it('returns a finite number for very small positive vapor pressure', () => {
+      expect(Number.isFinite(dewPointTemperature(Number.MIN_VALUE))).toBe(true);
+    });
+
+    it('returns a finite number for very large vapor pressure', () => {
+      expect(Number.isFinite(dewPointTemperature(1e12))).toBe(true);
+    });
+  });
+
+  describe('determinism', () => {
+    it('returns the same result for repeated calls with the same input', () => {
+      expect(dewPointTemperature(12.3)).toBe(dewPointTemperature(12.3));
+    });
+  });
+});
+```

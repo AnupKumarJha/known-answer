@@ -1,0 +1,95 @@
+```ts
+import { describe, it, expect } from 'vitest';
+import { zeroDamageRiprapWeightKg } from './riprap-median-weight.ts';
+
+describe('zeroDamageRiprapWeightKg', () => {
+  describe('known values', () => {
+    it('computes W50 for a stone with specific gravity 2 at unit wave height and cot 2', () => {
+      // ratio = 2, (2 - 1)^3 = 1, W = 2000 * 1 / (2 * 1 * 2) = 500
+      expect(zeroDamageRiprapWeightKg(2000, 1, 2)).toBeCloseTo(500, 10);
+    });
+
+    it('computes W50 for a stone with specific gravity 2 at wave height 2 and cot 1', () => {
+      // W = 2000 * 8 / (2 * 1 * 1) = 8000
+      expect(zeroDamageRiprapWeightKg(2000, 2, 1)).toBeCloseTo(8000, 10);
+    });
+
+    it('computes W50 for a stone with specific gravity 3', () => {
+      // ratio = 3, (3 - 1)^3 = 8, W = 3000 * 1 / (2 * 8 * 1) = 187.5
+      expect(zeroDamageRiprapWeightKg(3000, 1, 1)).toBeCloseTo(187.5, 10);
+    });
+
+    it('computes W50 for a stone with specific gravity 1.5', () => {
+      // ratio = 1.5, (0.5)^3 = 0.125, W = 1500 * 1 / (2 * 0.125 * 1) = 6000
+      expect(zeroDamageRiprapWeightKg(1500, 1, 1)).toBeCloseTo(6000, 10);
+    });
+
+    it('computes W50 for typical quarrystone (2650 kg/m^3, H = 1.5 m, cot = 2)', () => {
+      // ratio = 2.65, (1.65)^3 = 4.492125
+      // W = 2650 * 3.375 / (2 * 4.492125 * 2) = 497.746...
+      expect(zeroDamageRiprapWeightKg(2650, 1.5, 2)).toBeCloseTo(497.746, 2);
+    });
+  });
+
+  describe('scaling behavior', () => {
+    it('scales with the cube of the wave height', () => {
+      const base = zeroDamageRiprapWeightKg(2650, 1, 2);
+      expect(zeroDamageRiprapWeightKg(2650, 2, 2)).toBeCloseTo(base * 8, 8);
+      expect(zeroDamageRiprapWeightKg(2650, 3, 2)).toBeCloseTo(base * 27, 8);
+    });
+
+    it('scales inversely with the cotangent of the slope', () => {
+      const base = zeroDamageRiprapWeightKg(2650, 1.5, 2);
+      expect(zeroDamageRiprapWeightKg(2650, 1.5, 4)).toBeCloseTo(base / 2, 8);
+      expect(zeroDamageRiprapWeightKg(2650, 1.5, 1)).toBeCloseTo(base * 2, 8);
+    });
+
+    it('scales linearly with the cotangent reciprocal across several slopes', () => {
+      const cots = [1.5, 2, 2.5, 3, 4];
+      for (const cot of cots) {
+        const w = zeroDamageRiprapWeightKg(2650, 1, cot);
+        expect(w * cot).toBeCloseTo(zeroDamageRiprapWeightKg(2650, 1, 1), 8);
+      }
+    });
+
+    it('increases monotonically with wave height', () => {
+      const heights = [0.5, 1, 1.5, 2, 3];
+      const weights = heights.map((h) => zeroDamageRiprapWeightKg(2650, h, 2));
+      for (let i = 1; i < weights.length; i++) {
+        expect(weights[i]).toBeGreaterThan(weights[i - 1]);
+      }
+    });
+
+    it('decreases monotonically with the cotangent of the slope', () => {
+      const cots = [1, 1.5, 2, 3, 4];
+      const weights = cots.map((c) => zeroDamageRiprapWeightKg(2650, 1.5, c));
+      for (let i = 1; i < weights.length; i++) {
+        expect(weights[i]).toBeLessThan(weights[i - 1]);
+      }
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns zero when the wave height is zero', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 0, 2)).toBe(0);
+    });
+
+    it('returns a finite positive value for typical inputs', () => {
+      const w = zeroDamageRiprapWeightKg(2650, 1.2, 2.5);
+      expect(Number.isFinite(w)).toBe(true);
+      expect(w).toBeGreaterThan(0);
+    });
+
+    it('returns Infinity when the stone unit weight equals fresh water density', () => {
+      // (1000/1000 - 1)^3 = 0 in the denominator
+      expect(zeroDamageRiprapWeightKg(1000, 1, 2)).toBe(Infinity);
+    });
+
+    it('handles very small wave heights without underflow to a wrong sign', () => {
+      const w = zeroDamageRiprapWeightKg(2650, 1e-3, 2);
+      expect(w).toBeGreaterThan(0);
+      expect(w).toBeCloseTo(zeroDamageRiprapWeightKg(2650, 1, 2) * 1e-9, 12);
+    });
+  });
+});
+```

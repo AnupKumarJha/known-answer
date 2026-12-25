@@ -1,0 +1,144 @@
+```ts
+import { describe, expect, it } from 'vitest';
+import { zeroDamageRiprapWeightKg } from './riprap-median-weight.ts';
+
+/*
+ * NOTE: some of these tests are expected to FAIL against the current implementation.
+ *
+ * The doc comment cites the zero-damage stability relation of CERC TP 81-5 (Ahrens, 1981).
+ * As I recall it (from memory, not checked against the report), that relation is:
+ *
+ *   Nsz = H / ((W50 / wr)^(1/3) * (Sr - 1)) = 1.45 * cot(theta)^(1/6)
+ *
+ * which rearranges to:
+ *
+ *   W50 = wr * H^3 / (1.45^3 * (Sr - 1)^3 * cot(theta)^(1/2))
+ *
+ * The implementation instead uses the Hudson formula with K_D = 2.2, where W50 varies
+ * with 1 / cot(theta). The two nearly agree at cot(theta) = 2, but Hudson gives
+ * lighter (unconservative) stone on flatter slopes: about 31% lighter at
+ * cot(theta) = 4.
+ *
+ * The tests follow the documented relation. Confirm the coefficient and exponent in
+ * TP 81-5 before changing the code. If Hudson was intended, correct the doc comment
+ * and update the reference-value, stability-number and slope tests below.
+ */
+
+function expectRelativelyClose(actual: number, expected: number, tolerance = 1e-9): void {
+  expect(Math.abs(actual - expected) / Math.abs(expected)).toBeLessThan(tolerance);
+}
+
+function stabilityNumber(
+  weightKg: number,
+  stoneUnitWeight: number,
+  waveHeight: number,
+): number {
+  const nominalDiameter = Math.cbrt(weightKg / stoneUnitWeight);
+  return waveHeight / (nominalDiameter * (stoneUnitWeight / 1000 - 1));
+}
+
+describe('zeroDamageRiprapWeightKg', () => {
+  describe('reference values from the TP 81-5 zero-damage relation', () => {
+    it.each([
+      { wr: 2650, h: 1, cot: 1, expected: 193.504 },
+      { wr: 2650, h: 1, cot: 2, expected: 136.828 },
+      { wr: 2650, h: 1.5, cot: 3, expected: 377.054 },
+      { wr: 2650, h: 1, cot: 4, expected: 96.752 },
+      { wr: 2650, h: 2, cot: 2, expected: 1094.624 },
+      { wr: 2000, h: 1, cot: 4, expected: 328.017 },
+    ])(
+      'returns about $expected kg for wr=$wr kg/m3, H=$h m, cot=$cot',
+      ({ wr, h, cot, expected }) => {
+        expectRelativelyClose(zeroDamageRiprapWeightKg(wr, h, cot), expected, 1e-4);
+      },
+    );
+  });
+
+  describe('zero-damage stability number', () => {
+    it.each([1.5, 2, 2.5, 3, 4, 5])(
+      'equals 1.45 * cot^(1/6) for cot=%s',
+      (cot) => {
+        const weight = zeroDamageRiprapWeightKg(2650, 1.2, cot);
+        expectRelativelyClose(
+          stabilityNumber(weight, 2650, 1.2),
+          1.45 * Math.pow(cot, 1 / 6),
+        );
+      },
+    );
+  });
+
+  describe('slope dependence', () => {
+    it('varies with the inverse square root of cotSlope', () => {
+      const steep = zeroDamageRiprapWeightKg(2650, 1, 1.5);
+      const flat = zeroDamageRiprapWeightKg(2650, 1, 6);
+      expectRelativelyClose(steep / flat, 2);
+    });
+
+    it('requires lighter stone as the slope flattens', () => {
+      const weights = [1.5, 2, 3, 4, 5].map((cot) =>
+        zeroDamageRiprapWeightKg(2650, 1, cot),
+      );
+      for (let i = 1; i < weights.length; i++) {
+        expect(weights[i]).toBeLessThan(weights[i - 1]);
+      }
+    });
+  });
+
+  describe('wave height dependence', () => {
+    it.each([0.5, 2, 3])('scales with the cube of wave height (factor %s)', (factor) => {
+      const base = zeroDamageRiprapWeightKg(2650, 1.1, 2.5);
+      const scaled = zeroDamageRiprapWeightKg(2650, 1.1 * factor, 2.5);
+      expectRelativelyClose(scaled / base, factor ** 3);
+    });
+
+    it('returns zero when there are no waves', () => {
+      expect(zeroDamageRiprapWeightKg(2650, 0, 2)).toBe(0);
+    });
+  });
+
+  describe('stone unit weight dependence', () => {
+    it('scales with wr / (Sr - 1)^3 using fresh water at 1000 kg/m3', () => {
+      // wr=2000: 2000 / 1^3 = 2000; wr=3000: 3000 / 2^3 = 375
+      const light = zeroDamageRiprapWeightKg(2000, 1, 2);
+      const dense = zeroDamageRiprapWeightKg(3000, 1, 2);
+      expectRelativelyClose(light / dense, 2000 / 375);
+    });
+
+    it('requires a lower median weight for denser stone', () => {
+      const weights = [2200, 2400, 2650, 2800, 3000].map((wr) =>
+        zeroDamageRiprapWeightKg(wr, 1, 2),
+      );
+      for (let i = 1; i < weights.length; i++) {
+        expect(weights[i]).toBeLessThan(weights[i - 1]);
+      }
+    });
+
+    it('grows very large as stone density approaches that of water', () => {
+      const nearlyBuoyant = zeroDamageRiprapWeightKg(1010, 1, 2);
+      const typical = zeroDamageRiprapWeightKg(2650, 1, 2);
+      expect(nearlyBuoyant).toBeGreaterThan(typical * 1000);
+    });
+  });
+
+  describe('general behaviour', () => {
+    it.each([
+      [2400, 0.3, 1.5],
+      [2650, 1, 2],
+      [2800, 2.5, 3.5],
+      [3000, 4, 5],
+    ])('returns a finite positive weight for (%s, %s, %s)', (wr, h, cot) => {
+      const weight = zeroDamageRiprapWeightKg(wr, h, cot);
+      expect(Number.isFinite(weight)).toBe(true);
+      expect(weight).toBeGreaterThan(0);
+    });
+
+    it.each([
+      [NaN, 1, 2],
+      [2650, NaN, 2],
+      [2650, 1, NaN],
+    ])('propagates NaN inputs (%s, %s, %s)', (wr, h, cot) => {
+      expect(zeroDamageRiprapWeightKg(wr, h, cot)).toBeNaN();
+    });
+  });
+});
+```

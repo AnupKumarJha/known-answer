@@ -1,0 +1,93 @@
+```ts
+// NOTE: These tests expect a Reynolds number exponent of 1.42, which is my recollection of
+// the AP-42 Section 4.3 equation:
+//   kG = 1.35e-7 * Re^1.42 * p^0.4 * ScG^0.5 * Fr^-0.21 * Da * MWa / d
+// The implementation uses 1.19, so the tests that depend on this exponent should fail.
+// Check the exponent against the published table, then correct the code or these tests.
+// These tests have not been run.
+
+import { describe, expect, it } from 'vitest';
+import { turbulentGasMassTransferCoefficient } from './aerated-gas-mass-transfer.ts';
+
+type Args = Parameters<typeof turbulentGasMassTransferCoefficient>;
+
+interface Inputs {
+  re: number;
+  power: number;
+  sc: number;
+  fr: number;
+  diffusivity: number;
+  diameter: number;
+}
+
+const unit: Inputs = { re: 1, power: 1, sc: 1, fr: 1, diffusivity: 1, diameter: 1 };
+const typical: Inputs = { re: 1e6, power: 2.8, sc: 1.7, fr: 0.94, diffusivity: 0.088, diameter: 61 };
+
+function kG(overrides: Partial<Inputs> = {}, base: Inputs = typical): number {
+  const i = { ...base, ...overrides };
+  const args: Args = [i.re, i.power, i.sc, i.fr, i.diffusivity, i.diameter];
+  return turbulentGasMassTransferCoefficient(...args);
+}
+
+// Relative comparison, so that very small and very large values are checked equally strictly.
+function expectRelative(actual: number, expected: number): void {
+  expect(actual / expected).toBeCloseTo(1, 10);
+}
+
+describe('turbulentGasMassTransferCoefficient', () => {
+  describe('reference values', () => {
+    it('reduces to 1.35e-7 * 29 when all inputs are 1', () => {
+      expectRelative(kG({}, unit), 3.915e-6);
+    });
+
+    it('matches a hand-calculated case', () => {
+      // 1.35e-7 * (1e6)^1.42 * 1 * sqrt(4) * 1 * 0.1 * 29 / 100
+      const result = turbulentGasMassTransferCoefficient(1e6, 1, 4, 1, 0.1, 100);
+      expectRelative(result, 2.5927566812086886);
+    });
+
+    it('returns a positive finite number for typical inputs', () => {
+      const result = kG();
+      expect(Number.isFinite(result)).toBe(true);
+      expect(result).toBeGreaterThan(0);
+    });
+  });
+
+  describe('dependence on each argument', () => {
+    it.each([
+      { name: 'Reynolds number', key: 're', exponent: 1.42 },
+      { name: 'power number', key: 'power', exponent: 0.4 },
+      { name: 'gas Schmidt number', key: 'sc', exponent: 0.5 },
+      { name: 'Froude number', key: 'fr', exponent: -0.21 },
+      { name: 'diffusivity in air', key: 'diffusivity', exponent: 1 },
+      { name: 'impeller diameter', key: 'diameter', exponent: -1 },
+    ] as const)('scales with $name to the power $exponent', ({ key, exponent }) => {
+      for (const factor of [0.1, 2, 10]) {
+        const scaled = kG({ [key]: typical[key] * factor });
+        expectRelative(scaled / kG(), factor ** exponent);
+      }
+    });
+  });
+
+  describe('limiting and invalid inputs', () => {
+    it.each(['re', 'power', 'sc', 'diffusivity'] as const)('returns 0 when %s is 0', (key) => {
+      expect(kG({ [key]: 0 })).toBe(0);
+    });
+
+    it.each(['fr', 'diameter'] as const)('returns Infinity when %s is 0', (key) => {
+      expect(kG({ [key]: 0 })).toBe(Infinity);
+    });
+
+    it.each(['re', 'power', 'sc', 'fr'] as const)('returns NaN when %s is negative', (key) => {
+      expect(kG({ [key]: -2 })).toBeNaN();
+    });
+
+    it.each(['re', 'power', 'sc', 'fr', 'diffusivity', 'diameter'] as const)(
+      'propagates NaN from %s',
+      (key) => {
+        expect(kG({ [key]: NaN })).toBeNaN();
+      },
+    );
+  });
+});
+```
